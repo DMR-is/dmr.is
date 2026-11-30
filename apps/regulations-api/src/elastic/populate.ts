@@ -10,6 +10,7 @@ import {
 import { getAllRegulations, RegulationListItemFull } from '../db/Regulations'
 import { ISODate, RegName } from '../routes/types'
 import { loadData, storeData } from '../utils/misc'
+import { describeSearchError } from './search'
 import { getSettingsTemplate, mappingTemplate } from './template'
 
 import { Client } from '@opensearch-project/opensearch'
@@ -199,7 +200,7 @@ export async function repopulateElastic(client: Client) {
 
     success = true
   } catch (err) {
-    console.error(`${logPrefix} Error:`, err)
+    console.error(`${logPrefix} Error:`, describeSearchError(err))
   } finally {
     const tookMs = Math.round(performance.now() - t0)
     console.info(
@@ -256,7 +257,10 @@ export async function updateElasticItem(
     })
     await _updateItem(client, name)
   } catch (err) {
-    console.info(err)
+    console.error(
+      `Updating ${name} in the search index failed`,
+      describeSearchError(err),
+    )
     return { success: false }
   }
   return { success: true }

@@ -33,6 +33,10 @@ export type SearchQueryParams = {
  * The parts of a failed search worth logging. A `ResponseError` carries the
  * whole request and response in `meta`, which is large and buries the reason;
  * keep the status and the error type/reason the index reported.
+ *
+ * `message` carries the actual cause: the client builds it from each
+ * `root_cause` entry, while the top-level `reason` of a
+ * `search_phase_execution_exception` is only "all shards failed".
  */
 export const describeSearchError = (err: unknown) => {
   if (err instanceof errors.ResponseError) {
@@ -42,9 +46,10 @@ export const describeSearchError = (err: unknown) => {
     const error = body?.error
     return {
       name: err.name,
-      statusCode: err.meta?.statusCode,
+      statusCode: err.statusCode,
       type: typeof error === 'object' ? error?.type : undefined,
       reason: typeof error === 'object' ? error?.reason : error,
+      message: err.message,
     }
   }
   if (err instanceof Error) {
@@ -55,6 +60,26 @@ export const describeSearchError = (err: unknown) => {
 
 const cleanQuery = (q: string | undefined) =>
   q && xss(q).replace(/\s+/g, ' ').trim().toLowerCase()
+
+/**
+ * Search syntax open to the user's text: `"phrases"`, trailing `prefix*`,
+ * `+`/`|`/`-` and parentheses. `simple_query_string` never rejects a query it
+ * cannot parse, and leaves out what `query_string` would have allowed:
+ * leading wildcards, regexes, fuzzy and proximity terms, and `field:value`.
+ */
+export const USER_QUERY_FLAGS = 'AND|OR|NOT|PHRASE|PREFIX|PRECEDENCE|WHITESPACE'
+
+/** What a failed search logs about its request: no unknown keys, `q` capped. */
+const describeSearchQuery = (query: SearchQueryParams) => ({
+  q: cleanQuery(query.q)?.slice(0, 200),
+  year: query.year,
+  yearTo: query.yearTo,
+  rn: query.rn,
+  ch: query.ch,
+  iA: query.iA,
+  iR: query.iR,
+  page: query.page,
+})
 
 export async function searchElastic(client: Client, query: SearchQueryParams) {
   let searchQuery = cleanQuery(query.q)
@@ -109,7 +134,7 @@ export async function searchElastic(client: Client, query: SearchQueryParams) {
           const numberPadded = zeroPad(parseInt(word), 4)
           names.push(numberPadded + '*')
         }
-        return word.replace(/\//g, '\\/')
+        return word
       })
       .join(' ')
 
@@ -122,17 +147,14 @@ export async function searchElastic(client: Client, query: SearchQueryParams) {
     })
 
     textSearch.push(
-      esb
-        .queryStringQuery(searchQuery)
-        // .escape(true)
-        .fields([
-          'title^23',
-          'title.stemmed^20',
-          // 'title.compound^10',
-          'text^7',
-          'text.stemmed^5',
-          // 'text.compound^1',
-        ]),
+      esb.simpleQueryStringQuery(searchQuery).flags(USER_QUERY_FLAGS).fields([
+        'title^23',
+        'title.stemmed^20',
+        // 'title.compound^10',
+        'text^7',
+        'text.stemmed^5',
+        // 'text.compound^1',
+      ]),
     )
   } else if (activeFilters) {
     textSearch.push(
@@ -179,10 +201,12 @@ export async function searchElastic(client: Client, query: SearchQueryParams) {
     } catch (err) {
       // A failed search must not break the search page, so it answers as an
       // empty result — flagged, so clients can tell it from a real "no hits".
+      // The user's text cannot cause this (see USER_QUERY_FLAGS), so every
+      // failure here is the index's or ours.
       searchUnavailable = true
       // eslint-disable-next-line no-console
       console.error('Regulation search failed', describeSearchError(err), {
-        query,
+        query: describeSearchQuery(query),
       })
     }
 

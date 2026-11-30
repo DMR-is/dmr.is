@@ -29,7 +29,7 @@ export const elasticSearchRoutes: FastifyPluginCallback = (
 
   /**
    * Update single regulation in index by RegName
-   * @returns {success: boolean>}
+   * @returns {success: boolean>} — `false` for an unknown name or a failed update
    */
   fastify.get<QStr<'name'>>(
     '/search/update',
@@ -38,9 +38,9 @@ export const elasticSearchRoutes: FastifyPluginCallback = (
       if (!this.opensearch) {
         throw new Error('OpenSearch client not available')
       }
-      await updateElasticItem(this.opensearch, request.query)
+      const result = await updateElasticItem(this.opensearch, request.query)
 
-      return reply.send({ success: true })
+      return reply.send(result)
     },
   )
 
