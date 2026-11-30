@@ -1,6 +1,9 @@
 import { BadRequestException } from '@nestjs/common'
 
-import { StatusIdEnum } from '../../models/status.model'
+import {
+  PUBLISHABLE_ADVERT_STATUS_IDS,
+  StatusIdEnum,
+} from '../enums/status.enum'
 
 /**
  * Non-editable statuses - adverts in these states cannot be modified
@@ -52,3 +55,25 @@ export function assertAdvertsEditable(
     )
   }
 }
+
+/**
+ * Statuses an advert may be in for a publication to be published: the shared
+ * `PUBLISHABLE_ADVERT_STATUS_IDS` (what `AdvertModel.canPublish` allows), plus
+ * PUBLISHED, for a second same-day publication of an advert the first one
+ * already set PUBLISHED. `canPublish` does not allow PUBLISHED.
+ */
+const PUBLISHABLE_STATUSES: readonly StatusIdEnum[] = [
+  ...PUBLISHABLE_ADVERT_STATUS_IDS,
+  StatusIdEnum.PUBLISHED,
+]
+
+/**
+ * The check both publish paths make after taking the advert row lock, on the
+ * freshly read rows: the publication is not out yet and the advert is still in
+ * a status it may be published from.
+ */
+export const isStillPublishable = (
+  publication: { publishedAt?: Date | null },
+  advert: { statusId: StatusIdEnum },
+): boolean =>
+  !publication.publishedAt && PUBLISHABLE_STATUSES.includes(advert.statusId)

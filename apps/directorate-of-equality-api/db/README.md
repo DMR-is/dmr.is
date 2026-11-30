@@ -377,7 +377,7 @@ Every report row records who submitted it on the upstream side via the pair `(pr
 - **`provider_type`** (`ReportProviderEnum`) — the upstream system that originated the submission. `ISLAND_IS` for reports forwarded from the island.is application portal, `SYSTEM` for DoE-internal/manual creations, `OTHER` as an escape hatch for any future integration that isn't island.is.
 - **`provider_id`** — the upstream system's own ID for this specific submission. For an island.is-originated report this is the application's UUID on their side. Separate from `report.identifier`, which is the DoE-side internal handle and has no relation to the upstream ID.
 
-Each new island.is submission gets its own `provider_id` — the type identifies the channel, the id identifies the individual application on that channel. Once a row exists for a given `(provider_type, provider_id)` tuple, that mapping is permanent: the row is never duplicated, and a future resubmission from the same company comes through as a fresh upstream application with a new `provider_id`. SYSTEM-created rows leave both columns null.
+Each new island.is submission gets its own `provider_id` — the type identifies the channel, the id identifies the individual application on that channel. Once a row exists for a given `(provider_type, provider_id)` tuple, that mapping is permanent: the row is never duplicated, and a future resubmission from the same company comes through as a fresh upstream application with a new `provider_id`. A `SYSTEM` row created without a `provider_id` gets an opaque one (`withReadHandle` in `report-create.service.ts`); the admin web already sends a random id under `SYSTEM`. The provider type is never rewritten, and an `ISLAND_IS` or `OTHER` row is never given an id its channel did not issue. Rows with no `provider_id` (older SYSTEM rows, never backfilled) have no applicant handle and stay off the submissions list — see "Applicant read handles" below.
 
 **Uniqueness.** A partial unique index on `(provider_type, provider_id) WHERE provider_id IS NOT NULL` enforces one-row-per-tuple at the DB level. The application layer in `report-create.service.ts` also short-circuits on replay: if a non-null `(provider_type, provider_id)` already exists _and the submitting company matches the existing row's parent_, the create returns the existing `reportId` instead of inserting. That makes upstream network retries transparent — same payload + same key = same response. Cross-company collisions on the same tuple (an unlikely but theoretically possible "a new provider channel emits an id that an existing channel already used" scenario) are rejected with a 409.
 
@@ -457,6 +457,17 @@ event. Note the convention clash: `company_event.actor_user_id` is a `doe_user` 
 null there conventionally means "the company did it", which cannot name the human behind a
 self-service key — that is why the kennitala lives on the key row, and why a timeline
 entry for a self-service issuance should render from `created_by_national_id`.
+
+**Names beside kennitölur.** The person who created a key or granted a delegation is also
+recorded by name (`created_by_name` on both key tables, `granted_by_name` on delegations;
+`m-20261111-actor-names-on-keys-and-delegations`), so My Pages can say who created a key or
+granted access without showing a raw kennitala. Revocations record the kennitala only. The
+name is snapshotted from the island.is token when the row is written — `resolveActorName`,
+which takes the same branch as `resolveActorNationalId`: the procuration actor's name, or
+the company's own on a self-login — and is never looked up from the national registry. The
+columns are nullable with no backfill: null means the admin path (named by
+`created_by_user_id`) or a row written before names were stored, and readers show a
+fallback. A name is display data, not identity: audit still keys on the kennitala.
 
 A revoked row names at most one actor, and may name none: a system-initiated revocation
 (company deactivated, for instance) has no human behind it, and the constraint
@@ -542,29 +553,33 @@ written, gains a case id, a document id, a send time, and may fail and resume in
 went out, but could not hold one that is halfway there. This table is a mutable resume
 record.
 
-**Why each id is saved as it arrives.** None of the three calls is documented as
-idempotent, and CreateDocument and SendDocToIslandIs really are not: repeating them files
-or sends a second copy. Each id One returns is written the moment its call returns, and a
-resume skips every step whose id (or `sent_at`) is already here, so a retry never repeats
-a non-idempotent call. Just before either of those two calls, `in_flight_step` is written;
-still set when the row is next claimed means the process died mid-call.
+**Why each id is saved as it arrives.** CreateDocument is not idempotent: repeating it
+files a second copy. SendDocToIslandIs is safe to repeat with the same document: island.is
+answers a repeat with "Færsla þegar skráð." (OneSystems, 26 Nov 2026). Each id One returns
+is written the moment its call returns, and a resume skips every step whose id (or
+`sent_at`) is already here, so a retry never files a second document. Just before either
+of those two calls, `in_flight_step` is written; still set when the row is next claimed
+means the process died mid-call: mid-CreateDocument the row becomes `UNCERTAIN`, mid-send
+the send is made again.
 
 **The lease.** `lease_token` / `lease_expires_at` stop two workers resuming one row at
 once. A claim is one conditional `UPDATE ... RETURNING` on an unsettled row with no live
 lease, compared on the database clock. Not `FOR UPDATE`, which would hold a connection
 open across the calls to One.
 
-**UNCERTAIN is terminal.** When the outcome of CreateDocument or SendDocToIslandIs is
-unknown (a timeout, a 5xx, a `Success: false`, a process that died mid-call) the row
-becomes `UNCERTAIN` and no code path moves it on. One `Success: false` is not unknown:
-island.is's duplicate answer to SendDocToIslandIs (`Errors: ["Færsla þegar skráð."]`
-and nothing else) whose `DocumentId` is the document's own `ItemID` (case aside), with no
-`ErrorNumber` or `ErrorMessage`, means the document is already in the mailbox, and the row
-is `SENT`. A duplicate answer missing any of those is a rejection like any other, and
-`UNCERTAIN`. A person reconciles it by hand against
-One, following the runbook in the module README. Retrying it automatically could put the
-same statutory notice in the mailbox twice. A CreateCase failure of any kind, and a
-definitive failure of either later call, leaves the row `FAILED` and retryable instead.
+**UNCERTAIN is terminal.** When the outcome of CreateDocument is unknown (a timeout, a
+5xx, a `Success: false`, a process that died mid-call) the row becomes `UNCERTAIN` and no
+code path moves it on. A person reconciles it by hand against One, following the runbook
+in the module README. Retrying it automatically could file the same statutory notice
+twice. A CreateCase failure of any kind, a definitive CreateDocument failure, and **any**
+SendDocToIslandIs failure leave the row `FAILED` and retryable instead: `Success: false`
+from the send means the mailbox did not take the document, and a resend of the same
+document is safe (OneSystems, 26 Nov 2026). island.is's duplicate answer to it
+(`Errors: ["Færsla þegar skráð."]` and nothing else) whose `DocumentId` is the document's
+own `ItemID` (case aside), with no `ErrorNumber` or `ErrorMessage`, means the document is
+already in the mailbox, and the row is `SENT`. A duplicate answer missing any of those is
+a rejection like any other, and `FAILED`. Rows from before 26 Nov 2026 may be `UNCERTAIN`
+at the send.
 
 **The attempts cap.** A row is claimed at most `MAILBOX_DELIVERY_MAX_ATTEMPTS` (5) times;
 every claim adds one to `attempts`. After that the service makes no call and reports the
@@ -649,9 +664,10 @@ delivery" above) and the row records `channel = MAILBOX`, but only for a filing 
 the `onesystems_mailbox_allowlist` config row. Every other company's rows go as with the
 flag off: approvals and denials emailed, receipts not picked. An approval or denial whose
 mailbox delivery already got somewhere is not emailed when the flag goes off: one One
-sent is recorded `DONE` by mailbox, an UNCERTAIN or interrupted one is `FAILED` for a person,
+sent is recorded `DONE` by mailbox, an UNCERTAIN or interrupted-at-CreateDocument one is `FAILED` for a person,
 and one whose document One holds unsent waits `PENDING` for the flag. With the flag on, a
-mailbox kind with no case template holds its rows `PENDING` without counting an attempt.
+mailbox kind with no case template or island.is classification holds its rows `PENDING`
+without counting an attempt.
 
 **Still owed.** A row is sent only while the report has a status its notice is owed in,
 checked when it is sent: a receipt while the report is `SUBMITTED`, `POSTPONED` or
@@ -760,8 +776,9 @@ SELECT id, kind, idempotency_key, status, attempts, in_flight_step,
        ) || ':' || upper('<report id>');
 ```
 
-- `UNCERTAIN`, or `in_flight_step` set: reconcile it first, under "Reconciling an UNCERTAIN
-  row" in the mailbox-delivery module README. If One sent it, the row becomes `SENT` and the
+- `UNCERTAIN`, or `in_flight_step` = `CREATE_DOCUMENT`: reconcile it first, under
+  "Reconciling an UNCERTAIN row" in the mailbox-delivery module README. (A send marker
+  needs nothing: the next call sends again.) If One sent it, the row becomes `SENT` and the
   re-driven notice is recorded `DONE` without a second send.
 - `attempts` at 5: fix the cause and re-arm it ("Exhausted rows" in the same README).
 - No row, or `SENT`: nothing to do first.
@@ -878,10 +895,11 @@ So admins know **when** to consider starting the fines process, the company list
 The `application` module is the company-admin API surface. It reuses reviewer-side domain services where possible, but applies company-specific ownership and visibility rules at the boundary:
 
 - `GET /api/v1/application/company` resolves the JWT national ID to a live `company` row.
-- `GET /api/v1/application/reports/equality/active` returns whatever currently meets the company's equality obligation, and **`source` says which of the two it is** — read it before anything else on the response. `REPORT` is a report filed here: `type = EQUALITY`, `status = APPROVED`, `valid_until > now()`, joined through `company_report.company_id`. If multiple active rows exist, the service orders by `approved_at DESC` and returns the most recently approved row. The response carries `provider_id` alongside `id` and `identifier`, because it is the only one of the three the applicant can read the report back with — `GET /application/reports/:providerId`. `id` resolves only against the admin-only `GET /reports/:id`, and `identifier` is a human-facing display code. `provider_id` is null when the report did not originate on island.is (admin- or Excel-created), in which case there is no applicant-facing content route for it. `LEGACY` is an unexpired `legacy_report.equality_valid_until` — the register load mints no `report` row for those (see "Gating rule"), so there is nothing to quote: `id`, `identifier`, `provider_id` and `approved_at` are **all** null and only `valid_until` is populated, as the end of the stated calendar day. Branch on `source`, not on a null `id`. A 404 means neither kind of coverage is in force.
+- `GET /api/v1/application/reports/equality/active` returns whatever currently meets the company's equality obligation, and **`source` says which of the two it is** — read it before anything else on the response. `REPORT` is a report filed here: `type = EQUALITY`, `status = APPROVED`, `valid_until > now()`, joined through `company_report.company_id`. If multiple active rows exist, the service orders by `approved_at DESC` and returns the most recently approved row. The response carries `provider_id` alongside `id` and `identifier`, because it is the only one of the three the applicant can read the report back with — `GET /application/reports/:providerId`. `id` resolves only against the admin-only `GET /reports/:id`, and `identifier` is a human-facing display code. For a report that did not originate on island.is, `provider_id` is the prefixed read handle (`partner:…` or `system:…`, below), which opens it on the read routes but not the write ones; with no `provider_id` it has no applicant route. `LEGACY` is an unexpired `legacy_report.equality_valid_until` — the register load mints no `report` row for those (see "Gating rule"), so there is nothing to quote: `id`, `identifier`, `provider_id` and `approved_at` are **all** null and only `valid_until` is populated, as the end of the stated calendar day. Branch on `source`, not on a null `id`. A 404 means neither kind of coverage is in force.
 - `GET /api/v1/application/reports/salary/eligibility` returns whether the company may submit a salary report right now, plus what filing early would cost it — see "Filing early". Always 200; `eligible = false` with `reason = MISSING_EQUALITY_REPORT` when nothing covers the company's equality obligation and its sector is not exempt. A plan-less sveitarfélag reads `eligible = true` here while `GET …/equality/active` still 404s for it — the two answer different questions, and a client must not gate the salary submission on the second.
 - `POST /api/v1/application/reports/equality` and `POST /api/v1/application/reports/salary` accept application-facing bodies with one explicit `company` object for the authenticated parent and an optional `subsidiaries[]` array containing subsidiary names/national IDs. Missing or empty `subsidiaries` means no subsidiaries. The application service maps that to the internal `companies[]` snapshot shape before delegating to report-create.
-- `GET /api/v1/application/reports/:providerId` is company-facing detail, not the reviewer detail DTO. Lookup is by the upstream `(provider_type, provider_id)` tuple rather than internal `report.id` (the applicant never sees the DoE-side id). The optional `providerType` query parameter defaults to `ISLAND_IS` for the island.is application portal. The resolved company must own the parent `company_report` row (`parent_company_id IS NULL`). The response includes all participating company snapshots, external comments only, salary result/outlier data for salary reports, the linked equality summary for salary reports, equality narrative content for equality reports, and the latest denial reason when the report is `DENIED`. It does not expose the reviewer event timeline or internal comments.
+- **Applicant read handles.** `GET /api/v1/application/reports` lists every report filed for the company, whichever channel filed it, and its read routes (detail, equality PDF, outliers, comment thread) open each one. The handle depends on the stored tuple: an island.is report is its bare application id, as before; a partner-filed one is `partner:<the firm's own id>`, resolved under `OTHER` with the **token company's** kennitala as the namespace, so another company's partner report cannot be named; a Directorate-entered one is `system:<provider_id>`. Never `report.id`. A report with no `provider_id` has no handle: it is neither listed nor openable. Ownership (`isReportOwnedBy`) is the same rule on the list and every read route. The write routes (equality-content edit, outlier edit, posting a comment, withdraw) still take only the bare island.is id: a report filed through another channel is changed through that channel. The rule lives on the channel (`toReadHandle` / `resolveReadHandle` in `provider-channel.ts`), so the partner API, which shares `ApplicationService`, still reads only what it filed. Each list row carries `submittedVia` (`ISLAND_IS`, `SERVICE_PROVIDER`, `DIRECTORATE`) and `importedFromExcel`.
+- `GET /api/v1/application/reports/:providerId` is company-facing detail, not the reviewer detail DTO. Lookup is by the read handle above, never internal `report.id` (the applicant never sees the DoE-side id). The resolved company must own the parent `company_report` row (`parent_company_id IS NULL`). The response includes all participating company snapshots, external comments only, salary result/outlier data for salary reports, the linked equality summary for salary reports, equality narrative content for equality reports, and the latest denial reason when the report is `DENIED`. It does not expose the reviewer event timeline or internal comments.
 - `POST /api/v1/application/reports/:providerId/comments` posts an external comment on the applicant's own report.
 
 ### Applicant edit endpoints
@@ -908,6 +926,8 @@ An equality report has one main plan, stored on `report` (`equality_report_conte
 - **Downloads** (`GET /reports/:id/attachments/:attachmentId`, admin) are always `Content-Disposition: attachment` with `nosniff`, and the content type comes from the stored extension.
 
 Endpoints: `POST /application/reports/:providerId/equality-attachments/presign`, `POST|GET /application/reports/:providerId/equality-attachments`, `DELETE /application/reports/:providerId/equality-attachments/:attachmentId`; admin `GET /reports/:id/attachments` and `GET /reports/:id/attachments/:attachmentId`.
+
+**The main plan's PDF can take the same route.** Inline base64 (`equalityReportPdf`) stops working above ~260 KB behind island.is's 350kb cap, so the applicant may instead presign (`POST …/equality-content/presign`, no body, PDF only), upload, and send the key as `equalityReportPdfKey` on `PATCH …/draft` or `PUT …/equality-content`. The API reads the object with the 4 MB cap, base64-encodes it and hands it to the same `resolveEqualityContent` an inline PDF goes through, so the plan lands in `equality_report_content` byte-for-byte as if it had been sent inline; nothing downstream reads which route it took. The staged object is deleted after commit once the row is confirmed to hold that key's plan (`equality_report_pdf_key` matches); there is never an S3 copy of a stored plan to clean up on replace or draft delete. Keys are scoped to the report, `doe-imports/equality-plan/<reportId>/<uuid>.pdf`, and a key is refused on any other report before anything is read: a stored plan can be downloaded by whoever registered it, so a leaked key must not let another company register and read it. The key that delivered the current plan is kept in `report.equality_report_pdf_key`, so a client that retries after a lost response — resending a key whose object is already gone — gets the success it missed instead of an error; the column is cleared by every other plan write, so a key whose plan has since been replaced is not treated as a retry. It carries through draft submit, as the plan does, so the answer to a resend is the same in every round: 200, the plan untouched, the thread handed back (`RESPONSE_RECEIVED`) and no second `EDITED`. Inline base64 stays supported.
 
 ## Daughter companies
 
@@ -1401,38 +1421,39 @@ Submission-time snapshot of a company participating in a report. `company_id` po
 
 ### `report`
 
-| Column                           | Type                                                                                                                                                                 |
-| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`                             | `uuid` PK                                                                                                                                                            |
-| `type`                           | `ReportTypeEnum`                                                                                                                                                     |
-| `company_admin_name`             | `text`                                                                                                                                                               |
-| `company_admin_title`            | `text` (nullable; job title of the company executive)                                                                                                                |
-| `company_admin_email`            | `text`                                                                                                                                                               |
-| `company_admin_gender`           | `GenderEnum`                                                                                                                                                         |
-| `contact_name`                   | `text`                                                                                                                                                               |
-| `contact_title`                  | `text` (nullable; job title of the company contact)                                                                                                                  |
-| `company_national_id`            | `text` (nullable; cached submitter/company national ID when supplied)                                                                                                |
-| `contact_email`                  | `text`                                                                                                                                                               |
-| `contact_phone`                  | `text`                                                                                                                                                               |
-| `average_employee_male_count`    | `decimal(10, 2)`                                                                                                                                                     |
-| `average_employee_female_count`  | `decimal(10, 2)`                                                                                                                                                     |
-| `average_employee_neutral_count` | `decimal(10, 2)`                                                                                                                                                     |
-| `salary_data_basis`              | `SalaryDataBasisEnum` (nullable — see "Salary-data basis")                                                                                                           |
-| `salary_data_period`             | `date` (nullable — the payroll month, always the 1st; set only when `salary_data_basis = MONTH`)                                                                     |
-| `provider_type`                  | `ReportProviderEnum` (upstream channel — see "Provider correlation")                                                                                                 |
-| `provider_id`                    | `text` (nullable; upstream submission ID — see "Provider correlation". Unique with `provider_type` when not null.)                                                   |
-| `partner_client_id`              | `fk → doe_partner_client` (nullable; the vendor client whose credential filed the report — see "Vendor clients and delegation")                                      |
-| `imported_from_excel`            | `boolean` (server-set — see "Excel import transport" → "Recording how the data was entered")                                                                         |
-| `identifier`                     | `text` (nullable; minted server-side, unique among non-null values — see "Report identifier")                                                                        |
-| `status`                         | `ReportStatusEnum` (a salary report submitted with all outliers deferred lands on `POSTPONED`; see "Report lifecycle")                                               |
-| `equality_report_id`             | `fk → report` (nullable — set on `type = SALARY` rows, points to the approved equality report this salary was audited against; null on any `LEGACY` or `EXEMPT` row) |
-| `equality_source`                | `'REPORT' \| 'LEGACY' \| 'EXEMPT'` (not null, default `REPORT` — what met the obligation; see "Gating rule")                                                         |
-| `equality_legacy_valid_until`    | `date` (nullable — the legacy certificate's stated expiry, snapshotted at filing; non-null exactly when `equality_source = LEGACY`)                                  |
-| `reviewer_user_id`               | `fk → doe_user` (nullable)                                                                                                                                           |
-| `approved_at`                    | `timestamp` (nullable)                                                                                                                                               |
-| `valid_until`                    | `timestamp` (nullable — approved_at + 3y; stamped `now()` on supersede)                                                                                              |
-| `correction_deadline`            | `timestamp` (nullable — provisional name; never written today. See "Outlier deadlines")                                                                              |
-| `equality_report_content`        | `text` (nullable — narrative body for `type = EQUALITY`)                                                                                                             |
+| Column                           | Type                                                                                                                                                                      |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                             | `uuid` PK                                                                                                                                                                 |
+| `type`                           | `ReportTypeEnum`                                                                                                                                                          |
+| `company_admin_name`             | `text`                                                                                                                                                                    |
+| `company_admin_title`            | `text` (nullable; job title of the company executive)                                                                                                                     |
+| `company_admin_email`            | `text`                                                                                                                                                                    |
+| `company_admin_gender`           | `GenderEnum`                                                                                                                                                              |
+| `contact_name`                   | `text`                                                                                                                                                                    |
+| `contact_title`                  | `text` (nullable; job title of the company contact)                                                                                                                       |
+| `company_national_id`            | `text` (nullable; cached submitter/company national ID when supplied)                                                                                                     |
+| `contact_email`                  | `text`                                                                                                                                                                    |
+| `contact_phone`                  | `text`                                                                                                                                                                    |
+| `average_employee_male_count`    | `decimal(10, 2)`                                                                                                                                                          |
+| `average_employee_female_count`  | `decimal(10, 2)`                                                                                                                                                          |
+| `average_employee_neutral_count` | `decimal(10, 2)`                                                                                                                                                          |
+| `salary_data_basis`              | `SalaryDataBasisEnum` (nullable — see "Salary-data basis")                                                                                                                |
+| `salary_data_period`             | `date` (nullable — the payroll month, always the 1st; set only when `salary_data_basis = MONTH`)                                                                          |
+| `provider_type`                  | `ReportProviderEnum` (upstream channel — see "Provider correlation")                                                                                                      |
+| `provider_id`                    | `text` (nullable; upstream submission ID — see "Provider correlation". Unique with `provider_type` when not null.)                                                        |
+| `partner_client_id`              | `fk → doe_partner_client` (nullable; the vendor client whose credential filed the report — see "Vendor clients and delegation")                                           |
+| `imported_from_excel`            | `boolean` (server-set — see "Excel import transport" → "Recording how the data was entered")                                                                              |
+| `identifier`                     | `text` (nullable; minted server-side, unique among non-null values — see "Report identifier")                                                                             |
+| `status`                         | `ReportStatusEnum` (a salary report submitted with all outliers deferred lands on `POSTPONED`; see "Report lifecycle")                                                    |
+| `equality_report_id`             | `fk → report` (nullable — set on `type = SALARY` rows, points to the approved equality report this salary was audited against; null on any `LEGACY` or `EXEMPT` row)      |
+| `equality_source`                | `'REPORT' \| 'LEGACY' \| 'EXEMPT'` (not null, default `REPORT` — what met the obligation; see "Gating rule")                                                              |
+| `equality_legacy_valid_until`    | `date` (nullable — the legacy certificate's stated expiry, snapshotted at filing; non-null exactly when `equality_source = LEGACY`)                                       |
+| `reviewer_user_id`               | `fk → doe_user` (nullable)                                                                                                                                                |
+| `approved_at`                    | `timestamp` (nullable)                                                                                                                                                    |
+| `valid_until`                    | `timestamp` (nullable — approved_at + 3y; stamped `now()` on supersede)                                                                                                   |
+| `correction_deadline`            | `timestamp` (nullable — provisional name; never written today. See "Outlier deadlines")                                                                                   |
+| `equality_report_content`        | `text` (nullable — narrative body for `type = EQUALITY`)                                                                                                                  |
+| `equality_report_pdf_key`        | `text` (nullable — staged upload key that delivered the current plan PDF; set only by the plan resolver, cleared by every other plan write; not enforced by a constraint) |
 
 ### `report_criterion`
 

@@ -1,5 +1,4 @@
 import { CompanyDto } from './dto/company.dto'
-import { CompanyLookupDto } from './dto/company-lookup.dto'
 import { CompanyRskPreviewDto } from './dto/company-rsk-preview.dto'
 import { CompanyTimelineItemDto } from './dto/company-timeline-item.dto'
 import { CreateCompanyInput } from './dto/create-company-input.dto'
@@ -14,7 +13,6 @@ import { SubsidiaryReportSnapshotSourceDto } from './dto/subsidiary-report-snaps
 import { UpdateCompanyDueDateDto } from './dto/update-company-due-date.dto'
 import { UpdateCompanyEmailDto } from './dto/update-company-email.dto'
 import { UpdateCompanyFinesDto } from './dto/update-company-fines.dto'
-import { UpdateCompanyIsatDto } from './dto/update-company-isat.dto'
 import { UpdateCompanyQuarantineDto } from './dto/update-company-quarantine.dto'
 import { UpdateCompanySectorDto } from './dto/update-company-sector.dto'
 import { UpdateCompanyStatusDto } from './dto/update-company-status.dto'
@@ -77,7 +75,6 @@ export interface ICompanyService {
     nationalId: string,
     fallbackName?: string,
   ): Promise<CompanyDto>
-  rskLookup(nationalId: string): Promise<CompanyLookupDto>
   getRskCompanyPreview(nationalId: string): Promise<CompanyRskPreviewDto>
   create(input: CreateCompanyInput): Promise<CompanyDto>
   getOrCreateSubsidiaryReportSnapshotSource(
@@ -95,11 +92,6 @@ export interface ICompanyService {
   updateStatus(
     id: string,
     dto: UpdateCompanyStatusDto,
-    actorUserId: string,
-  ): Promise<CompanyDto>
-  updateIsat(
-    id: string,
-    dto: UpdateCompanyIsatDto,
     actorUserId: string,
   ): Promise<CompanyDto>
   updateEmail(

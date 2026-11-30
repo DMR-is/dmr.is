@@ -42,3 +42,43 @@ describe('PdfService', () => {
     })
   })
 })
+
+describe('PdfService.getPdfByApplicationId access', () => {
+  const build = (applicationLookup: jest.Mock) =>
+    new PdfService(
+      { applicationLookup } as never,
+      { info: jest.fn(), warn: jest.fn(), error: jest.fn() } as never,
+    )
+
+  it('returns 404 for a caller who is not a party', async () => {
+    const service = build(
+      jest.fn().mockResolvedValue({
+        result: {
+          ok: true,
+          value: {
+            application: {
+              applicant: '0101010000',
+              assignees: [],
+              applicantActors: [],
+            },
+          },
+        },
+      }),
+    )
+    const res = await service.getPdfByApplicationId('id', {
+      nationalId: '0505050000',
+    })
+    expect(res.result.ok).toBe(false)
+    expect((res.result as { error: { code: number } }).error.code).toBe(404)
+  })
+
+  it('returns 404 when the application cannot be fetched', async () => {
+    const service = build(
+      jest.fn().mockResolvedValue({ result: { ok: false, error: {} } }),
+    )
+    const res = await service.getPdfByApplicationId('id', {
+      nationalId: '0101010000',
+    })
+    expect((res.result as { error: { code: number } }).error.code).toBe(404)
+  })
+})

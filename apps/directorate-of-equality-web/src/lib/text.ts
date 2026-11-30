@@ -1818,7 +1818,7 @@ export const noticeIssuesText = {
     title: 'Staðfesta stöðu í One',
     warningTitle: 'Óvíst hvort bréfið barst',
     warningMessage:
-      'Kerfið veit ekki hvort bréfið fór í pósthólf fyrirtækisins. Skoðaðu málið í One áður en þú velur, því annars gæti fyrirtækið fengið bréfið tvisvar.',
+      'Kerfið veit ekki hvort bréfið fór í pósthólf fyrirtækisins. Skoðaðu málið í One áður en þú velur.',
     caseNumberLabel: 'Málsnúmer í One',
     documentIdLabel: 'Auðkenni skjals í One (ItemID)',
     documentIdHelp:
@@ -1833,13 +1833,62 @@ export const noticeIssuesText = {
       'Áminning er aðeins send aftur ef fyrirtækið er enn á sama tímabili og skilafresturinn hefur ekki breyst.',
     stepHint: {
       CREATE_DOCUMENT:
-        'Óvíst er hvort skjalið var vistað í One. Leitaðu að því undir málinu.',
+        'Óvíst er hvort skjalið var vistað í One. Leitaðu að því undir málinu, því ef það var vistað og er vistað aftur gæti fyrirtækið fengið bréfið tvisvar.',
       SEND_DOC_TO_ISLAND_IS:
-        'Skjalið er vistað í One. Athugaðu hvort það var sent í pósthólfið.',
+        'Skjalið er vistað í One. Athugaðu hvort það var sent í pósthólfið. Ef þú ert ekki viss er óhætt að velja „Var ekki sent“: hafi skjalið þegar borist svarar pósthólfið því og bréfið fer ekki tvisvar.',
     } as Record<string, string>,
     sentButton: 'Var sent: merkja lokið',
     success: 'Staða vistuð',
     error: 'Ekki tókst að vista stöðuna',
     unknown: 'Óþekkt',
+  },
+}
+
+export const withholdingTaxText = {
+  heroTitle: 'Skatturinn',
+  heroDescription:
+    'Prófun á vefþjónustu Skattsins um meðalfjölda starfsmanna. Sýnir fyrirtæki með 25–49 eða 50+ starfsmenn á völdu tekjuári. Engu er breytt í fyrirtækjaskránni.',
+  heroImageAlt: 'Mynd af skjölum',
+  incomeYearLabel: 'Tekjuár',
+  fetch: 'Sækja',
+  check: 'Prófa tengingu',
+  checkOk: 'Tenging við Skattinn tókst',
+  checkFailed: (reason: string | null | undefined) =>
+    reason
+      ? `Tenging við Skattinn tókst ekki: ${reason}`
+      : 'Tenging við Skattinn tókst ekki',
+  fetchError: 'Ekki tókst að sækja gögn frá Skattinum',
+  idle: 'Veldu tekjuár og smelltu á Sækja.',
+  absentNote:
+    'Fyrirtæki sem vantar á listann eru með færri en 25 starfsmenn eða óþekkt hjá Skattinum.',
+  skippedHeading: 'Línur sem stóðust ekki staðfestingu',
+  skippedRow: (index: number) => `Lína ${index}`,
+  noData: 'Engin fyrirtæki',
+  resultsText: (incomeYear: number, total: number) =>
+    `af ${total} fyrirtækjum á tekjuárinu ${incomeYear}`,
+  resultsIdle: 'fyrirtæki',
+  filter: {
+    heading: 'Sía',
+    queryPlaceholder: 'Leita eftir nafni eða kennitölu',
+    noResults: 'Engar niðurstöður',
+    band: 'Starfsmenn',
+    isat: 'ÍSAT',
+    isatPlaceholder: 'Veldu atvinnugrein',
+    city: 'Staður',
+    cityPlaceholder: 'Veldu stað',
+    postcode: 'Póstnúmer',
+    postcodePlaceholder: 'Veldu póstnúmer',
+  },
+  columns: {
+    nationalId: 'Kennitala',
+    name: 'Nafn',
+    address: 'Lögheimili',
+    postcode: 'Póstnúmer',
+    city: 'Staður',
+    cityId: 'Staðarnúmer',
+    isatCode: 'ÍSAT-númer',
+    isatText: 'ÍSAT-heiti',
+    band: 'Starfsmenn',
+    incomeYear: 'Tekjuár',
   },
 }

@@ -23,6 +23,7 @@ import { CompanyReportModel } from '../company/models/company-report.model'
 import { IConfigService } from '../config/config.service.interface'
 import { CONFIG_KEYS, parseNumericConfig } from '../config/lib/numeric-config'
 import { DEFAULT_OUTLIER_GROUP_NAME } from '../constants'
+import { IEqualityPlanUploadService } from '../equality-plan-upload/equality-plan-upload.service.interface'
 import { PresignUploadResponseDto } from '../import-upload/dto/presign-upload-response.dto'
 import { EqualityReportSummaryDto } from '../report/dto/equality-report-summary.dto'
 import { computeReportValidUntil } from '../report/lib/day-boundaries'
@@ -80,6 +81,10 @@ import { SalaryAnalysisResponseDto } from '../report-statistics/dto/salary-analy
 import { analyzeSalaryPayload } from '../report-statistics/lib/salary-analysis'
 import { ApplicationReportCommentDto } from './dto/application-report-comment.dto'
 import { ApplicationReportDetailDto } from './dto/application-report-detail.dto'
+import {
+  ApplicationReportListItemDto,
+  GetApplicationReportsResponseDto,
+} from './dto/application-report-list.dto'
 import { EditEqualityContentDto } from './dto/edit-equality-content.dto'
 import { EditOutliersDto } from './dto/edit-outliers.dto'
 import {
@@ -100,6 +105,8 @@ import type {
 } from './dto/submit-report-company.dto'
 import { EQUALITY_REPORT_TEMPLATE_BASE64 } from './equality-template/template-data'
 import { buildEqualityReportTemplateHtml } from './equality-template/template-html'
+import { toReportChannel } from './lib/report-channel'
+import { isReportOwnedBy } from './lib/report-ownership'
 import {
   SUB_CRITERION_CATALOG,
   SUB_CRITERION_GENERAL_SCALE,
@@ -111,6 +118,12 @@ import {
 } from './provider-channel'
 
 const LOGGING_CONTEXT = 'ApplicationService'
+
+/** The statuses whose generated PDFs an applicant may download. */
+const SIGNED_OFF_STATUSES: readonly ReportStatusEnum[] = [
+  ReportStatusEnum.APPROVED,
+  ReportStatusEnum.SUPERSEDED,
+]
 
 /**
  * This module is bound to the island.is application portal. Other upstream
@@ -154,6 +167,8 @@ export class ApplicationService implements IApplicationService {
     private readonly reportResultService: IReportResultService,
     @Inject(IReportAttachmentService)
     private readonly reportAttachmentService: IReportAttachmentService,
+    @Inject(IEqualityPlanUploadService)
+    private readonly equalityPlanUploadService: IEqualityPlanUploadService,
     @InjectModel(ReportModel)
     private readonly reportModel: typeof ReportModel,
     @InjectModel(CompanyReportModel)
@@ -329,7 +344,7 @@ export class ApplicationService implements IApplicationService {
 
     return ReportModel.toEqualitySummary(
       coverage.report,
-      this.channel.toClientProviderId(coverage.report),
+      this.channel.toReadHandle(coverage.report),
     )
   }
 
@@ -353,35 +368,140 @@ export class ApplicationService implements IApplicationService {
     }
   }
 
+  /**
+   * The resolved company's submissions, newest first — exactly the reports
+   * `getReport` would open for it, each with the `providerId` it opens under.
+   *
+   * Built from the same two halves the detail lookup checks, rather than a
+   * query of its own:
+   *  - ownership: `isReportOwnedBy`, the rule every `reports/:providerId`
+   *    route applies. Candidates are the reports where this company has a
+   *    parentless `company_report` row; each is then re-checked against ALL of
+   *    its rows, in the detail read's order, so a report the detail route
+   *    would refuse can never be listed.
+   *  - addressability: the handle is the channel's `toReadHandle`, kept only
+   *    when `resolveReadHandle` maps it straight back to the stored tuple under
+   *    this company — i.e. only when the detail route's lookup would hit this
+   *    very row. On island.is that covers every channel: island.is, the
+   *    partner API (`partner:…`) and the Directorate (`system:…`).
+   *
+   * Drafts are left out on purpose: a draft is not a submission yet, and the
+   * portal reaches it through the application that owns it
+   * (`reports/:providerId/draft`), not through this list.
+   */
+  async listReports(
+    company: CompanyDto,
+  ): Promise<GetApplicationReportsResponseDto> {
+    const parentRows = await this.companyReportModel.findAll({
+      where: { companyId: company.id, parentCompanyId: null },
+      attributes: ['reportId'],
+    })
+    const candidateIds = [...new Set(parentRows.map((row) => row.reportId))]
+
+    if (candidateIds.length === 0) {
+      return { reports: [] }
+    }
+
+    const reports = await this.reportModel.findAll({
+      where: {
+        id: candidateIds,
+        // No provider id, no handle: such a row (older SYSTEM reports, never
+        // backfilled) is left out here, and `resolveReadHandle` can never name
+        // it on the read routes either, so the two still agree.
+        providerId: { [Op.ne]: null },
+        status: { [Op.ne]: ReportStatusEnum.DRAFT },
+      },
+      // Only what the list maps and the handle check reads. Without this every
+      // row brings `equality_report_content`, which holds an uploaded plan's
+      // whole PDF as base64, on each My Pages visit. `companyNationalId` stays:
+      // `toReadHandle` strips the partner namespace with it. Ownership is
+      // checked on the separate `company_report` read below, as on the read
+      // routes, so narrowing this changes no rule.
+      attributes: [
+        'id',
+        'providerType',
+        'providerId',
+        'companyNationalId',
+        'importedFromExcel',
+        'type',
+        'status',
+        'identifier',
+        'createdAt',
+        'approvedAt',
+        'validUntil',
+        'salaryDataBasis',
+        'salaryDataPeriod',
+      ],
+      // `id` breaks ties so two reports filed in the same instant keep a
+      // stable order between calls.
+      order: [
+        ['createdAt', 'DESC'],
+        ['id', 'DESC'],
+      ],
+    })
+
+    if (reports.length === 0) {
+      return { reports: [] }
+    }
+
+    const allRows = await this.companyReportModel.findAll({
+      where: { reportId: reports.map((report) => report.id) },
+      attributes: ['reportId', 'companyId', 'parentCompanyId'],
+      order: [['createdAt', 'ASC']],
+    })
+    const rowsByReport = new Map<string, CompanyReportModel[]>()
+    for (const row of allRows) {
+      const rows = rowsByReport.get(row.reportId) ?? []
+      rows.push(row)
+      rowsByReport.set(row.reportId, rows)
+    }
+
+    const items: ApplicationReportListItemDto[] = []
+    for (const report of reports) {
+      if (!isReportOwnedBy(rowsByReport.get(report.id) ?? [], company)) {
+        continue
+      }
+
+      const providerId = this.channel.toReadHandle(report)
+      const resolved =
+        providerId === null
+          ? null
+          : this.channel.resolveReadHandle(providerId, company.nationalId)
+      if (
+        providerId === null ||
+        resolved === null ||
+        resolved.providerType !== report.providerType ||
+        resolved.providerId !== report.providerId
+      ) {
+        continue
+      }
+
+      items.push({
+        providerId,
+        submittedVia: toReportChannel(report.providerType),
+        importedFromExcel: report.importedFromExcel,
+        type: report.type,
+        status: report.status,
+        identifier: report.identifier,
+        submittedAt: report.createdAt ?? null,
+        approvedAt: report.approvedAt,
+        validUntil: report.validUntil,
+        salaryDataBasis: report.salaryDataBasis,
+        salaryDataPeriod: report.salaryDataPeriod,
+      })
+    }
+
+    return { reports: items }
+  }
+
   async getReport(
     providerId: string,
     company: CompanyDto,
   ): Promise<ApplicationReportDetailDto> {
-    const report = await this.reportModel.findOne({
-      where: {
-        providerType: this.channel.providerType,
-        providerId: this.channel.buildProviderId(
-          providerId,
-          company.nationalId,
-        ),
-      },
-    })
-
-    if (!report) {
-      throw new NotFoundException(`Report "${providerId}" not found`)
-    }
-
-    const companyRows = await this.companyReportModel.findAll({
-      where: { reportId: report.id },
-      order: [['createdAt', 'ASC']],
-    })
-
-    const parentCompany = companyRows.find(
-      (row) => row.parentCompanyId === null,
+    const { report, companyRows } = await this.findOwnedReportForRead(
+      providerId,
+      company,
     )
-    if (!parentCompany || parentCompany.companyId !== company.id) {
-      throw new NotFoundException(`Report "${providerId}" not found`)
-    }
 
     const [equalityReport, salaryData, externalComments, denialReason] =
       await Promise.all([
@@ -446,10 +566,7 @@ export class ApplicationService implements IApplicationService {
     providerId: string,
     company: CompanyDto,
   ): Promise<ApplicationReportCommentDto[]> {
-    const report = await this.findOwnedReportByProviderTuple(
-      providerId,
-      company,
-    )
+    const { report } = await this.findOwnedReportForRead(providerId, company)
 
     const comments = await this.reportCommentService.getByReportId(
       this.createCompanyReportContext(report, company),
@@ -488,10 +605,7 @@ export class ApplicationService implements IApplicationService {
       order: [['createdAt', 'ASC']],
     })
 
-    const parentCompany = companyRows.find(
-      (row) => row.parentCompanyId === null,
-    )
-    if (!parentCompany || parentCompany.companyId !== company.id) {
+    if (!isReportOwnedBy(companyRows, company)) {
       throw new NotFoundException(`Report "${providerId}" not found`)
     }
 
@@ -511,7 +625,8 @@ export class ApplicationService implements IApplicationService {
    * `IN_REVIEW` reports — i.e. a reviewer has picked the report up and asked
    * for changes via comment. Status is preserved (reviewer keeps their
    * pickup); the EDITED event is the audit signal that the applicant
-   * responded.
+   * responded. A resend of the key that delivered the current plan writes
+   * nothing and emits no EDITED, but still hands the thread back.
    */
   async editEqualityContent(
     providerId: string,
@@ -544,19 +659,42 @@ export class ApplicationService implements IApplicationService {
     // Replaces content and representation together: a correction may switch a
     // report from HTML to PDF or back, and leaving the old type behind would
     // describe the new content wrongly.
-    await this.reportModel.update(resolveEqualityContent(input), {
-      where: { id: report.id },
-    })
-
-    await this.markApplicantResponded(report.id)
-
-    await this.reportEventService.emitEdited(
+    const written = await this.equalityPlanUploadService.withStagedPlan(
       report.id,
-      report.status,
-      company.id,
+      input,
+      async (content) => {
+        // A resent key whose plan is already stored: the edit happened, and
+        // was recorded, on the first request.
+        if (!content) return false
+
+        await this.reportModel.update(resolveEqualityContent(content), {
+          where: { id: report.id },
+        })
+        return true
+      },
     )
 
+    // Also on a replay: idempotent (it only moves AWAITING_RESPONSE), and a
+    // resend after the reviewer asked again is still the applicant answering.
+    await this.markApplicantResponded(report.id)
+
+    if (written) {
+      await this.reportEventService.emitEdited(
+        report.id,
+        report.status,
+        company.id,
+      )
+    }
+
     return this.getReport(providerId, company)
+  }
+
+  async presignEqualityPlan(
+    providerId: string,
+    company: CompanyDto,
+  ): Promise<PresignUploadResponseDto> {
+    const report = await this.findOwnedReportForAttachments(providerId, company)
+    return this.equalityPlanUploadService.presign(report)
   }
 
   async presignEqualityAttachment(
@@ -952,9 +1090,47 @@ export class ApplicationService implements IApplicationService {
   }
 
   /**
-   * Lookup helper used by applicant-facing edit endpoints. Resolves the report
-   * by the upstream `(provider_type, provider_id)` tuple and verifies the
-   * authenticated company owns the parent `company_report` row. Throws
+   * The lookup behind every READ route (detail, equality PDF, comments, the
+   * outlier list) and, through the same two halves, the submissions list.
+   * Resolves the channel's read handle — on island.is, a report from any
+   * channel filed for this company — then applies `isReportOwnedBy`.
+   *
+   * Write routes use `findOwnedReportByProviderTuple` instead, which accepts
+   * only this channel's own submissions; keep the two apart.
+   */
+  private async findOwnedReportForRead(
+    providerId: string,
+    company: CompanyDto,
+  ): Promise<{ report: ReportModel; companyRows: CompanyReportModel[] }> {
+    const tuple = this.channel.resolveReadHandle(providerId, company.nationalId)
+    const report = tuple
+      ? await this.reportModel.findOne({ where: tuple })
+      : null
+
+    if (!report) {
+      throw new NotFoundException(`Report "${providerId}" not found`)
+    }
+
+    // Same order as every ownership check, so "the first parentless row"
+    // names the same row everywhere.
+    const companyRows = await this.companyReportModel.findAll({
+      where: { reportId: report.id },
+      order: [['createdAt', 'ASC']],
+    })
+
+    if (!isReportOwnedBy(companyRows, company)) {
+      throw new NotFoundException(`Report "${providerId}" not found`)
+    }
+
+    return { report, companyRows }
+  }
+
+  /**
+   * Lookup helper used by the applicant-facing WRITE endpoints (edit,
+   * outliers, withdraw); channel-scoped, unlike `findOwnedReportForRead`.
+   * Resolves the report by the upstream `(provider_type, provider_id)` tuple
+   * and verifies the authenticated company owns the parent `company_report`
+   * row. Throws
    * `NotFoundException` on miss or ownership mismatch — never leaks the
    * existence of another company's report.
    */
@@ -979,11 +1155,11 @@ export class ApplicationService implements IApplicationService {
     const companyRows = await this.companyReportModel.findAll({
       where: { reportId: report.id },
       attributes: ['companyId', 'parentCompanyId'],
+      // Same order as the detail read, so "the first parentless row" names the
+      // same row on every route that applies `isReportOwnedBy`.
+      order: [['createdAt', 'ASC']],
     })
-    const parentCompany = companyRows.find(
-      (row) => row.parentCompanyId === null,
-    )
-    if (!parentCompany || parentCompany.companyId !== company.id) {
+    if (!isReportOwnedBy(companyRows, company)) {
       throw new NotFoundException(`Report "${providerId}" not found`)
     }
 
@@ -1205,12 +1381,27 @@ export class ApplicationService implements IApplicationService {
 
     // Ownership first: resolving the tuple is what makes this the company's own
     // report rather than any report whose id was guessed.
-    const report = await this.findOwnedReportByProviderTuple(
-      providerId,
-      company,
-    )
+    const { report } = await this.findOwnedReportForRead(providerId, company)
 
     return this.reportService.getEqualityContentPdf(report.id)
+  }
+
+  async getSignedOffReportId(
+    providerId: string,
+    company: CompanyDto,
+  ): Promise<string> {
+    const { report } = await this.findOwnedReportForRead(providerId, company)
+
+    // SUPERSEDED is only ever reached from APPROVED (`supersedePreviousApproved`
+    // in the report workflow), so these two are exactly the reports that were
+    // signed off. Anything else has no assessment to print yet, or never will.
+    if (!SIGNED_OFF_STATUSES.includes(report.status)) {
+      throw new NotFoundException(
+        `Report "${providerId}" has not been approved`,
+      )
+    }
+
+    return report.id
   }
 
   async getReportOutliers(
@@ -1224,10 +1415,7 @@ export class ApplicationService implements IApplicationService {
       providerId,
     })
 
-    const report = await this.findOwnedReportByProviderTuple(
-      providerId,
-      company,
-    )
+    const { report } = await this.findOwnedReportForRead(providerId, company)
 
     const { limit, offset } = getLimitAndOffset(query)
 
@@ -1360,7 +1548,7 @@ export class ApplicationService implements IApplicationService {
 
     return ReportModel.toEqualitySummary(
       equalityReport,
-      this.channel.toClientProviderId(equalityReport),
+      this.channel.toReadHandle(equalityReport),
     )
   }
 

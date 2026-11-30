@@ -1,5 +1,5 @@
 import Mail from 'nodemailer/lib/mailer'
-import { Op, OrderItem, Transaction } from 'sequelize'
+import { Op, Transaction } from 'sequelize'
 import { Sequelize } from 'sequelize-typescript'
 import slugify from 'slugify'
 import { v4 as uuid } from 'uuid'
@@ -20,6 +20,7 @@ import {
   AddCaseAdditionalPartyBody,
   AddCaseAdvertCorrection,
   AdvertStatus,
+  Application,
   Case,
   CaseChannel,
   CaseCommunicationStatus,
@@ -29,7 +30,6 @@ import {
   CreateCaseResponseDto,
   CreateRegulationCancelBody,
   CreateRegulationChangeBody,
-  DeleteCaseAdvertCorrection,
   DepartmentEnum,
   GetCaseResponse,
   GetCasesQuery,
@@ -42,12 +42,10 @@ import {
   GetCasesWithStatusCountQuery,
   GetCommunicationSatusesResponse,
   GetInstitutionsFullResponse,
-  GetNextPublicationNumberResponse,
   GetPaymentQuery,
   GetPaymentResponse,
   GetTagsResponse,
   PostApplicationAttachmentBody,
-  PostApplicationBody,
   PostCasePublishBody,
   PresignedUrlResponse,
   RegulationDraft,
@@ -75,7 +73,6 @@ import { ResultWrapper } from '@dmr.is/types'
 import {
   enumMapper,
   generatePaging,
-  getLimitAndOffset,
   getPublicationTemplate,
   getS3Bucket,
 } from '@dmr.is/utils-server/serverUtils'
@@ -87,6 +84,7 @@ import {
   ApplicationAttachmentModel,
   ApplicationAttachmentTypeModel,
 } from '../attachments/models'
+import { ApplicationCaller } from '../auth/application-party'
 import { IExternalService } from '../external/external.service.interface'
 import { IJournalService } from '../journal'
 import {
@@ -105,6 +103,7 @@ import { SignatureModel } from '../signature/models/signature.model'
 import { SignatureMemberModel } from '../signature/models/signature-member.model'
 import { SignatureRecordModel } from '../signature/models/signature-record.model'
 import { IUtilityService } from '../utility/utility.service.interface'
+import { findCases } from './case-list/find-cases.query'
 import { caseParameters } from './mappers/case-parameters.mapper'
 import { caseMigrate } from './migrations/case.migrate'
 import { caseAdditionMigrate } from './migrations/case-addition.migrate'
@@ -330,52 +329,7 @@ export class CaseService implements ICaseService {
   }
 
   private async getCasesSqlQuery(params: GetCasesQuery) {
-    const whereParams = caseParameters(params)
-    const sortKeys: { [key: string]: OrderItem } = {
-      caseRequestPublishDate: ['requestedPublicationDate', params.direction],
-      casePublishDate: Sequelize.literal(
-        `"publishedAt" ${params.direction} NULLS LAST`,
-      ),
-      caseRegistrationDate: ['createdAt', params.direction],
-      caseStatus: ['statusId', params.direction],
-    }
-    const sortBy = sortKeys[params.sortBy] || 'requestedPublicationDate'
-    const { limit, offset } = getLimitAndOffset(params)
-
-    return this.caseModel.findAndCountAll({
-      distinct: true,
-      benchmark: true,
-      offset: offset,
-      limit: limit,
-      attributes: [
-        'id',
-        'requestedPublicationDate',
-        'createdAt',
-        'year',
-        'advertTitle',
-        'fastTrack',
-        'publishedAt',
-        'publicationNumber',
-        'statusId',
-        'caseNumber',
-      ],
-      where: whereParams,
-      include: casesIncludes({
-        department: params?.department,
-        type: params?.type,
-        status: params?.status,
-        institution: params?.institution,
-        category: params?.category,
-      }),
-      order: [sortBy],
-      logging: (_, timing) => {
-        this.logger.info(`getCasesSqlQuery executed in ${timing}ms`, {
-          context: LOGGING_QUERY,
-          category: LOGGING_CATEGORY,
-          query: 'getCasesSqlQuery',
-        })
-      },
-    })
+    return findCases(this.caseModel, params, this.logger)
   }
 
   async getCasesWithPublicationNumber(
@@ -485,81 +439,6 @@ export class CaseService implements ICaseService {
     return ResultWrapper.ok({
       cases: mapped.sort((a, b) => a.year - b.year),
     })
-  }
-
-  @LogAndHandle()
-  @Transactional()
-  async unpublishCase(id: string): Promise<ResultWrapper> {
-    const caseStatus = (
-      await this.utilityService.caseStatusLookup(CaseStatusEnum.Unpublished)
-    ).unwrap()
-
-    // TODO: Remove PUBLISHED_CASE_ADVERTS table
-    // Then remove all casePublishedAdvertsModel references
-    // Use advertId from case directly instead.
-    const hasAdvertPromise = await this.casePublishedAdvertsModel.findOne({
-      where: {
-        caseId: id,
-      },
-    })
-
-    const updateCasePromise = this.caseModel.update(
-      {
-        statusId: caseStatus.id,
-        publishedAt: null,
-      },
-      {
-        where: {
-          id: id,
-        },
-      },
-    )
-
-    const [_, hasAdvert] = await Promise.all([
-      updateCasePromise,
-      hasAdvertPromise,
-    ])
-
-    if (!hasAdvert) {
-      return ResultWrapper.ok()
-    }
-
-    const statusLookup = await this.utilityService.advertStatusLookup(
-      AdvertStatus.Revoked,
-    )
-
-    if (!statusLookup.result.ok) {
-      this.logger.error('Failed to get advert status', {
-        error: statusLookup.result.error,
-        category: LOGGING_CATEGORY,
-      })
-
-      return ResultWrapper.err({
-        code: 500,
-        message: 'Failed to get advert status',
-      })
-    }
-
-    const updateResult = await this.journalService.updateAdvert(
-      hasAdvert.advertId,
-      {
-        statusId: statusLookup.result.value.id,
-      },
-    )
-
-    if (!updateResult.result.ok) {
-      this.logger.error('Failed to update advert status', {
-        error: updateResult.result.error,
-        category: LOGGING_CATEGORY,
-      })
-
-      return ResultWrapper.err({
-        code: 500,
-        message: 'Failed to update advert status',
-      })
-    }
-
-    return ResultWrapper.ok()
   }
 
   @LogAndHandle()
@@ -790,16 +669,6 @@ export class CaseService implements ICaseService {
     transaction?: Transaction,
   ): Promise<ResultWrapper> {
     return this.updateService.updateCaseType(caseId, body, transaction)
-  }
-
-  @LogAndHandle()
-  @Transactional()
-  updateCaseCategories(
-    caseId: string,
-    body: UpdateCategoriesBody,
-    transaction?: Transaction,
-  ): Promise<ResultWrapper> {
-    return this.updateService.updateCaseCategories(caseId, body, transaction)
   }
 
   @LogAndHandle()
@@ -1857,12 +1726,14 @@ export class CaseService implements ICaseService {
    * We do not use the transactional parameter here
    * because we want to use multiple transactions
    */
-  @LogAndHandle()
+  // The application carries answers and national ids: never log it
+  @LogAndHandle({ logArgs: false })
   async createCaseByApplication(
-    body: PostApplicationBody,
+    application: Application,
+    caller: ApplicationCaller,
   ): Promise<ResultWrapper> {
     const { id } = ResultWrapper.unwrap(
-      await this.createService.createCaseByApplication(body),
+      await this.createService.createCaseByApplication(application, caller),
     )
 
     await this.createCaseHistory(id)
@@ -2043,55 +1914,6 @@ export class CaseService implements ICaseService {
   }
 
   @LogAndHandle()
-  @Transactional()
-  async deleteCorrection(
-    caseId: string,
-    body: DeleteCaseAdvertCorrection,
-    transaction?: Transaction,
-  ): Promise<ResultWrapper> {
-    const caseLookup = await this.caseModel.findByPk(caseId, {
-      attributes: ['advertId'],
-    })
-
-    if (!caseLookup) {
-      return ResultWrapper.err({
-        code: 404,
-        message: 'Case not found',
-      })
-    }
-
-    const { advertId } = caseLookup
-
-    if (!advertId) {
-      return ResultWrapper.err({
-        code: 409,
-        message: 'Advert id not found, case not published.',
-      })
-    }
-
-    const correctionLookup = await this.advertCorrectionModel.findOne({
-      where: {
-        id: body.correctionId,
-        advertId: advertId,
-      },
-      transaction,
-    })
-
-    if (!correctionLookup) {
-      return ResultWrapper.err({
-        code: 404,
-        message: 'Correction not found for this case',
-      })
-    }
-
-    await correctionLookup.destroy({ transaction })
-
-    return ResultWrapper.ok({
-      message: 'Correction deleted successfully',
-    })
-  }
-
-  @LogAndHandle()
   async getCases(
     params: GetCasesQuery,
   ): Promise<ResultWrapper<GetCasesReponse>> {
@@ -2256,20 +2078,6 @@ export class CaseService implements ICaseService {
       departments: counterResults,
       cases: mapped,
       paging,
-    })
-  }
-
-  @LogAndHandle()
-  @Transactional()
-  async getNextCasePublicationNumber(
-    departmentId: string,
-  ): Promise<ResultWrapper<GetNextPublicationNumberResponse>> {
-    const publicationNumber = (
-      await this.utilityService.getNextPublicationNumber(departmentId)
-    ).unwrap()
-
-    return ResultWrapper.ok({
-      publicationNumber,
     })
   }
 
@@ -2602,15 +2410,6 @@ export class CaseService implements ICaseService {
       draftIdResult.result.value,
       body,
     )
-  }
-
-  @LogAndHandle()
-  async deleteRegulationDraft(caseId: string): Promise<ResultWrapper> {
-    const draftIdResult = await this.getRegulationDraftId(caseId)
-    if (!draftIdResult.result.ok) {
-      return ResultWrapper.err(draftIdResult.result.error)
-    }
-    return this.regulationsAdminService.deleteDraft(draftIdResult.result.value)
   }
 
   @LogAndHandle()

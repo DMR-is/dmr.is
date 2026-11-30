@@ -12,6 +12,7 @@ import { InjectConnection, InjectModel } from '@nestjs/sequelize'
 import { Logger, LOGGER_PROVIDER } from '@dmr.is/logging'
 
 import { CompanyDto } from '../../company/dto/company.dto'
+import { IEqualityPlanUploadService } from '../../equality-plan-upload/equality-plan-upload.service.interface'
 import { resolveOptionalEqualityContent } from '../../report/lib/equality-content'
 import { providerIdConflictMessages } from '../../report/lib/provider-id-conflict'
 import { isReportIdentifierCollision } from '../../report/lib/report-identifier'
@@ -56,7 +57,8 @@ const APPLICATION_REPORT_PROVIDER = ReportProviderEnum.ISLAND_IS
  * The equality-content trio is absent for the same reason: content, its type
  * and the PDF filename only make sense set together, and copying
  * `equalityReportContent` on its own would leave a row claiming PDF while
- * holding HTML. `resolveOptionalEqualityContent` writes all three or none.
+ * holding HTML. `resolveOptionalEqualityContent` writes all of them (with
+ * the staged-upload key) or none.
  */
 const DRAFT_HEADER_KEYS = [
   'companyAdminName',
@@ -77,6 +79,8 @@ export class ReportDraftService implements IReportDraftService {
   constructor(
     @Inject(LOGGER_PROVIDER) private readonly logger: Logger,
     @InjectConnection() private readonly sequelize: Sequelize,
+    @Inject(IEqualityPlanUploadService)
+    private readonly equalityPlanUploadService: IEqualityPlanUploadService,
     @InjectModel(ReportModel)
     private readonly reportModel: typeof ReportModel,
     @InjectModel(ReportEmployeeModel)
@@ -184,17 +188,29 @@ export class ReportDraftService implements IReportDraftService {
       resolveDraftSalaryDataBasis(input, report.salaryDataBasis),
     )
 
-    // Null when the patch mentions neither content field, which is the common
-    // case — a PATCH setting only a phone number must not touch the narrative.
-    const equalityContent = resolveOptionalEqualityContent(input)
+    // A staged plan PDF (`equalityReportPdfKey`) is resolved to its inline
+    // base64 form first, so the rest of the PATCH cannot tell the two apart.
+    await this.equalityPlanUploadService.withStagedPlan(
+      report.id,
+      input,
+      async (content) => {
+        // Null when the patch mentions neither content field, which is the
+        // common case — a PATCH setting only a phone number must not touch the
+        // narrative — and when `content` is null: a resent key whose plan is
+        // already stored, where the header fields still apply.
+        const equalityContent = content
+          ? resolveOptionalEqualityContent(content)
+          : null
 
-    if (equalityContent) {
-      Object.assign(patch, equalityContent)
-    }
+        if (equalityContent) {
+          Object.assign(patch, equalityContent)
+        }
 
-    if (Object.keys(patch).length > 0) {
-      await this.reportModel.update(patch, { where: { id: report.id } })
-    }
+        if (Object.keys(patch).length > 0) {
+          await this.reportModel.update(patch, { where: { id: report.id } })
+        }
+      },
+    )
 
     return this.getDraftDetail(providerId, company)
   }

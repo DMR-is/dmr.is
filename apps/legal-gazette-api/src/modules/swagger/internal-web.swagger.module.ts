@@ -14,11 +14,9 @@ import { CategoryControllerModule } from '../base-entity/category/category.contr
 import { CourtDistrictControllerModule } from '../base-entity/court-district/court-district.controller.module'
 import { StatusControllerModule } from '../base-entity/status/status.controller.module'
 import { TypeControllerModule } from '../base-entity/type/type.controller.module'
-import { CaseControllerModule } from '../case/case.controller.module'
 import { CategoryTypeAdminControllerModule } from '../category-type-admin/category-type-admin.controller.module'
 import { CommentControllerModule } from '../comment/comment.controller.module'
 import { CommunicationChannelControllerModule } from '../communication-channel/communication-channel.module'
-import { FeeCodeModule } from '../fee-code/fee-code.controller.module'
 import { LGNationalRegistryControllerModule } from '../national-registry/national-registry.controller.module'
 import { PaymentsControllerModule } from '../payments/payment.controller.module'
 import { TBRCompanySettingsControllerModule } from '../settings/tbr-company/tbr-company-settings.controller.module'
@@ -39,9 +37,7 @@ import { UserControllerModule } from '../users/users.controller.module'
     StatusControllerModule,
     CommunicationChannelControllerModule,
     TypeControllerModule,
-    CaseControllerModule,
     CommentControllerModule,
-    FeeCodeModule,
     SettlementControllerModule,
     UserControllerModule,
     SubscriberAdminControllerModule,

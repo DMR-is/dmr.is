@@ -1,19 +1,21 @@
 // ...existing code for other tests...
-import { Op } from 'sequelize'
+import { Op, Transaction } from 'sequelize'
 import { Sequelize } from 'sequelize-typescript'
 
 import { CACHE_MANAGER } from '@nestjs/cache-manager'
+import { BadRequestException } from '@nestjs/common'
 import { EventEmitter2 } from '@nestjs/event-emitter'
 import { getModelToken } from '@nestjs/sequelize'
 import { Test, TestingModule } from '@nestjs/testing'
 
 import { type Logger, LOGGER_PROVIDER } from '@dmr.is/logging'
 
-import { AdvertModel } from '../../models/advert.model'
+import { AdvertModel, AdvertTemplateType } from '../../models/advert.model'
 import { AdvertPublicationModel } from '../../models/advert-publication.model'
 import { ApplicationModel } from '../../models/application.model'
 import { CaseModel } from '../../models/case.model'
 import { StatusIdEnum } from '../../models/status.model'
+import { TypeIdEnum } from '../../models/type.model'
 import { UserModel } from '../../models/users.model'
 import { ILGNationalRegistryService } from '../national-registry/national-registry.service.interface'
 import { ITypeCategoriesService } from '../type-categories/type-categories.service.interface'
@@ -61,6 +63,11 @@ const createMockUpdateDto = (
   content: '<p>Updated content</p>',
   ...overrides,
 })
+const properties = (count: number) =>
+  Array.from(
+    { length: count },
+    (_, i) => `<p>Heiti eignar: Eign ${i}</p>`,
+  ).join('')
 const createMockLogger = () => ({
   info: jest.fn(),
   warn: jest.fn(),
@@ -84,10 +91,35 @@ const createMockDMRUser = (nationalId: string = '1234567890') => ({
 // ==========================================
 // C-1: Published Adverts Modification Prevention
 // ==========================================
+// The request's CLS transaction the editor locks on
+const CLS_TRANSACTION = {
+  id: 'request-transaction',
+  afterCommit: jest.fn((cb: () => void) => cb()),
+}
+// Flip to false to simulate code running outside a request
+const mockCls = { hasTransaction: true }
+// Only for the CLS namespace and the `transaction` key Sequelize uses; any
+// other namespace or key gets nothing, so a wrong one in advert-lock.ts fails.
+jest.mock('cls-hooked', () => {
+  const { CLS_NAMESPACE } = jest.requireActual('@dmr.is/constants')
+  return {
+    getNamespace: (name: string) =>
+      name === CLS_NAMESPACE
+        ? {
+            get: (key: string) =>
+              key === 'transaction' && mockCls.hasTransaction
+                ? CLS_TRANSACTION
+                : undefined,
+          }
+        : undefined,
+  }
+})
+
 describe('updateAdvert', () => {
   let service: AdvertService
   let advertModel: any
   let typeCategoriesService: any
+  let moduleRef: TestingModule
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -118,6 +150,7 @@ describe('updateAdvert', () => {
           useValue: {
             withScope: jest.fn().mockReturnThis(),
             unscoped: jest.fn().mockReturnThis(),
+            findByPk: jest.fn().mockResolvedValue(null),
             findByPkOrThrow: jest.fn(),
             findAll: jest.fn(),
             findOne: jest.fn(),
@@ -166,11 +199,32 @@ describe('updateAdvert', () => {
         },
       ],
     }).compile()
+    moduleRef = module
     service = module.get<AdvertService>(AdvertService)
     advertModel = module.get(getModelToken(AdvertModel))
     typeCategoriesService = module.get(ITypeCategoriesService)
   })
   describe('when advert is PUBLISHED (C-1 Critical Issue)', () => {
+    it('takes the advert row lock before reading the advert', async () => {
+      const advert = createMockAdvert({ statusId: StatusIdEnum.SUBMITTED })
+      advertModel.findByPkOrThrow = jest.fn().mockResolvedValue(advert)
+
+      await service.updateAdvert('advert-123', createMockUpdateDto())
+
+      // Locked on the request's own (CLS) transaction, no second one opened.
+      expect(advertModel.unscoped).toHaveBeenCalled()
+      expect(advertModel.findByPk).toHaveBeenCalledWith('advert-123', {
+        attributes: ['id'],
+        transaction: CLS_TRANSACTION,
+        lock: Transaction.LOCK.NO_KEY_UPDATE,
+      })
+      expect(advertModel.findByPk.mock.invocationCallOrder[0]).toBeLessThan(
+        advertModel.findByPkOrThrow.mock.invocationCallOrder[0],
+      )
+      expect(moduleRef.get(Sequelize).transaction).not.toHaveBeenCalled()
+      expect(advert.update).toHaveBeenCalledWith(expect.any(Object))
+    })
+
     it('should throw BadRequestException when trying to modify title of published advert', async () => {
       // Arrange: Create a published advert
       const publishedAdvert = createMockAdvert({
@@ -183,7 +237,7 @@ describe('updateAdvert', () => {
       // Act & Assert: Should throw BadRequestException
       await expect(
         service.updateAdvert('advert-123', updateDto),
-      ).rejects.toThrow('Cannot modify published adverts')
+      ).rejects.toThrow('Cannot modify advert - advert is in a terminal state')
       // Verify update was NOT called
       expect(publishedAdvert.update).not.toHaveBeenCalled()
     })
@@ -201,7 +255,7 @@ describe('updateAdvert', () => {
       // Act & Assert
       await expect(
         service.updateAdvert('advert-123', updateDto),
-      ).rejects.toThrow('Cannot modify published adverts')
+      ).rejects.toThrow('Cannot modify advert - advert is in a terminal state')
       expect(publishedAdvert.update).not.toHaveBeenCalled()
     })
     it('should throw BadRequestException when trying to modify category of published advert', async () => {
@@ -216,7 +270,7 @@ describe('updateAdvert', () => {
       // Act & Assert
       await expect(
         service.updateAdvert('advert-123', updateDto),
-      ).rejects.toThrow('Cannot modify published adverts')
+      ).rejects.toThrow('Cannot modify advert - advert is in a terminal state')
       expect(publishedAdvert.update).not.toHaveBeenCalled()
     })
     it('should throw BadRequestException when trying to modify type of published advert', async () => {
@@ -231,7 +285,7 @@ describe('updateAdvert', () => {
       // Act & Assert
       await expect(
         service.updateAdvert('advert-123', updateDto),
-      ).rejects.toThrow('Cannot modify published adverts')
+      ).rejects.toThrow('Cannot modify advert - advert is in a terminal state')
       expect(publishedAdvert.update).not.toHaveBeenCalled()
       expect(typeCategoriesService.findByTypeId).not.toHaveBeenCalled()
     })
@@ -265,7 +319,7 @@ describe('updateAdvert', () => {
       // Act & Assert
       await expect(
         service.updateAdvert('advert-123', updateDto),
-      ).rejects.toThrow('Cannot modify published adverts')
+      ).rejects.toThrow('Cannot modify advert - advert is in a terminal state')
     })
   })
   describe('when advert is WITHDRAWN', () => {
@@ -280,7 +334,7 @@ describe('updateAdvert', () => {
       // Act & Assert
       await expect(
         service.updateAdvert('advert-123', updateDto),
-      ).rejects.toThrow('Cannot modify published adverts')
+      ).rejects.toThrow('Cannot modify advert - advert is in a terminal state')
     })
   })
   describe('when advert is in editable status', () => {
@@ -390,6 +444,207 @@ describe('updateAdvert', () => {
         expect.objectContaining({
           caption: 'New Caption',
         }),
+      )
+    })
+    it('should store edited content as given, without sanitizing it', async () => {
+      // Only new submissions are sanitized; see createAdvert.
+      const content = '<p style="margin-left: 2em"><span>Texti</span></p>'
+      const updateDto = createMockUpdateDto({ content })
+
+      await service.updateAdvert('advert-123', updateDto)
+
+      const advert = await advertModel.findByPkOrThrow('advert-123')
+      expect(advert.update).toHaveBeenCalledWith(
+        expect.objectContaining({ content }),
+      )
+    })
+  })
+  describe('fee quantity', () => {
+    const givenAdvert = (overrides: Record<string, unknown> = {}) => {
+      const advert = Object.assign(
+        createMockAdvert({
+          statusId: StatusIdEnum.SUBMITTED,
+          typeId: TypeIdEnum.FORECLOSURE.toLowerCase(),
+          content: properties(2),
+        }),
+        overrides,
+      )
+      advertModel.withScope.mockReturnThis()
+      advertModel.findByPkOrThrow = jest.fn().mockResolvedValue(advert)
+      return advert
+    }
+
+    it('keeps the quantity of an advert that has already been charged', async () => {
+      // Publication A is billed on publish; later versions keep it editable.
+      const advert = givenAdvert({ transactionId: 'transaction-1' })
+
+      await service.updateAdvert(
+        'advert-123',
+        createMockUpdateDto({ content: properties(16) }),
+      )
+
+      expect(advert.update).toHaveBeenCalledWith(
+        expect.objectContaining({ feeQuantity: undefined }),
+      )
+    })
+
+    it("refuses an explicit change to a charged advert's quantity", async () => {
+      const advert = givenAdvert({
+        transactionId: 'transaction-1',
+        feeQuantity: 2,
+      })
+
+      await expect(
+        service.updateAdvert(
+          'advert-123',
+          createMockUpdateDto({ feeQuantity: 5 }),
+        ),
+      ).rejects.toThrow('gjaldfærð')
+      expect(advert.update).not.toHaveBeenCalled()
+    })
+
+    it("accepts a charged advert's unchanged quantity", async () => {
+      const advert = givenAdvert({
+        legacyId: 'legacy-1',
+        feeQuantity: 2,
+      })
+
+      await service.updateAdvert(
+        'advert-123',
+        createMockUpdateDto({ feeQuantity: 2 }),
+      )
+
+      expect(advert.update).toHaveBeenCalledWith(
+        expect.objectContaining({ feeQuantity: undefined }),
+      )
+    })
+
+    it("restores a template foreclosure's count from its properties when moved back", async () => {
+      const advert = givenAdvert({
+        templateType: AdvertTemplateType.FORECLOSURE,
+        typeId: 'type-other',
+        content: null,
+        feeQuantity: null,
+        foreclosure: { properties: [{}, {}, {}, {}] },
+      })
+      typeCategoriesService.findByTypeId.mockResolvedValue({
+        type: {
+          id: TypeIdEnum.FORECLOSURE,
+          title: 'Nauðungarsala',
+          slug: 'naudungarsala',
+          categories: [{ id: 'category-123', title: 'Flokkur', slug: 'f' }],
+        },
+      })
+
+      await service.updateAdvert(
+        'advert-123',
+        createMockUpdateDto({ typeId: TypeIdEnum.FORECLOSURE }),
+      )
+
+      expect(advert.update).toHaveBeenCalledWith(
+        expect.objectContaining({ feeQuantity: 4 }),
+      )
+    })
+
+    it('clears a template foreclosure retyped to another type', async () => {
+      const advert = givenAdvert({
+        templateType: AdvertTemplateType.FORECLOSURE,
+        content: null,
+      })
+      typeCategoriesService.findByTypeId.mockResolvedValue({
+        type: {
+          id: 'type-other',
+          title: 'Annað',
+          slug: 'annad',
+          categories: [{ id: 'category-123', title: 'Flokkur', slug: 'f' }],
+        },
+      })
+
+      await service.updateAdvert(
+        'advert-123',
+        createMockUpdateDto({ typeId: 'type-other' }),
+      )
+
+      expect(advert.update).toHaveBeenCalledWith(
+        expect.objectContaining({ feeQuantity: null }),
+      )
+    })
+
+    it('warns when an edit leaves a foreclosure with no properties', async () => {
+      givenAdvert()
+      const logger = moduleRef.get(LOGGER_PROVIDER)
+
+      await service.updateAdvert(
+        'advert-123',
+        createMockUpdateDto({ content: '<p>Engin eign</p>' }),
+      )
+
+      expect(logger.warn).toHaveBeenCalledWith(
+        expect.stringContaining('zero items'),
+        expect.objectContaining({ advertId: 'advert-123' }),
+      )
+    })
+
+    it('re-derives the quantity when a foreclosure is edited', async () => {
+      const advert = givenAdvert()
+
+      await service.updateAdvert(
+        'advert-123',
+        createMockUpdateDto({ content: properties(16) }),
+      )
+
+      expect(advert.update).toHaveBeenCalledWith(
+        expect.objectContaining({ feeQuantity: 16 }),
+      )
+    })
+
+    it('keeps an explicit quantity from the editor', async () => {
+      const advert = givenAdvert()
+
+      await service.updateAdvert(
+        'advert-123',
+        createMockUpdateDto({ content: properties(16), feeQuantity: 3 }),
+      )
+
+      expect(advert.update).toHaveBeenCalledWith(
+        expect.objectContaining({ feeQuantity: 3 }),
+      )
+    })
+
+    it('clears the quantity when a foreclosure becomes another type', async () => {
+      const advert = givenAdvert()
+      typeCategoriesService.findByTypeId.mockResolvedValue({
+        type: {
+          id: 'type-other',
+          title: 'Annað',
+          slug: 'annad',
+          categories: [{ id: 'category-123', title: 'Flokkur', slug: 'f' }],
+        },
+      })
+
+      await service.updateAdvert(
+        'advert-123',
+        createMockUpdateDto({ typeId: 'type-other' }),
+      )
+
+      expect(advert.update).toHaveBeenCalledWith(
+        expect.objectContaining({ feeQuantity: null }),
+      )
+    })
+
+    it('never re-derives a template foreclosure from its content', async () => {
+      const advert = givenAdvert({
+        templateType: AdvertTemplateType.FORECLOSURE,
+        content: null,
+      })
+
+      await service.updateAdvert(
+        'advert-123',
+        createMockUpdateDto({ content: '' }),
+      )
+
+      expect(advert.update).toHaveBeenCalledWith(
+        expect.objectContaining({ feeQuantity: undefined }),
       )
     })
   })
@@ -537,6 +792,113 @@ describe('updateAdvert', () => {
 // ==========================================
 // reactivateAdvert - Reactivate rejected adverts
 // ==========================================
+describe('createAdvert', () => {
+  let service: AdvertService
+  let create: jest.Mock
+
+  beforeEach(async () => {
+    create = jest.fn().mockResolvedValue({
+      id: 'advert-123',
+      reload: jest.fn(),
+      fromModelToDetailed: jest.fn(),
+    })
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        AdvertService,
+        { provide: LOGGER_PROVIDER, useValue: createMockLogger() },
+        { provide: ILGNationalRegistryService, useValue: {} },
+        { provide: ITypeCategoriesService, useValue: {} },
+        {
+          provide: getModelToken(AdvertModel),
+          useValue: { scope: jest.fn().mockReturnValue({ create }) },
+        },
+        { provide: getModelToken(UserModel), useValue: {} },
+        {
+          provide: getModelToken(AdvertPublicationModel),
+          useValue: { bulkCreate: jest.fn() },
+        },
+        { provide: getModelToken(ApplicationModel), useValue: {} },
+        { provide: getModelToken(CaseModel), useValue: {} },
+        { provide: EventEmitter2, useValue: { emitAsync: jest.fn() } },
+        { provide: Sequelize, useValue: {} },
+      ],
+    }).compile()
+    service = module.get<AdvertService>(AdvertService)
+  })
+
+  const createWith = (content?: string) =>
+    service.createAdvert({
+      typeId: 'type-123',
+      categoryId: 'category-123',
+      title: 'Test Advert',
+      content,
+      createdBy: 'Test User',
+      createdByNationalId: '1234567890',
+      scheduledAt: ['2026-12-01'],
+    } as unknown as Parameters<AdvertService['createAdvert']>[0])
+
+  it('should sanitize the content of a new submission', async () => {
+    await createWith(
+      '<p><span style="color: red">Texti</span><img src=x onerror="alert(1)"></p>',
+    )
+
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({ content: '<p>Texti</p>' }),
+      expect.anything(),
+    )
+  })
+
+  it('should leave missing content missing', async () => {
+    await createWith(undefined)
+
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({ content: undefined }),
+      expect.anything(),
+    )
+  })
+
+  describe('fee quantity', () => {
+    const createAs = (typeId: string, content: string, feeQuantity?: number) =>
+      service.createAdvert({
+        typeId,
+        categoryId: 'category-123',
+        title: 'Nauðungarsölur',
+        content,
+        feeQuantity,
+        createdBy: 'Test User',
+        createdByNationalId: '1234567890',
+        scheduledAt: ['2026-12-01'],
+      } as unknown as Parameters<AdvertService['createAdvert']>[0])
+
+    it('derives one unit per property for a foreclosure with a lower-cased type id', async () => {
+      await createAs(TypeIdEnum.FORECLOSURE.toLowerCase(), properties(16))
+
+      expect(create).toHaveBeenCalledWith(
+        expect.objectContaining({ feeQuantity: 16 }),
+        expect.anything(),
+      )
+    })
+
+    it('keeps an explicit quantity from the caller', async () => {
+      await createAs(TypeIdEnum.FORECLOSURE, properties(2), 5)
+
+      expect(create).toHaveBeenCalledWith(
+        expect.objectContaining({ feeQuantity: 5 }),
+        expect.anything(),
+      )
+    })
+
+    it('leaves other types without a quantity', async () => {
+      await createAs('type-123', properties(3))
+
+      expect(create).toHaveBeenCalledWith(
+        expect.objectContaining({ feeQuantity: undefined }),
+        expect.anything(),
+      )
+    })
+  })
+})
+
 describe('reactivateAdvert', () => {
   let service: AdvertService
   let advertModel: any
@@ -1789,4 +2151,201 @@ describe('getAdvertsCount', () => {
       expect(call.where.publicationNumber).toBe('123/2024')
     })
   })
+})
+
+describe('status transitions', () => {
+  let service: AdvertService
+  let advertModel: any
+  let eventEmitter: { emit: jest.Mock }
+  let sequelize: { transaction: jest.Mock }
+
+  beforeEach(async () => {
+    const module = await Test.createTestingModule({
+      providers: [
+        AdvertService,
+        { provide: LOGGER_PROVIDER, useValue: createMockLogger() },
+        { provide: ILGNationalRegistryService, useValue: {} },
+        { provide: ITypeCategoriesService, useValue: {} },
+        {
+          provide: getModelToken(AdvertModel),
+          useValue: {
+            unscoped: jest.fn().mockReturnThis(),
+            findByPk: jest.fn().mockResolvedValue({ id: 'advert-123' }),
+            findByPkOrThrow: jest.fn(),
+            update: jest.fn(),
+          },
+        },
+        {
+          provide: getModelToken(UserModel),
+          useValue: {
+            unscoped: jest.fn().mockReturnThis(),
+            findOneOrThrow: jest
+              .fn()
+              .mockResolvedValue({ id: 'user-123', nationalId: '1234567890' }),
+          },
+        },
+        { provide: getModelToken(AdvertPublicationModel), useValue: {} },
+        { provide: getModelToken(CaseModel), useValue: {} },
+        { provide: getModelToken(ApplicationModel), useValue: {} },
+        { provide: EventEmitter2, useValue: { emit: jest.fn() } },
+        { provide: Sequelize, useValue: { transaction: jest.fn() } },
+      ],
+    }).compile()
+    service = module.get(AdvertService)
+    advertModel = module.get(getModelToken(AdvertModel))
+    eventEmitter = module.get(EventEmitter2)
+    sequelize = module.get(Sequelize)
+    CLS_TRANSACTION.afterCommit.mockReset()
+    mockCls.hasTransaction = true
+  })
+
+  afterEach(() => {
+    CLS_TRANSACTION.afterCommit.mockImplementation((cb: () => void) => cb())
+    mockCls.hasTransaction = true
+  })
+
+  const user = createMockDMRUser('1234567890') as any
+
+  const givenAdvert = (statusId: StatusIdEnum) => {
+    const advert: any = createMockAdvert({
+      statusId,
+      assignedUserId: 'user-123',
+    })
+    advert.canEdit = () =>
+      [
+        StatusIdEnum.SUBMITTED,
+        StatusIdEnum.IN_PROGRESS,
+        StatusIdEnum.READY_FOR_PUBLICATION,
+      ].includes(advert.statusId)
+    advertModel.findByPkOrThrow.mockResolvedValue(advert)
+    return advert
+  }
+
+  const expectLockedFirst = () => {
+    expect(advertModel.findByPk).toHaveBeenCalledWith('advert-123', {
+      attributes: ['id'],
+      transaction: CLS_TRANSACTION,
+      lock: Transaction.LOCK.NO_KEY_UPDATE,
+    })
+    expect(advertModel.findByPk.mock.invocationCallOrder[0]).toBeLessThan(
+      advertModel.findByPkOrThrow.mock.invocationCallOrder[0],
+    )
+    expect(sequelize.transaction).not.toHaveBeenCalled()
+  }
+
+  const transitions: Array<{
+    name: string
+    status: StatusIdEnum
+    run: () => Promise<void>
+    refuses: StatusIdEnum
+    writes: (advert: any) => void
+    emits?: StatusIdEnum
+  }> = [
+    {
+      name: 'rejectAdvert',
+      status: StatusIdEnum.SUBMITTED,
+      refuses: StatusIdEnum.PUBLISHED,
+      emits: StatusIdEnum.REJECTED,
+      run: () => service.rejectAdvert('advert-123', user),
+      writes: (advert) =>
+        expect(advert.update).toHaveBeenCalledWith({
+          statusId: StatusIdEnum.REJECTED,
+        }),
+    },
+    {
+      name: 'moveAdvertToNextStatus',
+      status: StatusIdEnum.SUBMITTED,
+      refuses: StatusIdEnum.PUBLISHED,
+      emits: StatusIdEnum.IN_PROGRESS,
+      run: () => service.moveAdvertToNextStatus('advert-123', user),
+      writes: () =>
+        expect(advertModel.update).toHaveBeenCalledWith(
+          { statusId: StatusIdEnum.IN_PROGRESS },
+          { where: { id: 'advert-123' } },
+        ),
+    },
+    {
+      name: 'moveAdvertToPreviousStatus',
+      status: StatusIdEnum.IN_PROGRESS,
+      refuses: StatusIdEnum.PUBLISHED,
+      emits: StatusIdEnum.SUBMITTED,
+      run: () => service.moveAdvertToPreviousStatus('advert-123', user),
+      writes: () =>
+        expect(advertModel.update).toHaveBeenCalledWith(
+          { statusId: StatusIdEnum.SUBMITTED },
+          { where: { id: 'advert-123' } },
+        ),
+    },
+    {
+      name: 'markAdvertAsWithdrawn',
+      status: StatusIdEnum.SUBMITTED,
+      refuses: StatusIdEnum.PUBLISHED,
+      run: () => service.markAdvertAsWithdrawn('advert-123'),
+      writes: (advert) =>
+        expect(advert.update).toHaveBeenCalledWith({
+          statusId: StatusIdEnum.WITHDRAWN,
+        }),
+    },
+  ]
+
+  describe.each(transitions)(
+    '$name',
+    ({ status, run, refuses, writes, emits }) => {
+      it('locks the advert row on the request transaction before reading', async () => {
+        const advert = givenAdvert(status)
+
+        await run()
+
+        expectLockedFirst()
+        writes(advert)
+      })
+
+      it('is refused when the locked re-read shows PUBLISHED', async () => {
+        const advert = givenAdvert(refuses)
+
+        await expect(run()).rejects.toThrow(BadRequestException)
+
+        expectLockedFirst()
+        expect(advert.update).not.toHaveBeenCalled()
+        expect(advertModel.update).not.toHaveBeenCalled()
+        expect(eventEmitter.emit).not.toHaveBeenCalled()
+      })
+
+      it('refuses before any read when there is no transaction', async () => {
+        mockCls.hasTransaction = false
+        givenAdvert(status)
+
+        await expect(run()).rejects.toThrow(/needs a transaction/)
+
+        expect(advertModel.findByPk).not.toHaveBeenCalled()
+        expect(advertModel.findByPkOrThrow).not.toHaveBeenCalled()
+        expect(advertModel.update).not.toHaveBeenCalled()
+      })
+
+      if (emits) {
+        it('emits the status change only after the transaction commits', async () => {
+          givenAdvert(status)
+          const callbacks: Array<() => void> = []
+          CLS_TRANSACTION.afterCommit.mockImplementation((cb: () => void) => {
+            callbacks.push(cb)
+          })
+
+          await run()
+
+          expect(callbacks).toHaveLength(1)
+          expect(eventEmitter.emit).not.toHaveBeenCalled()
+
+          callbacks[0]()
+
+          expect(eventEmitter.emit).toHaveBeenCalledWith(
+            'advert.status.changed',
+            expect.objectContaining({
+              advertId: 'advert-123',
+              statusId: emits,
+            }),
+          )
+        })
+      }
+    },
+  )
 })

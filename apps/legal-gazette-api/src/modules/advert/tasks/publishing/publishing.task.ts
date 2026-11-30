@@ -13,6 +13,8 @@ import { evictByTopics } from '@dmr.is/decorators'
 import { type Logger, LOGGER_PROVIDER } from '@dmr.is/logging'
 
 import { LegalGazetteEvents, TASK_JOB_IDS } from '../../../../core/constants'
+import { lockAdvertRow } from '../../../../core/utils/advert-lock'
+import { isStillPublishable } from '../../../../core/utils/advert-status.util'
 import { AdvertModel } from '../../../../models/advert.model'
 import { AdvertPublicationModel } from '../../../../models/advert-publication.model'
 import { StatusIdEnum } from '../../../../models/status.model'
@@ -116,6 +118,9 @@ export class PublishingTaskService implements IPublishingTaskService {
           model: AdvertModel.scope('detailed'),
           as: 'advert',
           where: {
+            // Unchanged selection. A second same-day publication of an advert
+            // selected here still publishes in this run: after the lock,
+            // isStillPublishable only refuses adverts outside the publishable statuses.
             statusId: StatusIdEnum.READY_FOR_PUBLICATION,
           },
         },
@@ -152,7 +157,46 @@ export class PublishingTaskService implements IPublishingTaskService {
       )
 
       try {
+        let skipped = false
+
         await this.sequelize.transaction(async (transaction) => {
+          // Lock the advert row first, then re-read what the charge depends
+          // on: a property change on this sale waits for the commit, and one
+          // already in flight has finished.
+          await lockAdvertRow(this.advertModel, advert.id, { transaction })
+          await advert.reload({ transaction })
+
+          const current = await this.publicationModel.findByPk(pub.id, {
+            attributes: ['id', 'publishedAt', 'scheduledAt'],
+            transaction,
+          })
+
+          // Rescheduled while waiting for the lock: no longer due today
+          const dueToday =
+            !!current &&
+            current.scheduledAt.getTime() >= start &&
+            current.scheduledAt.getTime() <= end
+
+          const skipReason = !current
+            ? 'Publication no longer exists after taking the advert lock, skipping'
+            : !dueToday
+              ? 'Publication was rescheduled away from today, skipping'
+              : !isStillPublishable(current, advert)
+                ? 'Advert is no longer publishable, skipping'
+                : null
+
+          if (skipReason) {
+            this.logger.info(skipReason, {
+              context: LOGGER_CONTEXT,
+              publicationId: pub.id,
+              advertId: advert.id,
+              scheduledAt: current?.scheduledAt,
+              statusId: advert.statusId,
+            })
+            skipped = true
+            return
+          }
+
           const publicationNumber = isEmpty(advert.publicationNumber)
             ? await this.getNextPublicationNumber(pub.scheduledAt, transaction)
             : advert.publicationNumber
@@ -212,6 +256,10 @@ export class PublishingTaskService implements IPublishingTaskService {
             throw error
           }
         })
+
+        if (skipped) {
+          continue
+        }
 
         this.logger.info(`Published advert publication with ID: ${pub.id}`, {
           context: LOGGER_CONTEXT,

@@ -3942,6 +3942,17 @@ __metadata:
   languageName: unknown
   linkType: soft
 
+"@dmr.is/clients-withholding-tax@npm:*, @dmr.is/clients-withholding-tax@workspace:libs/clients/withholding-tax":
+  version: 0.0.0-use.local
+  resolution: "@dmr.is/clients-withholding-tax@workspace:libs/clients/withholding-tax"
+  dependencies:
+    "@dmr.is/logging": "npm:*"
+    zod: "npm:4.6.7"
+  peerDependencies:
+    "@nestjs/common": ^11.1.29
+  languageName: unknown
+  linkType: soft
+
 "@dmr.is/constants@npm:*, @dmr.is/constants@workspace:libs/shared/constants":
   version: 0.0.0-use.local
   resolution: "@dmr.is/constants@workspace:libs/shared/constants"
@@ -3986,52 +3997,6 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@dmr.is/directorate-of-equality-partner-web@workspace:apps/directorate-of-equality-partner-web":
-  version: 0.0.0-use.local
-  resolution: "@dmr.is/directorate-of-equality-partner-web@workspace:apps/directorate-of-equality-partner-web"
-  dependencies:
-    "@ariakit/react": "npm:0.4.17"
-    "@dmr.is/api-client": "npm:*"
-    "@dmr.is/auth": "npm:*"
-    "@dmr.is/island-ui-theme": "npm:*"
-    "@dmr.is/logging-next": "npm:*"
-    "@dmr.is/trpc": "npm:*"
-    "@dmr.is/ui": "npm:*"
-    "@dmr.is/utils-client": "npm:*"
-    "@dmr.is/utils-shared": "npm:*"
-    "@tanstack/react-query": "npm:5.90.2"
-    "@tanstack/react-query-devtools": "npm:5.90.2"
-    "@trpc/client": "npm:11.10.0"
-    "@trpc/react-query": "npm:11.10.0"
-    "@trpc/server": "npm:11.10.0"
-    "@trpc/tanstack-react-query": "npm:11.10.0"
-    "@vanilla-extract/css": "npm:^1.7.0"
-    "@vanilla-extract/next-plugin": "npm:^2.4.14"
-    "@vanilla-extract/recipes": "npm:^0.5.7"
-    agentkeepalive: "npm:^4.2.1"
-    date-fns: "npm:2.30.0"
-    downshift: "npm:^5.4.3"
-    hypher: "npm:^0.2.5"
-    jose: "npm:6.1.3"
-    kennitala: "npm:^2.0.6"
-    libphonenumber-js: "npm:^1.10.53"
-    next: "npm:16.4.5"
-    next-auth: "npm:4.24.15"
-    nuqs: "npm:2.5.0"
-    oidc-client-ts: "npm:2.0.3"
-    react: "npm:19.2.4"
-    react-datepicker: "npm:9.1.0"
-    react-dom: "npm:19.2.4"
-    react-dropzone: "npm:^11.7.1"
-    react-keyed-flatten-children: "npm:5.1.1"
-    react-number-format: "npm:^4.9.1"
-    reakit: "npm:^1.3.11"
-    tslib: "npm:^2.6.3"
-    webpack-bundle-analyzer: "npm:^4.10.2"
-    zod: "npm:4.6.7"
-  languageName: unknown
-  linkType: soft
-
 "@dmr.is/doe-api@workspace:apps/directorate-of-equality-api":
   version: 0.0.0-use.local
   resolution: "@dmr.is/doe-api@workspace:apps/directorate-of-equality-api"
@@ -4039,6 +4004,7 @@ __metadata:
     "@dmr.is/apm": "npm:*"
     "@dmr.is/clients-national-registry": "npm:*"
     "@dmr.is/clients-rsk-client": "npm:*"
+    "@dmr.is/clients-withholding-tax": "npm:*"
     "@dmr.is/constants": "npm:*"
     "@dmr.is/db": "npm:*"
     "@dmr.is/decorators": "npm:*"
@@ -4534,12 +4500,6 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@dmr.is/official-journal-api-export-e2e@workspace:apps/official-journal-api-export-e2e":
-  version: 0.0.0-use.local
-  resolution: "@dmr.is/official-journal-api-export-e2e@workspace:apps/official-journal-api-export-e2e"
-  languageName: unknown
-  linkType: soft
-
 "@dmr.is/official-journal-api-export@workspace:apps/official-journal-api-export":
   version: 0.0.0-use.local
   resolution: "@dmr.is/official-journal-api-export@workspace:apps/official-journal-api-export"
@@ -4645,7 +4605,7 @@ __metadata:
     "@dmr.is/island-regulations": "npm:*"
     "@dmr.is/island-ui-theme": "npm:*"
     "@dmr.is/logging-next": "npm:*"
-    "@dmr.is/regulations-tools": "npm:1.0.0-next.9"
+    "@dmr.is/regulations-tools": "npm:1.0.0-next.11"
     "@dmr.is/shared-dto": "npm:*"
     "@dmr.is/trpc": "npm:*"
     "@dmr.is/ui": "npm:*"
@@ -4700,10 +4660,11 @@ __metadata:
   dependencies:
     "@dmr.is/constants": "npm:*"
     "@dmr.is/decorators": "npm:*"
+    "@dmr.is/island-auth-nest": "npm:*"
     "@dmr.is/logging": "npm:*"
     "@dmr.is/mocks": "npm:*"
     "@dmr.is/pipelines": "npm:*"
-    "@dmr.is/regulations-tools": "npm:1.0.0-next.9"
+    "@dmr.is/regulations-tools": "npm:1.0.0-next.11"
     "@dmr.is/shared-dto": "npm:*"
     "@dmr.is/shared-modules": "npm:*"
     "@dmr.is/types": "npm:*"
@@ -4757,7 +4718,7 @@ __metadata:
     "@aws-sdk/client-s3": "npm:3.744.0"
     "@aws-sdk/lib-storage": "npm:3.744.0"
     "@aws-sdk/s3-presigned-post": "npm:3.744.0"
-    "@dmr.is/regulations-tools": "npm:1.0.0-next.9"
+    "@dmr.is/regulations-tools": "npm:1.0.0-next.11"
     "@fastify/basic-auth": "npm:6.3.0"
     "@fastify/compress": "npm:9.2.0"
     "@fastify/multipart": "npm:10.1.0"
@@ -4781,9 +4742,9 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@dmr.is/regulations-tools@npm:1.0.0-next.9":
-  version: 1.0.0-next.9
-  resolution: "@dmr.is/regulations-tools@npm:1.0.0-next.9"
+"@dmr.is/regulations-tools@npm:1.0.0-next.11":
+  version: 1.0.0-next.11
+  resolution: "@dmr.is/regulations-tools@npm:1.0.0-next.11"
   dependencies:
     "@hugsmidjan/htmldiff-js": "npm:^1.3.0"
     "@hugsmidjan/qj": "npm:^4.10.2"
@@ -4811,13 +4772,14 @@ __metadata:
     cleanup-prettier: "npm:prettier@2.2.0"
     date-fns: "npm:^2.29.3"
     jsdom: "npm:^16.4.0"
+    jszip: "npm:^3.7.1"
     mammoth: "npm:^1.8.0"
     tinymce: "npm:^5.10.2"
     translate.js: "npm:^1.3.2"
   peerDependencies:
     react: ^18 || ^19
     react-dom: ^18 || ^19
-  checksum: 10c0/1f6c4c948d80028290bea786f48f60a6dd3eb215a6a750b43cefbd1aabe56b9c1875332f584ef62f0b5eba223c9648682d139b59b64e285dc3f9dcb8b9831a3c
+  checksum: 10c0/c50993cf4c1ec11544c3b0cd13502ccd4024f0ae1951dac98201b21ebb0f392f52eddc0fdb19c20c72e490f39b4a230d088b6a9df958fd3864e9f6aa26787b83
   languageName: node
   linkType: hard
 
@@ -4961,7 +4923,7 @@ __metadata:
     "@dmr.is/constants": "npm:*"
     "@dmr.is/island-regulations": "npm:*"
     "@dmr.is/island-ui-theme": "npm:*"
-    "@dmr.is/regulations-tools": "npm:1.0.0-next.9"
+    "@dmr.is/regulations-tools": "npm:1.0.0-next.11"
     "@dmr.is/shared-dto": "npm:*"
     "@dmr.is/utils-server": "npm:*"
     "@dmr.is/utils-shared": "npm:*"
@@ -5002,7 +4964,7 @@ __metadata:
   dependencies:
     "@dmr.is/constants": "npm:*"
     "@dmr.is/logging": "npm:*"
-    "@dmr.is/regulations-tools": "npm:1.0.0-next.9"
+    "@dmr.is/regulations-tools": "npm:1.0.0-next.11"
     "@dmr.is/shared-dto": "npm:*"
     "@dmr.is/types": "npm:*"
     "@keyv/redis": "npm:5.1.3"
@@ -16579,7 +16541,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"debug@npm:4, debug@npm:4.4.3, debug@npm:^4.1.0, debug@npm:^4.1.1, debug@npm:^4.3.1, debug@npm:^4.3.2, debug@npm:^4.3.3, debug@npm:^4.3.4, debug@npm:^4.3.5, debug@npm:^4.3.6, debug@npm:^4.3.7, debug@npm:^4.4.0, debug@npm:^4.4.1, debug@npm:^4.4.3":
+"debug@npm:4, debug@npm:4.4.3, debug@npm:^4, debug@npm:^4.1.0, debug@npm:^4.1.1, debug@npm:^4.3.1, debug@npm:^4.3.2, debug@npm:^4.3.3, debug@npm:^4.3.4, debug@npm:^4.3.5, debug@npm:^4.3.6, debug@npm:^4.3.7, debug@npm:^4.4.0, debug@npm:^4.4.1, debug@npm:^4.4.3":
   version: 4.4.3
   resolution: "debug@npm:4.4.3"
   dependencies:
@@ -17023,7 +16985,7 @@ __metadata:
     jsdom: "npm:^26.0.0"
     jsonc-eslint-parser: "npm:^2.1.0"
     license-checker: "npm:^25.0.1"
-    nodemon: "npm:^2.0.20"
+    nodemon: "npm:^3.1.14"
     nx: "npm:22.7.12"
     open-next: "npm:^2.3.7"
     prettier: "npm:^3.5.3"
@@ -23591,23 +23553,23 @@ __metadata:
   languageName: node
   linkType: hard
 
-"nodemon@npm:^2.0.20":
-  version: 2.0.22
-  resolution: "nodemon@npm:2.0.22"
+"nodemon@npm:^3.1.14":
+  version: 3.1.14
+  resolution: "nodemon@npm:3.1.14"
   dependencies:
     chokidar: "npm:^3.5.2"
-    debug: "npm:^3.2.7"
+    debug: "npm:^4"
     ignore-by-default: "npm:^1.0.1"
-    minimatch: "npm:^3.1.2"
+    minimatch: "npm:^10.2.1"
     pstree.remy: "npm:^1.1.8"
-    semver: "npm:^5.7.1"
-    simple-update-notifier: "npm:^1.0.7"
+    semver: "npm:^7.5.3"
+    simple-update-notifier: "npm:^2.0.0"
     supports-color: "npm:^5.5.0"
     touch: "npm:^3.1.0"
     undefsafe: "npm:^2.0.5"
   bin:
     nodemon: bin/nodemon.js
-  checksum: 10c0/37e960b995b66e6d9e3b0e435ecc07a45200c4c566c4820a4deb6e7cc234b305e076a8ff0b4dc9c01ee690c663ae82a217d60c591dcbbcd4af1e3a7d0ad2b2c6
+  checksum: 10c0/074f2056051a148ad11cda0d6c3f905bdef93a878792385f16e1dff0c63dcf07f23ebe1ab3763dca7314d0266e12129f066070545d817a205ee050a22eff50b0
   languageName: node
   linkType: hard
 
@@ -27552,7 +27514,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"semver@npm:2 || 3 || 4 || 5, semver@npm:^5.4.1, semver@npm:^5.5.0, semver@npm:^5.6.0, semver@npm:^5.7.1":
+"semver@npm:2 || 3 || 4 || 5, semver@npm:^5.4.1, semver@npm:^5.5.0, semver@npm:^5.6.0":
   version: 5.7.2
   resolution: "semver@npm:5.7.2"
   bin:
@@ -27594,15 +27556,6 @@ __metadata:
   bin:
     semver: bin/semver.js
   checksum: 10c0/b1f3127a5be8125a94f37188b361c212466c292c6910adce3ec106cff5dc211ccaedc4739c11bb70fda59d6fc1f040a9bca289f4e093451521a2372e5231fe0c
-  languageName: node
-  linkType: hard
-
-"semver@npm:~7.0.0":
-  version: 7.0.0
-  resolution: "semver@npm:7.0.0"
-  bin:
-    semver: bin/semver.js
-  checksum: 10c0/7fd341680a967a0abfd66f3a7d36ba44e52ff5d3e799e9a6cdb01a68160b64ef09be82b4af05459effeecdd836f002c2462555d2821cd890dfdfe36a0d9f56a5
   languageName: node
   linkType: hard
 
@@ -28071,12 +28024,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"simple-update-notifier@npm:^1.0.7":
-  version: 1.1.0
-  resolution: "simple-update-notifier@npm:1.1.0"
+"simple-update-notifier@npm:^2.0.0":
+  version: 2.0.0
+  resolution: "simple-update-notifier@npm:2.0.0"
   dependencies:
-    semver: "npm:~7.0.0"
-  checksum: 10c0/3cbbbc71a5d9a2924f0e3f42fbf3cbe1854bfe142203456b00d5233bdbbdeb5091b8067cd34fb00f81dbfbc29fc30dbb6e026b3d58ea0551e3f26c0e64082092
+    semver: "npm:^7.5.3"
+  checksum: 10c0/2a00bd03bfbcbf8a737c47ab230d7920f8bfb92d1159d421bdd194479f6d01ebc995d13fbe13d45dace23066a78a3dc6642999b4e3b38b847e6664191575b20c
   languageName: node
   linkType: hard
 

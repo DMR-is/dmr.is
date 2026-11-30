@@ -1,5 +1,7 @@
 import { ResultWrapper } from '@dmr.is/types'
 
+import { ApplicationCaller } from '../auth/application-party'
+
 export interface IssuePdfAdvertInput {
   html: string
   issueTopMeta?: string
@@ -17,6 +19,7 @@ export interface IPdfService {
 
   getPdfByApplicationId(
     applicationId: string,
+    caller: Pick<ApplicationCaller, 'nationalId'>,
     showDate?: boolean,
   ): Promise<ResultWrapper<Buffer>>
 

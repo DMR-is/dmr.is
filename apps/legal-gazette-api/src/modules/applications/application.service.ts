@@ -36,11 +36,10 @@ import {
 import { CaseModel } from '../../models/case.model'
 import { CategoryModel } from '../../models/category.model'
 import { DELETABLE_ADVERT_STATUS_IDS } from '../../models/status.model'
-import { TypeIdEnum, TypeModel } from '../../models/type.model'
+import { TypeModel } from '../../models/type.model'
 import { GetMyApplicationsQueryDto } from '../../modules/applications/dto/application.dto'
 import {
   GetApplicationsDto,
-  IslandIsSubmitApplicationDto,
   UpdateApplicationDto,
 } from '../../modules/applications/dto/application-extra.dto'
 import { IAdvertService } from '../advert/advert.service.interface'
@@ -156,16 +155,6 @@ export class ApplicationService implements IApplicationService {
       )
     }
 
-    let feeQuantity: number | undefined = undefined
-    if (parsed.fields.type.id === TypeIdEnum.FORECLOSURE) {
-      const searchString = 'Heiti eignar:'
-      const regex = new RegExp(searchString, 'g')
-
-      const matches = parsed.fields.html.match(regex)
-
-      feeQuantity = matches ? matches.length : 0
-    }
-
     await this.advertService.createAdvert({
       caseId: application.caseId,
       applicationId: application.id,
@@ -187,7 +176,6 @@ export class ApplicationService implements IApplicationService {
       scheduledAt: parsed.publishingDates.map(
         (publishingDate) => new Date(publishingDate),
       ),
-      feeQuantity: feeQuantity,
     })
 
     await application.update({
@@ -248,16 +236,6 @@ export class ApplicationService implements IApplicationService {
     })
 
     await application.reload()
-
-    return application.fromModelToDetailedDto()
-  }
-
-  async getApplicationByCaseId(
-    caseId: string,
-  ): Promise<ApplicationDetailedDto> {
-    const application = await this.applicationModel.findOneOrThrow({
-      where: { caseId: caseId },
-    })
 
     return application.fromModelToDetailedDto()
   }
@@ -442,40 +420,6 @@ export class ApplicationService implements IApplicationService {
     return { applications: mapped, paging: paging }
   }
 
-  async submitIslandIsApplication(
-    body: IslandIsSubmitApplicationDto,
-    user: DMRUser,
-  ): Promise<void> {
-    const newCase = await this.caseModel.create(
-      { involvedPartyNationalId: user.nationalId },
-      { returning: ['id'] },
-    )
-
-    const category = await this.categoryModel.findByPkOrThrow(body.categoryId)
-
-    await this.advertService.createAdvert({
-      caseId: newCase.id,
-      typeId: body.typeId,
-      categoryId: body.categoryId,
-      islandIsApplicationId: body.islandIsApplicationId,
-      createdBy: user.name,
-      createdByNationalId: user.nationalId,
-      signature: {
-        name: body.signature.name,
-        date: body.signature.date,
-        location: body.signature.location,
-        onBehalfOf: body.signature.onBehalfOf,
-      },
-      title: `${category.title} - ${body.caption}`,
-      caption: body.caption,
-      additionalText: body.additionalText,
-      content: body.html,
-      communicationChannels: [],
-      scheduledAt: body.publishingDates.map(
-        (publishingDate) => new Date(publishingDate),
-      ),
-    })
-  }
   async submitApplication(applicationId: string, user: DMRUser): Promise<void> {
     const application =
       await this.applicationModel.findByPkOrThrow(applicationId)

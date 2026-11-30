@@ -17,7 +17,6 @@ import { ApiBearerAuth, ApiParam, ApiTags } from '@nestjs/swagger'
 import {
   CompanyCommentDto,
   CompanyDto,
-  CompanyLookupDto,
   CompanyRskPreviewDto,
   CompanyTimelineItemDto,
   CreateCompanyDto,
@@ -31,7 +30,6 @@ import {
   UpdateCompanyDueDateDto,
   UpdateCompanyEmailDto,
   UpdateCompanyFinesDto,
-  UpdateCompanyIsatDto,
   UpdateCompanyQuarantineDto,
   UpdateCompanySectorDto,
   UpdateCompanyStatusDto,
@@ -91,19 +89,6 @@ export class CompanyController {
     return this.companyService.listIsatSections()
   }
 
-  @Get('lookup/:nationalId')
-  @ApiParam({ name: 'nationalId', type: String })
-  @DoeResponse({
-    operationId: 'rskLookupCompany',
-    type: CompanyLookupDto,
-    include404: true,
-  })
-  async rskLookup(
-    @Param('nationalId', ParseNationalIdPipe) nationalId: string,
-  ): Promise<CompanyLookupDto> {
-    return this.companyService.rskLookup(nationalId)
-  }
-
   @Get('preview/:nationalId')
   @ApiParam({ name: 'nationalId', type: String })
   @DoeResponse({
@@ -155,21 +140,6 @@ export class CompanyController {
     @CurrentAdminUser() admin: UserModel,
   ): Promise<CompanyDto> {
     return this.companyService.updateSector(id, dto, admin.id)
-  }
-
-  @Patch(':id/isat')
-  @ApiParam({ name: 'id', type: String })
-  @DoeResponse({
-    operationId: 'updateCompanyIsat',
-    type: CompanyDto,
-    include404: true,
-  })
-  async updateIsat(
-    @Param('id') id: string,
-    @Body() dto: UpdateCompanyIsatDto,
-    @CurrentAdminUser() admin: UserModel,
-  ): Promise<CompanyDto> {
-    return this.companyService.updateIsat(id, dto, admin.id)
   }
 
   @Patch(':id/fines')

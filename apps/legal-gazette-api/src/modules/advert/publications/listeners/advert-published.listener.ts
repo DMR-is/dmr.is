@@ -9,8 +9,8 @@ import { IAWSService } from '@dmr.is/shared-modules'
 import { withRetry } from '@dmr.is/utils-server/withRetry'
 
 import { LegalGazetteEvents } from '../../../../core/constants'
+import { AdvertVersionEnum } from '../../../../core/enums/advert-version.enum'
 import { AdvertModel } from '../../../../models/advert.model'
-import { AdvertVersionEnum } from '../../../../models/advert-publication.model'
 import {
   TBRTransactionModel,
   TBRTransactionStatus,
@@ -50,6 +50,13 @@ export class AdvertPublishedListener {
       publication: publication, // -- || --
     })
 
+    // No lock of its own: this runs inside the publish transaction (CLS),
+    // which took the advert row lock first (`lockAdvertRow`) and holds it
+    // until commit.
+    // A concurrent foreclosure property change locks the same row first, so
+    // it either commits before this reads `feeQuantity` or waits until
+    // `transactionId` below is committed and then leaves the quantity alone.
+    // A separate transaction here would wait on that lock and hang the publish.
     const { feeCodeId, paymentData } =
       await this.priceCalculatorService.getPaymentData(advert.id)
 

@@ -13,12 +13,13 @@ import { ExternalModule } from '../external/external.module'
 import { SharedJournalModule } from '../journal/journal.module'
 import { AdvertDepartmentModel } from '../journal/models'
 import advertModels from '../journal/models'
-import { PdfModule } from '../pdf/pdf.module'
+import { PdfProviderModule } from '../pdf/pdf.module'
 import { PriceModule } from '../price/price.module'
 import { RegulationPublishModule } from '../regulation-publish/regulation-publish.module'
 import { RegulationsAdminModule } from '../regulations-admin/regulations-admin.module'
 import { OpenSearchModule, OpsModule } from '../search'
 import { SignatureModule } from '../signature/signature.module'
+import { UserModule } from '../user/user.module'
 import { UtilityModule } from '../utility/utility.module'
 import { CaseCreateService } from './services/create/case-create.service'
 import { ICaseCreateService } from './services/create/case-create.service.interface'
@@ -65,7 +66,7 @@ const API_MOCK = process.env.API_MOCK === 'true'
     OpenSearchModule,
     OpsModule,
     forwardRef(() => PriceModule),
-    forwardRef(() => PdfModule),
+    forwardRef(() => PdfProviderModule),
     forwardRef(() => AwsModule),
     forwardRef(() => AttachmentsModule),
     forwardRef(() => UtilityModule),
@@ -73,6 +74,7 @@ const API_MOCK = process.env.API_MOCK === 'true'
     forwardRef(() => SharedJournalModule),
     RegulationsAdminModule,
     RegulationPublishModule,
+    UserModule,
   ],
   providers: [
     {

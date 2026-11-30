@@ -27,6 +27,12 @@ export type IssuePartnerClientKeyInput = {
   actorUserId?: string | null
   /** Kennitala of the person issuing. Required on the ISLAND_IS path. */
   actorNationalId?: string | null
+  /**
+   * Display name of that person, snapshotted from the login token so a list
+   * can name them without a kennitala. Taken alongside `actorNationalId`
+   * (see `resolveActorName`); ignored on the admin path.
+   */
+  actorName?: string | null
   label?: string | null
   expiresAt?: Date | null
 }
@@ -50,8 +56,6 @@ export interface IPartnerClientService {
 
   /** Every firm ever approved, newest first, revoked ones included. */
   list(): Promise<PartnerClientDto[]>
-
-  get(id: string): Promise<PartnerClientDto>
 
   /**
    * The providers a company may choose from: active firms only, with name and

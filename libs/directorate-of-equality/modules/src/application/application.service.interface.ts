@@ -19,6 +19,7 @@ import { SalaryAnalysisRequestDto } from '../report-statistics/dto/salary-analys
 import { SalaryAnalysisResponseDto } from '../report-statistics/dto/salary-analysis.response.dto'
 import { ApplicationReportCommentDto } from './dto/application-report-comment.dto'
 import { ApplicationReportDetailDto } from './dto/application-report-detail.dto'
+import { GetApplicationReportsResponseDto } from './dto/application-report-list.dto'
 import { EditEqualityContentDto } from './dto/edit-equality-content.dto'
 import { EditOutliersDto } from './dto/edit-outliers.dto'
 import { SalaryReportEligibilityDto } from './dto/salary-report-eligibility.dto'
@@ -61,6 +62,11 @@ export interface IApplicationService {
   getSalaryReportEligibility(
     company: CompanyDto,
   ): Promise<SalaryReportEligibilityDto>
+  /**
+   * The company's submitted reports, newest first: exactly the set `getReport`
+   * opens for it (same ownership rule, same channel), drafts excluded.
+   */
+  listReports(company: CompanyDto): Promise<GetApplicationReportsResponseDto>
   getReport(
     providerId: string,
     company: CompanyDto,
@@ -77,6 +83,17 @@ export interface IApplicationService {
     providerId: string,
     company: CompanyDto,
   ): Promise<EqualityContentPdf>
+  /**
+   * Resolves a read handle to the internal id of a report Jafnréttisstofa has
+   * signed off on — APPROVED, or SUPERSEDED (approved, then replaced by a newer
+   * approved report of the same type). The generated report and úrbótaáætlun
+   * PDFs are served for these only: before approval the assessment they state
+   * has not been made, and after it the groups they render are frozen.
+   *
+   * Same ownership rule as every other read here. A report that is the
+   * company's own but not signed off answers 404, as an unknown one does.
+   */
+  getSignedOffReportId(providerId: string, company: CompanyDto): Promise<string>
   getReportOutliers(
     providerId: string,
     company: CompanyDto,
@@ -96,6 +113,15 @@ export interface IApplicationService {
     input: EditEqualityContentDto,
     company: CompanyDto,
   ): Promise<ApplicationReportDetailDto>
+  /**
+   * A presigned upload for the plan PDF itself, registered afterwards by key on
+   * the draft PATCH or `editEqualityContent`. Same ownership as the
+   * fylgiskjöl; the rules live in `IEqualityPlanUploadService`.
+   */
+  presignEqualityPlan(
+    providerId: string,
+    company: CompanyDto,
+  ): Promise<PresignUploadResponseDto>
   /**
    * Fylgiskjöl on the company's own equality report, while it is a DRAFT or
    * IN_REVIEW. Ownership is resolved here; the rules live in

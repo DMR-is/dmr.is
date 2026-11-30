@@ -387,7 +387,9 @@ describe('CaseService', () => {
       const [, body] = updatePublishedAdvert.mock.calls[0]
       expect(body).not.toHaveProperty('title')
       expect(body.subject).not.toBe('Leiðrétting á villu')
-      expect(caseService.postCaseCorrection).toHaveBeenCalledWith(
+      expect(
+        (caseService as CaseService).postCaseCorrection,
+      ).toHaveBeenCalledWith(
         'case-1',
         expect.objectContaining({ title: 'Leiðrétting á villu' }),
         expect.anything(),
@@ -507,6 +509,29 @@ describe('CaseService', () => {
         'Failed to reindex revoked advert',
         expect.objectContaining({ advertId, caseId: 'case-1' }),
       )
+    })
+  })
+
+  describe('createCaseByApplication', () => {
+    it('hands the create service the caller it was given', async () => {
+      const createCaseByApplication = jest
+        .fn()
+        .mockResolvedValue(ResultWrapper.ok({ id: 'case-1' }))
+      Object.assign(caseCreateService, { createCaseByApplication })
+      jest
+        .spyOn(caseService, 'createCaseHistory')
+        .mockResolvedValue(ResultWrapper.ok())
+      const caller = {
+        nationalId: '0101010000',
+        involvedPartyIds: ['party-1'],
+        isAdmin: false,
+      }
+
+      const application = { id: 'app-1' } as never
+
+      await caseService.createCaseByApplication(application, caller)
+
+      expect(createCaseByApplication).toHaveBeenCalledWith(application, caller)
     })
   })
 })

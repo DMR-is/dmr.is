@@ -1140,72 +1140,6 @@
         "tags": ["Companies"]
       }
     },
-    "/api/v1/companies/lookup/{nationalId}": {
-      "get": {
-        "operationId": "rskLookupCompany",
-        "parameters": [
-          {
-            "name": "nationalId",
-            "required": true,
-            "in": "path",
-            "schema": { "type": "string" }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/CompanyLookupDto" }
-              }
-            }
-          },
-          "400": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/ApiErrorDto" }
-              }
-            }
-          },
-          "401": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/ApiErrorDto" }
-              }
-            }
-          },
-          "403": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/ApiErrorDto" }
-              }
-            }
-          },
-          "404": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/ApiErrorDto" }
-              }
-            }
-          },
-          "500": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/ApiErrorDto" }
-              }
-            }
-          }
-        },
-        "security": [{ "bearer": [] }],
-        "summary": "",
-        "tags": ["Companies"]
-      }
-    },
     "/api/v1/companies/preview/{nationalId}": {
       "get": {
         "operationId": "getRskCompanyPreview",
@@ -1368,80 +1302,6 @@
               "schema": {
                 "$ref": "#/components/schemas/UpdateCompanySectorDto"
               }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/CompanyDto" }
-              }
-            }
-          },
-          "400": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/ApiErrorDto" }
-              }
-            }
-          },
-          "401": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/ApiErrorDto" }
-              }
-            }
-          },
-          "403": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/ApiErrorDto" }
-              }
-            }
-          },
-          "404": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/ApiErrorDto" }
-              }
-            }
-          },
-          "500": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/ApiErrorDto" }
-              }
-            }
-          }
-        },
-        "security": [{ "bearer": [] }],
-        "summary": "",
-        "tags": ["Companies"]
-      }
-    },
-    "/api/v1/companies/{id}/isat": {
-      "patch": {
-        "operationId": "updateCompanyIsat",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": { "type": "string" }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": { "$ref": "#/components/schemas/UpdateCompanyIsatDto" }
             }
           }
         },
@@ -4348,70 +4208,6 @@
       }
     },
     "/api/v1/partner-clients/{id}": {
-      "get": {
-        "operationId": "getPartnerClient",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": { "format": "uuid", "type": "string" }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/PartnerClientDto" }
-              }
-            }
-          },
-          "400": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/ApiErrorDto" }
-              }
-            }
-          },
-          "401": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/ApiErrorDto" }
-              }
-            }
-          },
-          "403": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/ApiErrorDto" }
-              }
-            }
-          },
-          "404": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/ApiErrorDto" }
-              }
-            }
-          },
-          "500": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/ApiErrorDto" }
-              }
-            }
-          }
-        },
-        "security": [{ "bearer": [] }],
-        "summary": "",
-        "tags": ["Partner clients"]
-      },
       "delete": {
         "description": "Cuts a firm off. Requires the ADMIN role. It then authenticates nowhere, whatever keys or delegations it still holds; those are left as they are, as their own audit trail. Idempotent.",
         "operationId": "revokePartnerClient",
@@ -6412,7 +6208,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Generates and returns the report as a PDF. The layout (\"Jafnlaunaúttekt\" or \"Jafnréttisáætlun\") is chosen from the report type.",
+            "description": "Generates and returns the report as a PDF. The layout (\"Niðurstaða launagreiningar\" or \"Jafnréttisáætlun\") is chosen from the report type.",
             "content": {
               "application/pdf": {
                 "schema": { "type": "string", "format": "binary" }
@@ -6529,6 +6325,119 @@
         "security": [{ "bearer": [] }],
         "summary": "",
         "tags": ["Report PDF"]
+      }
+    },
+    "/api/v1/withholding-tax/check": {
+      "post": {
+        "operationId": "checkWithholdingTax",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WithholdingTaxCheckDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorDto" }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorDto" }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorDto" }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorDto" }
+              }
+            }
+          }
+        },
+        "security": [{ "bearer": [] }],
+        "summary": "",
+        "tags": ["Withholding tax"]
+      }
+    },
+    "/api/v1/withholding-tax/job-counts/{incomeYear}": {
+      "get": {
+        "operationId": "getWithholdingTaxJobCounts",
+        "parameters": [
+          {
+            "name": "incomeYear",
+            "required": true,
+            "in": "path",
+            "schema": { "type": "number" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WithholdingTaxJobCountsDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorDto" }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorDto" }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorDto" }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorDto" }
+              }
+            }
+          }
+        },
+        "security": [{ "bearer": [] }],
+        "summary": "",
+        "tags": ["Withholding tax"]
       }
     }
   },
@@ -7570,6 +7479,11 @@
             "nullable": true,
             "description": "Kennitala of the person who minted the key on the island.is path. Null on the admin path, where `createdByUserId` names the reviewer instead."
           },
+          "createdByName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Name of the person who minted the key on the self-service path, as island.is gave it at the time — show this instead of `createdByNationalId`. Null when the key was minted on the admin path, or before names were recorded; show a fallback then."
+          },
           "createdByUserId": {
             "type": "string",
             "nullable": true,
@@ -7908,14 +7822,6 @@
         },
         "required": ["companies", "paging"]
       },
-      "CompanyLookupDto": {
-        "type": "object",
-        "properties": {
-          "name": { "type": "string" },
-          "nationalId": { "type": "string" }
-        },
-        "required": ["name", "nationalId"]
-      },
       "CompanyRskPreviewDto": {
         "type": "object",
         "properties": {
@@ -7986,16 +7892,6 @@
           }
         },
         "required": ["sector"]
-      },
-      "UpdateCompanyIsatDto": {
-        "type": "object",
-        "properties": {
-          "isatCategoryCode": {
-            "type": "string",
-            "nullable": true,
-            "description": "Normalized ÍSAT2008 leaf code, e.g. \"01110\". Null clears the classification."
-          }
-        }
       },
       "UpdateCompanyFinesDto": {
         "type": "object",
@@ -9189,7 +9085,7 @@
           },
           "needsReconciling": {
             "type": "boolean",
-            "description": "A call to One may have gone through: UNCERTAIN, or a call interrupted mid-way. Must be reconciled against One before anything is sent again."
+            "description": "A call to One may have gone through: UNCERTAIN, a call interrupted mid-way, or out of attempts with a filed document that may have reached the mailbox. Must be reconciled against One before anything is sent again."
           },
           "inProgress": {
             "type": "boolean",
@@ -9515,6 +9411,11 @@
             "type": "string",
             "nullable": true,
             "description": "Kennitala of the person who minted the key on the self-service path. Null on the admin path."
+          },
+          "createdByName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Name of the person who minted the key on the self-service path, as island.is gave it at the time — show this instead of `createdByNationalId`. Null when the key was minted on the admin path, or before names were recorded; show a fallback then."
           },
           "createdByUserId": {
             "type": "string",
@@ -10609,6 +10510,91 @@
           "totalWageGapPercent": { "type": "number", "nullable": true }
         },
         "required": ["male", "female", "overall"]
+      },
+      "WithholdingTaxCheckDto": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "description": "A fresh token request to Skatturinn succeeded."
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true,
+            "description": "Why it failed: reason, operation and HTTP status. Never a credential."
+          },
+          "checkedAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-02-19T10:30:00.000Z"
+          }
+        },
+        "required": ["ok", "checkedAt"]
+      },
+      "WithholdingTaxJobCountDto": {
+        "type": "object",
+        "properties": {
+          "incomeYear": { "type": "number" },
+          "nationalId": {
+            "type": "string",
+            "pattern": "^\\d{6}[- ]?\\d{4}$",
+            "example": "0101901234",
+            "description": "National ID. Accepts XXXXXXXXXX, XXXXXX-XXXX, or XXXXXX XXXX — always normalised to XXXXXXXXXX."
+          },
+          "name": { "type": "string", "nullable": true },
+          "legalAddress": { "type": "string", "nullable": true },
+          "postcode": {
+            "type": "string",
+            "nullable": true,
+            "description": "Three digits."
+          },
+          "cityId": { "type": "string", "nullable": true },
+          "city": { "type": "string", "nullable": true },
+          "isatCode": { "type": "string", "nullable": true },
+          "isatText": { "type": "string", "nullable": true },
+          "jobCountBand": {
+            "type": "string",
+            "enum": ["25-49", "50+"],
+            "description": "Average full-time positions (ársverk) over the income year."
+          }
+        },
+        "required": ["incomeYear", "nationalId", "jobCountBand"]
+      },
+      "WithholdingTaxSkippedRowDto": {
+        "type": "object",
+        "properties": {
+          "index": {
+            "type": "number",
+            "description": "Position in Skatturinn’s response."
+          },
+          "issues": {
+            "description": "Field path and validation code per issue. No values.",
+            "type": "array",
+            "items": { "type": "string" }
+          }
+        },
+        "required": ["index", "issues"]
+      },
+      "WithholdingTaxJobCountsDto": {
+        "type": "object",
+        "properties": {
+          "incomeYear": { "type": "number" },
+          "companies": {
+            "description": "Companies at 25–49 or 50+ average positions. Absence means below 25 or unknown to Skatturinn, not a confirmed 0–24.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WithholdingTaxJobCountDto"
+            }
+          },
+          "skipped": {
+            "description": "Rows that failed validation and were left out.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WithholdingTaxSkippedRowDto"
+            }
+          }
+        },
+        "required": ["incomeYear", "companies", "skipped"]
       }
     }
   }

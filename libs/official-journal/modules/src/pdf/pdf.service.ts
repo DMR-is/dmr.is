@@ -21,6 +21,10 @@ import {
   retryAsync,
 } from '@dmr.is/utils-server/serverUtils'
 
+import {
+  ApplicationCaller,
+  isApplicationParty,
+} from '../auth/application-party'
 import { caseDetailedMigrate } from '../case/migrations/case-detailed.migrate'
 import { IUtilityService } from '../utility/utility.service.interface'
 import { pdfCss } from './pdf.css'
@@ -369,6 +373,7 @@ export class PdfService implements OnModuleDestroy, IPdfService {
 
   async getPdfByApplicationId(
     applicationId: string,
+    caller: Pick<ApplicationCaller, 'nationalId'>,
     showDate = true,
   ): Promise<ResultWrapper<Buffer>> {
     const applicationLookup =
@@ -388,7 +393,21 @@ export class PdfService implements OnModuleDestroy, IPdfService {
       })
     }
 
-    const { answers } = applicationLookup.result.value.application
+    const { application } = applicationLookup.result.value
+
+    // Same 404 as a missing application, so the route does not confirm ids.
+    if (!isApplicationParty(application, caller)) {
+      this.logger.warn(
+        `Caller is not a party to application<${applicationId}>, PDF denied`,
+        { category: LOGGING_CATEGORY },
+      )
+      return ResultWrapper.err({
+        code: 404,
+        message: 'Application not found',
+      })
+    }
+
+    const { answers } = application
     const signatureType =
       answers.misc?.signatureType === SignatureType.Committee
         ? SignatureType.Committee

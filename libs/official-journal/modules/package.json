@@ -22,10 +22,11 @@
   "dependencies": {
     "@dmr.is/constants": "*",
     "@dmr.is/decorators": "*",
+    "@dmr.is/island-auth-nest": "*",
     "@dmr.is/logging": "*",
     "@dmr.is/mocks": "*",
     "@dmr.is/pipelines": "*",
-    "@dmr.is/regulations-tools": "1.0.0-next.9",
+    "@dmr.is/regulations-tools": "1.0.0-next.11",
     "@dmr.is/shared-dto": "*",
     "@dmr.is/shared-modules": "*",
     "@dmr.is/types": "*",

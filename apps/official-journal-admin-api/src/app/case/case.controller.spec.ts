@@ -16,7 +16,6 @@ import {
 import { StaffTokenGuard } from '@dmr.is/ojoi-modules/guards/auth'
 import {
   Case,
-  CaseCommentTypeTitleEnum,
   CaseCommunicationStatus,
   CaseStatusEnum,
   UserDto,
@@ -35,14 +34,14 @@ describe('CaseController', () => {
   let caseController: CaseController
   const comment = {
     id: '76caef40-c98d-40bf-9c78-76832d2ea1d1',
-    type: CaseCommentTypeTitleEnum.Submit,
+    type: 'Innsent af:',
     createdAt: '2024-03-12T12:45:48.21Z',
     caseStatus: CaseStatusEnum.Submitted,
     internal: false,
     task: {
       from: null,
       to: 'Stofnun x',
-      title: CaseCommentTypeTitleEnum.Submit,
+      title: 'Innsent af:',
       comment: null,
     },
   }
@@ -286,25 +285,5 @@ describe('CaseController', () => {
       expect(result.adverts[0]).toMatchObject({ id: 'advert-1', title: 'T' })
       expect(result.adverts[0]).not.toHaveProperty('document')
     })
-  })
-
-  describe('deleteComment', () => {
-    it('should delete a comment', async () => {
-      jest
-        .spyOn(commentService, 'deleteComment')
-        .mockImplementation(() => Promise.resolve(ResultWrapper.ok()))
-      const deleteSpy = jest.spyOn(commentService, 'deleteComment')
-      await caseController.deleteComment('caseId', 'commentId')
-      expect(deleteSpy).toHaveBeenCalledWith('caseId', 'commentId')
-    })
-    // it('should throw error if comment not found', async () => {
-    //   const unknownId = 'fa81d7a9-934c-47c3-b45c-12f1014bd425'
-    //   jest.spyOn(commentService, 'deleteComment')
-    //   await caseController.deleteComment(unknownId, comment.id)
-    //   expect(commentService.deleteComment).toHaveBeenCalledWith(
-    //     unknownId,
-    //     comment.id,
-    //   )
-    // })
   })
 })

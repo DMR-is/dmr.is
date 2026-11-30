@@ -559,30 +559,6 @@ describe('CompanyService', () => {
     })
   })
 
-  describe('rskLookup', () => {
-    it('returns the registry name for a legal entity', async () => {
-      getEntityByNationalId.mockResolvedValue({
-        entity: makeRegistryEntity({
-          kennitala: SUBSIDIARY_ID,
-          nafn: 'Acme ehf.',
-        }),
-      })
-
-      await expect(service.rskLookup(SUBSIDIARY_ID)).resolves.toEqual({
-        name: 'Acme ehf.',
-        nationalId: SUBSIDIARY_ID,
-      })
-    })
-
-    it('refuses a personal kennitala before asking the national registry', async () => {
-      await expect(service.rskLookup('0101302989')).rejects.toThrow(
-        new BadRequestException(companyMessages.notALegalEntity('0101302989')),
-      )
-
-      expect(findEntityByNationalId).not.toHaveBeenCalled()
-    })
-  })
-
   describe('create', () => {
     it('emits a CREATED event after inserting the company', async () => {
       findOne.mockResolvedValue(null)
@@ -1588,86 +1564,6 @@ describe('CompanyService', () => {
       const written = update.mock.calls[0][0]
       expect(written).not.toHaveProperty('legalFormId')
       expect(written).not.toHaveProperty('legalFormName')
-    })
-  })
-
-  describe('updateIsat', () => {
-    it('sets a valid ÍSAT code after validating it exists', async () => {
-      const update = jest.fn()
-      findOneOrThrow
-        .mockResolvedValueOnce({
-          id: 'company-1',
-          isatCategoryCode: null,
-          update,
-          fromModel: () => ({ id: 'company-1' }),
-        })
-        .mockResolvedValueOnce({
-          fromModel: () => ({ id: 'company-1', isatCategoryCode: '01110' }),
-        })
-      isatFindByPk.mockResolvedValue({ code: '01110' })
-
-      const result = await service.updateIsat(
-        'company-1',
-        { isatCategoryCode: '01110' },
-        'admin-1',
-      )
-
-      expect(isatFindByPk).toHaveBeenCalledWith('01110')
-      expect(update).toHaveBeenCalledWith({ isatCategoryCode: '01110' })
-      expect(result.isatCategoryCode).toBe('01110')
-    })
-
-    it('rejects an unknown ÍSAT code and does not update', async () => {
-      const update = jest.fn()
-      findOneOrThrow.mockResolvedValueOnce({
-        id: 'company-1',
-        isatCategoryCode: null,
-        update,
-        fromModel: () => ({ id: 'company-1' }),
-      })
-      isatFindByPk.mockResolvedValue(null)
-
-      await expect(
-        service.updateIsat(
-          'company-1',
-          { isatCategoryCode: 'nope' },
-          'admin-1',
-        ),
-      ).rejects.toThrow(BadRequestException)
-
-      expect(update).not.toHaveBeenCalled()
-    })
-
-    it('clears the classification when passed null (no code lookup)', async () => {
-      const update = jest.fn()
-      findOneOrThrow
-        .mockResolvedValueOnce({
-          id: 'company-1',
-          isatCategoryCode: '01110',
-          update,
-          fromModel: () => ({ id: 'company-1' }),
-        })
-        .mockResolvedValueOnce({
-          fromModel: () => ({ id: 'company-1', isatCategoryCode: null }),
-        })
-
-      const result = await service.updateIsat(
-        'company-1',
-        { isatCategoryCode: null },
-        'admin-1',
-      )
-
-      expect(isatFindByPk).not.toHaveBeenCalled()
-      expect(update).toHaveBeenCalledWith({ isatCategoryCode: null })
-      expect(result.isatCategoryCode).toBeNull()
-    })
-
-    it('throws NotFoundException when the company does not exist', async () => {
-      findOneOrThrow.mockRejectedValue(new NotFoundException())
-
-      await expect(
-        service.updateIsat('missing', { isatCategoryCode: '01110' }, 'admin-1'),
-      ).rejects.toThrow(NotFoundException)
     })
   })
 

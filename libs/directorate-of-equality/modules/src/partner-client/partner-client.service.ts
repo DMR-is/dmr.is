@@ -128,10 +128,6 @@ export class PartnerClientService implements IPartnerClientService {
     return clients.map((client) => client.fromModel())
   }
 
-  async get(id: string): Promise<PartnerClientDto> {
-    return (await this.findClient(id)).fromModel()
-  }
-
   async listProviders(): Promise<PartnerProviderDto[]> {
     const clients = await this.partnerClientModel.findAll({
       where: { revokedAt: null },
@@ -205,7 +201,8 @@ export class PartnerClientService implements IPartnerClientService {
 
     const expiresAt = resolveApiKeyExpiry(input.expiresAt)
     await this.assertLiveKeyBudget(client.id)
-    const { actorUserId, actorNationalId } = resolveApiKeyIssuer(input)
+    const { actorUserId, actorNationalId, actorName } =
+      resolveApiKeyIssuer(input)
 
     const generated = generateApiKey(apiKeyEnv(), ApiKeyKindEnum.PARTNER_CLIENT)
     const secretHash = hashApiKeySecret(
@@ -221,6 +218,7 @@ export class PartnerClientService implements IPartnerClientService {
       label: input.label ?? null,
       createdByUserId: actorUserId,
       createdByNationalId: actorNationalId,
+      createdByName: actorName,
       expiresAt,
     })
 

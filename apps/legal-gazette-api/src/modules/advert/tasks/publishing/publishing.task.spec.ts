@@ -9,14 +9,16 @@ import { Test, TestingModule } from '@nestjs/testing'
 import { LOGGER_PROVIDER } from '@dmr.is/logging'
 
 import { LegalGazetteEvents } from '../../../../core/constants'
+import { AdvertVersionEnum } from '../../../../core/enums/advert-version.enum'
 import { AdvertModel } from '../../../../models/advert.model'
-import {
-  AdvertPublicationModel,
-  AdvertVersionEnum,
-} from '../../../../models/advert-publication.model'
+import { AdvertPublicationModel } from '../../../../models/advert-publication.model'
 import { StatusIdEnum } from '../../../../models/status.model'
 import { PgAdvisoryLockService } from '../lock.service'
 import { PublishingTaskService } from './publishing.task'
+const TRANSACTION = {
+  commit: jest.fn(),
+  rollback: jest.fn(),
+}
 describe('PublishingTaskService - Event Emission', () => {
   let service: PublishingTaskService
   let eventEmitter: jest.Mocked<EventEmitter2>
@@ -29,6 +31,8 @@ describe('PublishingTaskService - Event Emission', () => {
     id: 'advert-123',
     title: 'Test Advert',
     publicationNumber: '',
+    statusId: StatusIdEnum.READY_FOR_PUBLICATION,
+    reload: jest.fn().mockResolvedValue(undefined),
     type: { title: 'Skipti' },
     publications: overrides.publications ?? [],
     fromModelToDetailed: jest.fn().mockReturnValue({
@@ -74,11 +78,7 @@ describe('PublishingTaskService - Event Emission', () => {
     }
     // Mock Sequelize transaction
     const mockTransaction = jest.fn().mockImplementation(async (callback) => {
-      const transactionObj = {
-        commit: jest.fn(),
-        rollback: jest.fn(),
-      }
-      return callback(transactionObj)
+      return callback(TRANSACTION)
     })
     const mockSequelize = {
       transaction: mockTransaction,
@@ -87,9 +87,17 @@ describe('PublishingTaskService - Event Emission', () => {
     // Mock models
     const mockPublicationModel = {
       findAll: jest.fn(),
+      // The locked re-read of the publication: not yet published
+      findByPk: jest.fn().mockResolvedValue({
+        id: 'publication-123',
+        publishedAt: null,
+        scheduledAt: new Date(),
+      }),
     }
     const mockAdvertModel = {
       findOne: jest.fn(),
+      findByPk: jest.fn().mockResolvedValue(null),
+      unscoped: jest.fn().mockReturnThis(),
       scope: jest.fn().mockReturnValue(AdvertModel), // Mock static scope method
     }
     // Mock lock service
@@ -202,6 +210,186 @@ describe('PublishingTaskService - Event Emission', () => {
       // emitAsync should be called before transaction commits
       expect(emitOrder).toEqual(['emitAsync', 'commit'])
     })
+    it('locks the advert row first, then re-reads it, before publishing', async () => {
+      const mockPublication = createMockPublication()
+      publicationModel.findAll.mockResolvedValue([
+        mockPublication,
+      ] as unknown as AdvertPublicationModel[])
+
+      await service.publishAdverts()
+
+      expect(advertModel.unscoped).toHaveBeenCalled()
+      expect(advertModel.findByPk).toHaveBeenCalledWith('advert-123', {
+        attributes: ['id'],
+        transaction: TRANSACTION,
+        lock: Transaction.LOCK.NO_KEY_UPDATE,
+      })
+      expect(advertModel.findByPk.mock.invocationCallOrder[0]).toBeLessThan(
+        mockPublication.advert.reload.mock.invocationCallOrder[0],
+      )
+      expect(
+        mockPublication.advert.reload.mock.invocationCallOrder[0],
+      ).toBeLessThan(mockPublication.advert.update.mock.invocationCallOrder[0])
+    })
+
+    it('re-reads the publication on the lock transaction', async () => {
+      const mockPublication = createMockPublication()
+      publicationModel.findAll.mockResolvedValue([
+        mockPublication,
+      ] as unknown as AdvertPublicationModel[])
+
+      await service.publishAdverts()
+
+      expect(publicationModel.findByPk).toHaveBeenCalledWith(
+        'publication-123',
+        {
+          attributes: ['id', 'publishedAt', 'scheduledAt'],
+          transaction: TRANSACTION,
+        },
+      )
+    })
+
+    it('skips a publication that no longer exists after the lock', async () => {
+      const mockPublication = createMockPublication()
+      publicationModel.findByPk.mockResolvedValue(null)
+      publicationModel.findAll.mockResolvedValue([
+        mockPublication,
+      ] as unknown as AdvertPublicationModel[])
+
+      await service.publishAdverts()
+
+      expect(mockPublication.update).not.toHaveBeenCalled()
+      expect(mockPublication.advert.update).not.toHaveBeenCalled()
+      expect(eventEmitter.emitAsync).not.toHaveBeenCalled()
+    })
+
+    it('skips a publication rescheduled away from today while waiting for the lock', async () => {
+      const mockPublication = createMockPublication()
+      publicationModel.findByPk.mockResolvedValue({
+        id: 'publication-123',
+        publishedAt: null,
+        scheduledAt: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000),
+      } as any)
+      publicationModel.findAll.mockResolvedValue([
+        mockPublication,
+      ] as unknown as AdvertPublicationModel[])
+
+      await service.publishAdverts()
+
+      expect(mockPublication.update).not.toHaveBeenCalled()
+      expect(eventEmitter.emitAsync).not.toHaveBeenCalled()
+    })
+
+    describe('dueToday window (local day, fixed clock)', () => {
+      const NOW = new Date(2026, 0, 14, 12, 0, 0, 0)
+
+      beforeEach(() => {
+        jest.useFakeTimers({ now: NOW })
+      })
+
+      afterEach(() => {
+        jest.useRealTimers()
+      })
+
+      const run = async (scheduledAt: Date) => {
+        const mockPublication = createMockPublication()
+        publicationModel.findByPk.mockResolvedValue({
+          id: 'publication-123',
+          publishedAt: null,
+          scheduledAt,
+        } as any)
+        publicationModel.findAll.mockResolvedValue([
+          mockPublication,
+        ] as unknown as AdvertPublicationModel[])
+        await service.publishAdverts()
+        return mockPublication
+      }
+
+      it('skips a publication rescheduled to the past', async () => {
+        const pub = await run(new Date(2026, 0, 13, 23, 59, 59, 999))
+
+        expect(pub.update).not.toHaveBeenCalled()
+        expect(eventEmitter.emitAsync).not.toHaveBeenCalled()
+      })
+
+      it('skips a publication rescheduled to the start of tomorrow', async () => {
+        const pub = await run(new Date(2026, 0, 15, 0, 0, 0, 0))
+
+        expect(pub.update).not.toHaveBeenCalled()
+        expect(eventEmitter.emitAsync).not.toHaveBeenCalled()
+      })
+
+      it('publishes a publication scheduled at the first millisecond of today', async () => {
+        const pub = await run(new Date(2026, 0, 14, 0, 0, 0, 0))
+
+        expect(pub.update).toHaveBeenCalled()
+      })
+
+      it('publishes a publication scheduled at the last millisecond of today', async () => {
+        const pub = await run(new Date(2026, 0, 14, 23, 59, 59, 999))
+
+        expect(pub.update).toHaveBeenCalled()
+      })
+    })
+
+    it('skips a publication whose advert was withdrawn while waiting for the lock', async () => {
+      const mockPublication = createMockPublication()
+      mockPublication.advert.reload.mockImplementation(async () => {
+        mockPublication.advert.statusId = StatusIdEnum.WITHDRAWN
+      })
+      publicationModel.findAll.mockResolvedValue([
+        mockPublication,
+      ] as unknown as AdvertPublicationModel[])
+
+      await service.publishAdverts()
+
+      expect(mockPublication.update).not.toHaveBeenCalled()
+      expect(eventEmitter.emitAsync).not.toHaveBeenCalled()
+    })
+
+    it('skips a publication that was published while waiting for the lock', async () => {
+      const mockPublication = createMockPublication()
+      publicationModel.findByPk.mockResolvedValue({
+        id: 'publication-123',
+        publishedAt: new Date(),
+        scheduledAt: new Date(),
+      } as any)
+      publicationModel.findAll.mockResolvedValue([
+        mockPublication,
+      ] as unknown as AdvertPublicationModel[])
+
+      await service.publishAdverts()
+
+      expect(mockPublication.update).not.toHaveBeenCalled()
+      expect(mockPublication.advert.update).not.toHaveBeenCalled()
+      expect(eventEmitter.emitAsync).not.toHaveBeenCalled()
+    })
+
+    it('still publishes a second same-day publication of an advert the first one set PUBLISHED', async () => {
+      const advert = createMockAdvert()
+      const first = createMockPublication({ id: 'pub-1', advert })
+      const second = createMockPublication({ id: 'pub-2', advert })
+      publicationModel.findAll.mockResolvedValue([
+        first,
+        second,
+      ] as unknown as AdvertPublicationModel[])
+      advert.update.mockImplementation(async (values: any) => {
+        Object.assign(advert, values)
+      })
+      publicationModel.findByPk.mockImplementation((async (id: string) => ({
+        id,
+        publishedAt: null,
+        scheduledAt: new Date(),
+      })) as any)
+
+      await service.publishAdverts()
+
+      expect(advert.statusId).toBe(StatusIdEnum.PUBLISHED)
+      expect(first.update).toHaveBeenCalled()
+      expect(second.update).toHaveBeenCalled()
+      expect(eventEmitter.emitAsync).toHaveBeenCalledTimes(2)
+    })
+
     it('should catch and log errors from emitAsync', async () => {
       const mockPublication = createMockPublication()
       publicationModel.findAll.mockResolvedValue([

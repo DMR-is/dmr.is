@@ -20,7 +20,12 @@ import { cleanLegalGazetteLegacyHtml } from '@dmr.is/utils-server/cleanLegacyHtm
 import { getHtmlTextLength } from '@dmr.is/utils-server/serverUtils'
 
 import { LegalGazetteModels } from '../core/constants'
-import { StatusIdEnum } from '../core/enums/status.enum'
+import { AdvertTemplateType } from '../core/enums/advert-template-type.enum'
+import { AdvertVersionEnum } from '../core/enums/advert-version.enum'
+import {
+  PUBLISHABLE_ADVERT_STATUS_IDS,
+  StatusIdEnum,
+} from '../core/enums/status.enum'
 import { getAdvertHtmlMarkup } from '../core/html/advert-html'
 // Type-only: `advert.dto.ts` imports this module back, and the DTOs are only
 // ever mapper return types here - never constructed - so no runtime read is
@@ -33,7 +38,6 @@ import type {
 import {
   AdvertPublicationModel,
   AdvertPublicationsCreateAttributes,
-  AdvertVersionEnum,
 } from './advert-publication.model'
 import { ApplicationModel } from './application.model'
 import type { CaseModel as CaseModelRef } from './case.model'
@@ -64,16 +68,7 @@ import { TypeIdEnum, TypeModel } from './type.model'
 import type { UserModel as UserModelRef } from './users.model'
 import { UserModel } from './users.model'
 
-export enum AdvertTemplateType {
-  COMMON = 'COMMON',
-  RECALL_BANKRUPTCY = 'RECALL_BANKRUPTCY',
-  RECALL_DECEASED = 'RECALL_DECEASED',
-  DIVISION_MEETING_BANKRUPTCY = 'DIVISION_MEETING_BANKRUPTCY',
-  DIVISION_MEETING_DECEASED = 'DIVISION_MEETING_DECEASED',
-  DIVISION_ENDING = 'DIVISION_ENDING',
-  FORECLOSURE = 'FORECLOSURE',
-  ADDITIONAL_ANNOUNCEMENT = 'ADDITIONAL_ANNOUNCEMENT',
-}
+export { AdvertTemplateType }
 
 type AdvertAttributes = {
   caseId: string | null
@@ -92,7 +87,7 @@ type AdvertAttributes = {
   legacyHtml?: string | null
   legacyId: string | null
   externalId?: string | null
-  feeQuantity?: number
+  feeQuantity?: number | null
 
   // Common specific properties
   caption: string | null
@@ -557,12 +552,7 @@ export class AdvertModel extends ParanoidModel<
    */
   static canPublish(model: AdvertModel): boolean {
     try {
-      const allowedStatuses = [
-        StatusIdEnum.READY_FOR_PUBLICATION,
-        StatusIdEnum.IN_PUBLISHING,
-      ]
-
-      return allowedStatuses.includes(model.statusId)
+      return PUBLISHABLE_ADVERT_STATUS_IDS.includes(model.statusId)
     } catch (error) {
       this.logger.error('Error checking canPublish permission', {
         context: 'AdvertModel',

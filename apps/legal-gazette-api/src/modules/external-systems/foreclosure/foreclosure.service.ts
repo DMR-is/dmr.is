@@ -1,10 +1,18 @@
-import { Inject, Injectable } from '@nestjs/common'
+import { Transaction } from 'sequelize'
+import { Sequelize } from 'sequelize-typescript'
+
+import { Inject, Injectable, NotFoundException } from '@nestjs/common'
 import { InjectModel } from '@nestjs/sequelize'
 
 import { type Logger, LOGGER_PROVIDER } from '@dmr.is/logging'
 import { escapeHtml } from '@dmr.is/utils-server/escapeHtml'
 
+import { lockAdvertRow } from '../../../core/utils/advert-lock'
 import { assertAdvertEditable } from '../../../core/utils/advert-status.util'
+import {
+  feeQuantityForChange,
+  warnOnZeroFeeQuantity,
+} from '../../../core/utils/fee-quantity.util'
 import { AdvertModel, AdvertTemplateType } from '../../../models/advert.model'
 import { CategoryDefaultIdEnum } from '../../../models/category.model'
 import { ForeclosureDto } from '../../../models/foreclosure.dto'
@@ -32,6 +40,9 @@ export class ForeclosureService implements IForeclosureService {
     private readonly foreclosureModel: typeof ForeclosureModel,
     @InjectModel(ForeclosurePropertyModel)
     private readonly foreclosurePropertyModel: typeof ForeclosurePropertyModel,
+    @InjectModel(AdvertModel)
+    private readonly advertModel: typeof AdvertModel,
+    private readonly sequelize: Sequelize,
   ) {}
 
   async deleteForclosureSale(id: string): Promise<void> {
@@ -128,17 +139,36 @@ export class ForeclosureService implements IForeclosureService {
 
     assertAdvertEditable(foreclosure.advert, 'foreclosure property')
 
-    // Escape HTML in all text fields to prevent XSS
-    const newProperty = await this.foreclosurePropertyModel.create(
-      {
-        foreclosureId: id,
-        propertyName: escapeHtml(body.propertyName) ?? '',
-        propertyNumber: body.propertyNumber,
-        propertyTotalPrice: body.propertyTotalPrice,
-        claimant: escapeHtml(body.claimant) ?? '',
-        respondent: escapeHtml(body.respondent) ?? '',
+    // The property write and the recount commit together, so a failure in
+    // between cannot leave the advert billing a stale count.
+    const newProperty = await this.sequelize.transaction(
+      async (transaction) => {
+        // Lock first: a concurrent change on this sale waits here, so its
+        // count sees this write, and a publish in flight (both publish paths
+        // take the same row lock before charging) finishes charging first.
+        const advert = await this.lockAdvert(foreclosure.advertId, transaction)
+
+        // The check above was read before the lock; a publish may have
+        // finished since, so check again on the locked row.
+        assertAdvertEditable(advert, 'foreclosure property')
+
+        // Escape HTML in all text fields to prevent XSS
+        const property = await this.foreclosurePropertyModel.create(
+          {
+            foreclosureId: id,
+            propertyName: escapeHtml(body.propertyName) ?? '',
+            propertyNumber: body.propertyNumber,
+            propertyTotalPrice: body.propertyTotalPrice,
+            claimant: escapeHtml(body.claimant) ?? '',
+            respondent: escapeHtml(body.respondent) ?? '',
+          },
+          { returning: true, transaction },
+        )
+
+        await this.syncFeeQuantity(id, advert, transaction)
+
+        return property
       },
-      { returning: true },
     )
 
     await newProperty.reload()
@@ -166,7 +196,93 @@ export class ForeclosureService implements IForeclosureService {
       where: { foreclosureId: id, propertyNumber },
     })
 
-    // force true (no soft delete)
-    await property.destroy({ force: true })
+    await this.sequelize.transaction(async (transaction) => {
+      const advert = await this.lockAdvert(foreclosure.advertId, transaction)
+
+      // Re-check on the locked row; the check above ran before the lock.
+      assertAdvertEditable(advert, 'foreclosure property')
+
+      // force true (no soft delete)
+      await property.destroy({ force: true, transaction })
+
+      await this.syncFeeQuantity(id, advert, transaction)
+    })
+  }
+
+  /**
+   * Row-locks the advert (`lockAdvertRow`) for the rest of the transaction.
+   * Property changes on one sale take it before they read the quantity, so
+   * they run one at a time. Both publish paths take the same lock before they
+   * charge and hold it until the charge commits, so the frozen check below is
+   * always read after any charge. Throws when the advert no longer exists.
+   */
+  private async lockAdvert(
+    advertId: string,
+    transaction: Transaction,
+  ): Promise<AdvertModel> {
+    const advert = await lockAdvertRow(this.advertModel, advertId, {
+      transaction,
+      attributes: [
+        'statusId',
+        'typeId',
+        'templateType',
+        'content',
+        'feeQuantity',
+        'transactionId',
+        'legacyId',
+      ],
+    })
+
+    if (!advert) {
+      throw new NotFoundException('Advert not found')
+    }
+
+    return advert
+  }
+
+  /**
+   * A foreclosure is billed per property, and the quantity is set on the
+   * advert when the sale is created. Recount after every property change so
+   * the charge at publication matches what is published, through the same
+   * rule as the editor and the bulk move: a charged or legacy advert keeps its
+   * quantity, and an advert retyped away from foreclosures is not given one.
+   */
+  private async syncFeeQuantity(
+    foreclosureId: string,
+    advert: AdvertModel,
+    transaction: Transaction,
+  ): Promise<void> {
+    const propertyCount = await this.foreclosurePropertyModel.count({
+      where: { foreclosureId },
+      transaction,
+    })
+
+    const feeQuantity = feeQuantityForChange({
+      advert,
+      previousTypeId: advert.typeId,
+      typeId: advert.typeId,
+      content: advert.content,
+      propertyCount,
+    })
+
+    if (feeQuantity === undefined || feeQuantity === advert.feeQuantity) {
+      return
+    }
+
+    // transactionId and legacyId repeat the frozen check at write time.
+    await this.advertModel.update(
+      { feeQuantity },
+      {
+        where: { id: advert.id, transactionId: null, legacyId: null },
+        transaction,
+      },
+    )
+
+    warnOnZeroFeeQuantity(this.logger, {
+      advertId: advert.id,
+      typeId: advert.typeId,
+      feeQuantity,
+      context: LOGGING_CONTEXT,
+    })
   }
 }

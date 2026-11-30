@@ -10,11 +10,19 @@ import slugify from 'slugify'
 import {
   BadRequestException,
   ConflictException,
+  Inject,
   Injectable,
   NotFoundException,
 } from '@nestjs/common'
 import { InjectModel } from '@nestjs/sequelize'
 
+import { type Logger, LOGGER_PROVIDER } from '@dmr.is/logging'
+
+import { lockAdvertRows } from '../../core/utils/advert-lock'
+import {
+  feeQuantityForChange,
+  warnOnZeroFeeQuantity,
+} from '../../core/utils/fee-quantity.util'
 import { AdvertModel } from '../../models/advert.model'
 import { CategoryDto, CategoryModel } from '../../models/category.model'
 import {
@@ -23,6 +31,8 @@ import {
   ChangeLogEntity,
   ChangeLogSnapshot,
 } from '../../models/category-type-change-log.model'
+import { ForeclosureModel } from '../../models/foreclosure.model'
+import { ForeclosurePropertyModel } from '../../models/foreclosure-property.model'
 import { TypeDto, TypeModel } from '../../models/type.model'
 import { TypeCategoriesModel } from '../../models/type-categories.model'
 import {
@@ -74,6 +84,8 @@ function isRevertsAuditIdConflict(error: unknown): boolean {
   )
 }
 
+const LOGGING_CONTEXT = 'CategoryTypeAdminService'
+
 @Injectable()
 export class CategoryTypeAdminService implements ICategoryTypeAdminService {
   constructor(
@@ -86,6 +98,7 @@ export class CategoryTypeAdminService implements ICategoryTypeAdminService {
     @InjectModel(CategoryTypeChangeLogModel)
     private readonly changeLogModel: typeof CategoryTypeChangeLogModel,
     private readonly sequelize: Sequelize,
+    @Inject(LOGGER_PROVIDER) private readonly logger: Logger,
   ) {}
 
   async getOverview(): Promise<CategoryTypeOverviewDto> {
@@ -381,10 +394,6 @@ export class CategoryTypeAdminService implements ICategoryTypeAdminService {
     })
   }
 
-  async getCategoryImpact(id: string): Promise<ImpactDto> {
-    return this.advertImpact({ categoryId: id })
-  }
-
   async deleteCategory(id: string, actor: CategoryTypeActor): Promise<void> {
     await this.sequelize.transaction(async (transaction) => {
       const category = await this.categoryModel
@@ -521,10 +530,6 @@ export class CategoryTypeAdminService implements ICategoryTypeAdminService {
       })
       return type.fromModel()
     })
-  }
-
-  async getTypeImpact(id: string): Promise<ImpactDto> {
-    return this.advertImpact({ typeId: id })
   }
 
   async deleteType(id: string, actor: CategoryTypeActor): Promise<void> {
@@ -672,11 +677,15 @@ export class CategoryTypeAdminService implements ICategoryTypeAdminService {
   ): Promise<ImpactDto> {
     this.assertMoveTargets(body)
     return this.sequelize.transaction(async (transaction) => {
-      const adverts = await this.advertModel.findAll({
-        where: this.moveWhere(body),
-        attributes: ['id', 'typeId', 'categoryId'],
-        transaction,
-      })
+      // Lock the moved rows (in id order, so two moves cannot wait on each
+      // other) before reading them: a publish or a property change on one of
+      // these sales finishes first, and the quantities decided below are
+      // based on its result.
+      const adverts = await lockAdvertRows(
+        this.advertModel,
+        this.moveWhere(body),
+        { transaction, attributes: ['typeId', 'categoryId'] },
+      )
       const moved: MovedAdvert[] = adverts.map((a) => ({
         id: a.id,
         typeId: a.typeId as string,
@@ -692,6 +701,13 @@ export class CategoryTypeAdminService implements ICategoryTypeAdminService {
           where: { id: { [Op.in]: ids } },
           transaction,
         })
+
+        if (body.toTypeId) {
+          await this.syncFeeQuantities(
+            moved.map((m) => ({ id: m.id, previousTypeId: m.typeId })),
+            transaction,
+          )
+        }
       }
 
       await this.writeChangeLog(transaction, {
@@ -998,6 +1014,17 @@ export class CategoryTypeAdminService implements ICategoryTypeAdminService {
       bucket.push(advert.id)
       groups.set(key, bucket)
     }
+    // Read each advert's type as it is now, not as the audited move left it: a
+    // later move may have retyped it since, and the fee quantity decision
+    // depends on the type it is actually leaving.
+    // The same read takes the row locks, in id order, before any write.
+    const current = await lockAdvertRows(
+      this.advertModel,
+      { id: { [Op.in]: adverts.map((a) => a.id) } },
+      { transaction, attributes: ['typeId'] },
+    )
+    const currentTypeIds = new Map(current.map((a) => [a.id, a.typeId]))
+
     for (const [key, ids] of groups) {
       const [typeId, categoryId] = key.split('|')
       await this.advertModel.update(
@@ -1005,6 +1032,83 @@ export class CategoryTypeAdminService implements ICategoryTypeAdminService {
         { where: { id: { [Op.in]: ids } }, transaction },
       )
     }
+
+    await this.syncFeeQuantities(
+      adverts.map((a) => ({
+        id: a.id,
+        previousTypeId: currentTypeIds.get(a.id) ?? a.typeId,
+      })),
+      transaction,
+    )
+
     return adverts.length
+  }
+
+  /**
+   * A move can turn adverts into foreclosures, which are billed per property,
+   * or out of them. Re-derive the fee quantity of every moved advert through
+   * the same rule the editor uses (`feeQuantityForChange`): charged and legacy
+   * adverts keep theirs, a template foreclosure is recounted from its
+   * properties while it is a foreclosure and cleared while it is not.
+   */
+  private async syncFeeQuantities(
+    changes: { id: string; previousTypeId: string }[],
+    transaction: Transaction,
+  ): Promise<void> {
+    const previousTypeIds = new Map(
+      changes.map((c) => [c.id, c.previousTypeId]),
+    )
+
+    const adverts = await this.advertModel.findAll({
+      where: {
+        id: { [Op.in]: [...previousTypeIds.keys()] },
+        // Narrowing only; feeQuantityForChange applies the same rule.
+        transactionId: null,
+        legacyId: null,
+      },
+      attributes: [
+        'id',
+        'typeId',
+        'templateType',
+        'content',
+        'feeQuantity',
+        'transactionId',
+        'legacyId',
+      ],
+      include: [
+        {
+          model: ForeclosureModel,
+          attributes: ['id'],
+          include: [{ model: ForeclosurePropertyModel, attributes: ['id'] }],
+        },
+      ],
+      transaction,
+    })
+
+    for (const advert of adverts) {
+      const feeQuantity = feeQuantityForChange({
+        advert,
+        previousTypeId: previousTypeIds.get(advert.id),
+        typeId: advert.typeId,
+        content: advert.content,
+        propertyCount: advert.foreclosure?.properties?.length,
+      })
+
+      if (feeQuantity === undefined || feeQuantity === advert.feeQuantity) {
+        continue
+      }
+
+      await this.advertModel.update(
+        { feeQuantity },
+        { where: { id: advert.id }, transaction },
+      )
+
+      warnOnZeroFeeQuantity(this.logger, {
+        advertId: advert.id,
+        typeId: advert.typeId,
+        feeQuantity,
+        context: LOGGING_CONTEXT,
+      })
+    }
   }
 }

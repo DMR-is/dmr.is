@@ -7,6 +7,7 @@ import {
   HttpCode,
   HttpStatus,
   Inject,
+  NotFoundException,
   Param,
   ParseUUIDPipe,
   Post,
@@ -18,10 +19,12 @@ import {
 import { ApiBearerAuth, ApiParam, ApiTags } from '@nestjs/swagger'
 
 import {
+  ApplicationCompanyDto,
   ApplicationReportCommentDto,
   ApplicationReportDetailDto,
   EditEqualityContentDto,
   EditOutliersDto,
+  GetApplicationReportsResponseDto,
   GetSubCriterionCatalogResponseDto,
   IApplicationService,
   SalaryReportEligibilityDto,
@@ -36,6 +39,7 @@ import {
   ImportUploadBoundary,
   PresignUploadResponseDto,
 } from '@dmr.is/doe-modules/import-upload'
+import { IPartnerClientService } from '@dmr.is/doe-modules/partner-client'
 import { EqualityReportSummaryDto } from '@dmr.is/doe-modules/report'
 import {
   AddReportAttachmentDto,
@@ -50,6 +54,10 @@ import {
   ParsedReportDto,
 } from '@dmr.is/doe-modules/report-excel'
 import {
+  IReportPdfDownloadGate,
+  IReportPdfService,
+} from '@dmr.is/doe-modules/report-pdf'
+import {
   SalaryAnalysisRequestDto,
   SalaryAnalysisResponseDto,
 } from '@dmr.is/doe-modules/report-statistics'
@@ -57,6 +65,7 @@ import { PagingQuery } from '@dmr.is/shared-dto'
 import { TokenJwtAuthGuard } from '@dmr.is/shared-modules'
 
 import { AutoProvisionCompany } from '../../core/decorators/auto-provision-company.decorator'
+import { CompanyReadTokenSurface } from '../../core/decorators/company-read-token-surface.decorator'
 import { CurrentCompany } from '../../core/decorators/current-company.decorator'
 import { DoeResponse } from '../../core/decorators/doe-response.decorator'
 import { CompanyResourceGuard } from '../../core/guards/company-resource/company-resource.guard'
@@ -66,6 +75,10 @@ const XLSX_MIME =
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
 const DOCX_MIME =
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+
+/** The `providerId` every cross-channel read route takes. */
+const READ_HANDLE_DESCRIPTION =
+  'Read handle from `GET /application/reports`: the bare island.is application UUID, `partner:<provider’s own id>` for a report a service provider filed, or `system:<id>` for one Jafnréttisstofa entered. URL-encode it as one segment. Resolved only among reports whose parent company is the authenticated company.'
 
 @Controller({
   path: 'application',
@@ -82,12 +95,48 @@ export class ApplicationController {
     private readonly reportExcelService: IReportExcelService,
     @Inject(IImportUploadService)
     private readonly importUploadService: IImportUploadService,
+    @Inject(IPartnerClientService)
+    private readonly partnerClientService: IPartnerClientService,
+    @Inject(IReportPdfService)
+    private readonly reportPdfService: IReportPdfService,
+    @Inject(IReportPdfDownloadGate)
+    private readonly downloadGate: IReportPdfDownloadGate,
   ) {}
 
   @Get('company')
-  @DoeResponse({ operationId: 'getApplicationCompany', type: CompanyDto })
-  async getCompany(@CurrentCompany() company: CompanyDto): Promise<CompanyDto> {
-    return company
+  @CompanyReadTokenSurface()
+  @DoeResponse({
+    operationId: 'getApplicationCompany',
+    description:
+      'The company the signed-in organisation resolves to, as in the register. `isServiceProvider` says whether the organisation is also an approved service provider (þjónustuaðili): it comes from the same live-partner-client lookup that guards `GET /application/partner-client`, so it is `true` exactly when those provider routes answer rather than 404.',
+    type: ApplicationCompanyDto,
+  })
+  async getCompany(
+    @CurrentCompany() company: CompanyDto,
+  ): Promise<ApplicationCompanyDto> {
+    // The same call `PartnerClientResourceGuard` makes, so the flag cannot say
+    // yes while the provider routes say 404. `company.nationalId` is the
+    // token's kennitala — `CompanyResourceGuard` resolved the row by it.
+    const partnerClient = await this.partnerClientService.findLiveByNationalId(
+      company.nationalId,
+    )
+
+    return { ...company, isServiceProvider: partnerClient !== null }
+  }
+
+  @Get('reports')
+  @CompanyReadTokenSurface()
+  @DoeResponse({
+    operationId: 'getApplicationReports',
+    description:
+      "The resolved company's submitted equality reports (jafnréttisáætlanir) and salary reports (jafnlaunaskýrslur), newest first. Exactly the reports `GET /application/reports/:providerId` opens for this company: each row's `providerId` is the handle that route takes, and a report the detail route would 404 on is never listed. Group reports appear only for the parent company that filed them — a subsidiary covered by a group report cannot open it, so it does not see it here either. Drafts are not listed: a draft is not a submission yet, and is reached through its own application under `reports/:providerId/draft`. Reports from every channel are listed: those the company filed on island.is, those a service provider filed for it over the partner API, and those Jafnréttisstofa entered for it; `submittedVia` says which. Every row opens with the read routes (detail, equality PDF, outliers, comments); only `ISLAND_IS` rows can be edited, commented on or withdrawn here. A report stored with no provider id — some entered by Jafnréttisstofa before ids were assigned — has no handle on any applicant route, so it is neither listed here nor openable. Withdrawn, denied and superseded reports are listed with their status. Empty when the company has filed nothing; 404 only when the authenticated kennitala has no company row yet.",
+    type: GetApplicationReportsResponseDto,
+    include404: true,
+  })
+  async getReports(
+    @CurrentCompany() company: CompanyDto,
+  ): Promise<GetApplicationReportsResponseDto> {
+    return this.applicationService.listReports(company)
   }
 
   @Get('reports/excel/template')
@@ -175,6 +224,7 @@ export class ApplicationController {
   }
 
   @Get('reports/equality/active')
+  @CompanyReadTokenSurface()
   @DoeResponse({
     operationId: 'getApplicationActiveEqualityReport',
     include404: true,
@@ -261,17 +311,17 @@ export class ApplicationController {
   }
 
   @Get('reports/:providerId')
+  @CompanyReadTokenSurface()
   @ApiParam({
     name: 'providerId',
     type: String,
-    description:
-      "Upstream submission ID (e.g. the island.is application UUID). Identifies the report by the originator's own handle rather than the DoE-side `report.id`, which the applicant does not see. Resolved against reports whose parent company matches the authenticated company.",
+    description: READ_HANDLE_DESCRIPTION,
   })
   @DoeResponse({
     operationId: 'getApplicationReport',
     include404: true,
     description:
-      'Returns company-facing report detail with external comments. Looked up by upstream `providerId`.',
+      'Returns company-facing report detail with external comments. Read-only across channels: opens any report `GET /application/reports` lists for this company — filed on island.is, by a service provider over the partner API, or by Jafnréttisstofa — under the same ownership rule. Only island.is-filed reports can be changed through the write routes.',
     type: ApplicationReportDetailDto,
   })
   async getReport(
@@ -290,11 +340,11 @@ export class ApplicationController {
    * they would otherwise have no way to look at.
    */
   @Get('reports/:providerId/equality-content/pdf')
+  @CompanyReadTokenSurface()
   @ApiParam({
     name: 'providerId',
     type: String,
-    description:
-      'Upstream submission ID (e.g. the island.is application UUID).',
+    description: READ_HANDLE_DESCRIPTION,
   })
   @DoeResponse({
     operationId: 'getApplicationEqualityContentPdf',
@@ -302,7 +352,8 @@ export class ApplicationController {
     produces: 'application/pdf',
     successDescription:
       'Returns the uploaded jafnréttisáætlun PDF verbatim. 404 when the ' +
-      "report's equality content is HTML rather than an uploaded PDF.",
+      "report's equality content is HTML rather than an uploaded PDF. " +
+      'Takes any read handle from `GET /application/reports`, whichever channel filed the report.',
   })
   async getEqualityContentPdf(
     @Param('providerId') providerId: string,
@@ -317,18 +368,123 @@ export class ApplicationController {
     })
   }
 
-  @Get('reports/:providerId/outliers')
+  /**
+   * The signed-off report as a PDF, so My Pages can offer it for download.
+   *
+   * Signed-off reports only (APPROVED or SUPERSEDED). The admin route renders a
+   * report still IN_REVIEW on purpose, for the reviewer; to an applicant that
+   * would read as an assessment that has not been made.
+   *
+   * Rendered from the report as it stands, not read back from the copy the
+   * approval notice attached. For an APPROVED report the two match. A
+   * SUPERSEDED report's validity was closed at supersession, so its "Gildir
+   * til" shows that date rather than the one first issued.
+   */
+  @Get('reports/:providerId/pdf')
+  @CompanyReadTokenSurface()
+  @Header('Cache-Control', 'private, no-store')
   @ApiParam({
     name: 'providerId',
     type: String,
-    description:
-      'Upstream submission ID (e.g. the island.is application UUID).',
+    description: READ_HANDLE_DESCRIPTION,
+  })
+  @DoeResponse({
+    operationId: 'getApplicationReportPdf',
+    include404: true,
+    produces: 'application/pdf',
+    successDescription:
+      'Generates the signed-off report as a PDF — "Jafnlaunaúttekt" for a ' +
+      'salary report, "Jafnréttisáætlun" for an equality report — from the ' +
+      'report as it stands. For an `APPROVED` report this matches the document ' +
+      'the approval notice attached. A `SUPERSEDED` report shows its validity ' +
+      'as closed at supersession. Only for reports in status `APPROVED` or ' +
+      '`SUPERSEDED`; 404 for any other status, as for a report that is not the ' +
+      'company’s. 503 when too many PDFs are being generated; retry shortly. ' +
+      'Takes any read handle from `GET /application/reports`, whichever ' +
+      'channel filed the report.',
+  })
+  async getReportPdf(
+    @Param('providerId') providerId: string,
+    @CurrentCompany() company: CompanyDto,
+  ): Promise<StreamableFile> {
+    const reportId = await this.applicationService.getSignedOffReportId(
+      providerId,
+      company,
+    )
+    const { pdf, fileName } = await this.downloadGate.run(() =>
+      this.reportPdfService.generateReportPdf(reportId),
+    )
+
+    return new StreamableFile(pdf, {
+      type: 'application/pdf',
+      disposition: contentDisposition('inline', fileName),
+    })
+  }
+
+  /**
+   * The company's úrbótaáætlun as its own document, as the approval notice
+   * attaches it. Same signed-off gate as the report PDF; once approved, the
+   * groups it renders can no longer be edited, so it reads the same every time.
+   */
+  @Get('reports/:providerId/pdf/urbotaaetlun')
+  @CompanyReadTokenSurface()
+  @Header('Cache-Control', 'private, no-store')
+  @ApiParam({
+    name: 'providerId',
+    type: String,
+    description: READ_HANDLE_DESCRIPTION,
+  })
+  @DoeResponse({
+    operationId: 'getApplicationReportImprovementPlanPdf',
+    include404: true,
+    produces: 'application/pdf',
+    successDescription:
+      'Generates the úrbótaáætlun (the lágmarksmengi grouped by the groups the ' +
+      'company defined, each with its ástæða, aðgerð and signature) as a PDF. ' +
+      'Only for reports in status `APPROVED` or `SUPERSEDED`. Salary reports ' +
+      'only — 400 for an equality report. 404 when the report has no outlier ' +
+      'groups (a compliant company has no plan, and its report PDF states that ' +
+      'as a finding), and for any other status, as for a report that is not ' +
+      'the company’s. 503 when too many PDFs are being generated; retry shortly.',
+  })
+  async getImprovementPlanPdf(
+    @Param('providerId') providerId: string,
+    @CurrentCompany() company: CompanyDto,
+  ): Promise<StreamableFile> {
+    const reportId = await this.applicationService.getSignedOffReportId(
+      providerId,
+      company,
+    )
+    const result = await this.downloadGate.run(() =>
+      this.reportPdfService.generateImprovementPlanPdf(reportId),
+    )
+
+    // Null means no outlier groups — no plan exists, as opposed to a plan that
+    // failed to render.
+    if (!result) {
+      throw new NotFoundException(
+        `Report "${providerId}" has no improvement plan`,
+      )
+    }
+
+    return new StreamableFile(result.pdf, {
+      type: 'application/pdf',
+      disposition: contentDisposition('inline', result.fileName),
+    })
+  }
+
+  @Get('reports/:providerId/outliers')
+  @CompanyReadTokenSurface()
+  @ApiParam({
+    name: 'providerId',
+    type: String,
+    description: READ_HANDLE_DESCRIPTION,
   })
   @DoeResponse({
     operationId: 'getApplicationReportOutliers',
     include404: true,
     description:
-      "Paginated list of the report's employee outliers. Split out from the report-detail payload because a single salary report can carry hundreds of rows. Ordered by role title and then by the employee's ordinal within the report — the same grouped-by-role order the draft employee lists serve.",
+      "Paginated list of the report's employee outliers. Split out from the report-detail payload because a single salary report can carry hundreds of rows. Ordered by role title and then by the employee's ordinal within the report — the same grouped-by-role order the draft employee lists serve. Read-only across channels: takes any read handle from `GET /application/reports`. Changing the explanations (`PUT …/outliers`) is island.is-only.",
     type: GetReportOutliersResponseDto,
   })
   async getReportOutliers(
@@ -340,17 +496,17 @@ export class ApplicationController {
   }
 
   @Get('reports/:providerId/comments')
+  @CompanyReadTokenSurface()
   @ApiParam({
     name: 'providerId',
     type: String,
-    description:
-      'Upstream submission ID (e.g. the island.is application UUID).',
+    description: READ_HANDLE_DESCRIPTION,
   })
   @DoeResponse({
     operationId: 'getApplicationReportComments',
     include404: true,
     description:
-      "The report's external comment thread on its own, ordered oldest-first. Only comments with `EXTERNAL` visibility are returned — reviewer-internal notes are never exposed to the applicant. Use this instead of re-fetching the report detail when only the conversation is needed; the same list is embedded as `externalComments` in `GET /application/reports/:providerId`.",
+      "The report's external comment thread on its own, ordered oldest-first. Only comments with `EXTERNAL` visibility are returned — reviewer-internal notes are never exposed to the applicant. Use this instead of re-fetching the report detail when only the conversation is needed; the same list is embedded as `externalComments` in `GET /application/reports/:providerId`. Takes any read handle from `GET /application/reports`; posting a comment is island.is-only.",
     type: [ApplicationReportCommentDto],
   })
   async getReportComments(
@@ -366,14 +522,14 @@ export class ApplicationController {
     name: 'providerId',
     type: String,
     description:
-      'Upstream submission ID (e.g. the island.is application UUID).',
+      'The island.is application UUID only. This write route acts on reports the company filed on island.is: a `partner:` or `system:` handle answers 404, because a report filed through another channel is changed through that channel.',
   })
   @DoeResponse({
     operationId: 'submitApplicationReportComment',
     status: 201,
     include404: true,
     description:
-      'Submits an external comment on a report owned by the authenticated company. Report is looked up by upstream `providerId`.',
+      'Submits an external comment on a report owned by the authenticated company. island.is-filed reports only: the comment thread of a report filed through another channel can be read here but not written to.',
     type: ApplicationReportCommentDto,
   })
   async submitComment(
@@ -393,13 +549,13 @@ export class ApplicationController {
     name: 'providerId',
     type: String,
     description:
-      'Upstream submission ID (e.g. the island.is application UUID).',
+      'The island.is application UUID only. This write route acts on reports the company filed on island.is: a `partner:` or `system:` handle answers 404, because a report filed through another channel is changed through that channel.',
   })
   @DoeResponse({
     operationId: 'editApplicationEqualityContent',
     include404: true,
     description:
-      'Replaces the narrative body of an EQUALITY report in place. Allowed only on reports in status `IN_REVIEW`. Emits an `EDITED` event; status is preserved.',
+      'Replaces the narrative body of an EQUALITY report in place. Allowed only on reports in status `IN_REVIEW`. Emits an `EDITED` event; status is preserved. island.is-filed reports only. A plan PDF may arrive inline (`equalityReportPdf`, base64) or by `equalityReportPdfKey` from `POST …/equality-content/presign`; the key is single use. Resending the key of the current plan (a retry after a lost response) answers 200 without writing the plan or emitting `EDITED`, but still marks the applicant as responded.',
     type: ApplicationReportDetailDto,
   })
   async editEqualityContent(
@@ -414,7 +570,9 @@ export class ApplicationController {
     )
   }
 
-  @Put('reports/:providerId/outliers')
+  @Post('reports/:providerId/equality-content/presign')
+  // A presign creates nothing on this API — the upload URL is the response.
+  @HttpCode(HttpStatus.OK)
   @ApiParam({
     name: 'providerId',
     type: String,
@@ -422,10 +580,31 @@ export class ApplicationController {
       'Upstream submission ID (e.g. the island.is application UUID).',
   })
   @DoeResponse({
+    operationId: 'presignApplicationEqualityPlan',
+    include404: true,
+    description:
+      'Presigned PUT URL for the plan PDF of an EQUALITY report in status `DRAFT` or `IN_REVIEW`. PDF only; takes no body. Upload the bytes to `url`, then send `key` as `equalityReportPdfKey` (with `equalityReportPdfFilename`) on `PATCH …/draft` or `PUT …/equality-content`. The plan is then stored exactly as an inline `equalityReportPdf` would be: at most 4 MB, must be a PDF. A key is single use: a successful request consumes the upload. Resending it succeeds while it still names the current plan of the report (meant for a retry after a lost response) and leaves the plan unchanged; otherwise it fails the request. An upload that is never registered expires after 24 hours.',
+    type: PresignUploadResponseDto,
+  })
+  async presignEqualityPlan(
+    @Param('providerId') providerId: string,
+    @CurrentCompany() company: CompanyDto,
+  ): Promise<PresignUploadResponseDto> {
+    return this.applicationService.presignEqualityPlan(providerId, company)
+  }
+
+  @Put('reports/:providerId/outliers')
+  @ApiParam({
+    name: 'providerId',
+    type: String,
+    description:
+      'The island.is application UUID only. This write route acts on reports the company filed on island.is: a `partner:` or `system:` handle answers 404, because a report filed through another channel is changed through that channel.',
+  })
+  @DoeResponse({
     operationId: 'editApplicationOutliers',
     include404: true,
     description:
-      'Replaces outlier explanations on a SALARY report. All-or-none — the submitted set must match the canonical detected outliers exactly. Allowed in status `POSTPONED` (transitions to `SUBMITTED`) or `IN_REVIEW` (status preserved). Always emits `EDITED`; the `POSTPONED → SUBMITTED` case additionally emits `STATUS_CHANGED`.',
+      'Replaces outlier explanations on a SALARY report. All-or-none — the submitted set must match the canonical detected outliers exactly. Allowed in status `POSTPONED` (transitions to `SUBMITTED`) or `IN_REVIEW` (status preserved). Always emits `EDITED`; the `POSTPONED → SUBMITTED` case additionally emits `STATUS_CHANGED`. island.is-filed reports only.',
     type: ApplicationReportDetailDto,
   })
   async editOutliers(
@@ -492,6 +671,9 @@ export class ApplicationController {
     )
   }
 
+  // Not a My Pages read, though a GET: the lookup also reaches the company's
+  // DRAFT, and it resolves island.is-filed reports only, not the `partner:` /
+  // `system:` handles `GET /application/reports` hands out.
   @Get('reports/:providerId/equality-attachments')
   @ApiParam({
     name: 'providerId',
@@ -547,14 +729,14 @@ export class ApplicationController {
     name: 'providerId',
     type: String,
     description:
-      'Upstream submission ID (e.g. the island.is application UUID).',
+      'The island.is application UUID only. This write route acts on reports the company filed on island.is: a `partner:` or `system:` handle answers 404, because a report filed through another channel is changed through that channel.',
   })
   @DoeResponse({
     operationId: 'withdrawApplicationReport',
     status: HttpStatus.NO_CONTENT,
     include404: true,
     description:
-      'Withdraws the report tied to an island.is application the applicant deleted upstream. Sets status to `WITHDRAWN` and emits `STATUS_CHANGED`. Allowed only before the report reaches a terminal state (`APPROVED`/`DENIED`/`SUPERSEDED`); idempotent on an already-`WITHDRAWN` report.',
+      'Withdraws the report tied to an island.is application the applicant deleted upstream. Sets status to `WITHDRAWN` and emits `STATUS_CHANGED`. Allowed only before the report reaches a terminal state (`APPROVED`/`DENIED`/`SUPERSEDED`); idempotent on an already-`WITHDRAWN` report. island.is-filed reports only.',
   })
   async withdrawReport(
     @Param('providerId') providerId: string,

@@ -18,6 +18,7 @@ import {
   CreateApiKeyDto,
   GetApiKeysResponseDto,
   IApiKeyService,
+  resolveActorName,
   resolveActorNationalId,
 } from '@dmr.is/doe-modules/api-key'
 import { CompanyDto } from '@dmr.is/doe-modules/company'
@@ -31,12 +32,13 @@ import { TokenJwtAuthGuard } from '@dmr.is/shared-modules'
 
 import { CurrentCompany } from '../../core/decorators/current-company.decorator'
 import { DoeResponse } from '../../core/decorators/doe-response.decorator'
+import { SelfServiceTokenSurface } from '../../core/decorators/self-service-token-surface.decorator'
 import { CompanyResourceGuard } from '../../core/guards/company-resource/company-resource.guard'
 
 /**
  * A signed-in company's own API keys, for filing through the partner API
- * directly rather than through a provider. Called by the self-service web
- * (`directorate-of-equality-partner-web`).
+ * directly rather than through a provider. Called by the self-service web,
+ * island.is My Pages (which replaces `directorate-of-equality-partner-web`).
  *
  * These lived on `ApplicationController` because, before the self-service web,
  * the island.is application was the only place a company was signed in with
@@ -57,6 +59,8 @@ import { CompanyResourceGuard } from '../../core/guards/company-resource/company
 @ApiTags('Application')
 @ApiBearerAuth()
 @UseGuards(TokenJwtAuthGuard, CompanyResourceGuard)
+// Only the clients built to manage keys and delegations may call these.
+@SelfServiceTokenSurface()
 export class ApplicationApiKeyController {
   constructor(
     @Inject(IApiKeyService)
@@ -81,6 +85,7 @@ export class ApplicationApiKeyController {
       company,
       createdVia: ApiKeyOriginEnum.ISLAND_IS,
       actorNationalId: resolveActorNationalId(user),
+      actorName: resolveActorName(user),
       label: input.label,
       scopes: input.scopes,
       expiresAt: input.expiresAt,

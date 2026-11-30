@@ -14,7 +14,10 @@ import {
 import { ApiBearerAuth, ApiParam, ApiTags } from '@nestjs/swagger'
 
 import { CurrentUser } from '@dmr.is/decorators'
-import { resolveActorNationalId } from '@dmr.is/doe-modules/api-key'
+import {
+  resolveActorName,
+  resolveActorNationalId,
+} from '@dmr.is/doe-modules/api-key'
 import { CompanyDto } from '@dmr.is/doe-modules/company'
 import {
   CompanyPartnerDelegationDto,
@@ -29,6 +32,7 @@ import { TokenJwtAuthGuard } from '@dmr.is/shared-modules'
 
 import { CurrentCompany } from '../../core/decorators/current-company.decorator'
 import { DoeResponse } from '../../core/decorators/doe-response.decorator'
+import { SelfServiceTokenSurface } from '../../core/decorators/self-service-token-surface.decorator'
 import { CompanyResourceGuard } from '../../core/guards/company-resource/company-resource.guard'
 
 /**
@@ -52,6 +56,8 @@ import { CompanyResourceGuard } from '../../core/guards/company-resource/company
 @ApiTags('Application')
 @ApiBearerAuth()
 @UseGuards(TokenJwtAuthGuard, CompanyResourceGuard)
+// Only the clients built to manage keys and delegations may call these.
+@SelfServiceTokenSurface()
 export class ApplicationPartnerController {
   constructor(
     @Inject(IPartnerClientService)
@@ -113,6 +119,7 @@ export class ApplicationPartnerController {
       partnerClientId: input.partnerClientId,
       scopes: input.scopes,
       actorNationalId: resolveActorNationalId(user),
+      actorName: resolveActorName(user),
     })
   }
 

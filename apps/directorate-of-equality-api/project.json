@@ -23,7 +23,13 @@
       "outputs": ["{workspaceRoot}/coverage/{projectRoot}"],
       "options": {
         "jestConfig": "apps/directorate-of-equality-api/jest.config.ts"
-      }
+      },
+      "inputs": [
+        "default",
+        "^production",
+        "{workspaceRoot}/jest.preset.js",
+        "{workspaceRoot}/apps/directorate-of-equality-web/clientConfig.json"
+      ]
     },
     "build": {
       "executor": "@nx/webpack:webpack",
@@ -110,6 +116,13 @@
       "executor": "nx:run-commands",
       "options": {
         "command": "ts-node --project tsconfig.app.json -O '{\"module\":\"commonjs\"}' scripts/company-register-to-sql.ts",
+        "cwd": "apps/directorate-of-equality-api"
+      }
+    },
+    "withholding-tax-check": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "ts-node --project tsconfig.app.json -O '{\"module\":\"commonjs\"}' scripts/withholding-tax-check.ts",
         "cwd": "apps/directorate-of-equality-api"
       }
     },

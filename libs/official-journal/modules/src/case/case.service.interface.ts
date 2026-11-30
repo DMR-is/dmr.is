@@ -3,7 +3,7 @@ import { Transaction } from 'sequelize'
 import { AttachmentTypeParam } from '@dmr.is/constants'
 import {
   AddCaseAdditionalPartyBody,
-  AddCaseAdvertCorrection,
+  Application,
   CaseCommunicationStatus,
   CaseStatusEnum,
   CreateCaseChannelBody,
@@ -11,7 +11,6 @@ import {
   CreateCaseResponseDto,
   CreateRegulationCancelBody,
   CreateRegulationChangeBody,
-  DeleteCaseAdvertCorrection,
   DepartmentEnum,
   GetCaseResponse,
   GetCasesQuery,
@@ -24,12 +23,10 @@ import {
   GetCasesWithStatusCountQuery,
   GetCommunicationSatusesResponse,
   GetInstitutionsResponse,
-  GetNextPublicationNumberResponse,
   GetPaymentQuery,
   GetPaymentResponse,
   GetTagsResponse,
   PostApplicationAttachmentBody,
-  PostApplicationBody,
   PostCasePublishBody,
   PresignedUrlResponse,
   RegulationDraft,
@@ -54,6 +51,8 @@ import {
 } from '@dmr.is/shared-dto'
 import { ResultWrapper } from '@dmr.is/types'
 
+import { ApplicationCaller } from '../auth/application-party'
+
 export interface ICaseService {
   getCase(id: string): Promise<ResultWrapper<GetCaseResponse>>
   getCases(params?: GetCasesQuery): Promise<ResultWrapper<GetCasesReponse>>
@@ -68,7 +67,8 @@ export interface ICaseService {
     query?: GetCasesWithDepartmentCountQuery,
   ): Promise<ResultWrapper<GetCasesWithDepartmentCount>>
   createCaseByApplication(
-    body: PostApplicationBody,
+    application: Application,
+    caller: ApplicationCaller,
     transaction?: Transaction,
   ): Promise<ResultWrapper>
 
@@ -122,7 +122,6 @@ export interface ICaseService {
 
   rejectCase(id: string): Promise<ResultWrapper>
 
-  unpublishCase(id: string): Promise<ResultWrapper>
   updateCasePrice(
     caseId: string,
     body: UpdateCasePriceBody,
@@ -134,11 +133,6 @@ export interface ICaseService {
   updateCaseType(
     caseId: string,
     body: UpdateCaseTypeBody,
-  ): Promise<ResultWrapper>
-
-  updateCaseCategories(
-    caseId: string,
-    body: UpdateCategoriesBody,
   ): Promise<ResultWrapper>
 
   updateCaseAndAdvertCategories(
@@ -186,22 +180,6 @@ export interface ICaseService {
   updateCaseCommunicationStatusByStatus(
     caseId: string,
     body: CaseCommunicationStatus,
-    transaction?: Transaction,
-  ): Promise<ResultWrapper>
-
-  getNextCasePublicationNumber(
-    departmentId: string,
-  ): Promise<ResultWrapper<GetNextPublicationNumberResponse>>
-
-  postCaseCorrection(
-    caseId: string,
-    body: AddCaseAdvertCorrection,
-    transaction?: Transaction,
-  ): Promise<ResultWrapper>
-
-  deleteCorrection(
-    caseId: string,
-    body: DeleteCaseAdvertCorrection,
     transaction?: Transaction,
   ): Promise<ResultWrapper>
 
@@ -290,8 +268,6 @@ export interface ICaseService {
     caseId: string,
     body: UpdateRegulationDraftBody,
   ): Promise<ResultWrapper>
-
-  deleteRegulationDraft(caseId: string): Promise<ResultWrapper>
 
   createRegulationChange(
     caseId: string,
