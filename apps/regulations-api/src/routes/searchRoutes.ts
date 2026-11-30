@@ -29,7 +29,9 @@ export const elasticSearchRoutes: FastifyPluginCallback = (
 
   /**
    * Update single regulation in index by RegName
-   * @returns {success: boolean>} — `false` for an unknown name or a failed update
+   * @returns {success: boolean>} — `false` for a name that does not parse or a
+   * failed update. A well-formed name with no regulation is removed from the
+   * index and answers `true`.
    */
   fastify.get<QStr<'name'>>(
     '/search/update',

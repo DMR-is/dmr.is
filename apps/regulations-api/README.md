@@ -135,7 +135,7 @@ download a PDF version.
 
 - `GET /api/v1/search?q=query&year=YYYY&yearTo=YYYY&rn=ministrySlug&ch=lawChapterSlug&iA=bool&iR=bool`  
   Searches regulations by query (q), year, ministry (rn) or lawchapter (ch)  
-  `q` accepts "phrases", trailing `prefix*`, `+`/`|`/`-` and parentheses (OpenSearch `simple_query_string`)  
+  `q` accepts "phrases", a trailing `prefix*`, and a leading `+` (required) or `-` (excluded) on a word; any other search syntax is searched as plain text  
   If the search index cannot be queried, the response is an empty result with
   `searchUnavailable: true`, so clients can tell an outage from "no hits".
   - optionally include amending (iA) or repelled (iR) regulations

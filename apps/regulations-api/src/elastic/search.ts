@@ -53,7 +53,9 @@ export const describeSearchError = (err: unknown) => {
     }
   }
   if (err instanceof Error) {
-    return { name: err.name, message: err.message }
+    // Not only index errors land here: the index rebuild also catches
+    // database and conversion errors, where the stack is the useful part.
+    return { name: err.name, message: err.message, stack: err.stack }
   }
   return { message: String(err) }
 }
@@ -62,12 +64,62 @@ const cleanQuery = (q: string | undefined) =>
   q && xss(q).replace(/\s+/g, ' ').trim().toLowerCase()
 
 /**
- * Search syntax open to the user's text: `"phrases"`, trailing `prefix*`,
- * `+`/`|`/`-` and parentheses. `simple_query_string` never rejects a query it
- * cannot parse, and leaves out what `query_string` would have allowed:
- * leading wildcards, regexes, fuzzy and proximity terms, and `field:value`.
+ * Words of the user's text sent to the index. Each word becomes a clause per
+ * searched field, and the index rejects a query past its clause limit.
  */
-export const USER_QUERY_FLAGS = 'AND|OR|NOT|PHRASE|PREFIX|PRECEDENCE|WHITESPACE'
+export const MAX_QUERY_WORDS = 32
+
+/** The index serves no hit past this offset (its default `max_result_window`). */
+export const MAX_RESULT_WINDOW = 10000
+
+/** Everything `query_string` treats as syntax, escaped unless allowed below. */
+const QUERY_SYNTAX_RE = /[\\+\-=&|><!(){}[\]^"~*?:/]/g
+
+const escapeSyntax = (text: string) => text.replace(QUERY_SYNTAX_RE, '\\$&')
+
+const escapeWord = (word: string, allowQuotes: boolean) => {
+  const [, sign = '', rest = ''] = word.match(/^([+-]?)(.*)$/) as string[]
+  const [, open = '', inner = '', close = ''] = allowQuotes
+    ? (rest.match(/^("?)(.*?)("?)$/) as string[])
+    : ['', '', rest, '']
+  const [, body = '', star = ''] = inner.match(/^(.*?)(\**)$/) as string[]
+
+  if (!body) {
+    // Nothing but syntax (`-`, `"`, `*`, `+"`): plain text, not an operator.
+    return escapeSyntax(word)
+  }
+  return sign + open + escapeSyntax(body) + (star && '*') + close
+}
+
+const countUnescapedQuotes = (text: string) => {
+  let count = 0
+  for (let i = 0; i < text.length; i++) {
+    if (text[i] === '\\') {
+      i++ // the next character is escaped
+    } else if (text[i] === '"') {
+      count++
+    }
+  }
+  return count
+}
+
+/**
+ * Makes the user's words safe for `query_string` while keeping the syntax the
+ * search page has always offered: `"phrases"`, a trailing `prefix*`, and a
+ * leading `+` (required) or `-` (excluded) on a word. Everything else that
+ * `query_string` would parse — parentheses, `field:value`, leading wildcards,
+ * fuzzy, ranges, regexes — is escaped and searched as text, so no input can
+ * make the index reject the query.
+ *
+ * Quotes are kept only at the edges of words and only when they pair up;
+ * otherwise every quote is escaped.
+ */
+export const escapeUserWords = (words: ReadonlyArray<string>) => {
+  const withQuotes = words.map((word) => escapeWord(word, true))
+  return countUnescapedQuotes(withQuotes.join(' ')) % 2 === 0
+    ? withQuotes
+    : words.map((word) => escapeWord(word, false))
+}
 
 /** What a failed search logs about its request: no unknown keys, `q` capped. */
 const describeSearchQuery = (query: SearchQueryParams) => ({
@@ -120,22 +172,27 @@ export async function searchElastic(client: Client, query: SearchQueryParams) {
 
   if (searchQuery) {
     const names: Array<string> = []
-    searchQuery = searchQuery
-      .split(/\s+/)
-      .map((word) => {
-        const nameRe = /^(\d{1,4})\s*[-/]\s*((?:19|20)\d{2})$/
-        const m = word.match(nameRe)
-        if (m) {
-          const [_, number, year] = m as [string, string, string]
-          const numberPadded = zeroPad(parseInt(number), 4)
-          names.push(numberPadded + '/' + year)
-          return `"${number}-${year}"`
-        } else if (/^\d{1,4}[*]?$/.test(word)) {
-          const numberPadded = zeroPad(parseInt(word), 4)
-          names.push(numberPadded + '*')
-        }
-        return word
-      })
+    const nameRe = /^(\d{1,4})\s*[-/]\s*((?:19|20)\d{2})$/
+    const words = searchQuery.split(/\s+/).slice(0, MAX_QUERY_WORDS)
+    // A regulation name becomes a phrase of our own; the rest is user syntax.
+    const nameWords = words.map((word) => {
+      const m = word.match(nameRe)
+      if (m) {
+        const [_, number, year] = m as [string, string, string]
+        const numberPadded = zeroPad(parseInt(number), 4)
+        names.push(numberPadded + '/' + year)
+        return `"${number}-${year}"`
+      } else if (/^\d{1,4}[*]?$/.test(word)) {
+        const numberPadded = zeroPad(parseInt(word), 4)
+        names.push(numberPadded + '*')
+      }
+      return undefined
+    })
+    const escaped = escapeUserWords(
+      words.filter((_, i) => nameWords[i] === undefined),
+    )
+    searchQuery = nameWords
+      .map((nameWord) => nameWord ?? (escaped.shift() as string))
       .join(' ')
 
     names.forEach((name) => {
@@ -147,7 +204,7 @@ export async function searchElastic(client: Client, query: SearchQueryParams) {
     })
 
     textSearch.push(
-      esb.simpleQueryStringQuery(searchQuery).flags(USER_QUERY_FLAGS).fields([
+      esb.queryStringQuery(searchQuery).fields([
         'title^23',
         'title.stemmed^20',
         // 'title.compound^10',
@@ -187,22 +244,27 @@ export async function searchElastic(client: Client, query: SearchQueryParams) {
   let searchHits: Array<RegulationListItem> = []
   let searchUnavailable = false
 
-  if (activeFilters || textSearch.length) {
+  // The index refuses a page that reaches past MAX_RESULT_WINDOW, so the last
+  // reachable page is cut short and anything beyond it is simply empty.
+  const from = (pagingPage - 1) * PER_PAGE
+  const size = Math.min(PER_PAGE, MAX_RESULT_WINDOW - from)
+
+  if ((activeFilters || textSearch.length) && size > 0) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     let elasticResponse: Record<string, any> = {}
 
     try {
       elasticResponse = await client.search({
         index: 'regulations',
-        size: PER_PAGE,
+        size,
         body: requestBody.toJSON(),
-        from: (pagingPage - 1) * PER_PAGE,
+        from,
       })
     } catch (err) {
       // A failed search must not break the search page, so it answers as an
       // empty result — flagged, so clients can tell it from a real "no hits".
-      // The user's text cannot cause this (see USER_QUERY_FLAGS), so every
-      // failure here is the index's or ours.
+      // The request itself cannot cause this (escapeUserWords, MAX_QUERY_WORDS,
+      // MAX_RESULT_WINDOW), so every failure here is the index's or ours.
       searchUnavailable = true
       // eslint-disable-next-line no-console
       console.error('Regulation search failed', describeSearchError(err), {

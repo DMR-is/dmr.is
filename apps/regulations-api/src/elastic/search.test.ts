@@ -1,4 +1,10 @@
-import { describeSearchError, searchElastic, USER_QUERY_FLAGS } from './search'
+import {
+  describeSearchError,
+  escapeUserWords,
+  MAX_QUERY_WORDS,
+  MAX_RESULT_WINDOW,
+  searchElastic,
+} from './search'
 
 import type { ApiResponse, Client } from '@opensearch-project/opensearch'
 import { errors } from '@opensearch-project/opensearch'
@@ -23,6 +29,22 @@ const shardFailure = (rootReason: string, status = 400) => ({
     root_cause: [{ type: 'query_shard_exception', reason: rootReason }],
   },
 })
+
+/** The user-text `query_string` (the one on `title^23`) sent to the index. */
+const userQueryOf = (search: jest.Mock): string => {
+  const find = (node: unknown): string | undefined => {
+    if (!node || typeof node !== 'object') return undefined
+    const qs = (node as { query_string?: { query: string; fields: string[] } })
+      .query_string
+    if (qs?.fields.includes('title^23')) return qs.query
+    for (const child of Object.values(node)) {
+      const found = find(child)
+      if (found !== undefined) return found
+    }
+    return undefined
+  }
+  return find(search.mock.calls[0][0].body) as string
+}
 
 const noHits = () =>
   jest.fn().mockResolvedValue({
@@ -84,7 +106,10 @@ describe('searchElastic', () => {
     expect(results.data).toEqual([])
     expect(consoleError).toHaveBeenCalledWith(
       'Regulation search failed',
-      { name: 'ConnectionError', message: 'connect ECONNREFUSED' },
+      expect.objectContaining({
+        name: 'ConnectionError',
+        message: 'connect ECONNREFUSED',
+      }),
       expect.anything(),
     )
   })
@@ -118,15 +143,43 @@ describe('searchElastic', () => {
     expect(consoleError).not.toHaveBeenCalled()
   })
 
-  it('sends the user text as a simple_query_string, never a query_string', async () => {
+  it('sends the user text to query_string with its syntax escaped', async () => {
     const search = noHits()
 
-    await searchElastic(clientWith(search), { q: '*veið /re.*/ title:x (' })
+    await searchElastic(clientWith(search), { q: 'veiðar -lax (title:x' })
 
-    const body = JSON.stringify(search.mock.calls[0][0].body)
-    expect(body).toContain('"simple_query_string"')
-    expect(body).toContain(`"flags":"${USER_QUERY_FLAGS}"`)
-    expect(body).not.toContain('"query_string"')
+    expect(userQueryOf(search)).toBe('veiðar -lax \\(title\\:x')
+  })
+
+  it(`sends at most ${MAX_QUERY_WORDS} words`, async () => {
+    const search = noHits()
+
+    await searchElastic(clientWith(search), {
+      q: Array.from({ length: 100 }, (_, i) => `w${i}`).join(' '),
+    })
+
+    expect(userQueryOf(search).split(' ')).toHaveLength(MAX_QUERY_WORDS)
+  })
+
+  it('cuts the last reachable page short and does not ask past it', async () => {
+    const perPage = 30
+    const lastPage = Math.ceil(MAX_RESULT_WINDOW / perPage)
+    const search = noHits()
+
+    await searchElastic(clientWith(search), {
+      q: 'veiðar',
+      page: String(lastPage),
+    })
+    const { from, size } = search.mock.calls[0][0]
+    expect(from + size).toBe(MAX_RESULT_WINDOW)
+
+    const beyond = await searchElastic(clientWith(search), {
+      q: 'veiðar',
+      page: String(lastPage + 1),
+    })
+    expect(search).toHaveBeenCalledTimes(1)
+    expect(beyond.data).toEqual([])
+    expect(beyond).not.toHaveProperty('searchUnavailable')
   })
 
   it('keeps the regulation-name lookup for a number/year word', async () => {
@@ -166,5 +219,44 @@ describe('describeSearchError', () => {
 
   it('describes a non-Error throw', () => {
     expect(describeSearchError('boom')).toEqual({ message: 'boom' })
+  })
+})
+
+describe('escapeUserWords', () => {
+  const escape = (q: string) => escapeUserWords(q.split(' ')).join(' ')
+
+  it.each([
+    ['veiðar', 'veiðar'],
+    ['veið*', 'veið*'],
+    ['+veiðar -lax', '+veiðar -lax'],
+    ['"veiðar á laxi"', '"veiðar á laxi"'],
+    ['-"veiðar á" lax', '-"veiðar á" lax'],
+    ['covid-19', 'covid\\-19'],
+  ])('keeps the supported syntax: %s', (q, expected) => {
+    expect(escape(q)).toBe(expected)
+  })
+
+  it.each([
+    ['(lax', '\\(lax'],
+    ['title:lax', 'title\\:lax'],
+    ['*veið', '\\*veið'],
+    ['ve*ðar ve?ðar', 've\\*ðar ve\\?ðar'],
+    ['lax~2', 'lax\\~2'],
+    ['/re.*/', '\\/re.\\*\\/'],
+    ['[1 to 5]', '\\[1 to 5\\]'],
+    ['a&&b a||b !a', 'a\\&\\&b a\\|\\|b \\!a'],
+    ['- + * "', '\\- \\+ \\* \\"'],
+    ['lax\\', 'lax\\\\'],
+  ])('escapes everything else: %s', (q, expected) => {
+    expect(escape(q)).toBe(expected)
+  })
+
+  it('escapes every quote when they do not pair up', () => {
+    expect(escape('"veiðar á laxi')).toBe('\\"veiðar á laxi')
+    expect(escape('"a b"c" d"')).toBe('\\"a b\\"c\\" d\\"')
+  })
+
+  it('does not count an escaped backslash as escaping a quote', () => {
+    expect(escape('"lax\\"')).toBe('"lax\\\\"')
   })
 })
