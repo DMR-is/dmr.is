@@ -64,10 +64,14 @@ const cleanQuery = (q: string | undefined) =>
   q && xss(q).replace(/\s+/g, ' ').trim().toLowerCase()
 
 /**
- * Words of the user's text sent to the index. Each word becomes a clause per
- * searched field, and the index rejects a query past its clause limit.
+ * Characters of the user's text sent to the index. Every token the analyzers
+ * produce becomes a clause per searched field (four), and the index rejects a
+ * query past its 1024-clause limit. Tokens are not words: the tokenizer also
+ * splits on `-`, `,` and the like, and makes a token of every CJK character,
+ * so the cap is on characters. 200 characters give at most ~100 tokens, which
+ * leaves room for synonyms and the name and filter clauses.
  */
-export const MAX_QUERY_WORDS = 32
+export const MAX_QUERY_LENGTH = 200
 
 /** The index serves no hit past this offset (its default `max_result_window`). */
 export const MAX_RESULT_WINDOW = 10000
@@ -82,13 +86,17 @@ const escapeWord = (word: string, allowQuotes: boolean) => {
   const [, open = '', inner = '', close = ''] = allowQuotes
     ? (rest.match(/^("?)(.*?)("?)$/) as string[])
     : ['', '', rest, '']
-  const [, body = '', star = ''] = inner.match(/^(.*?)(\**)$/) as string[]
+  // A plain scan: a lazy `(.*?)(\**)$` regex is quadratic on a run of `*`.
+  let bodyEnd = inner.length
+  while (bodyEnd > 0 && inner[bodyEnd - 1] === '*') bodyEnd--
+  const body = inner.slice(0, bodyEnd)
+  const star = bodyEnd < inner.length ? '*' : ''
 
   if (!body) {
     // Nothing but syntax (`-`, `"`, `*`, `+"`): plain text, not an operator.
     return escapeSyntax(word)
   }
-  return sign + open + escapeSyntax(body) + (star && '*') + close
+  return sign + open + escapeSyntax(body) + star + close
 }
 
 const countUnescapedQuotes = (text: string) => {
@@ -109,7 +117,7 @@ const countUnescapedQuotes = (text: string) => {
  * leading `+` (required) or `-` (excluded) on a word. Everything else that
  * `query_string` would parse — parentheses, `field:value`, leading wildcards,
  * fuzzy, ranges, regexes — is escaped and searched as text, so no input can
- * make the index reject the query.
+ * make the index reject the query's syntax (its size is MAX_QUERY_LENGTH's).
  *
  * Quotes are kept only at the edges of words and only when they pair up;
  * otherwise every quote is escaped.
@@ -123,7 +131,7 @@ export const escapeUserWords = (words: ReadonlyArray<string>) => {
 
 /** What a failed search logs about its request: no unknown keys, `q` capped. */
 const describeSearchQuery = (query: SearchQueryParams) => ({
-  q: cleanQuery(query.q)?.slice(0, 200),
+  q: cleanQuery(query.q)?.slice(0, MAX_QUERY_LENGTH),
   year: query.year,
   yearTo: query.yearTo,
   rn: query.rn,
@@ -173,15 +181,16 @@ export async function searchElastic(client: Client, query: SearchQueryParams) {
   if (searchQuery) {
     const names: Array<string> = []
     const nameRe = /^(\d{1,4})\s*[-/]\s*((?:19|20)\d{2})$/
-    const words = searchQuery.split(/\s+/).slice(0, MAX_QUERY_WORDS)
-    // A regulation name becomes a phrase of our own; the rest is user syntax.
+    const words = searchQuery.slice(0, MAX_QUERY_LENGTH).trim().split(/\s+/)
+    // A regulation name is searched as a phrase of our own; the rest is user
+    // syntax.
     const nameWords = words.map((word) => {
       const m = word.match(nameRe)
       if (m) {
         const [_, number, year] = m as [string, string, string]
         const numberPadded = zeroPad(parseInt(number), 4)
         names.push(numberPadded + '/' + year)
-        return `"${number}-${year}"`
+        return `${number}-${year}`
       } else if (/^\d{1,4}[*]?$/.test(word)) {
         const numberPadded = zeroPad(parseInt(word), 4)
         names.push(numberPadded + '*')
@@ -191,8 +200,18 @@ export async function searchElastic(client: Client, query: SearchQueryParams) {
     const escaped = escapeUserWords(
       words.filter((_, i) => nameWords[i] === undefined),
     )
+    // Inside a user's phrase the name is already quoted, and quotes of its own
+    // would split the phrase in two.
+    let quotes = 0
     searchQuery = nameWords
-      .map((nameWord) => nameWord ?? (escaped.shift() as string))
+      .map((nameWord) => {
+        if (nameWord === undefined) {
+          const word = escaped.shift() as string
+          quotes += countUnescapedQuotes(word)
+          return word
+        }
+        return quotes % 2 ? nameWord : `"${nameWord}"`
+      })
       .join(' ')
 
     names.forEach((name) => {
@@ -245,11 +264,13 @@ export async function searchElastic(client: Client, query: SearchQueryParams) {
   let searchUnavailable = false
 
   // The index refuses a page that reaches past MAX_RESULT_WINDOW, so the last
-  // reachable page is cut short and anything beyond it is simply empty.
-  const from = (pagingPage - 1) * PER_PAGE
-  const size = Math.min(PER_PAGE, MAX_RESULT_WINDOW - from)
+  // reachable page is cut short. A page beyond it asks for no hits at all,
+  // which still answers with the query's totals.
+  const pageFrom = (pagingPage - 1) * PER_PAGE
+  const pageSize = Math.min(PER_PAGE, MAX_RESULT_WINDOW - pageFrom)
+  const [from, size] = pageSize > 0 ? [pageFrom, pageSize] : [0, 0]
 
-  if ((activeFilters || textSearch.length) && size > 0) {
+  if (activeFilters || textSearch.length) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     let elasticResponse: Record<string, any> = {}
 
@@ -263,8 +284,9 @@ export async function searchElastic(client: Client, query: SearchQueryParams) {
     } catch (err) {
       // A failed search must not break the search page, so it answers as an
       // empty result — flagged, so clients can tell it from a real "no hits".
-      // The request itself cannot cause this (escapeUserWords, MAX_QUERY_WORDS,
-      // MAX_RESULT_WINDOW), so every failure here is the index's or ours.
+      // The request is kept inside the index's limits (escapeUserWords,
+      // MAX_QUERY_LENGTH, MAX_RESULT_WINDOW), so a failure here is the
+      // index's or ours, not the user's.
       searchUnavailable = true
       // eslint-disable-next-line no-console
       console.error('Regulation search failed', describeSearchError(err), {

@@ -1,7 +1,7 @@
 import {
   describeSearchError,
   escapeUserWords,
-  MAX_QUERY_WORDS,
+  MAX_QUERY_LENGTH,
   MAX_RESULT_WINDOW,
   searchElastic,
 } from './search'
@@ -151,20 +151,25 @@ describe('searchElastic', () => {
     expect(userQueryOf(search)).toBe('veiðar -lax \\(title\\:x')
   })
 
-  it(`sends at most ${MAX_QUERY_WORDS} words`, async () => {
+  it(`sends at most ${MAX_QUERY_LENGTH} characters, however they tokenize`, async () => {
     const search = noHits()
 
+    // One "word" that the tokenizer splits into a thousand tokens.
     await searchElastic(clientWith(search), {
-      q: Array.from({ length: 100 }, (_, i) => `w${i}`).join(' '),
+      q: Array.from({ length: 1000 }, () => 'a').join('-'),
     })
 
-    expect(userQueryOf(search).split(' ')).toHaveLength(MAX_QUERY_WORDS)
+    expect(userQueryOf(search).replace(/\\/g, '')).toHaveLength(
+      MAX_QUERY_LENGTH,
+    )
   })
 
-  it('cuts the last reachable page short and does not ask past it', async () => {
+  it('cuts the last reachable page short and keeps the totals past it', async () => {
     const perPage = 30
     const lastPage = Math.ceil(MAX_RESULT_WINDOW / perPage)
-    const search = noHits()
+    const search = jest.fn().mockResolvedValue({
+      body: { hits: { hits: [], total: { value: MAX_RESULT_WINDOW } } },
+    })
 
     await searchElastic(clientWith(search), {
       q: 'veiðar',
@@ -177,8 +182,13 @@ describe('searchElastic', () => {
       q: 'veiðar',
       page: String(lastPage + 1),
     })
-    expect(search).toHaveBeenCalledTimes(1)
-    expect(beyond.data).toEqual([])
+    expect(search.mock.calls[1][0]).toMatchObject({ from: 0, size: 0 })
+    expect(beyond).toMatchObject({
+      page: lastPage + 1,
+      totalItems: MAX_RESULT_WINDOW,
+      totalPages: lastPage,
+      data: [],
+    })
     expect(beyond).not.toHaveProperty('searchUnavailable')
   })
 
@@ -190,6 +200,14 @@ describe('searchElastic', () => {
     const body = JSON.stringify(search.mock.calls[0][0].body)
     expect(body).toContain('"query":"\\"123-2020\\""')
     expect(body).toContain('"query":"\\"0123/2020\\""')
+  })
+
+  it('leaves a regulation name inside a user phrase in that phrase', async () => {
+    const search = noHits()
+
+    await searchElastic(clientWith(search), { q: '"breyting 12/2020 á" lax' })
+
+    expect(userQueryOf(search)).toBe('"breyting 12-2020 á" lax')
   })
 })
 
@@ -217,6 +235,16 @@ describe('describeSearchError', () => {
     })
   })
 
+  it('keeps the stack of an error that is not from the index', () => {
+    const err = new Error('relation does not exist')
+
+    expect(describeSearchError(err)).toEqual({
+      name: 'Error',
+      message: 'relation does not exist',
+      stack: err.stack,
+    })
+  })
+
   it('describes a non-Error throw', () => {
     expect(describeSearchError('boom')).toEqual({ message: 'boom' })
   })
@@ -238,6 +266,8 @@ describe('escapeUserWords', () => {
 
   it.each([
     ['(lax', '\\(lax'],
+    ['a) {a} lax^2', 'a\\) \\{a\\} lax\\^2'],
+    ['a=b a<b a>b', 'a\\=b a\\<b a\\>b'],
     ['title:lax', 'title\\:lax'],
     ['*veið', '\\*veið'],
     ['ve*ðar ve?ðar', 've\\*ðar ve\\?ðar'],
@@ -258,5 +288,15 @@ describe('escapeUserWords', () => {
 
   it('does not count an escaped backslash as escaping a quote', () => {
     expect(escape('"lax\\"')).toBe('"lax\\\\"')
+  })
+
+  it('handles a long run of * in linear time', () => {
+    const word = '*'.repeat(100_000) + 'x'
+    const started = Date.now()
+
+    const [escaped] = escapeUserWords([word])
+
+    expect(Date.now() - started).toBeLessThan(500)
+    expect(escaped).toBe('\\*'.repeat(100_000) + 'x')
   })
 })
