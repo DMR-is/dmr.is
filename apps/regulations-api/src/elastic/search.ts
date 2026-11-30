@@ -29,6 +29,30 @@ export type SearchQueryParams = {
   page?: string // pagination page
 }
 
+/**
+ * The parts of a failed search worth logging. A `ResponseError` carries the
+ * whole request and response in `meta`, which is large and buries the reason;
+ * keep the status and the error type/reason the index reported.
+ */
+export const describeSearchError = (err: unknown) => {
+  if (err instanceof errors.ResponseError) {
+    const body = err.meta?.body as
+      | { error?: { type?: string; reason?: string } | string }
+      | undefined
+    const error = body?.error
+    return {
+      name: err.name,
+      statusCode: err.meta?.statusCode,
+      type: typeof error === 'object' ? error?.type : undefined,
+      reason: typeof error === 'object' ? error?.reason : error,
+    }
+  }
+  if (err instanceof Error) {
+    return { name: err.name, message: err.message }
+  }
+  return { message: String(err) }
+}
+
 const cleanQuery = (q: string | undefined) =>
   q && xss(q).replace(/\s+/g, ' ').trim().toLowerCase()
 
@@ -139,6 +163,7 @@ export async function searchElastic(client: Client, query: SearchQueryParams) {
   let totalItems = 0
   const pagingPage = Math.max(parseInt('' + query.page) || 1, 1)
   let searchHits: Array<RegulationListItem> = []
+  let searchUnavailable = false
 
   if (activeFilters || textSearch.length) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -152,10 +177,13 @@ export async function searchElastic(client: Client, query: SearchQueryParams) {
         from: (pagingPage - 1) * PER_PAGE,
       })
     } catch (err) {
-      const value = err instanceof errors.ResponseError ? err.meta : err
+      // A failed search must not break the search page, so it answers as an
+      // empty result — flagged, so clients can tell it from a real "no hits".
+      searchUnavailable = true
       // eslint-disable-next-line no-console
-      console.error(value)
-      // console.error((err as any).body.error.failed_shards);
+      console.error('Regulation search failed', describeSearchError(err), {
+        query,
+      })
     }
 
     type MockElasticHits = {
@@ -193,6 +221,7 @@ export async function searchElastic(client: Client, query: SearchQueryParams) {
     totalPages: Math.ceil(totalItems / PER_PAGE),
     totalItems,
     data: searchHits,
+    ...(searchUnavailable && { searchUnavailable: true }),
   }
 
   return results

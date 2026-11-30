@@ -134,7 +134,9 @@ download a PDF version.
 ## Search
 
 - `GET /api/v1/search?q=query&year=YYYY&yearTo=YYYY&rn=ministrySlug&ch=lawChapterSlug&iA=bool&iR=bool`  
-  Searches regulations by query (q), year, ministry (rn) or lawchapter (ch)
+  Searches regulations by query (q), year, ministry (rn) or lawchapter (ch)  
+  If the search index cannot be queried, the response is an empty result with
+  `searchUnavailable: true`, so clients can tell an outage from "no hits".
   - optionally include amending (iA) or repelled (iR) regulations
 - `GET /api/v1/search/recreate`  
   Recreates index db
