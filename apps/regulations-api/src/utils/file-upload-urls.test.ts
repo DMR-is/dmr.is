@@ -34,8 +34,7 @@ const testMapping = (tests: TestProps, regName: RegName = defaultRegName) => {
   ).toEqual(expected)
 }
 // ---------------------------------------------------------------------------
-// ALL TESTS WILL BE SKIPPED FOR NOW
-describe.skip('_makeFileKey', () => {
+describe('_makeFileKey', () => {
   it('ignores empty strings', () => {
     testMapping([
       {
