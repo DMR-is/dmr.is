@@ -77,8 +77,12 @@ export const LOGGED_QUERY_LENGTH = 200
 
 /** A character that is part of a token (a run of letters and digits). */
 const TOKEN_CHAR_RE = /[\p{L}\p{N}\p{M}_]/u
-/** A character the tokenizer makes a token of on its own (Han, Hiragana). */
-const SINGLE_CHAR_TOKEN_RE = /[\p{Script=Han}\p{Script=Hiragana}]/u
+/**
+ * A character the tokenizer makes a token of on its own: Han, Hiragana, and
+ * emoji (counted per code point, so a joined emoji counts more, never less).
+ */
+const SINGLE_CHAR_TOKEN_RE =
+  /[\p{Script=Han}\p{Script=Hiragana}\p{Extended_Pictographic}\p{Regional_Indicator}]/u
 
 /**
  * The start of `text` holding at most `max` tokens, counted the way the
@@ -132,6 +136,9 @@ const escapeWord = (word: string, allowQuotes: boolean) => {
   if (!body) {
     // A bare `*` matches everything, as it always has.
     if (/^\*+$/.test(word)) return '*'
+    // A quote standing alone opens or closes a phrase with a space inside it
+    // (`"veiðar á laxi "`); escapeUserWords escapes it if it does not pair up.
+    if (allowQuotes && word === '"') return '"'
     // Any other word of nothing but syntax (`-`, `"`, `+"`): plain text.
     return escapeSyntax(word)
   }

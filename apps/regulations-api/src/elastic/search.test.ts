@@ -217,6 +217,14 @@ describe('searchElastic', () => {
     expect(body).toContain('"query":"\\"0123/2020\\""')
   })
 
+  it('leaves a regulation name in a phrase with a space before its closing quote', async () => {
+    const search = noHits()
+
+    await searchElastic(clientWith(search), { q: '"breyting 12/2020 "' })
+
+    expect(userQueryOf(search)).toBe('"breyting 12-2020 "')
+  })
+
   it('leaves a regulation name inside a user phrase in that phrase', async () => {
     const search = noHits()
 
@@ -299,6 +307,11 @@ describe('escapeUserWords', () => {
     expect(escape(q)).toBe(expected)
   })
 
+  it('keeps a phrase with a space just inside its quotes', () => {
+    expect(escape('"veiðar á laxi "')).toBe('"veiðar á laxi "')
+    expect(escape('" veiðar á laxi"')).toBe('" veiðar á laxi"')
+  })
+
   it('escapes every quote when they do not pair up', () => {
     expect(escape('"veiðar á laxi')).toBe('\\"veiðar á laxi')
     expect(escape('"a b"c" d"')).toBe('\\"a b\\"c\\" d\\"')
@@ -333,8 +346,11 @@ describe('truncateToTokens', () => {
     expect(truncateToTokens('veiðar á laxi', 3)).toBe('veiðar á laxi')
   })
 
-  it('never cuts a character in two', () => {
-    // The emoji is two UTF-16 units and no token; the cut falls after it.
-    expect(truncateToTokens('a \u{1F600}b', 1)).toBe('a \u{1F600}')
+  it('counts each emoji as a token and never cuts one in two', () => {
+    // The emoji is two UTF-16 units and a token of its own, as in the index.
+    expect(truncateToTokens('a \u{1F600}b', 2)).toBe('a \u{1F600}')
+    expect(truncateToTokens('\u{1F600} \u{1F600} \u{1F600}', 2)).toBe(
+      '\u{1F600} \u{1F600} ',
+    )
   })
 })
