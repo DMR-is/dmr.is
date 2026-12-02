@@ -312,6 +312,12 @@ describe('escapeUserWords', () => {
     expect(escape('" veiðar á laxi"')).toBe('" veiðar á laxi"')
   })
 
+  it('keeps a signed phrase with a space after its opening quote', () => {
+    expect(escape('lax -" veiðar á laxi"')).toBe('lax -" veiðar á laxi"')
+    expect(escape('lax +" veiðar á laxi"')).toBe('lax +" veiðar á laxi"')
+    expect(escape('lax -" veiðar')).toBe('lax -\\" veiðar')
+  })
+
   it('escapes every quote when they do not pair up', () => {
     expect(escape('"veiðar á laxi')).toBe('\\"veiðar á laxi')
     expect(escape('"a b"c" d"')).toBe('\\"a b\\"c\\" d\\"')

@@ -85,10 +85,11 @@ const SINGLE_CHAR_TOKEN_RE =
   /[\p{Script=Han}\p{Script=Hiragana}\p{Extended_Pictographic}\p{Regional_Indicator}]/u
 
 /**
- * The start of `text` holding at most `max` tokens, counted the way the
- * index's tokenizer splits text — or slightly more, never fewer, so the cut
- * comes no later than the index would need. Steps by code point, so a
- * character is never cut in two.
+ * The start of `text` holding at most `max` tokens, counted roughly the way
+ * the index's tokenizer splits text. It errs high for the text this search
+ * sees (Icelandic, numbers, CJK, emoji); it does not model every Unicode
+ * word-boundary rule, and the 1024-clause limit leaves room for that. Steps
+ * by code point, so a character is never cut in two.
  */
 export const truncateToTokens = (text: string, max: number) => {
   let tokens = 0
@@ -136,10 +137,11 @@ const escapeWord = (word: string, allowQuotes: boolean) => {
   if (!body) {
     // A bare `*` matches everything, as it always has.
     if (/^\*+$/.test(word)) return '*'
-    // A quote standing alone opens or closes a phrase with a space inside it
-    // (`"veiðar á laxi "`); escapeUserWords escapes it if it does not pair up.
-    if (allowQuotes && word === '"') return '"'
-    // Any other word of nothing but syntax (`-`, `"`, `+"`): plain text.
+    // A quote standing alone, signed or not, opens or closes a phrase with a
+    // space inside it (`"veiðar á laxi "`, `-" veiðar"`); escapeUserWords
+    // escapes it if it does not pair up.
+    if (allowQuotes && /^[+-]?"$/.test(word)) return word
+    // Any other word of nothing but syntax (`-`, `+`, `""`): plain text.
     return escapeSyntax(word)
   }
   return sign + open + escapeSyntax(body) + star + close
