@@ -64,15 +64,47 @@ const cleanQuery = (q: string | undefined) =>
   q && xss(q).replace(/\s+/g, ' ').trim().toLowerCase()
 
 /**
- * Characters of the user's text sent to the index. Every token the analyzers
+ * Tokens of the user's text sent to the index. Every token the analyzers
  * produce becomes a clause per searched field (four), and the index rejects a
- * query past its 1024-clause limit. Tokens are not words: the tokenizer also
- * splits on `-`, `,` and the like, and makes a token of every CJK character,
- * so the cap is on characters. Text with separators gives at most ~100 tokens
- * (~400 clauses); 200 CJK characters give 200 tokens (~800 clauses), which
- * still leaves room for the name and filter clauses.
+ * query past its 1024-clause limit. 150 tokens are ~600 clauses, which leaves
+ * room for synonyms and the name and filter clauses, and are far more than
+ * any real search: a pasted regulation title is searched whole.
  */
-export const MAX_QUERY_LENGTH = 200
+export const MAX_QUERY_TOKENS = 150
+
+/** Characters of `q` a failed search logs. */
+export const LOGGED_QUERY_LENGTH = 200
+
+/** A character that is part of a token (a run of letters and digits). */
+const TOKEN_CHAR_RE = /[\p{L}\p{N}\p{M}_]/u
+/** A character the tokenizer makes a token of on its own (Han, Hiragana). */
+const SINGLE_CHAR_TOKEN_RE = /[\p{Script=Han}\p{Script=Hiragana}]/u
+
+/**
+ * The start of `text` holding at most `max` tokens, counted the way the
+ * index's tokenizer splits text — or slightly more, never fewer, so the cut
+ * comes no later than the index would need. Steps by code point, so a
+ * character is never cut in two.
+ */
+export const truncateToTokens = (text: string, max: number) => {
+  let tokens = 0
+  let inToken = false
+  let end = 0
+  for (const char of text) {
+    if (SINGLE_CHAR_TOKEN_RE.test(char)) {
+      tokens++
+      inToken = false
+    } else if (TOKEN_CHAR_RE.test(char)) {
+      if (!inToken) tokens++
+      inToken = true
+    } else {
+      inToken = false
+    }
+    if (tokens > max) break
+    end += char.length
+  }
+  return text.slice(0, end)
+}
 
 /** The first `max` characters, never splitting one (an emoji is two units). */
 const truncate = (text: string, max: number) =>
@@ -124,7 +156,7 @@ const countUnescapedQuotes = (text: string) => {
  * leading `+` (required) or `-` (excluded) on a word. Everything else that
  * `query_string` would parse — parentheses, `field:value`, leading wildcards,
  * fuzzy, ranges, regexes — is escaped and searched as text, so no input can
- * make the index reject the query's syntax (its size is MAX_QUERY_LENGTH's).
+ * make the index reject the query's syntax (its size is MAX_QUERY_TOKENS').
  *
  * Quotes are kept only at the edges of words and only when they pair up;
  * otherwise every quote is escaped.
@@ -138,7 +170,7 @@ export const escapeUserWords = (words: ReadonlyArray<string>) => {
 
 /** What a failed search logs about its request: no unknown keys, `q` capped. */
 const describeSearchQuery = (query: SearchQueryParams) => ({
-  q: truncate(cleanQuery(query.q) || '', MAX_QUERY_LENGTH) || undefined,
+  q: truncate(cleanQuery(query.q) || '', LOGGED_QUERY_LENGTH) || undefined,
   year: query.year,
   yearTo: query.yearTo,
   rn: query.rn,
@@ -188,7 +220,9 @@ export async function searchElastic(client: Client, query: SearchQueryParams) {
   if (searchQuery) {
     const names: Array<string> = []
     const nameRe = /^(\d{1,4})\s*[-/]\s*((?:19|20)\d{2})$/
-    const words = truncate(searchQuery, MAX_QUERY_LENGTH).trim().split(/\s+/)
+    const words = truncateToTokens(searchQuery, MAX_QUERY_TOKENS)
+      .trim()
+      .split(/\s+/)
     // A regulation name is searched as a phrase of our own; the rest is user
     // syntax.
     const nameWords = words.map((word) => {
@@ -292,7 +326,7 @@ export async function searchElastic(client: Client, query: SearchQueryParams) {
       // A failed search must not break the search page, so it answers as an
       // empty result — flagged, so clients can tell it from a real "no hits".
       // The request is kept inside the index's limits (escapeUserWords,
-      // MAX_QUERY_LENGTH, MAX_RESULT_WINDOW), so a failure here is the
+      // MAX_QUERY_TOKENS, MAX_RESULT_WINDOW), so a failure here is the
       // index's or ours, not the user's.
       searchUnavailable = true
       // eslint-disable-next-line no-console

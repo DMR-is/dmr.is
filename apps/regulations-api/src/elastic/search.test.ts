@@ -1,9 +1,11 @@
 import {
   describeSearchError,
   escapeUserWords,
-  MAX_QUERY_LENGTH,
+  LOGGED_QUERY_LENGTH,
+  MAX_QUERY_TOKENS,
   MAX_RESULT_WINDOW,
   searchElastic,
+  truncateToTokens,
 } from './search'
 
 import type { ApiResponse, Client } from '@opensearch-project/opensearch'
@@ -130,7 +132,7 @@ describe('searchElastic', () => {
     expect(query).not.toHaveProperty('token')
     expect(query.iA).toBe('true')
     expect(query.q).toMatch(/^veiðar x+$/)
-    expect(query.q).toHaveLength(MAX_QUERY_LENGTH)
+    expect(query.q).toHaveLength(LOGGED_QUERY_LENGTH)
   })
 
   it('leaves the flag off a successful search, even with no hits', async () => {
@@ -151,7 +153,22 @@ describe('searchElastic', () => {
     expect(userQueryOf(search)).toBe('veiðar -lax \\(title\\:x')
   })
 
-  it(`sends at most ${MAX_QUERY_LENGTH} characters, however they tokenize`, async () => {
+  it('sends a long pasted title whole', async () => {
+    const search = noHits()
+    const title =
+      'reglugerð um (3.) breytingu á reglugerð nr. 1234/2020 um ' +
+      Array.from({ length: 60 }, (_, i) => `orð${i}`).join(' ')
+
+    await searchElastic(clientWith(search), { q: title })
+
+    expect(title.length).toBeGreaterThan(400)
+    expect(userQueryOf(search)).toBe(
+      'reglugerð um \\(3.\\) breytingu á reglugerð nr. "1234-2020" um ' +
+        Array.from({ length: 60 }, (_, i) => `orð${i}`).join(' '),
+    )
+  })
+
+  it(`sends at most ${MAX_QUERY_TOKENS} tokens, however the words split`, async () => {
     const search = noHits()
 
     // One "word" that the tokenizer splits into a thousand tokens.
@@ -159,22 +176,7 @@ describe('searchElastic', () => {
       q: Array.from({ length: 1000 }, () => 'a').join('-'),
     })
 
-    expect(userQueryOf(search).replace(/\\/g, '')).toHaveLength(
-      MAX_QUERY_LENGTH,
-    )
-  })
-
-  it('does not cut a character in two at the length cap', async () => {
-    const search = noHits()
-
-    // The emoji is two UTF-16 units, straddling the cap.
-    await searchElastic(clientWith(search), {
-      q: 'a'.repeat(MAX_QUERY_LENGTH - 1) + '\u{1F600}b',
-    })
-
-    expect(userQueryOf(search)).toBe(
-      'a'.repeat(MAX_QUERY_LENGTH - 1) + '\u{1F600}',
-    )
+    expect(userQueryOf(search).match(/a/g)).toHaveLength(MAX_QUERY_TOKENS)
   })
 
   it('cuts the last reachable page short and keeps the totals past it', async () => {
@@ -314,5 +316,25 @@ describe('escapeUserWords', () => {
 
     expect(Date.now() - started).toBeLessThan(500)
     expect(escaped).toBe('\\*'.repeat(100_000) + 'x')
+  })
+})
+
+describe('truncateToTokens', () => {
+  it('counts runs of letters and digits, split by anything else', () => {
+    expect(truncateToTokens('veiðar á laxi', 2)).toBe('veiðar á ')
+    expect(truncateToTokens('covid-19, 2020/12', 3)).toBe('covid-19, 2020/')
+  })
+
+  it('counts every Han and Hiragana character on its own', () => {
+    expect(truncateToTokens('法律の規則', 3)).toBe('法律の')
+  })
+
+  it('keeps text within the cap untouched', () => {
+    expect(truncateToTokens('veiðar á laxi', 3)).toBe('veiðar á laxi')
+  })
+
+  it('never cuts a character in two', () => {
+    // The emoji is two UTF-16 units and no token; the cut falls after it.
+    expect(truncateToTokens('a \u{1F600}b', 1)).toBe('a \u{1F600}')
   })
 })
