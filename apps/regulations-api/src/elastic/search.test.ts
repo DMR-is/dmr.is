@@ -130,7 +130,7 @@ describe('searchElastic', () => {
     expect(query).not.toHaveProperty('token')
     expect(query.iA).toBe('true')
     expect(query.q).toMatch(/^veiðar x+$/)
-    expect(query.q).toHaveLength(200)
+    expect(query.q).toHaveLength(MAX_QUERY_LENGTH)
   })
 
   it('leaves the flag off a successful search, even with no hits', async () => {
@@ -161,6 +161,19 @@ describe('searchElastic', () => {
 
     expect(userQueryOf(search).replace(/\\/g, '')).toHaveLength(
       MAX_QUERY_LENGTH,
+    )
+  })
+
+  it('does not cut a character in two at the length cap', async () => {
+    const search = noHits()
+
+    // The emoji is two UTF-16 units, straddling the cap.
+    await searchElastic(clientWith(search), {
+      q: 'a'.repeat(MAX_QUERY_LENGTH - 1) + '\u{1F600}b',
+    })
+
+    expect(userQueryOf(search)).toBe(
+      'a'.repeat(MAX_QUERY_LENGTH - 1) + '\u{1F600}',
     )
   })
 
@@ -256,6 +269,8 @@ describe('escapeUserWords', () => {
   it.each([
     ['veiðar', 'veiðar'],
     ['veið*', 'veið*'],
+    ['* lax', '* lax'],
+    ['**', '*'],
     ['+veiðar -lax', '+veiðar -lax'],
     ['"veiðar á laxi"', '"veiðar á laxi"'],
     ['-"veiðar á" lax', '-"veiðar á" lax'],
@@ -275,7 +290,8 @@ describe('escapeUserWords', () => {
     ['/re.*/', '\\/re.\\*\\/'],
     ['[1 to 5]', '\\[1 to 5\\]'],
     ['a&&b a||b !a', 'a\\&\\&b a\\|\\|b \\!a'],
-    ['- + * "', '\\- \\+ \\* \\"'],
+    ['- + "', '\\- \\+ \\"'],
+    ['-* "*"', '\\-\\* \\"\\*\\"'],
     ['lax\\', 'lax\\\\'],
   ])('escapes everything else: %s', (q, expected) => {
     expect(escape(q)).toBe(expected)

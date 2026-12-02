@@ -68,10 +68,15 @@ const cleanQuery = (q: string | undefined) =>
  * produce becomes a clause per searched field (four), and the index rejects a
  * query past its 1024-clause limit. Tokens are not words: the tokenizer also
  * splits on `-`, `,` and the like, and makes a token of every CJK character,
- * so the cap is on characters. 200 characters give at most ~100 tokens, which
- * leaves room for synonyms and the name and filter clauses.
+ * so the cap is on characters. Text with separators gives at most ~100 tokens
+ * (~400 clauses); 200 CJK characters give 200 tokens (~800 clauses), which
+ * still leaves room for the name and filter clauses.
  */
 export const MAX_QUERY_LENGTH = 200
+
+/** The first `max` characters, never splitting one (an emoji is two units). */
+const truncate = (text: string, max: number) =>
+  Array.from(text).slice(0, max).join('')
 
 /** The index serves no hit past this offset (its default `max_result_window`). */
 export const MAX_RESULT_WINDOW = 10000
@@ -93,7 +98,9 @@ const escapeWord = (word: string, allowQuotes: boolean) => {
   const star = bodyEnd < inner.length ? '*' : ''
 
   if (!body) {
-    // Nothing but syntax (`-`, `"`, `*`, `+"`): plain text, not an operator.
+    // A bare `*` matches everything, as it always has.
+    if (/^\*+$/.test(word)) return '*'
+    // Any other word of nothing but syntax (`-`, `"`, `+"`): plain text.
     return escapeSyntax(word)
   }
   return sign + open + escapeSyntax(body) + star + close
@@ -131,7 +138,7 @@ export const escapeUserWords = (words: ReadonlyArray<string>) => {
 
 /** What a failed search logs about its request: no unknown keys, `q` capped. */
 const describeSearchQuery = (query: SearchQueryParams) => ({
-  q: cleanQuery(query.q)?.slice(0, MAX_QUERY_LENGTH),
+  q: truncate(cleanQuery(query.q) || '', MAX_QUERY_LENGTH) || undefined,
   year: query.year,
   yearTo: query.yearTo,
   rn: query.rn,
@@ -181,7 +188,7 @@ export async function searchElastic(client: Client, query: SearchQueryParams) {
   if (searchQuery) {
     const names: Array<string> = []
     const nameRe = /^(\d{1,4})\s*[-/]\s*((?:19|20)\d{2})$/
-    const words = searchQuery.slice(0, MAX_QUERY_LENGTH).trim().split(/\s+/)
+    const words = truncate(searchQuery, MAX_QUERY_LENGTH).trim().split(/\s+/)
     // A regulation name is searched as a phrase of our own; the rest is user
     // syntax.
     const nameWords = words.map((word) => {
