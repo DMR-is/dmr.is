@@ -165,6 +165,12 @@ export class NoticeIssueRowDto {
 
   @ApiOptionalDto(NoticeIssueDeliveryDto, { nullable: true })
   delivery!: NoticeIssueDeliveryDto | null
+
+  @ApiBoolean({
+    description:
+      "Whether the company's island.is mailbox is open now: ONESYSTEMS_ENABLED on and the company on the mailbox allowlist. While it is closed, a notice with no email address has nowhere to go and a mailbox delivery cannot finish.",
+  })
+  mailboxOpen!: boolean
 }
 
 export class NoticeIssuesDto {

@@ -1838,17 +1838,22 @@ export const noticeIssuesText = {
     confirm: 'Senda aftur',
     success: 'Tilkynningin er komin aftur í biðröð',
     error: 'Ekki tókst að senda tilkynninguna aftur',
-    noRecipientTitle: 'Engin leið að fyrirtækinu',
-    noRecipientBody:
-      'Skýrslan er ekki með nothæft netfang og pósthólf fyrirtækisins á island.is er ekki opið. Kennitalan dugar til að senda í pósthólfið, svo opnaðu pósthólfið fyrir fyrirtækið í Kerfisstillingum og sendu svo aftur.',
-    noRecipientLink: 'Opna stillingar pósthólfs',
+    noRecipientTitle: 'Ekkert netfang á skýrslunni',
+    noRecipientClosed:
+      'Pósthólf fyrirtækisins á island.is er ekki opið. Kennitalan dugar til að senda í pósthólfið, svo opnaðu það fyrir fyrirtækið og sendu svo aftur.',
+    noRecipientOpen:
+      'Pósthólf fyrirtækisins á island.is er nú opið. Tilkynningin fer þangað.',
   },
+  mailboxClosedTitle: 'Pósthólfið er lokað',
+  mailboxClosed:
+    'Pósthólf fyrirtækisins á island.is er ekki opið, svo ekki er hægt að senda bréfið. Opnaðu pósthólfið fyrir fyrirtækið og reyndu aftur.',
+  mailboxSettingsLink: 'Stillingar pósthólfs',
   reconcile: {
     title: 'Senda bréfið aftur',
     // The document is in One; only the send is in doubt. A repeat is safe:
     // island.is answers it as already sent (mailbox-delivery README).
     sendStepBody: (documentId: string) =>
-      `Skjalið ${documentId} er vistað í One en ekki er vitað hvort það fór í pósthólf fyrirtækisins. Það er óhætt að senda það aftur: hafi það þegar borist skráir island.is það sem sent og fyrirtækið fær ekki annað bréf.`,
+      `Skjalið ${documentId} er vistað í One en ekki er vitað hvort það fór í pósthólf fyrirtækisins. Það er óhætt að senda það aftur. Hafi það þegar borist skráir island.is það sem sent og fyrirtækið fær ekki annað bréf.`,
     // Unknown whether the document was filed. Filing it again would send a
     // second letter, so a person looks in One first.
     createStepBody: (caseNumber: string | null | undefined) =>

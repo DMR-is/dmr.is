@@ -9183,9 +9183,13 @@
             "nullable": true,
             "type": "object",
             "allOf": [{ "$ref": "#/components/schemas/NoticeIssueDeliveryDto" }]
+          },
+          "mailboxOpen": {
+            "type": "boolean",
+            "description": "Whether the company's island.is mailbox is open now: ONESYSTEMS_ENABLED on and the company on the mailbox allowlist. While it is closed, a notice with no email address has nowhere to go and a mailbox delivery cannot finish."
           }
         },
-        "required": ["id", "status", "kind"]
+        "required": ["id", "status", "kind", "mailboxOpen"]
       },
       "NoticeIssuesDto": {
         "type": "object",

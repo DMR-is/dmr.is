@@ -34,6 +34,27 @@ const REMINDER_KINDS = [
 /** The mailbox tab of Kerfisstillingar, where the allowlist is edited. */
 const MAILBOX_SETTINGS_HREF = `${NAV_PATHS.kerfisstillingar.href}?tab=postholf`
 
+/** Kerfisstillingar's mailbox tab, as the app links elsewhere: a text button. */
+const MailboxSettingsLink = () => (
+  <LinkV2 href={MAILBOX_SETTINGS_HREF}>
+    <Button variant="text" size="small" icon="arrowForward" unfocusable>
+      {t.mailboxSettingsLink}
+    </Button>
+  </LinkV2>
+)
+
+/** Shown where sending needs the mailbox and it is closed for the company. */
+const MailboxClosed = () => (
+  <Stack space={1}>
+    <AlertMessage
+      type="warning"
+      title={t.mailboxClosedTitle}
+      message={t.mailboxClosed}
+    />
+    <MailboxSettingsLink />
+  </Stack>
+)
+
 type Props = {
   row: NoticeIssueRowDto | null
   onClose: () => void
@@ -42,14 +63,17 @@ type Props = {
 /**
  * The one act a row offers, worded for the case at hand:
  *
- * - A FAILED notice is sent again. One that had no address and no open
- *   mailbox says how to give it one first.
+ * - A FAILED notice is sent again. One that had no address can only go to
+ *   the mailbox, so it waits, with a link, until the mailbox is open.
  * - A delivery One confirmed is marked done.
  * - A filed document whose send is in doubt is sent again: island.is answers a
  *   repeat as already sent, so no second letter (mailbox-delivery README).
  * - A document that may or may not have been filed needs a look in One first,
  *   since filing it again would send a second letter. The admin says which,
  *   with no default.
+ *
+ * Every send through the mailbox is disabled while it is closed for the
+ * company, with a link to where it is opened.
  */
 export const ResolveNoticeDialog = ({ row, onClose }: Props) => {
   const trpc = useTRPC()
@@ -91,6 +115,7 @@ export const ResolveNoticeDialog = ({ row, onClose }: Props) => {
   })
 
   const isPending = retry.isPending || reconcile.isPending
+  const mailboxOpen = !!row?.mailboxOpen
   const delivery = row?.delivery ?? null
   const isReconcile = row?.action === NoticeIssueActionEnum.RECONCILE
   const savedDocumentId = delivery?.oneDocumentItemId ?? null
@@ -127,30 +152,35 @@ export const ResolveNoticeDialog = ({ row, onClose }: Props) => {
     if (!row) return null
 
     if (!isReconcile) {
+      // No address to email: only the mailbox can reach the company, and
+      // the kennitala is all it needs. Sending waits until it is open.
       const noRecipient = hasNoRecipient(row)
       return (
         <Stack space={3}>
-          {noRecipient ? (
+          {!noRecipient && <Text>{t.retry.body}</Text>}
+          {noRecipient && !mailboxOpen && (
+            <Stack space={1}>
+              <AlertMessage
+                type="warning"
+                title={t.retry.noRecipientTitle}
+                message={t.retry.noRecipientClosed}
+              />
+              <MailboxSettingsLink />
+            </Stack>
+          )}
+          {noRecipient && mailboxOpen && (
             <AlertMessage
-              type="warning"
+              type="info"
               title={t.retry.noRecipientTitle}
-              message={
-                <Stack space={1}>
-                  <Text variant="small">{t.retry.noRecipientBody}</Text>
-                  <LinkV2 href={MAILBOX_SETTINGS_HREF} underline="normal">
-                    {t.retry.noRecipientLink}
-                  </LinkV2>
-                </Stack>
-              }
+              message={t.retry.noRecipientOpen}
             />
-          ) : (
-            <Text>{t.retry.body}</Text>
           )}
           <Inline justifyContent="flexEnd" space={2}>
             {cancel}
             <Button
               size="small"
               loading={retry.isPending}
+              disabled={noRecipient && !mailboxOpen}
               onClick={() => row.noticeId && retry.mutate({ id: row.noticeId })}
             >
               {t.retry.confirm}
@@ -185,11 +215,13 @@ export const ResolveNoticeDialog = ({ row, onClose }: Props) => {
         <Stack space={3}>
           <Text>{t.reconcile.sendStepBody(savedDocumentId)}</Text>
           {reminderNote}
+          {!mailboxOpen && <MailboxClosed />}
           <Inline justifyContent="flexEnd" space={2}>
             {cancel}
             <Button
               size="small"
               loading={reconcile.isPending}
+              disabled={!mailboxOpen}
               onClick={() => settle('NOT_SENT')}
             >
               {t.reconcile.sendButton}
@@ -235,12 +267,13 @@ export const ResolveNoticeDialog = ({ row, onClose }: Props) => {
           />
         </Stack>
         {reminderNote}
+        {!mailboxOpen && <MailboxClosed />}
         <Inline justifyContent="flexEnd" space={2}>
           {cancel}
           <Button
             size="small"
             loading={reconcile.isPending}
-            disabled={found === null}
+            disabled={found === null || !mailboxOpen}
             onClick={submitCreateStep}
           >
             {found === false

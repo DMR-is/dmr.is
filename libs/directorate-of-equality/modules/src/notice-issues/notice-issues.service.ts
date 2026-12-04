@@ -11,9 +11,13 @@ import { type Logger, LOGGER_PROVIDER } from '@dmr.is/logging'
 
 import { CompanyModel } from '../company/models/company.model'
 import { CompanyReportModel } from '../company/models/company-report.model'
+import { mailboxAllowlistAllows } from '../config/lib/mailbox-allowlist'
 import { buildMailboxDeliveryIdempotencyKey } from '../mailbox-delivery/mailbox-delivery.idempotency-key'
 import { classifyDelivery } from '../mailbox-delivery/mailbox-delivery.service'
-import { IMailboxDeliveryService } from '../mailbox-delivery/mailbox-delivery.service.interface'
+import {
+  IMailboxDeliveryService,
+  isMailboxDeliveryEnabled,
+} from '../mailbox-delivery/mailbox-delivery.service.interface'
 import {
   MailboxDeliveryKindEnum,
   MailboxDeliveryStatusEnum,
@@ -124,10 +128,19 @@ export class NoticeIssuesService implements INoticeIssuesService {
 
     const notices = [...failedRows, ...overdueRows]
     const context = await this.loadNoticeContext(notices)
-    const companyNames = await this.companyNames([
+    const companies = await this.companies([
       ...context.companyIds,
       ...reminderRows.map((d) => d.companyId),
     ])
+
+    // The send path's own test (`isMailboxOpenFor`), read once for the page.
+    const allowlist = isMailboxDeliveryEnabled()
+      ? await this.mailboxDeliveryService.mailboxAllowlist()
+      : null
+    const mailboxOpen = (companyId: string | undefined): boolean =>
+      !!allowlist &&
+      !!companyId &&
+      mailboxAllowlistAllows(allowlist, companies.get(companyId)?.nationalId)
 
     const toRow = (
       row: NoticeOutboxModel,
@@ -143,10 +156,13 @@ export class NoticeIssuesService implements INoticeIssuesService {
         noticeId: row.id,
         reportId: row.reportId,
         reportIdentifier: report?.identifier ?? null,
-        companyName: companyId ? (companyNames.get(companyId) ?? null) : null,
+        companyName: companyId
+          ? (companies.get(companyId)?.name ?? null)
+          : null,
         lastError: row.lastError,
         date,
         delivery: delivery ? toDeliveryDto(delivery) : null,
+        mailboxOpen: mailboxOpen(companyId),
       }
     }
 
@@ -160,10 +176,11 @@ export class NoticeIssuesService implements INoticeIssuesService {
         noticeId: null,
         reportId: null,
         reportIdentifier: null,
-        companyName: companyNames.get(d.companyId) ?? null,
+        companyName: companies.get(d.companyId)?.name ?? null,
         lastError: null,
         date: d.lastAttemptAt,
         delivery: toDeliveryDto(d),
+        mailboxOpen: mailboxOpen(d.companyId),
       })),
     ].sort(byStanding)
 
@@ -439,13 +456,23 @@ export class NoticeIssuesService implements INoticeIssuesService {
   }
 
   private async companyNames(ids: string[]): Promise<Map<string, string>> {
+    const companies = await this.companies(ids)
+    return new Map([...companies].map(([id, c]) => [id, c.name]))
+  }
+
+  /** Name and kennitala by id. The kennitala stays here: it is never returned. */
+  private async companies(
+    ids: string[],
+  ): Promise<Map<string, { name: string; nationalId: string }>> {
     const unique = [...new Set(ids)]
     if (unique.length === 0) return new Map()
     const companies = await this.companyModel.findAll({
       where: { id: unique },
-      attributes: ['id', 'name'],
+      attributes: ['id', 'name', 'nationalId'],
     })
-    return new Map(companies.map((c) => [c.id, c.name]))
+    return new Map(
+      companies.map((c) => [c.id, { name: c.name, nationalId: c.nationalId }]),
+    )
   }
 }
 

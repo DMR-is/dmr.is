@@ -26,6 +26,7 @@ const REPORT_ID = '9feed2d2-c9cb-46cc-8c25-3b11a161a6b7'
 const COMPANY_ID = '5f0c0b9e-2d3a-4b6c-8e1f-0a1b2c3d4e5f'
 const NOTICE_ID = '8a866f95-d105-463d-98e5-e1c366ebb034'
 const DELIVERY_ID = '05bcda52-69e1-48af-be42-28ec483e2ce0'
+const NATIONAL_ID = '1234567890'
 const ACTOR = { id: 'user-1', name: 'Anna Jónsdóttir' }
 
 const DENIED_KEY = buildMailboxDeliveryIdempotencyKey({
@@ -87,6 +88,7 @@ describe('NoticeIssuesService', () => {
     rearmExhausted: jest.Mock
     settleUncertain: jest.Mock
     checkConnection: jest.Mock
+    mailboxAllowlist: jest.Mock
   }
   let service: NoticeIssuesService
 
@@ -120,7 +122,9 @@ describe('NoticeIssuesService', () => {
     companies = {
       findAll: jest
         .fn()
-        .mockResolvedValue([{ id: COMPANY_ID, name: 'Jafnréttisstofa' }]),
+        .mockResolvedValue([
+          { id: COMPANY_ID, name: 'Jafnréttisstofa', nationalId: NATIONAL_ID },
+        ]),
     }
     dispatch = {
       findOverdueNotices: jest
@@ -139,6 +143,9 @@ describe('NoticeIssuesService', () => {
       checkConnection: jest
         .fn()
         .mockResolvedValue({ ok: true, reason: null, checkedAt: new Date() }),
+      mailboxAllowlist: jest
+        .fn()
+        .mockResolvedValue({ all: false, nationalIds: new Set<string>() }),
     }
     service = new NoticeIssuesService(
       logger as never,
@@ -470,6 +477,50 @@ describe('NoticeIssuesService', () => {
         'late',
         'held',
       ])
+    })
+
+    describe('mailboxOpen', () => {
+      const original = process.env.ONESYSTEMS_ENABLED
+      afterEach(() => {
+        process.env.ONESYSTEMS_ENABLED = original
+      })
+
+      it('is open when the flag is on and the company is on the allowlist', async () => {
+        process.env.ONESYSTEMS_ENABLED = 'true'
+        mailbox.mailboxAllowlist.mockResolvedValueOnce({
+          all: false,
+          nationalIds: new Set([NATIONAL_ID]),
+        })
+        notices.findAll.mockResolvedValueOnce([notice()])
+
+        const issues = await service.getIssues()
+
+        expect(issues.items[0].mailboxOpen).toBe(true)
+        expect(JSON.stringify(issues)).not.toContain(NATIONAL_ID)
+      })
+
+      it('is closed when the company is not on the allowlist', async () => {
+        process.env.ONESYSTEMS_ENABLED = 'true'
+        notices.findAll.mockResolvedValueOnce([notice()])
+
+        const issues = await service.getIssues()
+
+        expect(issues.items[0].mailboxOpen).toBe(false)
+      })
+
+      it('is closed with the flag off, whatever the allowlist says', async () => {
+        process.env.ONESYSTEMS_ENABLED = 'false'
+        mailbox.mailboxAllowlist.mockResolvedValue({
+          all: true,
+          nationalIds: new Set<string>(),
+        })
+        notices.findAll.mockResolvedValueOnce([notice()])
+
+        const issues = await service.getIssues()
+
+        expect(issues.items[0].mailboxOpen).toBe(false)
+        expect(mailbox.mailboxAllowlist).not.toHaveBeenCalled()
+      })
     })
   })
 
