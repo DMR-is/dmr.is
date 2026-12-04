@@ -34,14 +34,16 @@ const MAILBOX_SETTINGS_HREF = `${NAV_PATHS.kerfisstillingar.href}?tab=postholf`
  * is opened, as the app links elsewhere: a text button.
  */
 const MailboxClosed = ({
+  type = 'warning',
   title = t.mailboxClosedTitle,
   message = t.mailboxClosed,
 }: {
+  type?: 'warning' | 'info'
   title?: string
   message?: string
 }) => (
   <Stack space={1}>
-    <AlertMessage type="warning" title={title} message={message} />
+    <AlertMessage type={type} title={title} message={message} />
     <LinkV2 href={MAILBOX_SETTINGS_HREF}>
       <Button variant="text" size="small" icon="arrowForward" unfocusable>
         {t.mailboxSettingsLink}
@@ -90,9 +92,9 @@ const ReminderNote = ({ row }: { row: NoticeIssueRowDto }) =>
   ) : null
 
 /**
- * A FAILED notice goes back in the queue. One with no address to email can
- * only reach the company through the mailbox, and the kennitala is all that
- * needs: it waits, with a link, until the mailbox is open.
+ * A FAILED notice goes back in the queue. One that had no address to email
+ * says so, with a link to open the mailbox: the kennitala is all the mailbox
+ * needs. It is not blocked, since an address may have been added since.
  */
 const RetryCase = ({
   row,
@@ -102,14 +104,16 @@ const RetryCase = ({
   onRetry,
 }: CaseProps) => {
   const noRecipient = hasNoRecipient(row)
-  // A receipt or a reminder goes only to the mailbox, as does a notice with
-  // no address; any other notice falls back to email.
-  const blocked = mailboxClosed && (noRecipient || row.mailboxOnly)
+  // A receipt or a reminder goes only to the mailbox. A notice that had no
+  // address is not blocked: one may have been added to the report since,
+  // and the dispatcher looks again when it sends.
+  const blocked = mailboxClosed && row.mailboxOnly
   return (
     <Stack space={3}>
       {!noRecipient && <Text>{t.retry.body}</Text>}
       {noRecipient && mailboxClosed && (
         <MailboxClosed
+          type="info"
           title={t.retry.noRecipientTitle}
           message={t.retry.noRecipientClosed}
         />
@@ -199,7 +203,8 @@ const SendStepCase = ({
 /**
  * Unknown whether the document was filed. Filing it again would send a
  * second letter, so the admin looks in One and says which, with no default.
- * A found document goes through the mailbox; a new one may go by email.
+ * A found document goes through the mailbox, or is marked done with its
+ * ItemID if One shows it sent; a new one may go by email.
  */
 const CreateStepCase = ({
   row,
@@ -215,12 +220,12 @@ const CreateStepCase = ({
   // Only a document already in One is bound to the mailbox.
   const blocked = mailboxClosed && (!!documentInOne || row.mailboxOnly)
 
-  const submit = () => {
+  const submit = (outcome: Outcome) => {
     if (documentInOne && !typedId) {
       setShowRequired(true)
       return
     }
-    onSettle('NOT_SENT', documentInOne ? typedId : undefined)
+    onSettle(outcome, documentInOne ? typedId : undefined)
   }
 
   return (
@@ -258,14 +263,29 @@ const CreateStepCase = ({
           onChange={() => setDocumentInOne(false)}
         />
       </Stack>
+      {documentInOne && (
+        <Text variant="small">{t.reconcile.sendStepDoneNote}</Text>
+      )}
       <ReminderNote row={row} />
       {blocked && <MailboxClosed />}
       <Actions isPending={isPending} onClose={onClose}>
+        {documentInOne && (
+          // Records what One shows; sends nothing, so a closed mailbox
+          // does not stop it.
+          <Button
+            variant="ghost"
+            size="small"
+            disabled={isPending}
+            onClick={() => submit('SENT')}
+          >
+            {t.reconcile.markDoneButton}
+          </Button>
+        )}
         <Button
           size="small"
           loading={isPending}
           disabled={documentInOne === null || blocked}
-          onClick={submit}
+          onClick={() => submit('NOT_SENT')}
         >
           {documentInOne === false
             ? t.reconcile.sendNewButton

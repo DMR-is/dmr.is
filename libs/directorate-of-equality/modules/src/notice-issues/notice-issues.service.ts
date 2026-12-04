@@ -570,6 +570,7 @@ function noticeStanding(
  * cleared on a FAILED row, so it is read off the reason the dispatcher gave,
  * which names the path it took:
  *
+ * - a receipt: the mailbox, the only way it ever goes;
  * - a mailbox reason (uncertain, attempts used, waiting for One, …): the
  *   mailbox;
  * - no recipient: the email, which had no address;
@@ -577,7 +578,6 @@ function noticeStanding(
  *   (the mailbox closing between the check and the call fails it the same
  *   way);
  * - anything else (held before sending, or no reason): the way it goes now.
- *   A receipt only ever goes to the mailbox.
  */
 function noticeChannel(
   row: NoticeOutboxModel,
@@ -585,6 +585,9 @@ function noticeChannel(
   delivery: MailboxDeliveryModel | undefined,
   mailboxOpen: boolean,
 ): NoticeIssueChannelEnum {
+  if (row.kind === NoticeOutboxKindEnum.REPORT_SUBMITTED) {
+    return NoticeIssueChannelEnum.MAILBOX
+  }
   if (reason && MAILBOX_REASONS.has(reason)) {
     return NoticeIssueChannelEnum.MAILBOX
   }
@@ -596,7 +599,7 @@ function noticeChannel(
       ? NoticeIssueChannelEnum.MAILBOX
       : NoticeIssueChannelEnum.EMAIL
   }
-  return mailboxOpen || row.kind === NoticeOutboxKindEnum.REPORT_SUBMITTED
+  return mailboxOpen
     ? NoticeIssueChannelEnum.MAILBOX
     : NoticeIssueChannelEnum.EMAIL
 }

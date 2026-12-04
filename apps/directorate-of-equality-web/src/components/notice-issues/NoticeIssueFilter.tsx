@@ -151,13 +151,17 @@ export const NoticeIssueFilter = ({ items, filters, onChange }: Props) => {
             {
               id: 'status',
               label: t.columns.status,
-              selected: filters.status,
+              // A copy: FilterMultiChoice edits the array it is given, and
+              // this one may be the parser's shared default.
+              selected: [...filters.status],
               filters: statusOptions.map(withCount),
             },
             {
               id: 'channel',
               label: t.columns.channel,
-              selected: filters.channel,
+              // A copy: FilterMultiChoice edits the array it is given, and
+              // this one may be the parser's shared default.
+              selected: [...filters.channel],
               filters: channelOptions.map(withCount),
             },
           ]}

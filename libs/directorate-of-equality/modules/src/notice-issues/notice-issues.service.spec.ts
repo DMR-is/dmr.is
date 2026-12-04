@@ -511,6 +511,19 @@ describe('NoticeIssuesService', () => {
         expect(issues.items[0].channel).toBe(NoticeIssueChannelEnum.EMAIL)
       })
 
+      it('is the mailbox for a failed receipt with nothing in One', async () => {
+        notices.findAll.mockResolvedValueOnce([
+          notice({ kind: NoticeOutboxKindEnum.REPORT_SUBMITTED }),
+        ])
+        deliveries.findAll.mockResolvedValueOnce([
+          delivery({ status: MailboxDeliveryStatusEnum.FAILED }),
+        ])
+
+        const issues = await service.getIssues()
+
+        expect(issues.items[0].channel).toBe(NoticeIssueChannelEnum.MAILBOX)
+      })
+
       it('is the mailbox for a delivery that used its attempts before One had a case', async () => {
         notices.findAll.mockResolvedValueOnce([
           notice({

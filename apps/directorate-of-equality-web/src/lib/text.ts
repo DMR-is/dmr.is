@@ -1882,7 +1882,7 @@ export const noticeIssuesText = {
     error: 'Ekki tókst að senda tilkynninguna aftur',
     noRecipientTitle: 'Ekkert netfang á skýrslunni',
     noRecipientClosed:
-      'Pósthólf fyrirtækisins á island.is er ekki opið. Kennitalan dugar til að senda í pósthólfið, svo opnaðu það fyrir fyrirtækið og sendu svo aftur.',
+      'Pósthólf fyrirtækisins á island.is er ekki opið. Hafi netfangi verið bætt við skýrsluna fer tilkynningin í tölvupósti. Annars má opna pósthólfið fyrir fyrirtækið, því kennitalan dugar til að senda þangað.',
     noRecipientOpen:
       'Pósthólf fyrirtækisins á island.is er nú opið. Tilkynningin fer þangað.',
   },
