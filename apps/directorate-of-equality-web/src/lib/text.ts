@@ -1,5 +1,14 @@
 import type { ReactNode } from 'react'
 
+import type {
+  MailboxDeliveryStatusEnum,
+  NoticeIssueChannelEnum,
+  NoticeIssueKindEnum,
+  NoticeIssueStatusEnum,
+  NoticeReasonEnum,
+  ReportTypeEnum,
+} from '../gen/fetch/types.gen'
+
 export const frontPageText = {
   heroTitle: 'Ritstjórn Jafnréttisstofu',
   heroImageAlt: 'Ritstjórn Jafnréttisstofu',
@@ -1762,6 +1771,24 @@ export const partnerClientsText = {
   },
 }
 
+/** A notice's kind with its report's type, e.g. "Synjun jafnréttisáætlunar". */
+const NOTICE_KIND_LABELS: Partial<
+  Record<NoticeIssueKindEnum, Record<ReportTypeEnum, string>>
+> = {
+  REPORT_SUBMITTED: {
+    EQUALITY: 'Móttaka jafnréttisáætlunar',
+    SALARY: 'Móttaka jafnlaunaskýrslu',
+  },
+  REPORT_APPROVED: {
+    EQUALITY: 'Samþykki jafnréttisáætlunar',
+    SALARY: 'Samþykki jafnlaunaskýrslu',
+  },
+  REPORT_DENIED: {
+    EQUALITY: 'Synjun jafnréttisáætlunar',
+    SALARY: 'Synjun jafnlaunaskýrslu',
+  },
+}
+
 export const noticeIssuesText = {
   heroTitle: 'Tilkynningar',
   heroDescription:
@@ -1773,29 +1800,15 @@ export const noticeIssuesText = {
     REPORT_DENIED: 'Synjun',
     SALARY_REPORT_DEADLINE_REMINDER: 'Áminning um jafnlaunaskýrslu',
     EQUALITY_REPORT_DEADLINE_REMINDER: 'Áminning um jafnréttisáætlun',
-  } as Record<string, string>,
-  /** A notice's kind with its report's type, e.g. "Synjun jafnréttisáætlunar". */
-  noticeKindLabels: {
-    REPORT_SUBMITTED: {
-      EQUALITY: 'Móttaka jafnréttisáætlunar',
-      SALARY: 'Móttaka jafnlaunaskýrslu',
-    },
-    REPORT_APPROVED: {
-      EQUALITY: 'Samþykki jafnréttisáætlunar',
-      SALARY: 'Samþykki jafnlaunaskýrslu',
-    },
-    REPORT_DENIED: {
-      EQUALITY: 'Synjun jafnréttisáætlunar',
-      SALARY: 'Synjun jafnlaunaskýrslu',
-    },
-  } as Record<string, Record<string, string>>,
+  } satisfies Record<NoticeIssueKindEnum, string>,
+  noticeKindLabels: NOTICE_KIND_LABELS,
   statusLabels: {
     UNCERTAIN: 'Óvíst hvort sent',
     FAILED: 'Mistókst',
     STOPPED: 'Stöðvuð',
     IN_PROGRESS: 'Í vinnslu',
     HELD: 'Í bið',
-  } as Record<string, string>,
+  } satisfies Record<NoticeIssueStatusEnum, string>,
   deliveryStatusLabels: {
     PENDING: 'Ekki hafin',
     CASE_CREATED: 'Mál stofnað í One',
@@ -1803,11 +1816,11 @@ export const noticeIssuesText = {
     SENT: 'Sent í pósthólf',
     FAILED: 'Mistókst',
     UNCERTAIN: 'Óvíst hvort sent',
-  } as Record<string, string>,
+  } satisfies Record<MailboxDeliveryStatusEnum, string>,
   channelLabels: {
     EMAIL: 'Tölvupóstur',
     MAILBOX: 'Pósthólf',
-  } as Record<string, string>,
+  } satisfies Record<NoticeIssueChannelEnum, string>,
   loadError: 'Ekki tókst að sækja tilkynningarnar. Reyndu aftur síðar.',
   noData: 'Engar tilkynningar sem þarf að skoða.',
   filter: {
@@ -1836,23 +1849,29 @@ export const noticeIssuesText = {
     errorNumber: 'Villunúmer frá One',
   },
   /**
-   * The dispatcher's reasons, in Icelandic. Matched on the stable part of its
-   * English text; anything unmatched is shown as it is.
+   * Why a notice stopped, by the API's reason code. Null where the status tag
+   * already says it: a send that may have reached One, or one under way.
    */
-  reasons: {
-    noRecipient:
+  reasonLabels: {
+    NO_RECIPIENT:
       'Ekkert netfang á skýrslunni og pósthólf á island.is er ekki opið fyrir fyrirtækið.',
-    sendFailed: 'Sending mistókst ítrekað.',
-    attemptsUsed: 'Sending í pósthólf notaði allar tilraunir.',
-    quarantined: 'Fyrirtækið er í vari.',
-    oneUnavailable: 'Ekki næst samband við One.',
-    unconfigured: 'Tegund tilkynningarinnar er ekki stillt fyrir pósthólf.',
-    waitingForOne: 'Bíður eftir að tenging við One opnist.',
-    mailboxOff: 'Pósthólf á island.is er lokað.',
-    reportNotFound: 'Skýrslan fannst ekki.',
-    companyNotFound: 'Fyrirtækið fannst ekki.',
-    denialReasonNotFound: 'Ástæða synjunar fannst ekki.',
-  },
+    SEND_FAILED: 'Sending mistókst ítrekað.',
+    MAILBOX_UNCERTAIN: null,
+    MAILBOX_IN_PROGRESS: null,
+    MAILBOX_ATTEMPTS_USED: 'Sending í pósthólf notaði allar tilraunir.',
+    MAILBOX_OFF: 'Pósthólf á island.is er lokað.',
+    WAITING_FOR_ONE: 'Bíður eftir að tenging við One opnist.',
+    ONE_UNAVAILABLE: 'Ekki næst samband við One.',
+    KIND_UNCONFIGURED:
+      'Tegund tilkynningarinnar er ekki stillt fyrir pósthólf.',
+    QUARANTINED: 'Fyrirtækið er í vari.',
+    REPORT_NOT_FOUND: 'Skýrslan fannst ekki.',
+    COMPANY_NOT_FOUND: 'Fyrirtækið fannst ekki.',
+    DENIAL_REASON_NOT_FOUND: 'Ástæða synjunar fannst ekki.',
+    UNKNOWN_KIND: 'Óþekkt tegund tilkynningar.',
+    NOT_OWED: 'Staða skýrslunnar hefur breyst. Tilkynningin á ekki lengur við.',
+    OTHER: 'Óþekkt ástæða. Nánar í kerfisskrám.',
+  } satisfies Record<NoticeReasonEnum, string | null>,
   actionButton: 'Aðgerðir',
   openReport: 'Opna skýrslu',
   retry: {
@@ -1892,9 +1911,11 @@ export const noticeIssuesText = {
     sendFoundButton: 'Senda skjalið',
     sendNewButton: 'Búa til skjal og senda',
     sendButton: 'Senda aftur',
+    sendStepDoneNote:
+      'Sýni One að bréfið hafi þegar farið í pósthólfið má merkja það lokið í staðinn.',
     sentConfirmedTitle: 'Bréfið var sent',
     sentConfirmedBody: (date: string) =>
-      `One staðfesti ${date} að bréfið fór í pósthólf fyrirtækisins. Merktu það lokið, það verður ekki sent aftur.`,
+      `One staðfesti ${date} að bréfið fór í pósthólf fyrirtækisins. Merktu það lokið. Það verður ekki sent aftur.`,
     markDoneButton: 'Merkja lokið',
     reminderNote:
       'Áminning er aðeins send aftur ef fyrirtækið er enn á sama tímabili og skilafresturinn hefur ekki breyst.',

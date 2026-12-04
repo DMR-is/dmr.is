@@ -53,6 +53,7 @@ import {
   IMailboxDeliveryService,
   isMailboxDeliveryEnabled,
   type MailboxDeliveryState,
+  type MailboxOpenTest,
   type MailboxDeliveryUnsettledStatus,
   type SettleUncertainRead,
   type StuckMailboxDelivery,
@@ -575,16 +576,9 @@ export class MailboxDeliveryService implements IMailboxDeliveryService {
   }
 
   async isMailboxOpenFor(companyId: string): Promise<boolean> {
-    if (!isMailboxDeliveryEnabled()) {
-      return false
-    }
-
-    const allowlist = await this.mailboxAllowlist()
-    if (allowlist.all) {
-      return true
-    }
-    if (allowlist.nationalIds.size === 0) {
-      return false
+    const test = await this.mailboxOpenTest()
+    if (test.everyone !== null) {
+      return test.everyone
     }
 
     const company = await this.companyModel.findOne({
@@ -592,7 +586,25 @@ export class MailboxDeliveryService implements IMailboxDeliveryService {
       attributes: ['id', 'nationalId'],
       transaction: null,
     })
-    return mailboxAllowlistAllows(allowlist, company?.nationalId)
+    return test.allows(company?.nationalId)
+  }
+
+  async mailboxOpenTest(): Promise<MailboxOpenTest> {
+    if (!isMailboxDeliveryEnabled()) {
+      return { everyone: false, allows: () => false }
+    }
+
+    const allowlist = await this.mailboxAllowlist()
+    if (allowlist.all) {
+      return { everyone: true, allows: () => true }
+    }
+    if (allowlist.nationalIds.size === 0) {
+      return { everyone: false, allows: () => false }
+    }
+    return {
+      everyone: null,
+      allows: (nationalId) => mailboxAllowlistAllows(allowlist, nationalId),
+    }
   }
 
   unconfiguredKinds(): MailboxDeliveryKindEnum[] {

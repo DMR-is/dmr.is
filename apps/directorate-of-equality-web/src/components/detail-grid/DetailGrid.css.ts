@@ -17,6 +17,5 @@ export const item = style({
 })
 
 export const label = style({
-  minWidth: 200,
-  flexShrink: 0,
+  minWidth: 220,
 })

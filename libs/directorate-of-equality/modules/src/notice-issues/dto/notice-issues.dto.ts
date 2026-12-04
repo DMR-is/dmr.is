@@ -17,8 +17,10 @@ import {
 
 import {
   MailboxDeliveryKindEnum,
+  MailboxDeliveryStatusEnum,
   MailboxDeliveryStepEnum,
 } from '../../mailbox-delivery/models/mailbox-delivery.enums'
+import { NoticeReasonEnum } from '../../notice-dispatch/notice-dispatch.reasons'
 import { ReportTypeEnum } from '../../report/models/report.enums'
 
 /**
@@ -33,11 +35,10 @@ export class NoticeIssueDeliveryDto {
   @ApiEnum(MailboxDeliveryKindEnum, { enumName: 'MailboxDeliveryKindEnum' })
   kind!: MailboxDeliveryKindEnum
 
-  @ApiString({
-    description:
-      'PENDING, CASE_CREATED, DOCUMENT_CREATED, SENT, FAILED or UNCERTAIN.',
+  @ApiEnum(MailboxDeliveryStatusEnum, {
+    enumName: 'MailboxDeliveryStatusEnum',
   })
-  status!: string
+  status!: MailboxDeliveryStatusEnum
 
   @ApiNumber()
   attempts!: number
@@ -107,6 +108,15 @@ export enum NoticeIssueStatusEnum {
   HELD = 'HELD',
 }
 
+/** What a row is about: a report notice, or a deadline reminder. */
+export enum NoticeIssueKindEnum {
+  REPORT_SUBMITTED = 'REPORT_SUBMITTED',
+  REPORT_APPROVED = 'REPORT_APPROVED',
+  REPORT_DENIED = 'REPORT_DENIED',
+  SALARY_REPORT_DEADLINE_REMINDER = 'SALARY_REPORT_DEADLINE_REMINDER',
+  EQUALITY_REPORT_DEADLINE_REMINDER = 'EQUALITY_REPORT_DEADLINE_REMINDER',
+}
+
 /** How a row's letter goes, or went, to the company. */
 export enum NoticeIssueChannelEnum {
   EMAIL = 'EMAIL',
@@ -146,11 +156,16 @@ export class NoticeIssueRowDto {
   })
   channel!: NoticeIssueChannelEnum
 
-  @ApiString({
+  @ApiEnum(NoticeIssueKindEnum, { enumName: 'NoticeIssueKindEnum' })
+  kind!: NoticeIssueKindEnum
+
+  @ApiOptionalEnum(NoticeReasonEnum, {
+    enumName: 'NoticeReasonEnum',
+    nullable: true,
     description:
-      'The notice kind (NoticeOutboxKindEnum), or the delivery kind (MailboxDeliveryKindEnum) for a reminder.',
+      "Why the notice stopped, read off the dispatcher's own text (`classifyNoticeReason`). Null for a reminder, or a notice with no reason.",
   })
-  kind!: string
+  reason!: NoticeReasonEnum | null
 
   @ApiOptionalString({ nullable: true, description: 'Null for a reminder.' })
   noticeId!: string | null
@@ -172,13 +187,6 @@ export class NoticeIssueRowDto {
   @ApiOptionalString({ nullable: true })
   companyName!: string | null
 
-  @ApiOptionalString({
-    nullable: true,
-    description:
-      "The dispatcher's own reason, which holds nothing personal. Null for a reminder.",
-  })
-  lastError!: string | null
-
   @ApiOptionalDateTime({
     nullable: true,
     description:
@@ -194,6 +202,12 @@ export class NoticeIssueRowDto {
       "Whether the company's island.is mailbox is open now: ONESYSTEMS_ENABLED on and the company on the mailbox allowlist. While it is closed, a notice with no email address has nowhere to go and a mailbox delivery cannot finish.",
   })
   mailboxOpen!: boolean
+
+  @ApiBoolean({
+    description:
+      'The letter can only go through the mailbox: a receipt, or a reminder. Sending it waits while the mailbox is closed.',
+  })
+  mailboxOnly!: boolean
 }
 
 export class NoticeIssuesDto {

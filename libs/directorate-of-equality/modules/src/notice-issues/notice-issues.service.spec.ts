@@ -12,6 +12,10 @@ import {
   MailboxDeliveryStepEnum,
 } from '../mailbox-delivery/models/mailbox-delivery.enums'
 import {
+  NOTICE_REASON,
+  NoticeReasonEnum,
+} from '../notice-dispatch/notice-dispatch.reasons'
+import {
   NoticeOutboxKindEnum,
   NoticeOutboxStatusEnum,
 } from '../notice-outbox/models/notice-outbox.enums'
@@ -19,6 +23,7 @@ import { ReportTypeEnum } from '../report/models/report.model'
 import {
   NoticeIssueActionEnum,
   NoticeIssueChannelEnum,
+  NoticeIssueKindEnum,
   NoticeIssueStatusEnum,
 } from './dto/notice-issues.dto'
 import { NoticeIssuesService } from './notice-issues.service'
@@ -89,7 +94,7 @@ describe('NoticeIssuesService', () => {
     rearmExhausted: jest.Mock
     settleUncertain: jest.Mock
     checkConnection: jest.Mock
-    mailboxAllowlist: jest.Mock
+    mailboxOpenTest: jest.Mock
   }
   let service: NoticeIssuesService
 
@@ -144,9 +149,9 @@ describe('NoticeIssuesService', () => {
       checkConnection: jest
         .fn()
         .mockResolvedValue({ ok: true, reason: null, checkedAt: new Date() }),
-      mailboxAllowlist: jest
+      mailboxOpenTest: jest
         .fn()
-        .mockResolvedValue({ all: false, nationalIds: new Set<string>() }),
+        .mockResolvedValue({ everyone: false, allows: () => false }),
     }
     service = new NoticeIssuesService(
       logger as never,
@@ -185,13 +190,14 @@ describe('NoticeIssuesService', () => {
         id: NOTICE_ID,
         status: NoticeIssueStatusEnum.FAILED,
         action: NoticeIssueActionEnum.RETRY,
-        kind: NoticeOutboxKindEnum.REPORT_DENIED,
+        kind: NoticeIssueKindEnum.REPORT_DENIED,
+        reason: NoticeReasonEnum.SEND_FAILED,
         noticeId: NOTICE_ID,
         reportId: REPORT_ID,
         reportIdentifier: 'KTPQZW',
         reportType: ReportTypeEnum.EQUALITY,
         companyName: 'Jafnréttisstofa',
-        lastError: 'send failed',
+        mailboxOnly: false,
         date: new Date('2026-11-11T14:30:00Z'),
         delivery: {
           id: DELIVERY_ID,
@@ -292,7 +298,7 @@ describe('NoticeIssuesService', () => {
         expect.objectContaining({
           status: NoticeIssueStatusEnum.HELD,
           action: null,
-          lastError: 'the filing company is quarantined',
+          reason: NoticeReasonEnum.QUARANTINED,
           date: new Date('2026-11-11T14:00:00Z'),
         }),
       ])
@@ -405,12 +411,13 @@ describe('NoticeIssuesService', () => {
           id: 'd-1',
           status: NoticeIssueStatusEnum.UNCERTAIN,
           action: NoticeIssueActionEnum.RECONCILE,
-          kind: MailboxDeliveryKindEnum.EQUALITY_REPORT_DEADLINE_REMINDER,
+          kind: NoticeIssueKindEnum.EQUALITY_REPORT_DEADLINE_REMINDER,
+          reason: null,
           noticeId: null,
           reportId: null,
           reportType: null,
           companyName: 'Jafnréttisstofa',
-          lastError: null,
+          mailboxOnly: true,
         }),
       ])
     })
@@ -483,7 +490,7 @@ describe('NoticeIssuesService', () => {
     })
 
     describe('channel', () => {
-      it('is email for a failed notice that never reached One', async () => {
+      it('is email for a notice whose email failed', async () => {
         notices.findAll.mockResolvedValueOnce([notice()])
 
         const issues = await service.getIssues()
@@ -491,8 +498,10 @@ describe('NoticeIssuesService', () => {
         expect(issues.items[0].channel).toBe(NoticeIssueChannelEnum.EMAIL)
       })
 
-      it('is email for a failed notice whose delivery stopped at CreateCase', async () => {
-        notices.findAll.mockResolvedValueOnce([notice()])
+      it('is email for a notice with no address, even with a delivery started', async () => {
+        notices.findAll.mockResolvedValueOnce([
+          notice({ lastError: NOTICE_REASON.noRecipient }),
+        ])
         deliveries.findAll.mockResolvedValueOnce([
           delivery({ status: MailboxDeliveryStatusEnum.CASE_CREATED }),
         ])
@@ -502,8 +511,53 @@ describe('NoticeIssuesService', () => {
         expect(issues.items[0].channel).toBe(NoticeIssueChannelEnum.EMAIL)
       })
 
-      it('is the mailbox once its delivery got past CreateCase', async () => {
+      it('is the mailbox for a delivery that used its attempts before One had a case', async () => {
+        notices.findAll.mockResolvedValueOnce([
+          notice({
+            lastError: NOTICE_REASON.deliveryAttemptsUsed(DELIVERY_ID),
+          }),
+        ])
+        deliveries.findAll.mockResolvedValueOnce([
+          delivery({
+            status: MailboxDeliveryStatusEnum.PENDING,
+            attempts: MAILBOX_DELIVERY_MAX_ATTEMPTS,
+          }),
+        ])
+
+        const issues = await service.getIssues()
+
+        expect(issues.items[0].channel).toBe(NoticeIssueChannelEnum.MAILBOX)
+      })
+
+      it('is email for a failed send whose delivery is FAILED with nothing in One', async () => {
         notices.findAll.mockResolvedValueOnce([notice()])
+        deliveries.findAll.mockResolvedValueOnce([
+          delivery({ status: MailboxDeliveryStatusEnum.FAILED }),
+        ])
+
+        const issues = await service.getIssues()
+
+        expect(issues.items[0].channel).toBe(NoticeIssueChannelEnum.EMAIL)
+      })
+
+      it('is the mailbox for a failed send that had a document in One', async () => {
+        notices.findAll.mockResolvedValueOnce([notice()])
+        deliveries.findAll.mockResolvedValueOnce([
+          delivery({
+            status: MailboxDeliveryStatusEnum.FAILED,
+            oneDocumentItemId: 'doc-1',
+          }),
+        ])
+
+        const issues = await service.getIssues()
+
+        expect(issues.items[0].channel).toBe(NoticeIssueChannelEnum.MAILBOX)
+      })
+
+      it('is the mailbox for a delivery that may have reached One', async () => {
+        notices.findAll.mockResolvedValueOnce([
+          notice({ lastError: NOTICE_REASON.deliveryUncertain(DELIVERY_ID) }),
+        ])
         deliveries.findAll.mockResolvedValueOnce([
           delivery({ status: MailboxDeliveryStatusEnum.UNCERTAIN }),
         ])
@@ -522,13 +576,17 @@ describe('NoticeIssuesService', () => {
           notice({
             kind: NoticeOutboxKindEnum.REPORT_SUBMITTED,
             status: NoticeOutboxStatusEnum.PENDING,
+            lastError: NOTICE_REASON.mailboxOff,
             processedAt: null,
           }),
         ])
 
         const issues = await service.getIssues()
 
-        expect(issues.items[0].channel).toBe(NoticeIssueChannelEnum.MAILBOX)
+        expect(issues.items[0]).toMatchObject({
+          channel: NoticeIssueChannelEnum.MAILBOX,
+          mailboxOnly: true,
+        })
       })
 
       it('is the mailbox for a reminder', async () => {
@@ -549,28 +607,40 @@ describe('NoticeIssuesService', () => {
       })
     })
 
+    it('reads an unknown reason as OTHER, not as English text', async () => {
+      notices.findAll.mockResolvedValueOnce([
+        notice({ lastError: 'fixed by hand in SQL' }),
+      ])
+
+      const issues = await service.getIssues()
+
+      expect(issues.items[0].reason).toBe(NoticeReasonEnum.OTHER)
+      expect(JSON.stringify(issues)).not.toContain('fixed by hand')
+    })
+
     describe('mailboxOpen', () => {
       const original = process.env.ONESYSTEMS_ENABLED
       afterEach(() => {
         process.env.ONESYSTEMS_ENABLED = original
       })
 
-      it('is open when the flag is on and the company is on the allowlist', async () => {
-        process.env.ONESYSTEMS_ENABLED = 'true'
-        mailbox.mailboxAllowlist.mockResolvedValueOnce({
-          all: false,
-          nationalIds: new Set([NATIONAL_ID]),
+      it("tests each row's company with the send path's rule, read once", async () => {
+        const allows = jest.fn((id) => id === NATIONAL_ID)
+        mailbox.mailboxOpenTest.mockResolvedValueOnce({
+          everyone: null,
+          allows,
         })
         notices.findAll.mockResolvedValueOnce([notice()])
 
         const issues = await service.getIssues()
 
         expect(issues.items[0].mailboxOpen).toBe(true)
+        expect(allows).toHaveBeenCalledWith(NATIONAL_ID)
+        expect(mailbox.mailboxOpenTest).toHaveBeenCalledTimes(1)
         expect(JSON.stringify(issues)).not.toContain(NATIONAL_ID)
       })
 
-      it('is closed when the company is not on the allowlist', async () => {
-        process.env.ONESYSTEMS_ENABLED = 'true'
+      it('is closed when the rule says so', async () => {
         notices.findAll.mockResolvedValueOnce([notice()])
 
         const issues = await service.getIssues()
@@ -578,18 +648,16 @@ describe('NoticeIssuesService', () => {
         expect(issues.items[0].mailboxOpen).toBe(false)
       })
 
-      it('is closed with the flag off, whatever the allowlist says', async () => {
+      it('follows the flag for a notice with no filing company, as the dispatcher does', async () => {
+        companyReports.findAll.mockResolvedValueOnce([])
+        notices.findAll.mockResolvedValue([notice()])
+
+        process.env.ONESYSTEMS_ENABLED = 'true'
+        expect((await service.getIssues()).items[0].mailboxOpen).toBe(true)
+
         process.env.ONESYSTEMS_ENABLED = 'false'
-        mailbox.mailboxAllowlist.mockResolvedValue({
-          all: true,
-          nationalIds: new Set<string>(),
-        })
-        notices.findAll.mockResolvedValueOnce([notice()])
-
-        const issues = await service.getIssues()
-
-        expect(issues.items[0].mailboxOpen).toBe(false)
-        expect(mailbox.mailboxAllowlist).not.toHaveBeenCalled()
+        companyReports.findAll.mockResolvedValueOnce([])
+        expect((await service.getIssues()).items[0].mailboxOpen).toBe(false)
       })
     })
   })

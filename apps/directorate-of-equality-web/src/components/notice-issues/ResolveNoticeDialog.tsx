@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { type ReactNode, useState } from 'react'
 
 import { TextInput } from '@dmr.is/ui/components/Inputs/TextInput'
 import { AlertMessage } from '@dmr.is/ui/components/island-is/AlertMessage'
@@ -20,40 +20,275 @@ import {
 import { formatDateIS, NAV_PATHS } from '../../lib/constants'
 import { noticeIssuesText, sharedText } from '../../lib/text'
 import { useTRPC } from '../../lib/trpc/client/trpc'
-import { hasNoRecipient } from './noticeReason'
+import { hasNoRecipient, isReminder } from './noticeIssueLabels'
 
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 
 const t = noticeIssuesText
 
-const REMINDER_KINDS = [
-  'SALARY_REPORT_DEADLINE_REMINDER',
-  'EQUALITY_REPORT_DEADLINE_REMINDER',
-]
-
 /** The mailbox tab of Kerfisstillingar, where the allowlist is edited. */
 const MAILBOX_SETTINGS_HREF = `${NAV_PATHS.kerfisstillingar.href}?tab=postholf`
 
-/** Kerfisstillingar's mailbox tab, as the app links elsewhere: a text button. */
-const MailboxSettingsLink = () => (
-  <LinkV2 href={MAILBOX_SETTINGS_HREF}>
-    <Button variant="text" size="small" icon="arrowForward" unfocusable>
-      {t.mailboxSettingsLink}
-    </Button>
-  </LinkV2>
-)
-
-/** Shown where sending needs the mailbox and it is closed for the company. */
-const MailboxClosed = () => (
+/**
+ * Why a send waits on the company's closed mailbox, then a link to where it
+ * is opened, as the app links elsewhere: a text button.
+ */
+const MailboxClosed = ({
+  title = t.mailboxClosedTitle,
+  message = t.mailboxClosed,
+}: {
+  title?: string
+  message?: string
+}) => (
   <Stack space={1}>
-    <AlertMessage
-      type="warning"
-      title={t.mailboxClosedTitle}
-      message={t.mailboxClosed}
-    />
-    <MailboxSettingsLink />
+    <AlertMessage type="warning" title={title} message={message} />
+    <LinkV2 href={MAILBOX_SETTINGS_HREF}>
+      <Button variant="text" size="small" icon="arrowForward" unfocusable>
+        {t.mailboxSettingsLink}
+      </Button>
+    </LinkV2>
   </Stack>
 )
+
+type Outcome = 'SENT' | 'NOT_SENT'
+
+/** What every case's body needs from the dialog. */
+type CaseProps = {
+  row: NoticeIssueRowDto
+  /** The company's island.is mailbox is closed now. */
+  mailboxClosed: boolean
+  isPending: boolean
+  onClose: () => void
+  onRetry: () => void
+  onSettle: (outcome: Outcome, documentItemId?: string) => void
+}
+
+const Actions = ({
+  isPending,
+  onClose,
+  children,
+}: {
+  isPending: boolean
+  onClose: () => void
+  children: ReactNode
+}) => (
+  <Inline justifyContent="flexEnd" space={2}>
+    <Button variant="ghost" size="small" disabled={isPending} onClick={onClose}>
+      {sharedText.form.cancel}
+    </Button>
+    {children}
+  </Inline>
+)
+
+/**
+ * A reminder is resent only while the company is in the same tier's band and
+ * its due date has not moved, so it carries a note.
+ */
+const ReminderNote = ({ row }: { row: NoticeIssueRowDto }) =>
+  isReminder(row) ? (
+    <Text variant="small">{t.reconcile.reminderNote}</Text>
+  ) : null
+
+/**
+ * A FAILED notice goes back in the queue. One with no address to email can
+ * only reach the company through the mailbox, and the kennitala is all that
+ * needs: it waits, with a link, until the mailbox is open.
+ */
+const RetryCase = ({
+  row,
+  mailboxClosed,
+  isPending,
+  onClose,
+  onRetry,
+}: CaseProps) => {
+  const noRecipient = hasNoRecipient(row)
+  // A receipt or a reminder goes only to the mailbox, as does a notice with
+  // no address; any other notice falls back to email.
+  const blocked = mailboxClosed && (noRecipient || row.mailboxOnly)
+  return (
+    <Stack space={3}>
+      {!noRecipient && <Text>{t.retry.body}</Text>}
+      {noRecipient && mailboxClosed && (
+        <MailboxClosed
+          title={t.retry.noRecipientTitle}
+          message={t.retry.noRecipientClosed}
+        />
+      )}
+      {noRecipient && !mailboxClosed && (
+        <AlertMessage
+          type="info"
+          title={t.retry.noRecipientTitle}
+          message={t.retry.noRecipientOpen}
+        />
+      )}
+      {!noRecipient && blocked && <MailboxClosed />}
+      <Actions isPending={isPending} onClose={onClose}>
+        <Button
+          size="small"
+          loading={isPending}
+          disabled={blocked}
+          onClick={onRetry}
+        >
+          {t.retry.confirm}
+        </Button>
+      </Actions>
+    </Stack>
+  )
+}
+
+/** One confirmed the send after the row went uncertain: only mark it done. */
+const SentConfirmedCase = ({
+  row,
+  isPending,
+  onClose,
+  onSettle,
+}: CaseProps) => (
+  <Stack space={3}>
+    <Text>
+      {t.reconcile.sentConfirmedBody(formatDateIS(row.delivery?.sentAt ?? ''))}
+    </Text>
+    <Actions isPending={isPending} onClose={onClose}>
+      <Button size="small" loading={isPending} onClick={() => onSettle('SENT')}>
+        {t.reconcile.markDoneButton}
+      </Button>
+    </Actions>
+  </Stack>
+)
+
+/**
+ * The document is in One, so sending it goes through the mailbox, and only
+ * the send is in doubt. Sending it again is
+ * safe, since island.is answers a repeat as already sent (mailbox-delivery
+ * README). If One shows it sent, it can be marked done instead.
+ */
+const SendStepCase = ({
+  row,
+  mailboxClosed,
+  isPending,
+  onClose,
+  onSettle,
+}: CaseProps) => (
+  <Stack space={3}>
+    <Text>
+      {t.reconcile.sendStepBody(row.delivery?.oneDocumentItemId ?? '')}
+    </Text>
+    <Text variant="small">{t.reconcile.sendStepDoneNote}</Text>
+    <ReminderNote row={row} />
+    {mailboxClosed && <MailboxClosed />}
+    <Actions isPending={isPending} onClose={onClose}>
+      <Button
+        variant="ghost"
+        size="small"
+        disabled={isPending}
+        onClick={() => onSettle('SENT')}
+      >
+        {t.reconcile.markDoneButton}
+      </Button>
+      <Button
+        size="small"
+        loading={isPending}
+        disabled={mailboxClosed}
+        onClick={() => onSettle('NOT_SENT')}
+      >
+        {t.reconcile.sendButton}
+      </Button>
+    </Actions>
+  </Stack>
+)
+
+/**
+ * Unknown whether the document was filed. Filing it again would send a
+ * second letter, so the admin looks in One and says which, with no default.
+ * A found document goes through the mailbox; a new one may go by email.
+ */
+const CreateStepCase = ({
+  row,
+  mailboxClosed,
+  isPending,
+  onClose,
+  onSettle,
+}: CaseProps) => {
+  const [documentInOne, setDocumentInOne] = useState<boolean | null>(null)
+  const [documentItemId, setDocumentItemId] = useState('')
+  const [showRequired, setShowRequired] = useState(false)
+  const typedId = documentItemId.trim()
+  // Only a document already in One is bound to the mailbox.
+  const blocked = mailboxClosed && (!!documentInOne || row.mailboxOnly)
+
+  const submit = () => {
+    if (documentInOne && !typedId) {
+      setShowRequired(true)
+      return
+    }
+    onSettle('NOT_SENT', documentInOne ? typedId : undefined)
+  }
+
+  return (
+    <Stack space={3}>
+      <Text>{t.reconcile.createStepBody(row.delivery?.oneCaseNumber)}</Text>
+      <AlertMessage type="warning" message={t.reconcile.createStepWarning} />
+      <Stack space={2}>
+        <RadioButton
+          id="resolve-notice-found"
+          name="resolve-notice-document"
+          label={t.reconcile.foundOption}
+          checked={documentInOne === true}
+          onChange={() => setDocumentInOne(true)}
+        />
+        {documentInOne && (
+          <TextInput
+            name="document-item-id"
+            label={t.reconcile.documentIdLabel}
+            size="xs"
+            value={documentItemId}
+            hasError={showRequired && !typedId}
+            errorMessage={
+              showRequired && !typedId
+                ? t.reconcile.documentIdRequired
+                : undefined
+            }
+            onChange={(e) => setDocumentItemId(e.target.value)}
+          />
+        )}
+        <RadioButton
+          id="resolve-notice-not-found"
+          name="resolve-notice-document"
+          label={t.reconcile.notFoundOption}
+          checked={documentInOne === false}
+          onChange={() => setDocumentInOne(false)}
+        />
+      </Stack>
+      <ReminderNote row={row} />
+      {blocked && <MailboxClosed />}
+      <Actions isPending={isPending} onClose={onClose}>
+        <Button
+          size="small"
+          loading={isPending}
+          disabled={documentInOne === null || blocked}
+          onClick={submit}
+        >
+          {documentInOne === false
+            ? t.reconcile.sendNewButton
+            : t.reconcile.sendFoundButton}
+        </Button>
+      </Actions>
+    </Stack>
+  )
+}
+
+/** Which case a row is in, and the dialog title for it. */
+const caseOf = (row: NoticeIssueRowDto) => {
+  if (row.action !== NoticeIssueActionEnum.RECONCILE) {
+    return { Body: RetryCase, title: t.retry.title }
+  }
+  if (row.delivery?.sentAt) {
+    return { Body: SentConfirmedCase, title: t.reconcile.sentConfirmedTitle }
+  }
+  if (row.delivery?.oneDocumentItemId) {
+    return { Body: SendStepCase, title: t.reconcile.title }
+  }
+  return { Body: CreateStepCase, title: t.reconcile.title }
+}
 
 type Props = {
   row: NoticeIssueRowDto | null
@@ -61,39 +296,22 @@ type Props = {
 }
 
 /**
- * The one act a row offers, worded for the case at hand:
- *
- * - A FAILED notice is sent again. One that had no address can only go to
- *   the mailbox, so it waits, with a link, until the mailbox is open.
- * - A delivery One confirmed is marked done.
- * - A filed document whose send is in doubt is sent again: island.is answers a
- *   repeat as already sent, so no second letter (mailbox-delivery README).
- * - A document that may or may not have been filed needs a look in One first,
- *   since filing it again would send a second letter. The admin says which,
- *   with no default.
- *
- * Every send through the mailbox is disabled while it is closed for the
- * company, with a link to where it is opened.
+ * The one act a row offers, worded for the case at hand: send a FAILED
+ * notice again, mark a confirmed send done, send a filed document again, or
+ * settle against One whether a document was filed. Sends that need the
+ * mailbox are disabled while it is closed for the company, with a link to
+ * where it is opened.
  */
 export const ResolveNoticeDialog = ({ row, onClose }: Props) => {
   const trpc = useTRPC()
   const queryClient = useQueryClient()
-  const [found, setFound] = useState<boolean | null>(null)
-  const [documentItemId, setDocumentItemId] = useState('')
-  const [showRequired, setShowRequired] = useState(false)
 
-  useEffect(() => {
-    setFound(null)
-    setDocumentItemId('')
-    setShowRequired(false)
-  }, [row?.id])
-
-  const done = (message: string) => {
+  const onSuccess = (message: string) => () => {
     queryClient.invalidateQueries(trpc.noticeIssues.getIssues.queryFilter())
     toast.success(message)
     onClose()
   }
-  const failed =
+  const toastError =
     (message: string) =>
     (error: { data?: { translatedMessage?: string } | null }) => {
       const translated = error.data?.translatedMessage
@@ -104,192 +322,17 @@ export const ResolveNoticeDialog = ({ row, onClose }: Props) => {
 
   const retry = useMutation({
     ...trpc.noticeIssues.retryNotice.mutationOptions(),
-    onSuccess: () => done(t.retry.success),
-    onError: failed(t.retry.error),
+    onSuccess: onSuccess(t.retry.success),
+    onError: toastError(t.retry.error),
   })
 
   const reconcile = useMutation({
     ...trpc.noticeIssues.reconcileDelivery.mutationOptions(),
-    onSuccess: () => done(t.reconcile.success),
-    onError: failed(t.reconcile.error),
+    onSuccess: onSuccess(t.reconcile.success),
+    onError: toastError(t.reconcile.error),
   })
 
-  const isPending = retry.isPending || reconcile.isPending
-  const mailboxOpen = !!row?.mailboxOpen
-  const delivery = row?.delivery ?? null
-  const isReconcile = row?.action === NoticeIssueActionEnum.RECONCILE
-  const savedDocumentId = delivery?.oneDocumentItemId ?? null
-  const sentAt = delivery?.sentAt ?? null
-  // A reminder is resent only while the company is in the same tier's band
-  // and its due date has not moved, so it carries a note.
-  const isReminder = !!row && REMINDER_KINDS.includes(row.kind)
-  const typedId = documentItemId.trim()
-
-  const settle = (outcome: 'SENT' | 'NOT_SENT', id?: string) => {
-    if (!delivery) return
-    reconcile.mutate({ id: delivery.id, outcome, documentItemId: id })
-  }
-
-  const submitCreateStep = () => {
-    if (found && !typedId) {
-      setShowRequired(true)
-      return
-    }
-    settle('NOT_SENT', found ? typedId : undefined)
-  }
-
-  const cancel = (
-    <Button variant="ghost" size="small" disabled={isPending} onClick={onClose}>
-      {sharedText.form.cancel}
-    </Button>
-  )
-
-  const reminderNote = isReminder && (
-    <Text variant="small">{t.reconcile.reminderNote}</Text>
-  )
-
-  const body = () => {
-    if (!row) return null
-
-    if (!isReconcile) {
-      // No address to email: only the mailbox can reach the company, and
-      // the kennitala is all it needs. Sending waits until it is open.
-      const noRecipient = hasNoRecipient(row)
-      return (
-        <Stack space={3}>
-          {!noRecipient && <Text>{t.retry.body}</Text>}
-          {noRecipient && !mailboxOpen && (
-            <Stack space={1}>
-              <AlertMessage
-                type="warning"
-                title={t.retry.noRecipientTitle}
-                message={t.retry.noRecipientClosed}
-              />
-              <MailboxSettingsLink />
-            </Stack>
-          )}
-          {noRecipient && mailboxOpen && (
-            <AlertMessage
-              type="info"
-              title={t.retry.noRecipientTitle}
-              message={t.retry.noRecipientOpen}
-            />
-          )}
-          <Inline justifyContent="flexEnd" space={2}>
-            {cancel}
-            <Button
-              size="small"
-              loading={retry.isPending}
-              disabled={noRecipient && !mailboxOpen}
-              onClick={() => row.noticeId && retry.mutate({ id: row.noticeId })}
-            >
-              {t.retry.confirm}
-            </Button>
-          </Inline>
-        </Stack>
-      )
-    }
-
-    // One confirmed the send after the row went uncertain: it was sent, and
-    // the API refuses to send it again.
-    if (sentAt) {
-      return (
-        <Stack space={3}>
-          <Text>{t.reconcile.sentConfirmedBody(formatDateIS(sentAt))}</Text>
-          <Inline justifyContent="flexEnd" space={2}>
-            {cancel}
-            <Button
-              size="small"
-              loading={reconcile.isPending}
-              onClick={() => settle('SENT')}
-            >
-              {t.reconcile.markDoneButton}
-            </Button>
-          </Inline>
-        </Stack>
-      )
-    }
-
-    if (savedDocumentId) {
-      return (
-        <Stack space={3}>
-          <Text>{t.reconcile.sendStepBody(savedDocumentId)}</Text>
-          {reminderNote}
-          {!mailboxOpen && <MailboxClosed />}
-          <Inline justifyContent="flexEnd" space={2}>
-            {cancel}
-            <Button
-              size="small"
-              loading={reconcile.isPending}
-              disabled={!mailboxOpen}
-              onClick={() => settle('NOT_SENT')}
-            >
-              {t.reconcile.sendButton}
-            </Button>
-          </Inline>
-        </Stack>
-      )
-    }
-
-    return (
-      <Stack space={3}>
-        <Text>{t.reconcile.createStepBody(delivery?.oneCaseNumber)}</Text>
-        <AlertMessage type="warning" message={t.reconcile.createStepWarning} />
-        <Stack space={2}>
-          <RadioButton
-            id="resolve-notice-found"
-            name="resolve-notice-document"
-            label={t.reconcile.foundOption}
-            checked={found === true}
-            onChange={() => setFound(true)}
-          />
-          {found && (
-            <TextInput
-              name="document-item-id"
-              label={t.reconcile.documentIdLabel}
-              size="xs"
-              value={documentItemId}
-              hasError={showRequired && !typedId}
-              errorMessage={
-                showRequired && !typedId
-                  ? t.reconcile.documentIdRequired
-                  : undefined
-              }
-              onChange={(e) => setDocumentItemId(e.target.value)}
-            />
-          )}
-          <RadioButton
-            id="resolve-notice-not-found"
-            name="resolve-notice-document"
-            label={t.reconcile.notFoundOption}
-            checked={found === false}
-            onChange={() => setFound(false)}
-          />
-        </Stack>
-        {reminderNote}
-        {!mailboxOpen && <MailboxClosed />}
-        <Inline justifyContent="flexEnd" space={2}>
-          {cancel}
-          <Button
-            size="small"
-            loading={reconcile.isPending}
-            disabled={found === null || !mailboxOpen}
-            onClick={submitCreateStep}
-          >
-            {found === false
-              ? t.reconcile.sendNewButton
-              : t.reconcile.sendFoundButton}
-          </Button>
-        </Inline>
-      </Stack>
-    )
-  }
-
-  const title = !isReconcile
-    ? t.retry.title
-    : sentAt
-      ? t.reconcile.sentConfirmedTitle
-      : t.reconcile.title
+  const current = row ? caseOf(row) : null
 
   // Always mounted, with `isVisible` toggled, as the other modals are: the
   // dialog opens on a hidden-to-visible change, so one mounted already
@@ -298,14 +341,32 @@ export const ResolveNoticeDialog = ({ row, onClose }: Props) => {
     <Modal
       baseId="resolve-notice-dialog"
       isVisible={!!row?.action}
-      title={title}
+      title={current?.title ?? ''}
       onVisibilityChange={(visible) => {
         if (!visible) onClose()
       }}
       toggleClose={onClose}
       width="small"
     >
-      {body()}
+      {row && current && (
+        // Keyed by row, so a case's own answers start fresh for each row.
+        <current.Body
+          key={row.id}
+          row={row}
+          mailboxClosed={!row.mailboxOpen}
+          isPending={retry.isPending || reconcile.isPending}
+          onClose={onClose}
+          onRetry={() => row.noticeId && retry.mutate({ id: row.noticeId })}
+          onSettle={(outcome, documentItemId) =>
+            row.delivery &&
+            reconcile.mutate({
+              id: row.delivery.id,
+              outcome,
+              documentItemId,
+            })
+          }
+        />
+      )}
     </Modal>
   )
 }

@@ -1,36 +1,84 @@
 'use client'
 
+import {
+  parseAsArrayOf,
+  parseAsString,
+  parseAsStringLiteral,
+  useQueryStates,
+} from 'nuqs'
+import { useMemo } from 'react'
+
 import { Box } from '@dmr.is/ui/components/island-is/Box'
 import { Filter } from '@dmr.is/ui/components/island-is/Filter'
 import { FilterInput } from '@dmr.is/ui/components/island-is/FilterInput'
 import { FilterMultiChoice } from '@dmr.is/ui/components/island-is/FilterMultiChoice'
 import { Text } from '@dmr.is/ui/components/island-is/Text'
 
+import {
+  NoticeIssueChannelEnum,
+  type NoticeIssueRowDto,
+  NoticeIssueStatusEnum,
+} from '../../gen/fetch/types.gen'
 import { useIsMobile } from '../../hooks/useIsMobile'
 import { useIsTablet } from '../../hooks/useIsTablet'
 import { noticeIssuesText, sharedText } from '../../lib/text'
 
 const t = noticeIssuesText
 
-export type NoticeIssueFilters = {
-  q: string
-  status: string[]
-  channel: string[]
+const STATUSES = Object.values(NoticeIssueStatusEnum)
+const CHANNELS = Object.values(NoticeIssueChannelEnum)
+
+/** The filters, kept in the URL so a filtered list can be linked and reloaded. */
+const FILTER_PARSERS = {
+  q: parseAsString.withDefault(''),
+  status: parseAsArrayOf(parseAsStringLiteral(STATUSES)).withDefault([]),
+  channel: parseAsArrayOf(parseAsStringLiteral(CHANNELS)).withDefault([]),
 }
 
-export const EMPTY_NOTICE_ISSUE_FILTERS: NoticeIssueFilters = {
-  q: '',
-  status: [],
-  channel: [],
-}
+export const useNoticeIssueFilters = () => useQueryStates(FILTER_PARSERS)
+
+export type NoticeIssueFilters = ReturnType<typeof useNoticeIssueFilters>[0]
 
 type Option = { value: string; label: string; count: number }
 
+/**
+ * Each value of one field present in the list, with its label and count, in
+ * the enum's order. Values with no rows are not offered.
+ */
+const optionsOf = <K extends 'status' | 'channel'>(
+  values: NoticeIssueRowDto[K][],
+  labels: Record<NoticeIssueRowDto[K], string>,
+  items: NoticeIssueRowDto[],
+  key: K,
+): Option[] =>
+  values
+    .map((value) => ({
+      value,
+      label: labels[value],
+      count: items.filter((i) => i[key] === value).length,
+    }))
+    .filter((o) => o.count > 0)
+
+/** The rows that pass the filters. The list is a few hundred rows at most. */
+export const filterNoticeIssues = (
+  items: NoticeIssueRowDto[],
+  filters: NoticeIssueFilters,
+): NoticeIssueRowDto[] => {
+  const q = filters.q.trim().toLocaleLowerCase('is')
+  return items.filter(
+    (i) =>
+      (!filters.status.length || filters.status.includes(i.status)) &&
+      (!filters.channel.length || filters.channel.includes(i.channel)) &&
+      (!q ||
+        i.companyName?.toLocaleLowerCase('is').includes(q) ||
+        i.reportIdentifier?.toLocaleLowerCase('is').includes(q)),
+  )
+}
+
 type Props = {
+  items: NoticeIssueRowDto[]
   filters: NoticeIssueFilters
-  statusOptions: Option[]
-  channelOptions: Option[]
-  onChange: (filters: NoticeIssueFilters) => void
+  onChange: (filters: Partial<NoticeIssueFilters>) => void
 }
 
 const withCount = ({ value, label, count }: Option) => ({
@@ -43,14 +91,17 @@ const withCount = ({ value, label, count }: Option) => ({
  * a search field and one multi-choice group each for Staða and Leið. Only
  * options present in the list are offered, each with its count.
  */
-export const NoticeIssueFilter = ({
-  filters,
-  statusOptions,
-  channelOptions,
-  onChange,
-}: Props) => {
+export const NoticeIssueFilter = ({ items, filters, onChange }: Props) => {
   const { isMobile } = useIsMobile()
   const { isTablet } = useIsTablet()
+  const statusOptions = useMemo(
+    () => optionsOf(STATUSES, t.statusLabels, items, 'status'),
+    [items],
+  )
+  const channelOptions = useMemo(
+    () => optionsOf(CHANNELS, t.channelLabels, items, 'channel'),
+    [items],
+  )
 
   return (
     <Box>
@@ -66,7 +117,7 @@ export const NoticeIssueFilter = ({
         labelClear={sharedText.filter.labelClear}
         labelTitle={sharedText.filter.labelTitle}
         labelResult={sharedText.filter.labelResult}
-        onFilterClear={() => onChange(EMPTY_NOTICE_ISSUE_FILTERS)}
+        onFilterClear={() => onChange({ q: '', status: [], channel: [] })}
         variant={isTablet ? 'popover' : 'default'}
         filterInput={
           <Box marginTop={3}>
@@ -74,7 +125,7 @@ export const NoticeIssueFilter = ({
               name="notice-issue-query"
               placeholder={t.filter.placeholder}
               value={filters.q}
-              onChange={(q) => onChange({ ...filters, q })}
+              onChange={(q) => onChange({ q })}
               backgroundColor="white"
             />
           </Box>
@@ -84,14 +135,17 @@ export const NoticeIssueFilter = ({
           labelClear={sharedText.filter.labelClear}
           singleExpand={false}
           onChange={({ categoryId, selected }) => {
+            // Kept in the enum's order, and only known values.
             if (categoryId === 'status')
-              onChange({ ...filters, status: selected })
+              onChange({ status: STATUSES.filter((s) => selected.includes(s)) })
             if (categoryId === 'channel')
-              onChange({ ...filters, channel: selected })
+              onChange({
+                channel: CHANNELS.filter((c) => selected.includes(c)),
+              })
           }}
           onClear={(categoryId) => {
-            if (categoryId === 'status') onChange({ ...filters, status: [] })
-            if (categoryId === 'channel') onChange({ ...filters, channel: [] })
+            if (categoryId === 'status') onChange({ status: [] })
+            if (categoryId === 'channel') onChange({ channel: [] })
           }}
           categories={[
             {

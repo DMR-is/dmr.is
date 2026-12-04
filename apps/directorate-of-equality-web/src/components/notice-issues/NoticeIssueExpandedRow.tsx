@@ -3,30 +3,32 @@
 import { Box } from '@dmr.is/ui/components/island-is/Box'
 import { Button } from '@dmr.is/ui/components/island-is/Button'
 import { LinkV2 } from '@dmr.is/ui/components/island-is/LinkV2'
-import { Text } from '@dmr.is/ui/components/island-is/Text'
 
-import { type NoticeIssueRowDto } from '../../gen/fetch/types.gen'
-import { useIsTablet } from '../../hooks/useIsTablet'
+import {
+  MailboxDeliveryStatusEnum,
+  type NoticeIssueRowDto,
+} from '../../gen/fetch/types.gen'
 import { formatDateIS } from '../../lib/constants'
 import { noticeIssuesText } from '../../lib/text'
-import * as styles from './NoticeIssueExpandedRow.css'
-import { noticeReason } from './noticeReason'
+import { type DetailField, DetailGrid } from '../detail-grid/DetailGrid'
+import { noticeReasonLabel } from './noticeIssueLabels'
 
 const t = noticeIssuesText
 
-type Field = { label: string; value: React.ReactNode }
-
 /** Where a delivery stood in One, worth saying only when it got part-way. */
-const PART_WAY = ['CASE_CREATED', 'DOCUMENT_CREATED']
+const PART_WAY: MailboxDeliveryStatusEnum[] = [
+  MailboxDeliveryStatusEnum.CASE_CREATED,
+  MailboxDeliveryStatusEnum.DOCUMENT_CREATED,
+]
 
 /**
  * The row's detail: facts the columns leave out, each shown only when
  * present. Nothing here repeats the status tag; what to do is in the dialog.
  */
-const fieldsOf = (row: NoticeIssueRowDto): Field[] => {
+const fieldsOf = (row: NoticeIssueRowDto): DetailField[] => {
   const delivery = row.delivery
-  const reason = noticeReason(row.lastError)
-  const fields: (Field | null)[] = [
+  const reason = noticeReasonLabel(row)
+  const fields: (DetailField | null)[] = [
     row.reportIdentifier
       ? { label: t.details.report, value: row.reportIdentifier }
       : null,
@@ -34,7 +36,7 @@ const fieldsOf = (row: NoticeIssueRowDto): Field[] => {
     delivery && PART_WAY.includes(delivery.status)
       ? {
           label: t.details.mailbox,
-          value: t.deliveryStatusLabels[delivery.status] ?? delivery.status,
+          value: t.deliveryStatusLabels[delivery.status],
         }
       : null,
     delivery?.oneCaseNumber
@@ -57,48 +59,22 @@ const fieldsOf = (row: NoticeIssueRowDto): Field[] => {
       ? { label: t.details.errorNumber, value: delivery.lastErrorNumber }
       : null,
   ]
-  return fields.filter((f): f is Field => f !== null)
+  return fields.filter((f): f is DetailField => f !== null)
 }
 
-export const NoticeIssueExpandedRow = ({ row }: { row: NoticeIssueRowDto }) => {
-  const { isTablet } = useIsTablet()
-
-  return (
-    <Box background="blue100" padding={2}>
-      <div className={styles.grid}>
-        {fieldsOf(row).map(({ label, value }, index) => (
-          <Box
-            key={label}
-            background={
-              (isTablet ? index % 2 : Math.floor(index / 2) % 2) === 0
-                ? 'white'
-                : 'blue100'
-            }
-            padding={1}
-            className={styles.item}
-          >
-            <Box display="flex">
-              <div className={styles.label}>
-                <Text variant="small" fontWeight="semiBold">
-                  {label}
-                </Text>
-              </div>
-              <Text variant="small">{value}</Text>
-            </Box>
-          </Box>
-        ))}
-      </div>
-      {row.reportId && (
-        <Box marginTop={2}>
-          {/* The anchor navigates and takes focus; the button is only the
-              app's text-link styling, so it stays out of the tab order. */}
-          <LinkV2 href={`/yfirlit/${row.reportId}`}>
-            <Button variant="text" size="small" icon="arrowForward" unfocusable>
-              {t.openReport}
-            </Button>
-          </LinkV2>
-        </Box>
-      )}
-    </Box>
-  )
-}
+export const NoticeIssueExpandedRow = ({ row }: { row: NoticeIssueRowDto }) => (
+  <Box background="blue100" padding={2}>
+    <DetailGrid fields={fieldsOf(row)} />
+    {row.reportId && (
+      <Box marginTop={2}>
+        {/* The anchor navigates and takes focus; the button is only the
+            app's text-link styling, so it stays out of the tab order. */}
+        <LinkV2 href={`/yfirlit/${row.reportId}`}>
+          <Button variant="text" size="small" icon="arrowForward" unfocusable>
+            {t.openReport}
+          </Button>
+        </LinkV2>
+      </Box>
+    )}
+  </Box>
+)

@@ -9050,6 +9050,38 @@
         "enum": ["EMAIL", "MAILBOX"],
         "description": "MAILBOX once its mailbox delivery got past CreateCase, and for a reminder; EMAIL for a failed notice that never reached One. A held notice shows the way it would go now."
       },
+      "NoticeIssueKindEnum": {
+        "type": "string",
+        "enum": [
+          "REPORT_SUBMITTED",
+          "REPORT_APPROVED",
+          "REPORT_DENIED",
+          "SALARY_REPORT_DEADLINE_REMINDER",
+          "EQUALITY_REPORT_DEADLINE_REMINDER"
+        ]
+      },
+      "NoticeReasonEnum": {
+        "type": "string",
+        "enum": [
+          "NO_RECIPIENT",
+          "SEND_FAILED",
+          "MAILBOX_UNCERTAIN",
+          "MAILBOX_IN_PROGRESS",
+          "MAILBOX_ATTEMPTS_USED",
+          "MAILBOX_OFF",
+          "WAITING_FOR_ONE",
+          "ONE_UNAVAILABLE",
+          "KIND_UNCONFIGURED",
+          "QUARANTINED",
+          "REPORT_NOT_FOUND",
+          "COMPANY_NOT_FOUND",
+          "DENIAL_REASON_NOT_FOUND",
+          "UNKNOWN_KIND",
+          "NOT_OWED",
+          "OTHER"
+        ],
+        "description": "Why the notice stopped, read off the dispatcher's own text (`classifyNoticeReason`). Null for a reminder, or a notice with no reason."
+      },
       "MailboxDeliveryKindEnum": {
         "type": "string",
         "enum": [
@@ -9063,6 +9095,17 @@
           "EQUALITY_REPORT_DENIED",
           "SALARY_REPORT_DEADLINE_REMINDER",
           "EQUALITY_REPORT_DEADLINE_REMINDER"
+        ]
+      },
+      "MailboxDeliveryStatusEnum": {
+        "type": "string",
+        "enum": [
+          "PENDING",
+          "CASE_CREATED",
+          "DOCUMENT_CREATED",
+          "SENT",
+          "FAILED",
+          "UNCERTAIN"
         ]
       },
       "MailboxDeliveryStepEnum": {
@@ -9080,8 +9123,9 @@
             ]
           },
           "status": {
-            "type": "string",
-            "description": "PENDING, CASE_CREATED, DOCUMENT_CREATED, SENT, FAILED or UNCERTAIN."
+            "allOf": [
+              { "$ref": "#/components/schemas/MailboxDeliveryStatusEnum" }
+            ]
           },
           "attempts": { "type": "number" },
           "exhausted": {
@@ -9161,8 +9205,12 @@
             "allOf": [{ "$ref": "#/components/schemas/NoticeIssueChannelEnum" }]
           },
           "kind": {
-            "type": "string",
-            "description": "The notice kind (NoticeOutboxKindEnum), or the delivery kind (MailboxDeliveryKindEnum) for a reminder."
+            "allOf": [{ "$ref": "#/components/schemas/NoticeIssueKindEnum" }]
+          },
+          "reason": {
+            "nullable": true,
+            "description": "Why the notice stopped, read off the dispatcher's own text (`classifyNoticeReason`). Null for a reminder, or a notice with no reason.",
+            "allOf": [{ "$ref": "#/components/schemas/NoticeReasonEnum" }]
           },
           "noticeId": {
             "type": "string",
@@ -9181,11 +9229,6 @@
             "allOf": [{ "$ref": "#/components/schemas/ReportTypeEnum" }]
           },
           "companyName": { "type": "string", "nullable": true },
-          "lastError": {
-            "type": "string",
-            "nullable": true,
-            "description": "The dispatcher's own reason, which holds nothing personal. Null for a reminder."
-          },
           "date": {
             "type": "string",
             "format": "date-time",
@@ -9201,9 +9244,20 @@
           "mailboxOpen": {
             "type": "boolean",
             "description": "Whether the company's island.is mailbox is open now: ONESYSTEMS_ENABLED on and the company on the mailbox allowlist. While it is closed, a notice with no email address has nowhere to go and a mailbox delivery cannot finish."
+          },
+          "mailboxOnly": {
+            "type": "boolean",
+            "description": "The letter can only go through the mailbox: a receipt, or a reminder. Sending it waits while the mailbox is closed."
           }
         },
-        "required": ["id", "status", "channel", "kind", "mailboxOpen"]
+        "required": [
+          "id",
+          "status",
+          "channel",
+          "kind",
+          "mailboxOpen",
+          "mailboxOnly"
+        ]
       },
       "NoticeIssuesDto": {
         "type": "object",

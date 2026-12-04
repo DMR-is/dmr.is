@@ -18,16 +18,15 @@ import { Table } from '@dmr.is/ui/components/Tables/Table'
 
 import { NoticeIssueExpandedRow } from '../../components/notice-issues/NoticeIssueExpandedRow'
 import {
-  EMPTY_NOTICE_ISSUE_FILTERS,
+  filterNoticeIssues,
   NoticeIssueFilter,
-  type NoticeIssueFilters,
+  useNoticeIssueFilters,
 } from '../../components/notice-issues/NoticeIssueFilter'
-import { noticeKindLabel } from '../../components/notice-issues/noticeReason'
+import { noticeKindLabel } from '../../components/notice-issues/noticeIssueLabels'
 import { ResolveNoticeDialog } from '../../components/notice-issues/ResolveNoticeDialog'
 import {
-  NoticeIssueChannelEnum,
   type NoticeIssueRowDto,
-  NoticeIssueStatusEnum,
+  type NoticeIssueStatusEnum,
 } from '../../gen/fetch/types.gen'
 import { formatDateIS } from '../../lib/constants'
 import { noticeIssuesText } from '../../lib/text'
@@ -45,10 +44,6 @@ const STATUS_VARIANT = {
   HELD: 'darkerBlue',
 } as const satisfies Record<NoticeIssueStatusEnum, string>
 
-/** The API's order: rows needing a person first. */
-const STATUSES = Object.values(NoticeIssueStatusEnum)
-const CHANNELS = Object.values(NoticeIssueChannelEnum)
-
 /**
  * Notices that did not reach the company, in one table with a status tag.
  * Six columns; the rest is in the expanded row. A row that needs a person
@@ -57,9 +52,7 @@ const CHANNELS = Object.values(NoticeIssueChannelEnum)
  */
 export const NoticeIssuesContainer = () => {
   const trpc = useTRPC()
-  const [filters, setFilters] = useState<NoticeIssueFilters>(
-    EMPTY_NOTICE_ISSUE_FILTERS,
-  )
+  const [filters, setFilters] = useNoticeIssueFilters()
   const [resolving, setResolving] = useState<NoticeIssueRowDto | null>(null)
 
   // Not a suspense query: one would run during the server render, which has
@@ -69,36 +62,10 @@ export const NoticeIssuesContainer = () => {
   )
 
   const items = useMemo(() => data?.items ?? [], [data])
-  const statusOptions = useMemo(
-    () =>
-      STATUSES.map((status) => ({
-        value: status,
-        label: t.statusLabels[status],
-        count: items.filter((i) => i.status === status).length,
-      })).filter((o) => o.count > 0),
-    [items],
+  const rows = useMemo(
+    () => filterNoticeIssues(items, filters),
+    [items, filters],
   )
-  const channelOptions = useMemo(
-    () =>
-      CHANNELS.map((channel) => ({
-        value: channel,
-        label: t.channelLabels[channel],
-        count: items.filter((i) => i.channel === channel).length,
-      })).filter((o) => o.count > 0),
-    [items],
-  )
-  // The list is at most a few hundred rows, so it is filtered here.
-  const rows = useMemo(() => {
-    const q = filters.q.trim().toLocaleLowerCase('is')
-    return items.filter(
-      (i) =>
-        (!filters.status.length || filters.status.includes(i.status)) &&
-        (!filters.channel.length || filters.channel.includes(i.channel)) &&
-        (!q ||
-          i.companyName?.toLocaleLowerCase('is').includes(q) ||
-          i.reportIdentifier?.toLocaleLowerCase('is').includes(q)),
-    )
-  }, [items, filters])
 
   const columns = useMemo<ColumnDef<NoticeIssueRowDto>[]>(
     () => [
@@ -114,8 +81,7 @@ export const NoticeIssuesContainer = () => {
         header: t.columns.channel,
         enableSorting: false,
         meta: { fit: true },
-        cell: ({ row }) =>
-          t.channelLabels[row.original.channel] ?? row.original.channel,
+        cell: ({ row }) => t.channelLabels[row.original.channel],
       },
       {
         accessorKey: 'kind',
@@ -187,9 +153,8 @@ export const NoticeIssuesContainer = () => {
       <GridRow>
         <GridColumn span={['12/12', '12/12', '12/12', '4/12', '3/12']}>
           <NoticeIssueFilter
+            items={items}
             filters={filters}
-            statusOptions={statusOptions}
-            channelOptions={channelOptions}
             onChange={setFilters}
           />
         </GridColumn>
