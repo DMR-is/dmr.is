@@ -30,7 +30,12 @@ const fieldsOf = (row: NoticeIssueRowDto): Field[] => {
       ? {
           label: t.details.report,
           value: (
-            <LinkV2 href={`/yfirlit/${row.reportId}`} underline="normal">
+            <LinkV2
+              href={`/yfirlit/${row.reportId}`}
+              color="blue400"
+              underline="normal"
+              underlineVisibility="always"
+            >
               {row.reportIdentifier ?? row.reportId.slice(0, 8)}
             </LinkV2>
           ),
