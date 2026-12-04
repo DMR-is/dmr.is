@@ -1810,7 +1810,11 @@ export const noticeIssuesText = {
   } as Record<string, string>,
   loadError: 'Ekki tókst að sækja tilkynningarnar. Reyndu aftur síðar.',
   noData: 'Engar tilkynningar sem þarf að skoða.',
-  filterAll: 'Allar',
+  filter: {
+    heading: 'Leit og síun',
+    placeholder: 'Fyrirtæki eða skýrsla',
+  },
+  resultsText: 'tilkynningar',
   shownOf: (shown: number, total: number) => `Sýnir ${shown} af ${total}`,
   columns: {
     company: 'Fyrirtæki',

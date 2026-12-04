@@ -17,9 +17,15 @@ import { Text } from '@dmr.is/ui/components/island-is/Text'
 import { Table } from '@dmr.is/ui/components/Tables/Table'
 
 import { NoticeIssueExpandedRow } from '../../components/notice-issues/NoticeIssueExpandedRow'
+import {
+  EMPTY_NOTICE_ISSUE_FILTERS,
+  NoticeIssueFilter,
+  type NoticeIssueFilters,
+} from '../../components/notice-issues/NoticeIssueFilter'
 import { noticeKindLabel } from '../../components/notice-issues/noticeReason'
 import { ResolveNoticeDialog } from '../../components/notice-issues/ResolveNoticeDialog'
 import {
+  NoticeIssueChannelEnum,
   type NoticeIssueRowDto,
   NoticeIssueStatusEnum,
 } from '../../gen/fetch/types.gen'
@@ -41,6 +47,7 @@ const STATUS_VARIANT = {
 
 /** The API's order: rows needing a person first. */
 const STATUSES = Object.values(NoticeIssueStatusEnum)
+const CHANNELS = Object.values(NoticeIssueChannelEnum)
 
 /**
  * Notices that did not reach the company, in one table with a status tag.
@@ -50,7 +57,9 @@ const STATUSES = Object.values(NoticeIssueStatusEnum)
  */
 export const NoticeIssuesContainer = () => {
   const trpc = useTRPC()
-  const [filter, setFilter] = useState<NoticeIssueStatusEnum | null>(null)
+  const [filters, setFilters] = useState<NoticeIssueFilters>(
+    EMPTY_NOTICE_ISSUE_FILTERS,
+  )
   const [resolving, setResolving] = useState<NoticeIssueRowDto | null>(null)
 
   // Not a suspense query: one would run during the server render, which has
@@ -60,17 +69,36 @@ export const NoticeIssuesContainer = () => {
   )
 
   const items = useMemo(() => data?.items ?? [], [data])
-  const counts = useMemo(() => {
-    const byStatus = new Map<NoticeIssueStatusEnum, number>()
-    for (const item of items) {
-      byStatus.set(item.status, (byStatus.get(item.status) ?? 0) + 1)
-    }
-    return byStatus
-  }, [items])
-  const rows = useMemo(
-    () => (filter ? items.filter((i) => i.status === filter) : items),
-    [items, filter],
+  const statusOptions = useMemo(
+    () =>
+      STATUSES.map((status) => ({
+        value: status,
+        label: t.statusLabels[status],
+        count: items.filter((i) => i.status === status).length,
+      })).filter((o) => o.count > 0),
+    [items],
   )
+  const channelOptions = useMemo(
+    () =>
+      CHANNELS.map((channel) => ({
+        value: channel,
+        label: t.channelLabels[channel],
+        count: items.filter((i) => i.channel === channel).length,
+      })).filter((o) => o.count > 0),
+    [items],
+  )
+  // The list is at most a few hundred rows, so it is filtered here.
+  const rows = useMemo(() => {
+    const q = filters.q.trim().toLocaleLowerCase('is')
+    return items.filter(
+      (i) =>
+        (!filters.status.length || filters.status.includes(i.status)) &&
+        (!filters.channel.length || filters.channel.includes(i.channel)) &&
+        (!q ||
+          i.companyName?.toLocaleLowerCase('is').includes(q) ||
+          i.reportIdentifier?.toLocaleLowerCase('is').includes(q)),
+    )
+  }, [items, filters])
 
   const columns = useMemo<ColumnDef<NoticeIssueRowDto>[]>(
     () => [
@@ -157,35 +185,26 @@ export const NoticeIssuesContainer = () => {
   return (
     <GridContainer>
       <GridRow>
-        <GridColumn span="12/12">
-          <Box background="white" borderRadius="large" padding={[3, 3, 4]}>
-            <Stack space={3}>
+        <GridColumn span={['12/12', '12/12', '12/12', '4/12', '3/12']}>
+          <NoticeIssueFilter
+            filters={filters}
+            statusOptions={statusOptions}
+            channelOptions={channelOptions}
+            onChange={setFilters}
+          />
+        </GridColumn>
+        <GridColumn span={['12/12', '12/12', '12/12', '8/12', '9/12']}>
+          <Box marginLeft={[0, 0, 0, 2]}>
+            <Stack space={[1, 2]}>
               <Inline space={1} alignY="center">
-                <Tag
-                  variant="blue"
-                  outlined={filter !== null}
-                  active={filter === null}
-                  onClick={() => setFilter(null)}
-                >
-                  {`${t.filterAll} (${items.length})`}
-                </Tag>
-                {STATUSES.filter((s) => counts.has(s)).map((status) => (
-                  <Tag
-                    key={status}
-                    variant="blue"
-                    outlined={filter !== status}
-                    active={filter === status}
-                    onClick={() => setFilter(filter === status ? null : status)}
-                  >
-                    {`${t.statusLabels[status]} (${counts.get(status)})`}
-                  </Tag>
-                ))}
+                <Text fontWeight="semiBold">{rows.length}</Text>
+                <Text>{t.resultsText}</Text>
+                {data.total > items.length && (
+                  <Text variant="small">
+                    {`(${t.shownOf(items.length, data.total)})`}
+                  </Text>
+                )}
               </Inline>
-              {data.total > items.length && (
-                <Text variant="small" fontWeight="semiBold">
-                  {t.shownOf(items.length, data.total)}
-                </Text>
-              )}
               <Table
                 columns={columns}
                 data={rows}
