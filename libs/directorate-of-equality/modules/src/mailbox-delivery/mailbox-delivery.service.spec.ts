@@ -454,6 +454,36 @@ describe('MailboxDeliveryService', () => {
         await expect(service.isMailboxOpenFor(COMPANY.id)).resolves.toBe(false)
       })
     })
+
+    describe('mailboxOpenTest', () => {
+      it('answers for everyone with the flag off, reading nothing', async () => {
+        delete process.env.ONESYSTEMS_ENABLED
+
+        const test = await service.mailboxOpenTest()
+
+        expect(test.everyone).toBe(false)
+        expect(test.allows(COMPANY.nationalId)).toBe(false)
+        expect(configs.findOne).not.toHaveBeenCalled()
+      })
+
+      it('answers for everyone on `*`, a company or none', async () => {
+        const test = await service.mailboxOpenTest()
+
+        expect(test.everyone).toBe(true)
+        expect(test.allows(undefined)).toBe(true)
+      })
+
+      it('tests each kennitala on a list, as `isMailboxOpenFor` does', async () => {
+        configs.findOne.mockResolvedValue({ value: COMPANY.nationalId })
+
+        const test = await service.mailboxOpenTest()
+
+        expect(test.everyone).toBeNull()
+        expect(test.allows(COMPANY.nationalId)).toBe(true)
+        expect(test.allows('2222222222')).toBe(false)
+        expect(test.allows(null)).toBe(false)
+      })
+    })
   })
 
   describe('kill switch', () => {

@@ -13,29 +13,43 @@ import { CompanyModel } from '../company/models/company.model'
 import { CompanyReportModel } from '../company/models/company-report.model'
 import { buildMailboxDeliveryIdempotencyKey } from '../mailbox-delivery/mailbox-delivery.idempotency-key'
 import { classifyDelivery } from '../mailbox-delivery/mailbox-delivery.service'
-import { IMailboxDeliveryService } from '../mailbox-delivery/mailbox-delivery.service.interface'
+import {
+  IMailboxDeliveryService,
+  isMailboxDeliveryEnabled,
+} from '../mailbox-delivery/mailbox-delivery.service.interface'
 import {
   MailboxDeliveryKindEnum,
   MailboxDeliveryStatusEnum,
   MailboxDeliveryStepEnum,
 } from '../mailbox-delivery/models/mailbox-delivery.enums'
 import { MailboxDeliveryModel } from '../mailbox-delivery/models/mailbox-delivery.model'
+import {
+  classifyNoticeReason,
+  MAILBOX_REASONS,
+  NoticeReasonEnum,
+} from '../notice-dispatch/notice-dispatch.reasons'
 import { INoticeDispatchService } from '../notice-dispatch/notice-dispatch.service.interface'
 import {
   NOTICE_MAILBOX_KINDS,
   noticeKindForMailboxKind,
 } from '../notice-dispatch/notice-mailbox-kinds'
-import { NoticeOutboxStatusEnum } from '../notice-outbox/models/notice-outbox.enums'
+import {
+  NoticeOutboxKindEnum,
+  NoticeOutboxStatusEnum,
+} from '../notice-outbox/models/notice-outbox.enums'
 import { NoticeOutboxModel } from '../notice-outbox/models/notice-outbox.model'
 import { ReportModel } from '../report/models/report.model'
 import {
+  NoticeIssueActionEnum,
+  NoticeIssueChannelEnum,
   NoticeIssueDeliveryDto,
-  NoticeIssueDto,
+  NoticeIssueKindEnum,
+  NoticeIssueRowDto,
   NoticeIssuesDto,
+  NoticeIssueStatusEnum,
   OneSystemsCheckDto,
   RecentDeliveryDto,
   ReconcileDeliveryDto,
-  ReminderDeliveryIssueDto,
 } from './dto/notice-issues.dto'
 import { noticeIssuesMessages } from './notice-issues.messages'
 import {
@@ -51,7 +65,7 @@ const LIST_LIMIT = 100
 /** Recent sends shown on Kerfisstillingar. */
 const RECENT_LIMIT = 20
 
-const REMINDER_KINDS = [
+const REMINDER_KINDS: ReminderKind[] = [
   MailboxDeliveryKindEnum.SALARY_REPORT_DEADLINE_REMINDER,
   MailboxDeliveryKindEnum.EQUALITY_REPORT_DEADLINE_REMINDER,
 ]
@@ -123,43 +137,76 @@ export class NoticeIssuesService implements INoticeIssuesService {
 
     const notices = [...failedRows, ...overdueRows]
     const context = await this.loadNoticeContext(notices)
-    const companyNames = await this.companyNames([
+    const companies = await this.companies([
       ...context.companyIds,
       ...reminderRows.map((d) => d.companyId),
     ])
 
-    const toIssue = (row: NoticeOutboxModel): NoticeIssueDto => {
+    // The send path's own rule, read once for the page. A row with no filing
+    // company goes the mailbox way whenever the flag is on, as the dispatcher
+    // sends it (`mailboxOpenForRow`).
+    const openTest = await this.mailboxDeliveryService.mailboxOpenTest()
+    const mailboxOpen = (companyId: string | undefined): boolean =>
+      companyId
+        ? openTest.allows(companies.get(companyId)?.nationalId)
+        : isMailboxDeliveryEnabled()
+
+    const toRow = (
+      row: NoticeOutboxModel,
+      date: Date | null,
+    ): NoticeIssueRowDto => {
       const report = context.reports.get(row.reportId)
       const companyId = context.filingCompany.get(row.reportId)
       const delivery = context.deliveries.get(row.id)
+      const open = mailboxOpen(companyId)
+      const reason = classifyNoticeReason(row.lastError)
       return {
         id: row.id,
-        kind: row.kind,
-        status: row.status,
+        ...noticeStanding(row.status, delivery),
+        channel: noticeChannel(row, reason, delivery, open),
+        kind: NOTICE_ISSUE_KIND[row.kind],
+        reason,
+        noticeId: row.id,
         reportId: row.reportId,
         reportIdentifier: report?.identifier ?? null,
-        companyName: companyId ? (companyNames.get(companyId) ?? null) : null,
-        attempts: row.attempts,
-        lastError: row.lastError,
-        createdAt: row.createdAt,
-        processedAt: row.processedAt,
+        reportType: report?.type ?? null,
+        companyName: companyId
+          ? (companies.get(companyId)?.name ?? null)
+          : null,
+        date,
         delivery: delivery ? toDeliveryDto(delivery) : null,
+        mailboxOpen: open,
+        mailboxOnly: mailboxOnly(row, delivery),
       }
     }
 
-    const reminders: ReminderDeliveryIssueDto[] = reminderRows.map((d) => ({
+    const toReminderRow = (d: MailboxDeliveryModel): NoticeIssueRowDto => ({
+      id: d.id,
+      ...deliveryStanding(d, NoticeIssueStatusEnum.STOPPED, null),
+      channel: NoticeIssueChannelEnum.MAILBOX,
+      kind: REMINDER_ISSUE_KIND[d.kind as ReminderKind],
+      reason: null,
+      noticeId: null,
+      reportId: null,
+      reportIdentifier: null,
+      reportType: null,
+      companyName: companies.get(d.companyId)?.name ?? null,
+      date: d.lastAttemptAt,
       delivery: toDeliveryDto(d),
-      companyId: d.companyId,
-      companyName: companyNames.get(d.companyId) ?? null,
-    }))
+      mailboxOpen: mailboxOpen(d.companyId),
+      // A reminder has no email of its own here: it goes by the mailbox.
+      mailboxOnly: true,
+    })
+
+    const items: NoticeIssueRowDto[] = [
+      ...failedRows.map((row) => toRow(row, row.processedAt ?? row.createdAt)),
+      ...overdueRows.map((row) => toRow(row, row.createdAt)),
+      ...reminderRows.map(toReminderRow),
+    ].sort(byStanding)
 
     return {
-      failed: failedRows.map(toIssue),
-      failedTotal,
-      overdue: overdueRows.map(toIssue),
-      overdueTotal,
-      reminders,
-      remindersTotal,
+      items,
+      total: failedTotal + overdueTotal + remindersTotal,
     }
   }
 
@@ -207,11 +254,30 @@ export class NoticeIssuesService implements INoticeIssuesService {
           noticeIssuesMessages.deliveryInProgress(delivery.id),
         )
       }
-      if (state.needsReconciling) {
+      if (state.reconcilable) {
         throw new ConflictException(
           noticeIssuesMessages.deliveryNeedsReconciling(delivery.id),
         )
       }
+    }
+
+    // A receipt, or a notice whose document is filed in One, has no email to
+    // fall back on. Queued while the mailbox is closed, it would only wait,
+    // off the page and the daily alert, so it is refused as the page does.
+    if (mailboxOnly(notice, delivery)) {
+      const companyId = context.filingCompany.get(notice.reportId)
+      const open = companyId
+        ? await this.mailboxDeliveryService.isMailboxOpenFor(companyId)
+        : isMailboxDeliveryEnabled()
+      if (!open) {
+        throw new ConflictException(
+          noticeIssuesMessages.mailboxClosed(noticeId),
+        )
+      }
+    }
+
+    if (delivery) {
+      const state = needsAction(delivery)
       if (state.exhausted) {
         await this.rearm(delivery, actor)
       }
@@ -245,7 +311,7 @@ export class NoticeIssuesService implements INoticeIssuesService {
         noticeIssuesMessages.deliveryInProgress(deliveryId),
       )
     }
-    if (!state.needsReconciling) {
+    if (!state.reconcilable) {
       throw new ConflictException(
         noticeIssuesMessages.deliveryNeedsNoReconciling(
           deliveryId,
@@ -429,13 +495,23 @@ export class NoticeIssuesService implements INoticeIssuesService {
   }
 
   private async companyNames(ids: string[]): Promise<Map<string, string>> {
+    const companies = await this.companies(ids)
+    return new Map([...companies].map(([id, c]) => [id, c.name]))
+  }
+
+  /** Name and kennitala by id. The kennitala stays here: it is never returned. */
+  private async companies(
+    ids: string[],
+  ): Promise<Map<string, { name: string; nationalId: string }>> {
     const unique = [...new Set(ids)]
     if (unique.length === 0) return new Map()
     const companies = await this.companyModel.findAll({
       where: { id: unique },
-      attributes: ['id', 'name'],
+      attributes: ['id', 'name', 'nationalId'],
     })
-    return new Map(companies.map((c) => [c.id, c.name]))
+    return new Map(
+      companies.map((c) => [c.id, { name: c.name, nationalId: c.nationalId }]),
+    )
   }
 }
 
@@ -451,18 +527,167 @@ export class NoticeIssuesService implements INoticeIssuesService {
 function needsAction(row: MailboxDeliveryModel): {
   exhausted: boolean
   needsReconciling: boolean
+  reconcilable: boolean
   inProgress: boolean
 } {
   const state = classifyDelivery(row)
   const filedNotSent = Boolean(row.oneDocumentItemId) && !row.sentAt
+  const needsReconciling =
+    row.status === MailboxDeliveryStatusEnum.UNCERTAIN ||
+    state.interrupted ||
+    (state.exhausted && filedNotSent)
   return {
     exhausted: state.exhausted,
     inProgress: state.inProgress,
-    needsReconciling:
-      row.status === MailboxDeliveryStatusEnum.UNCERTAIN ||
-      state.interrupted ||
-      (state.exhausted && filedNotSent),
+    needsReconciling,
+    // Also any filed, unsent document not being worked on. Its owner may have
+    // given up on it (a notice no longer owed, whose retry would only give
+    // up again), and sending it again or marking it sent are both safe:
+    // island.is answers a repeat as already sent.
+    reconcilable: !state.inProgress && (needsReconciling || filedNotSent),
   }
+}
+
+/**
+ * The letter can go only through the mailbox: a receipt, or a notice whose
+ * document is filed in One and not sent, which the dispatcher finishes there
+ * rather than emailing.
+ */
+function mailboxOnly(
+  row: NoticeOutboxModel,
+  delivery: MailboxDeliveryModel | undefined,
+): boolean {
+  return (
+    row.kind === NoticeOutboxKindEnum.REPORT_SUBMITTED ||
+    (Boolean(delivery?.oneDocumentItemId) && !delivery?.sentAt)
+  )
+}
+
+type Standing = Pick<NoticeIssueRowDto, 'status' | 'action'>
+
+/**
+ * A delivery's tag and act, before its owner's own state counts: one mid-call
+ * is left alone, one that may have reached One is reconciled. Otherwise the
+ * owner decides (`otherwise`).
+ */
+function deliveryStanding(
+  delivery: MailboxDeliveryModel | undefined,
+  ...otherwise: [NoticeIssueStatusEnum, NoticeIssueActionEnum | null]
+): Standing {
+  const state = delivery ? needsAction(delivery) : null
+  if (state?.inProgress) {
+    return { status: NoticeIssueStatusEnum.IN_PROGRESS, action: null }
+  }
+  if (state?.needsReconciling) {
+    return {
+      status: NoticeIssueStatusEnum.UNCERTAIN,
+      action: NoticeIssueActionEnum.RECONCILE,
+    }
+  }
+  const [status, action] = otherwise
+  return { status, action }
+}
+
+/**
+ * A notice's tag and act. Its delivery decides first, whatever the notice
+ * says (the dispatcher holds such a notice until it is reconciled). Then a
+ * FAILED notice is retried and an overdue one waits.
+ */
+function noticeStanding(
+  status: NoticeOutboxStatusEnum,
+  delivery: MailboxDeliveryModel | undefined,
+): Standing {
+  if (status !== NoticeOutboxStatusEnum.FAILED) {
+    return deliveryStanding(delivery, NoticeIssueStatusEnum.HELD, null)
+  }
+  // A FAILED notice with a document in One is settled against One, not
+  // retried: a retry of one no longer owed gives up again every time.
+  if (delivery && needsAction(delivery).reconcilable) {
+    return {
+      status: NoticeIssueStatusEnum.UNCERTAIN,
+      action: NoticeIssueActionEnum.RECONCILE,
+    }
+  }
+  return deliveryStanding(
+    delivery,
+    NoticeIssueStatusEnum.FAILED,
+    NoticeIssueActionEnum.RETRY,
+  )
+}
+
+/**
+ * Which way a notice's letter went, or goes. `notice_outbox.channel` is
+ * cleared on a FAILED row, so it is read off the reason the dispatcher gave,
+ * which names the path it took:
+ *
+ * - a receipt: the mailbox, the only way it ever goes;
+ * - a mailbox reason (uncertain, attempts used, waiting for One, …): the
+ *   mailbox;
+ * - no recipient: the email, which had no address;
+ * - a delivery mid-call or in doubt: the mailbox;
+ * - `send failed`: the email, unless the delivery got a document into One
+ *   (the mailbox closing between the check and the call fails it the same
+ *   way);
+ * - anything else (held before sending, or no reason): the way it goes now.
+ */
+function noticeChannel(
+  row: NoticeOutboxModel,
+  reason: NoticeReasonEnum | null,
+  delivery: MailboxDeliveryModel | undefined,
+  mailboxOpen: boolean,
+): NoticeIssueChannelEnum {
+  if (row.kind === NoticeOutboxKindEnum.REPORT_SUBMITTED) {
+    return NoticeIssueChannelEnum.MAILBOX
+  }
+  if (reason && MAILBOX_REASONS.has(reason)) {
+    return NoticeIssueChannelEnum.MAILBOX
+  }
+  if (reason === NoticeReasonEnum.NO_RECIPIENT) {
+    return NoticeIssueChannelEnum.EMAIL
+  }
+  // `send failed` is also written when the mailbox call throws, so a
+  // delivery mid-call or in doubt says where it went.
+  const state = delivery ? needsAction(delivery) : null
+  if (state?.inProgress || state?.needsReconciling) {
+    return NoticeIssueChannelEnum.MAILBOX
+  }
+  if (reason === NoticeReasonEnum.SEND_FAILED) {
+    return delivery?.oneDocumentItemId || delivery?.sentAt
+      ? NoticeIssueChannelEnum.MAILBOX
+      : NoticeIssueChannelEnum.EMAIL
+  }
+  return mailboxOpen
+    ? NoticeIssueChannelEnum.MAILBOX
+    : NoticeIssueChannelEnum.EMAIL
+}
+
+type ReminderKind =
+  | MailboxDeliveryKindEnum.SALARY_REPORT_DEADLINE_REMINDER
+  | MailboxDeliveryKindEnum.EQUALITY_REPORT_DEADLINE_REMINDER
+
+const NOTICE_ISSUE_KIND: Record<NoticeOutboxKindEnum, NoticeIssueKindEnum> = {
+  [NoticeOutboxKindEnum.REPORT_SUBMITTED]: NoticeIssueKindEnum.REPORT_SUBMITTED,
+  [NoticeOutboxKindEnum.REPORT_APPROVED]: NoticeIssueKindEnum.REPORT_APPROVED,
+  [NoticeOutboxKindEnum.REPORT_DENIED]: NoticeIssueKindEnum.REPORT_DENIED,
+}
+
+const REMINDER_ISSUE_KIND: Record<ReminderKind, NoticeIssueKindEnum> = {
+  [MailboxDeliveryKindEnum.SALARY_REPORT_DEADLINE_REMINDER]:
+    NoticeIssueKindEnum.SALARY_REPORT_DEADLINE_REMINDER,
+  [MailboxDeliveryKindEnum.EQUALITY_REPORT_DEADLINE_REMINDER]:
+    NoticeIssueKindEnum.EQUALITY_REPORT_DEADLINE_REMINDER,
+}
+
+/** The order the enum is declared in: rows needing a person first. */
+const STATUS_ORDER = Object.values(NoticeIssueStatusEnum)
+
+/** By status, then oldest first; a row with no date last in its status. */
+function byStanding(a: NoticeIssueRowDto, b: NoticeIssueRowDto): number {
+  const byStatus =
+    STATUS_ORDER.indexOf(a.status) - STATUS_ORDER.indexOf(b.status)
+  if (byStatus !== 0) return byStatus
+  if (!a.date || !b.date) return Number(!a.date) - Number(!b.date)
+  return new Date(a.date).getTime() - new Date(b.date).getTime()
 }
 
 /**

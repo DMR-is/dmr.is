@@ -9037,13 +9037,51 @@
         },
         "required": ["id", "code", "place", "regionId"]
       },
-      "NoticeOutboxKindEnum": {
+      "NoticeIssueStatusEnum": {
         "type": "string",
-        "enum": ["REPORT_SUBMITTED", "REPORT_APPROVED", "REPORT_DENIED"]
+        "enum": ["UNCERTAIN", "FAILED", "STOPPED", "IN_PROGRESS", "HELD"]
       },
-      "NoticeOutboxStatusEnum": {
+      "NoticeIssueActionEnum": {
         "type": "string",
-        "enum": ["PENDING", "DONE", "SKIPPED", "FAILED"]
+        "enum": ["RETRY", "RECONCILE"]
+      },
+      "NoticeIssueChannelEnum": {
+        "type": "string",
+        "enum": ["EMAIL", "MAILBOX"],
+        "description": "MAILBOX once its mailbox delivery got past CreateCase, and for a reminder; EMAIL for a failed notice that never reached One. A held notice shows the way it would go now."
+      },
+      "NoticeIssueKindEnum": {
+        "type": "string",
+        "enum": [
+          "REPORT_SUBMITTED",
+          "REPORT_APPROVED",
+          "REPORT_DENIED",
+          "SALARY_REPORT_DEADLINE_REMINDER",
+          "EQUALITY_REPORT_DEADLINE_REMINDER"
+        ]
+      },
+      "NoticeReasonEnum": {
+        "type": "string",
+        "enum": [
+          "NO_RECIPIENT",
+          "SEND_FAILED",
+          "MAILBOX_UNCERTAIN",
+          "MAILBOX_IN_PROGRESS",
+          "MAILBOX_ATTEMPTS_USED",
+          "MAILBOX_OFF",
+          "WAITING_FOR_ONE",
+          "ONE_UNAVAILABLE",
+          "KIND_UNCONFIGURED",
+          "QUARANTINED",
+          "REPORT_NOT_FOUND",
+          "COMPANY_NOT_FOUND",
+          "DENIAL_REASON_NOT_FOUND",
+          "UNKNOWN_KIND",
+          "NOT_OWED",
+          "NOT_OWED_IN_ONE",
+          "OTHER"
+        ],
+        "description": "Why the notice stopped, read off the dispatcher's own text (`classifyNoticeReason`). Null for a reminder, or a notice with no reason."
       },
       "MailboxDeliveryKindEnum": {
         "type": "string",
@@ -9058,6 +9096,17 @@
           "EQUALITY_REPORT_DENIED",
           "SALARY_REPORT_DEADLINE_REMINDER",
           "EQUALITY_REPORT_DEADLINE_REMINDER"
+        ]
+      },
+      "MailboxDeliveryStatusEnum": {
+        "type": "string",
+        "enum": [
+          "PENDING",
+          "CASE_CREATED",
+          "DOCUMENT_CREATED",
+          "SENT",
+          "FAILED",
+          "UNCERTAIN"
         ]
       },
       "MailboxDeliveryStepEnum": {
@@ -9075,8 +9124,9 @@
             ]
           },
           "status": {
-            "type": "string",
-            "description": "PENDING, CASE_CREATED, DOCUMENT_CREATED, SENT, FAILED or UNCERTAIN."
+            "allOf": [
+              { "$ref": "#/components/schemas/MailboxDeliveryStatusEnum" }
+            ]
           },
           "attempts": { "type": "number" },
           "exhausted": {
@@ -9136,100 +9186,94 @@
           "inProgress"
         ]
       },
-      "NoticeIssueDto": {
+      "NoticeIssueRowDto": {
         "type": "object",
         "properties": {
-          "id": { "type": "string", "format": "uuid" },
-          "kind": {
-            "allOf": [{ "$ref": "#/components/schemas/NoticeOutboxKindEnum" }]
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The notice id, or the delivery id for a reminder."
           },
           "status": {
-            "allOf": [{ "$ref": "#/components/schemas/NoticeOutboxStatusEnum" }]
+            "allOf": [{ "$ref": "#/components/schemas/NoticeIssueStatusEnum" }]
           },
-          "reportId": { "type": "string", "format": "uuid" },
-          "reportIdentifier": { "type": "string", "nullable": true },
-          "companyName": { "type": "string", "nullable": true },
-          "attempts": { "type": "number" },
-          "lastError": {
+          "action": {
+            "nullable": true,
+            "allOf": [{ "$ref": "#/components/schemas/NoticeIssueActionEnum" }]
+          },
+          "channel": {
+            "description": "MAILBOX once its mailbox delivery got past CreateCase, and for a reminder; EMAIL for a failed notice that never reached One. A held notice shows the way it would go now.",
+            "allOf": [{ "$ref": "#/components/schemas/NoticeIssueChannelEnum" }]
+          },
+          "kind": {
+            "allOf": [{ "$ref": "#/components/schemas/NoticeIssueKindEnum" }]
+          },
+          "reason": {
+            "nullable": true,
+            "description": "Why the notice stopped, read off the dispatcher's own text (`classifyNoticeReason`). Null for a reminder, or a notice with no reason.",
+            "allOf": [{ "$ref": "#/components/schemas/NoticeReasonEnum" }]
+          },
+          "noticeId": {
             "type": "string",
             "nullable": true,
-            "description": "The dispatcher's own reason, which holds nothing personal."
+            "description": "Null for a reminder."
           },
-          "createdAt": {
+          "reportId": {
             "type": "string",
-            "format": "date-time",
-            "example": "2026-02-19T10:30:00.000Z"
+            "nullable": true,
+            "description": "Null for a reminder."
           },
-          "processedAt": {
+          "reportIdentifier": { "type": "string", "nullable": true },
+          "reportType": {
+            "nullable": true,
+            "description": "The report's type, so a notice reads as e.g. a denied equality report. Null for a reminder, whose kind already names it.",
+            "allOf": [{ "$ref": "#/components/schemas/ReportTypeEnum" }]
+          },
+          "companyName": { "type": "string", "nullable": true },
+          "date": {
             "type": "string",
             "format": "date-time",
             "example": "2026-02-19T10:30:00.000Z",
             "nullable": true,
-            "description": "When it was given up, for a FAILED notice."
+            "description": "When it was given up (FAILED), queued (overdue), or last attempted (reminder)."
           },
           "delivery": {
             "nullable": true,
             "type": "object",
             "allOf": [{ "$ref": "#/components/schemas/NoticeIssueDeliveryDto" }]
+          },
+          "mailboxOpen": {
+            "type": "boolean",
+            "description": "Whether the company's island.is mailbox is open now: ONESYSTEMS_ENABLED on and the company on the mailbox allowlist. While it is closed, a notice with no email address has nowhere to go and a mailbox delivery cannot finish."
+          },
+          "mailboxOnly": {
+            "type": "boolean",
+            "description": "The letter can only go through the mailbox: a receipt, a reminder, or a notice whose document is filed in One and not sent. Sending it waits while the mailbox is closed."
           }
         },
         "required": [
           "id",
-          "kind",
           "status",
-          "reportId",
-          "attempts",
-          "createdAt"
+          "channel",
+          "kind",
+          "mailboxOpen",
+          "mailboxOnly"
         ]
-      },
-      "ReminderDeliveryIssueDto": {
-        "type": "object",
-        "properties": {
-          "delivery": { "$ref": "#/components/schemas/NoticeIssueDeliveryDto" },
-          "companyId": { "type": "string", "format": "uuid" },
-          "companyName": { "type": "string", "nullable": true }
-        },
-        "required": ["delivery", "companyId"]
       },
       "NoticeIssuesDto": {
         "type": "object",
         "properties": {
-          "failed": {
-            "description": "Notices given up as FAILED: the company was not told until someone acts.",
+          "items": {
+            "description": "Rows needing a person first (UNCERTAIN, FAILED), then STOPPED, IN_PROGRESS and HELD; oldest first within each. At most 100 of each source.",
             "type": "array",
-            "items": { "$ref": "#/components/schemas/NoticeIssueDto" }
+            "items": { "$ref": "#/components/schemas/NoticeIssueRowDto" }
           },
-          "failedTotal": {
+          "total": {
             "type": "number",
-            "description": "All FAILED notices; `failed` holds at most 100."
-          },
-          "overdue": {
-            "description": "Notices still PENDING past the overdue limit: held, for the reason in lastError. They go by themselves once the cause is fixed.",
-            "type": "array",
-            "items": { "$ref": "#/components/schemas/NoticeIssueDto" }
-          },
-          "overdueTotal": {
-            "type": "number",
-            "description": "All overdue notices; `overdue` holds at most 100."
-          },
-          "reminders": {
-            "description": "Deadline reminder deliveries that stopped: uncertain, interrupted or out of attempts.",
-            "type": "array",
-            "items": { "$ref": "#/components/schemas/ReminderDeliveryIssueDto" }
-          },
-          "remindersTotal": {
-            "type": "number",
-            "description": "All stopped reminder deliveries; `reminders` holds at most 100."
+            "description": "All FAILED notices, overdue notices and stopped reminder deliveries; `items` may hold fewer."
           }
         },
-        "required": [
-          "failed",
-          "failedTotal",
-          "overdue",
-          "overdueTotal",
-          "reminders",
-          "remindersTotal"
-        ]
+        "required": ["items", "total"]
       },
       "RecentDeliveryDto": {
         "type": "object",

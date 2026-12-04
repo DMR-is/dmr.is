@@ -1,13 +1,11 @@
 'use client'
 
 import { Box } from '@dmr.is/ui/components/island-is/Box'
-import { Text } from '@dmr.is/ui/components/island-is/Text'
 
 import { type WithholdingTaxJobCountDto } from '../../gen/fetch/types.gen'
-import { useIsTablet } from '../../hooks/useIsTablet'
 import { withholdingTaxText } from '../../lib/text'
 import { formatNationalId } from '../../lib/utils'
-import * as styles from './WithholdingTaxExpandedRow.css'
+import { DetailGrid } from '../detail-grid/DetailGrid'
 
 const c = withholdingTaxText.columns
 
@@ -32,35 +30,13 @@ export const WithholdingTaxExpandedRow = ({
   row,
 }: {
   row: WithholdingTaxJobCountDto
-}) => {
-  const { isTablet } = useIsTablet()
-
-  return (
-    <Box background="blue100" padding={2}>
-      <div className={styles.grid}>
-        {FIELDS.map(({ label, value }, index) => (
-          <Box
-            key={label}
-            background={
-              (isTablet ? index % 2 : Math.floor(index / 2) % 2) === 0
-                ? 'white'
-                : 'blue100'
-            }
-            paddingX={1}
-            paddingY={1}
-            className={styles.item}
-          >
-            <Box display="flex">
-              <div className={styles.label}>
-                <Text variant="small" fontWeight="semiBold">
-                  {label}
-                </Text>
-              </div>
-              <Text variant="small">{value(row) ?? '–'}</Text>
-            </Box>
-          </Box>
-        ))}
-      </div>
-    </Box>
-  )
-}
+}) => (
+  <Box background="blue100" padding={2}>
+    <DetailGrid
+      fields={FIELDS.map(({ label, value }) => ({
+        label,
+        value: value(row) ?? '–',
+      }))}
+    />
+  </Box>
+)
