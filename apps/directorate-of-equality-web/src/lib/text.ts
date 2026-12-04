@@ -1769,11 +1769,26 @@ export const noticeIssuesText = {
   heroImageAlt: 'Tilkynningar',
   kindLabels: {
     REPORT_SUBMITTED: 'Staðfesting á móttöku',
-    REPORT_APPROVED: 'Samþykkt',
+    REPORT_APPROVED: 'Samþykki',
     REPORT_DENIED: 'Synjun',
     SALARY_REPORT_DEADLINE_REMINDER: 'Áminning um jafnlaunaskýrslu',
     EQUALITY_REPORT_DEADLINE_REMINDER: 'Áminning um jafnréttisáætlun',
   } as Record<string, string>,
+  /** A notice's kind with its report's type, e.g. "Synjun jafnréttisáætlunar". */
+  noticeKindLabels: {
+    REPORT_SUBMITTED: {
+      EQUALITY: 'Móttaka jafnréttisáætlunar',
+      SALARY: 'Móttaka jafnlaunaskýrslu',
+    },
+    REPORT_APPROVED: {
+      EQUALITY: 'Samþykki jafnréttisáætlunar',
+      SALARY: 'Samþykki jafnlaunaskýrslu',
+    },
+    REPORT_DENIED: {
+      EQUALITY: 'Synjun jafnréttisáætlunar',
+      SALARY: 'Synjun jafnlaunaskýrslu',
+    },
+  } as Record<string, Record<string, string>>,
   statusLabels: {
     UNCERTAIN: 'Óvíst hvort sent',
     FAILED: 'Mistókst',
@@ -1789,13 +1804,17 @@ export const noticeIssuesText = {
     FAILED: 'Mistókst',
     UNCERTAIN: 'Óvíst hvort sent',
   } as Record<string, string>,
-  channelEmail: 'Tölvupóstur',
+  channelLabels: {
+    EMAIL: 'Tölvupóstur',
+    MAILBOX: 'Pósthólf',
+  } as Record<string, string>,
   loadError: 'Ekki tókst að sækja tilkynningarnar. Reyndu aftur síðar.',
   noData: 'Engar tilkynningar sem þarf að skoða.',
   filterAll: 'Allar',
   shownOf: (shown: number, total: number) => `Sýnir ${shown} af ${total}`,
   columns: {
     company: 'Fyrirtæki',
+    channel: 'Leið',
     kind: 'Tegund',
     status: 'Staða',
     date: 'Dagsetning',
@@ -1804,7 +1823,6 @@ export const noticeIssuesText = {
   details: {
     report: 'Skýrsla',
     reason: 'Ástæða',
-    channel: 'Leið',
     mailbox: 'Staða í One',
     attempts: 'Tilraunir',
     lastAttempt: 'Síðasta tilraun',

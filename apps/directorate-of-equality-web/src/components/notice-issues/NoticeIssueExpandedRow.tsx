@@ -4,10 +4,7 @@ import { Box } from '@dmr.is/ui/components/island-is/Box'
 import { LinkV2 } from '@dmr.is/ui/components/island-is/LinkV2'
 import { Text } from '@dmr.is/ui/components/island-is/Text'
 
-import {
-  type NoticeIssueRowDto,
-  NoticeIssueStatusEnum,
-} from '../../gen/fetch/types.gen'
+import { type NoticeIssueRowDto } from '../../gen/fetch/types.gen'
 import { useIsTablet } from '../../hooks/useIsTablet'
 import { formatDateIS } from '../../lib/constants'
 import { noticeIssuesText } from '../../lib/text'
@@ -22,7 +19,7 @@ type Field = { label: string; value: React.ReactNode }
 const PART_WAY = ['CASE_CREATED', 'DOCUMENT_CREATED']
 
 /**
- * The row's detail: facts the five columns leave out, each shown only when
+ * The row's detail: facts the columns leave out, each shown only when
  * present. Nothing here repeats the status tag; what to do is in the dialog.
  */
 const fieldsOf = (row: NoticeIssueRowDto): Field[] => {
@@ -40,10 +37,6 @@ const fieldsOf = (row: NoticeIssueRowDto): Field[] => {
         }
       : null,
     reason ? { label: t.details.reason, value: reason } : null,
-    // A failed notice with no mailbox delivery went, or tried to go, by email.
-    !delivery && row.status === NoticeIssueStatusEnum.FAILED
-      ? { label: t.details.channel, value: t.channelEmail }
-      : null,
     delivery && PART_WAY.includes(delivery.status)
       ? {
           label: t.details.mailbox,

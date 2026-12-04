@@ -17,6 +17,7 @@ import { Text } from '@dmr.is/ui/components/island-is/Text'
 import { Table } from '@dmr.is/ui/components/Tables/Table'
 
 import { NoticeIssueExpandedRow } from '../../components/notice-issues/NoticeIssueExpandedRow'
+import { noticeKindLabel } from '../../components/notice-issues/noticeReason'
 import { ResolveNoticeDialog } from '../../components/notice-issues/ResolveNoticeDialog'
 import {
   type NoticeIssueRowDto,
@@ -43,7 +44,7 @@ const STATUSES = Object.values(NoticeIssueStatusEnum)
 
 /**
  * Notices that did not reach the company, in one table with a status tag.
- * Five columns; the rest is in the expanded row. A row that needs a person
+ * Six columns; the rest is in the expanded row. A row that needs a person
  * offers one button, and the dialog it opens does what the row's status
  * allows: send again, or settle it against One first.
  */
@@ -81,10 +82,18 @@ export const NoticeIssuesContainer = () => {
         cell: ({ row }) => row.original.companyName ?? '',
       },
       {
+        accessorKey: 'channel',
+        header: t.columns.channel,
+        enableSorting: false,
+        meta: { fit: true },
+        cell: ({ row }) =>
+          t.channelLabels[row.original.channel] ?? row.original.channel,
+      },
+      {
         accessorKey: 'kind',
         header: t.columns.kind,
         enableSorting: false,
-        cell: ({ row }) => t.kindLabels[row.original.kind] ?? row.original.kind,
+        cell: ({ row }) => noticeKindLabel(row.original),
       },
       {
         accessorKey: 'status',

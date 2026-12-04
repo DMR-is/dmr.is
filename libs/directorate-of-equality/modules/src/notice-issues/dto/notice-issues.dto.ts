@@ -19,6 +19,7 @@ import {
   MailboxDeliveryKindEnum,
   MailboxDeliveryStepEnum,
 } from '../../mailbox-delivery/models/mailbox-delivery.enums'
+import { ReportTypeEnum } from '../../report/models/report.enums'
 
 /**
  * What a person can see of a mailbox delivery. `last_error` is deliberately
@@ -106,6 +107,13 @@ export enum NoticeIssueStatusEnum {
   HELD = 'HELD',
 }
 
+/** How a row's letter goes, or went, to the company. */
+export enum NoticeIssueChannelEnum {
+  EMAIL = 'EMAIL',
+  /** The company's island.is mailbox, through One. */
+  MAILBOX = 'MAILBOX',
+}
+
 /** The one act a row offers, if any. */
 export enum NoticeIssueActionEnum {
   /** `retryNotice` with the row's `noticeId`. */
@@ -131,6 +139,13 @@ export class NoticeIssueRowDto {
   })
   action!: NoticeIssueActionEnum | null
 
+  @ApiEnum(NoticeIssueChannelEnum, {
+    enumName: 'NoticeIssueChannelEnum',
+    description:
+      'MAILBOX once its mailbox delivery got past CreateCase, and for a reminder; EMAIL for a failed notice that never reached One. A held notice shows the way it would go now.',
+  })
+  channel!: NoticeIssueChannelEnum
+
   @ApiString({
     description:
       'The notice kind (NoticeOutboxKindEnum), or the delivery kind (MailboxDeliveryKindEnum) for a reminder.',
@@ -145,6 +160,14 @@ export class NoticeIssueRowDto {
 
   @ApiOptionalString({ nullable: true })
   reportIdentifier!: string | null
+
+  @ApiOptionalEnum(ReportTypeEnum, {
+    enumName: 'ReportTypeEnum',
+    nullable: true,
+    description:
+      "The report's type, so a notice reads as e.g. a denied equality report. Null for a reminder, whose kind already names it.",
+  })
+  reportType!: ReportTypeEnum | null
 
   @ApiOptionalString({ nullable: true })
   companyName!: string | null

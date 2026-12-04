@@ -29,11 +29,15 @@ import {
   NOTICE_MAILBOX_KINDS,
   noticeKindForMailboxKind,
 } from '../notice-dispatch/notice-mailbox-kinds'
-import { NoticeOutboxStatusEnum } from '../notice-outbox/models/notice-outbox.enums'
+import {
+  NoticeOutboxKindEnum,
+  NoticeOutboxStatusEnum,
+} from '../notice-outbox/models/notice-outbox.enums'
 import { NoticeOutboxModel } from '../notice-outbox/models/notice-outbox.model'
 import { ReportModel } from '../report/models/report.model'
 import {
   NoticeIssueActionEnum,
+  NoticeIssueChannelEnum,
   NoticeIssueDeliveryDto,
   NoticeIssueRowDto,
   NoticeIssuesDto,
@@ -152,10 +156,12 @@ export class NoticeIssuesService implements INoticeIssuesService {
       return {
         id: row.id,
         ...noticeStanding(row.status, delivery),
+        channel: noticeChannel(row, delivery, mailboxOpen(companyId)),
         kind: row.kind,
         noticeId: row.id,
         reportId: row.reportId,
         reportIdentifier: report?.identifier ?? null,
+        reportType: report?.type ?? null,
         companyName: companyId
           ? (companies.get(companyId)?.name ?? null)
           : null,
@@ -172,10 +178,12 @@ export class NoticeIssuesService implements INoticeIssuesService {
       ...reminderRows.map((d) => ({
         id: d.id,
         ...reminderStanding(d),
+        channel: NoticeIssueChannelEnum.MAILBOX,
         kind: d.kind,
         noticeId: null,
         reportId: null,
         reportIdentifier: null,
+        reportType: null,
         companyName: companies.get(d.companyId)?.name ?? null,
         lastError: null,
         date: d.lastAttemptAt,
@@ -531,6 +539,31 @@ function noticeStanding(
     }
   }
   return { status: NoticeIssueStatusEnum.HELD, action: null }
+}
+
+/**
+ * Which way a notice's letter went, or goes. `notice_outbox.channel` is
+ * cleared on a FAILED row, so it is read off the delivery instead: one that
+ * got past CreateCase is the mailbox's (the dispatcher no longer emails it).
+ * Otherwise a failed notice was emailed, and a held one goes the way the
+ * mailbox allows now. A receipt never goes by email.
+ */
+function noticeChannel(
+  row: NoticeOutboxModel,
+  delivery: MailboxDeliveryModel | undefined,
+  mailboxOpen: boolean,
+): NoticeIssueChannelEnum {
+  const pastCreateCase =
+    !!delivery &&
+    delivery.status !== MailboxDeliveryStatusEnum.PENDING &&
+    delivery.status !== MailboxDeliveryStatusEnum.CASE_CREATED
+  if (pastCreateCase) return NoticeIssueChannelEnum.MAILBOX
+  if (row.status === NoticeOutboxStatusEnum.FAILED) {
+    return NoticeIssueChannelEnum.EMAIL
+  }
+  return mailboxOpen || row.kind === NoticeOutboxKindEnum.REPORT_SUBMITTED
+    ? NoticeIssueChannelEnum.MAILBOX
+    : NoticeIssueChannelEnum.EMAIL
 }
 
 /** A stuck reminder: reconciled if it may have reached One; else it stopped. */

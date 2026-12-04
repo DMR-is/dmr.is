@@ -46,3 +46,10 @@ export const noticeReason = (lastError?: string | null): string | null => {
 /** A FAILED notice that had nowhere to go: no email, and no open mailbox. */
 export const hasNoRecipient = (row: NoticeIssueRowDto): boolean =>
   row.lastError === NO_RECIPIENT
+
+/** The Tegund column: the notice kind with its report type, or the reminder. */
+export const noticeKindLabel = (row: NoticeIssueRowDto): string =>
+  (row.reportType &&
+    noticeIssuesText.noticeKindLabels[row.kind]?.[row.reportType]) ??
+  noticeIssuesText.kindLabels[row.kind] ??
+  row.kind

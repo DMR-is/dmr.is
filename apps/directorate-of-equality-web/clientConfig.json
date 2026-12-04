@@ -9045,6 +9045,11 @@
         "type": "string",
         "enum": ["RETRY", "RECONCILE"]
       },
+      "NoticeIssueChannelEnum": {
+        "type": "string",
+        "enum": ["EMAIL", "MAILBOX"],
+        "description": "MAILBOX once its mailbox delivery got past CreateCase, and for a reminder; EMAIL for a failed notice that never reached One. A held notice shows the way it would go now."
+      },
       "MailboxDeliveryKindEnum": {
         "type": "string",
         "enum": [
@@ -9151,6 +9156,10 @@
             "nullable": true,
             "allOf": [{ "$ref": "#/components/schemas/NoticeIssueActionEnum" }]
           },
+          "channel": {
+            "description": "MAILBOX once its mailbox delivery got past CreateCase, and for a reminder; EMAIL for a failed notice that never reached One. A held notice shows the way it would go now.",
+            "allOf": [{ "$ref": "#/components/schemas/NoticeIssueChannelEnum" }]
+          },
           "kind": {
             "type": "string",
             "description": "The notice kind (NoticeOutboxKindEnum), or the delivery kind (MailboxDeliveryKindEnum) for a reminder."
@@ -9166,6 +9175,11 @@
             "description": "Null for a reminder."
           },
           "reportIdentifier": { "type": "string", "nullable": true },
+          "reportType": {
+            "nullable": true,
+            "description": "The report's type, so a notice reads as e.g. a denied equality report. Null for a reminder, whose kind already names it.",
+            "allOf": [{ "$ref": "#/components/schemas/ReportTypeEnum" }]
+          },
           "companyName": { "type": "string", "nullable": true },
           "lastError": {
             "type": "string",
@@ -9189,7 +9203,7 @@
             "description": "Whether the company's island.is mailbox is open now: ONESYSTEMS_ENABLED on and the company on the mailbox allowlist. While it is closed, a notice with no email address has nowhere to go and a mailbox delivery cannot finish."
           }
         },
-        "required": ["id", "status", "kind", "mailboxOpen"]
+        "required": ["id", "status", "channel", "kind", "mailboxOpen"]
       },
       "NoticeIssuesDto": {
         "type": "object",
