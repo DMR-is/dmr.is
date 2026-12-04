@@ -1850,6 +1850,7 @@ export const noticeIssuesText = {
     denialReasonNotFound: 'Ástæða synjunar fannst ekki.',
   },
   actionButton: 'Aðgerðir',
+  openReport: 'Opna skýrslu',
   retry: {
     title: 'Senda tilkynningu aftur',
     body: 'Tilkynningin fer aftur í biðröð og sendist fyrirtækinu við næstu keyrslu.',

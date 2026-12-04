@@ -1,6 +1,7 @@
 'use client'
 
 import { Box } from '@dmr.is/ui/components/island-is/Box'
+import { Button } from '@dmr.is/ui/components/island-is/Button'
 import { LinkV2 } from '@dmr.is/ui/components/island-is/LinkV2'
 import { Text } from '@dmr.is/ui/components/island-is/Text'
 
@@ -26,20 +27,8 @@ const fieldsOf = (row: NoticeIssueRowDto): Field[] => {
   const delivery = row.delivery
   const reason = noticeReason(row.lastError)
   const fields: (Field | null)[] = [
-    row.reportId
-      ? {
-          label: t.details.report,
-          value: (
-            <LinkV2
-              href={`/yfirlit/${row.reportId}`}
-              color="blue400"
-              underline="normal"
-              underlineVisibility="always"
-            >
-              {row.reportIdentifier ?? row.reportId.slice(0, 8)}
-            </LinkV2>
-          ),
-        }
+    row.reportIdentifier
+      ? { label: t.details.report, value: row.reportIdentifier }
       : null,
     reason ? { label: t.details.reason, value: reason } : null,
     delivery && PART_WAY.includes(delivery.status)
@@ -99,6 +88,17 @@ export const NoticeIssueExpandedRow = ({ row }: { row: NoticeIssueRowDto }) => {
           </Box>
         ))}
       </div>
+      {row.reportId && (
+        <Box marginTop={2}>
+          {/* The anchor navigates and takes focus; the button is only the
+              app's text-link styling, so it stays out of the tab order. */}
+          <LinkV2 href={`/yfirlit/${row.reportId}`}>
+            <Button variant="text" size="small" icon="arrowForward" unfocusable>
+              {t.openReport}
+            </Button>
+          </LinkV2>
+        </Box>
+      )}
     </Box>
   )
 }
