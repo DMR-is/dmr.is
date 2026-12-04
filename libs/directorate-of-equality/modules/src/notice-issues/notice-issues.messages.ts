@@ -34,6 +34,12 @@ export const noticeIssuesMessages = {
       'Bréfið gæti þegar hafa farið í pósthólfið. Staðfestu stöðuna í One fyrst.',
   }),
 
+  mailboxClosed: (id: string): ErrorMessage => ({
+    message: `Notice ${id} can only go through the mailbox, which is closed for its company`,
+    translatedMessage:
+      'Pósthólf fyrirtækisins á island.is er lokað, og þessi tilkynning fer aðeins þangað. Opnaðu pósthólfið fyrst.',
+  }),
+
   deliveryNeedsNoReconciling: (id: string, status: string): ErrorMessage => ({
     message: `Mailbox delivery ${id} is ${status} and needs no reconciling`,
     translatedMessage:

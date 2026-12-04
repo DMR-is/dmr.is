@@ -205,7 +205,7 @@ export class NoticeIssueRowDto {
 
   @ApiBoolean({
     description:
-      'The letter can only go through the mailbox: a receipt, or a reminder. Sending it waits while the mailbox is closed.',
+      'The letter can only go through the mailbox: a receipt, a reminder, or a notice whose document is filed in One and not sent. Sending it waits while the mailbox is closed.',
   })
   mailboxOnly!: boolean
 }

@@ -317,7 +317,6 @@ export interface IMailboxDeliveryService {
 }
 
 // Token for DI, based on https://stackoverflow.com/a/70088972
-/** What `settleUncertain` was decided on, re-checked by the write. */
 /**
  * Whether the mailbox is open, read once. `everyone` answers for every
  * company when it does not depend on which (the flag off or `none`: false;
@@ -328,6 +327,7 @@ export type MailboxOpenTest = {
   allows: (nationalId: string | null | undefined) => boolean
 }
 
+/** What `settleUncertain` was decided on, re-checked by the write. */
 export type SettleUncertainRead = {
   status: MailboxDeliveryStatusEnum
   inFlightStep: MailboxDeliveryStepEnum | null

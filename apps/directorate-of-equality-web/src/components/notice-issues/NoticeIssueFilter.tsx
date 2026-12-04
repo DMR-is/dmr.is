@@ -43,13 +43,15 @@ type Option = { value: string; label: string; count: number }
 
 /**
  * Each value of one field present in the list, with its label and count, in
- * the enum's order. Values with no rows are not offered.
+ * the enum's order. A value with no rows is offered only while selected, so
+ * a filter still in force can be seen and cleared.
  */
 const optionsOf = <K extends 'status' | 'channel'>(
   values: NoticeIssueRowDto[K][],
   labels: Record<NoticeIssueRowDto[K], string>,
   items: NoticeIssueRowDto[],
   key: K,
+  selected: NoticeIssueRowDto[K][],
 ): Option[] =>
   values
     .map((value) => ({
@@ -57,7 +59,11 @@ const optionsOf = <K extends 'status' | 'channel'>(
       label: labels[value],
       count: items.filter((i) => i[key] === value).length,
     }))
-    .filter((o) => o.count > 0)
+    .filter((o) => o.count > 0 || selected.includes(o.value))
+
+/** Whether any filter narrows the list. */
+export const hasNoticeIssueFilters = (filters: NoticeIssueFilters): boolean =>
+  !!filters.q.trim() || !!filters.status.length || !!filters.channel.length
 
 /** The rows that pass the filters. The list is a few hundred rows at most. */
 export const filterNoticeIssues = (
@@ -95,12 +101,13 @@ export const NoticeIssueFilter = ({ items, filters, onChange }: Props) => {
   const { isMobile } = useIsMobile()
   const { isTablet } = useIsTablet()
   const statusOptions = useMemo(
-    () => optionsOf(STATUSES, t.statusLabels, items, 'status'),
-    [items],
+    () => optionsOf(STATUSES, t.statusLabels, items, 'status', filters.status),
+    [items, filters.status],
   )
   const channelOptions = useMemo(
-    () => optionsOf(CHANNELS, t.channelLabels, items, 'channel'),
-    [items],
+    () =>
+      optionsOf(CHANNELS, t.channelLabels, items, 'channel', filters.channel),
+    [items, filters.channel],
   )
 
   return (

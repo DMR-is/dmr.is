@@ -1772,9 +1772,7 @@ export const partnerClientsText = {
 }
 
 /** A notice's kind with its report's type, e.g. "Synjun jafnréttisáætlunar". */
-const NOTICE_KIND_LABELS: Partial<
-  Record<NoticeIssueKindEnum, Record<ReportTypeEnum, string>>
-> = {
+const NOTICE_KIND_LABELS = {
   REPORT_SUBMITTED: {
     EQUALITY: 'Móttaka jafnréttisáætlunar',
     SALARY: 'Móttaka jafnlaunaskýrslu',
@@ -1787,7 +1785,13 @@ const NOTICE_KIND_LABELS: Partial<
     EQUALITY: 'Synjun jafnréttisáætlunar',
     SALARY: 'Synjun jafnlaunaskýrslu',
   },
-}
+} satisfies Record<
+  Exclude<
+    NoticeIssueKindEnum,
+    'SALARY_REPORT_DEADLINE_REMINDER' | 'EQUALITY_REPORT_DEADLINE_REMINDER'
+  >,
+  Record<ReportTypeEnum, string>
+>
 
 export const noticeIssuesText = {
   heroTitle: 'Tilkynningar',
@@ -1795,7 +1799,7 @@ export const noticeIssuesText = {
     'Tilkynningar til fyrirtækja sem komust ekki til skila, í pósthólf á island.is eða í tölvupósti. Hér má senda þær aftur eða staðfesta stöðu þeirra eftir að hafa skoðað þær í One.',
   heroImageAlt: 'Tilkynningar',
   kindLabels: {
-    REPORT_SUBMITTED: 'Staðfesting á móttöku',
+    REPORT_SUBMITTED: 'Móttaka',
     REPORT_APPROVED: 'Samþykki',
     REPORT_DENIED: 'Synjun',
     SALARY_REPORT_DEADLINE_REMINDER: 'Áminning um jafnlaunaskýrslu',
@@ -1823,6 +1827,7 @@ export const noticeIssuesText = {
   } satisfies Record<NoticeIssueChannelEnum, string>,
   loadError: 'Ekki tókst að sækja tilkynningarnar. Reyndu aftur síðar.',
   noData: 'Engar tilkynningar sem þarf að skoða.',
+  noFilterMatch: 'Engar tilkynningar passa við síuna.',
   filter: {
     heading: 'Leit og síun',
     placeholder: 'Fyrirtæki eða skýrsla',
@@ -1870,6 +1875,8 @@ export const noticeIssuesText = {
     DENIAL_REASON_NOT_FOUND: 'Ástæða synjunar fannst ekki.',
     UNKNOWN_KIND: 'Óþekkt tegund tilkynningar.',
     NOT_OWED: 'Staða skýrslunnar hefur breyst. Tilkynningin á ekki lengur við.',
+    NOT_OWED_IN_ONE:
+      'Staða skýrslunnar hefur breyst. Tilkynningin á ekki lengur við, en bréfið gæti verið í One.',
     OTHER: 'Óþekkt ástæða. Nánar í kerfisskrám.',
   } satisfies Record<NoticeReasonEnum, string | null>,
   actionButton: 'Aðgerðir',
@@ -1917,6 +1924,28 @@ export const noticeIssuesText = {
     sentConfirmedBody: (date: string) =>
       `One staðfesti ${date} að bréfið fór í pósthólf fyrirtækisins. Merktu það lokið. Það verður ekki sent aftur.`,
     markDoneButton: 'Merkja lokið',
+    notOwedTitle: 'Tilkynningin á ekki lengur við',
+    notOwedBody: (caseNumber: string | null | undefined) =>
+      caseNumber
+        ? `Staða skýrslunnar hefur breyst svo tilkynningin verður ekki send aftur. Bréfið gæti þó þegar verið í One. Opnaðu mál ${caseNumber} í One og athugaðu hvort það var sent.`
+        : 'Staða skýrslunnar hefur breyst svo tilkynningin verður ekki send aftur. Bréfið gæti þó þegar verið í One. Finndu málið í One og athugaðu hvort það var sent.',
+    notOwedNote:
+      'Ef bréfið var sent má merkja það lokið. Hafi það ekki farið er ekkert sent og tilkynningin stendur áfram á listanum.',
+    confirmTitle: 'Athugaðu auðkennið',
+    confirmItemId: (
+      documentItemId: string,
+      caseNumber: string | null | undefined,
+      outcome: 'SENT' | 'NOT_SENT',
+    ) => {
+      const where = caseNumber
+        ? `Skjal ${documentItemId} í máli ${caseNumber}`
+        : `Skjal ${documentItemId} í One`
+      return outcome === 'SENT'
+        ? `${where} verður skráð sem sent fyrirtækinu. Gakktu úr skugga um að auðkennið sé rétt.`
+        : `${where} verður sent í pósthólf fyrirtækisins. Gakktu úr skugga um að auðkennið sé rétt, því annars fær fyrirtækið rangt skjal.`
+    },
+    backButton: 'Til baka',
+    confirmButton: 'Staðfesta',
     reminderNote:
       'Áminning er aðeins send aftur ef fyrirtækið er enn á sama tímabili og skilafresturinn hefur ekki breyst.',
     success: 'Staða vistuð',

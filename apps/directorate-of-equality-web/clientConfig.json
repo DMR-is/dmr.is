@@ -9078,6 +9078,7 @@
           "DENIAL_REASON_NOT_FOUND",
           "UNKNOWN_KIND",
           "NOT_OWED",
+          "NOT_OWED_IN_ONE",
           "OTHER"
         ],
         "description": "Why the notice stopped, read off the dispatcher's own text (`classifyNoticeReason`). Null for a reminder, or a notice with no reason."
@@ -9247,7 +9248,7 @@
           },
           "mailboxOnly": {
             "type": "boolean",
-            "description": "The letter can only go through the mailbox: a receipt, or a reminder. Sending it waits while the mailbox is closed."
+            "description": "The letter can only go through the mailbox: a receipt, a reminder, or a notice whose document is filed in One and not sent. Sending it waits while the mailbox is closed."
           }
         },
         "required": [

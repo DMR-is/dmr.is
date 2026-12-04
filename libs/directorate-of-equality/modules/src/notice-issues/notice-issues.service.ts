@@ -176,7 +176,7 @@ export class NoticeIssuesService implements INoticeIssuesService {
         date,
         delivery: delivery ? toDeliveryDto(delivery) : null,
         mailboxOpen: open,
-        mailboxOnly: row.kind === NoticeOutboxKindEnum.REPORT_SUBMITTED,
+        mailboxOnly: mailboxOnly(row, delivery),
       }
     }
 
@@ -254,11 +254,30 @@ export class NoticeIssuesService implements INoticeIssuesService {
           noticeIssuesMessages.deliveryInProgress(delivery.id),
         )
       }
-      if (state.needsReconciling) {
+      if (state.reconcilable) {
         throw new ConflictException(
           noticeIssuesMessages.deliveryNeedsReconciling(delivery.id),
         )
       }
+    }
+
+    // A receipt, or a notice whose document is filed in One, has no email to
+    // fall back on. Queued while the mailbox is closed, it would only wait,
+    // off the page and the daily alert, so it is refused as the page does.
+    if (mailboxOnly(notice, delivery)) {
+      const companyId = context.filingCompany.get(notice.reportId)
+      const open = companyId
+        ? await this.mailboxDeliveryService.isMailboxOpenFor(companyId)
+        : isMailboxDeliveryEnabled()
+      if (!open) {
+        throw new ConflictException(
+          noticeIssuesMessages.mailboxClosed(noticeId),
+        )
+      }
+    }
+
+    if (delivery) {
+      const state = needsAction(delivery)
       if (state.exhausted) {
         await this.rearm(delivery, actor)
       }
@@ -292,7 +311,7 @@ export class NoticeIssuesService implements INoticeIssuesService {
         noticeIssuesMessages.deliveryInProgress(deliveryId),
       )
     }
-    if (!state.needsReconciling) {
+    if (!state.reconcilable) {
       throw new ConflictException(
         noticeIssuesMessages.deliveryNeedsNoReconciling(
           deliveryId,
@@ -508,18 +527,40 @@ export class NoticeIssuesService implements INoticeIssuesService {
 function needsAction(row: MailboxDeliveryModel): {
   exhausted: boolean
   needsReconciling: boolean
+  reconcilable: boolean
   inProgress: boolean
 } {
   const state = classifyDelivery(row)
   const filedNotSent = Boolean(row.oneDocumentItemId) && !row.sentAt
+  const needsReconciling =
+    row.status === MailboxDeliveryStatusEnum.UNCERTAIN ||
+    state.interrupted ||
+    (state.exhausted && filedNotSent)
   return {
     exhausted: state.exhausted,
     inProgress: state.inProgress,
-    needsReconciling:
-      row.status === MailboxDeliveryStatusEnum.UNCERTAIN ||
-      state.interrupted ||
-      (state.exhausted && filedNotSent),
+    needsReconciling,
+    // Also any filed, unsent document not being worked on. Its owner may have
+    // given up on it (a notice no longer owed, whose retry would only give
+    // up again), and sending it again or marking it sent are both safe:
+    // island.is answers a repeat as already sent.
+    reconcilable: !state.inProgress && (needsReconciling || filedNotSent),
   }
+}
+
+/**
+ * The letter can go only through the mailbox: a receipt, or a notice whose
+ * document is filed in One and not sent, which the dispatcher finishes there
+ * rather than emailing.
+ */
+function mailboxOnly(
+  row: NoticeOutboxModel,
+  delivery: MailboxDeliveryModel | undefined,
+): boolean {
+  return (
+    row.kind === NoticeOutboxKindEnum.REPORT_SUBMITTED ||
+    (Boolean(delivery?.oneDocumentItemId) && !delivery?.sentAt)
+  )
 }
 
 type Standing = Pick<NoticeIssueRowDto, 'status' | 'action'>
@@ -556,13 +597,22 @@ function noticeStanding(
   status: NoticeOutboxStatusEnum,
   delivery: MailboxDeliveryModel | undefined,
 ): Standing {
-  return status === NoticeOutboxStatusEnum.FAILED
-    ? deliveryStanding(
-        delivery,
-        NoticeIssueStatusEnum.FAILED,
-        NoticeIssueActionEnum.RETRY,
-      )
-    : deliveryStanding(delivery, NoticeIssueStatusEnum.HELD, null)
+  if (status !== NoticeOutboxStatusEnum.FAILED) {
+    return deliveryStanding(delivery, NoticeIssueStatusEnum.HELD, null)
+  }
+  // A FAILED notice with a document in One is settled against One, not
+  // retried: a retry of one no longer owed gives up again every time.
+  if (delivery && needsAction(delivery).reconcilable) {
+    return {
+      status: NoticeIssueStatusEnum.UNCERTAIN,
+      action: NoticeIssueActionEnum.RECONCILE,
+    }
+  }
+  return deliveryStanding(
+    delivery,
+    NoticeIssueStatusEnum.FAILED,
+    NoticeIssueActionEnum.RETRY,
+  )
 }
 
 /**
@@ -574,6 +624,7 @@ function noticeStanding(
  * - a mailbox reason (uncertain, attempts used, waiting for One, …): the
  *   mailbox;
  * - no recipient: the email, which had no address;
+ * - a delivery mid-call or in doubt: the mailbox;
  * - `send failed`: the email, unless the delivery got a document into One
  *   (the mailbox closing between the check and the call fails it the same
  *   way);
@@ -593,6 +644,12 @@ function noticeChannel(
   }
   if (reason === NoticeReasonEnum.NO_RECIPIENT) {
     return NoticeIssueChannelEnum.EMAIL
+  }
+  // `send failed` is also written when the mailbox call throws, so a
+  // delivery mid-call or in doubt says where it went.
+  const state = delivery ? needsAction(delivery) : null
+  if (state?.inProgress || state?.needsReconciling) {
+    return NoticeIssueChannelEnum.MAILBOX
   }
   if (reason === NoticeReasonEnum.SEND_FAILED) {
     return delivery?.oneDocumentItemId || delivery?.sentAt

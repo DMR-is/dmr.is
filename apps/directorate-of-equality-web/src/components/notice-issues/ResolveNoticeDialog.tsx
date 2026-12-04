@@ -1,6 +1,6 @@
 'use client'
 
-import { type ReactNode, useState } from 'react'
+import { type ReactNode, useRef, useState } from 'react'
 
 import { TextInput } from '@dmr.is/ui/components/Inputs/TextInput'
 import { AlertMessage } from '@dmr.is/ui/components/island-is/AlertMessage'
@@ -16,6 +16,7 @@ import { Modal } from '@dmr.is/ui/components/Modal/Modal'
 import {
   NoticeIssueActionEnum,
   type NoticeIssueRowDto,
+  NoticeReasonEnum,
 } from '../../gen/fetch/types.gen'
 import { formatDateIS, NAV_PATHS } from '../../lib/constants'
 import { noticeIssuesText, sharedText } from '../../lib/text'
@@ -90,6 +91,78 @@ const ReminderNote = ({ row }: { row: NoticeIssueRowDto }) =>
   isReminder(row) ? (
     <Text variant="small">{t.reconcile.reminderNote}</Text>
   ) : null
+
+/**
+ * A hand-typed ItemID is read back with its case before it is used: the
+ * next run sends that document to this company's mailbox, so a typo or an
+ * ID from another case must be caught here.
+ */
+const ConfirmItemId = ({
+  row,
+  documentItemId,
+  outcome,
+  isPending,
+  onBack,
+  onConfirm,
+}: {
+  row: NoticeIssueRowDto
+  documentItemId: string
+  outcome: Outcome
+  isPending: boolean
+  onBack: () => void
+  onConfirm: () => void
+}) => (
+  <Stack space={3}>
+    <AlertMessage
+      type="info"
+      title={t.reconcile.confirmTitle}
+      message={t.reconcile.confirmItemId(
+        documentItemId,
+        row.delivery?.oneCaseNumber,
+        outcome,
+      )}
+    />
+    <Inline justifyContent="flexEnd" space={2}>
+      <Button
+        variant="ghost"
+        size="small"
+        disabled={isPending}
+        onClick={onBack}
+      >
+        {t.reconcile.backButton}
+      </Button>
+      <Button size="small" loading={isPending} onClick={onConfirm}>
+        {t.reconcile.confirmButton}
+      </Button>
+    </Inline>
+  </Stack>
+)
+
+/** The ItemID field, with its own required check. */
+const useItemId = () => {
+  const [value, setValue] = useState('')
+  const [showRequired, setShowRequired] = useState(false)
+  const typed = value.trim()
+  const field = (
+    <TextInput
+      name="document-item-id"
+      label={t.reconcile.documentIdLabel}
+      size="xs"
+      value={value}
+      hasError={showRequired && !typed}
+      errorMessage={
+        showRequired && !typed ? t.reconcile.documentIdRequired : undefined
+      }
+      onChange={(e) => setValue(e.target.value)}
+    />
+  )
+  /** True when there is an ID to use; otherwise flags the field. */
+  const check = () => {
+    if (!typed) setShowRequired(true)
+    return !!typed
+  }
+  return { typed, field, check }
+}
 
 /**
  * A FAILED notice goes back in the queue. One that had no address to email
@@ -214,18 +287,30 @@ const CreateStepCase = ({
   onSettle,
 }: CaseProps) => {
   const [documentInOne, setDocumentInOne] = useState<boolean | null>(null)
-  const [documentItemId, setDocumentItemId] = useState('')
-  const [showRequired, setShowRequired] = useState(false)
-  const typedId = documentItemId.trim()
+  const [confirming, setConfirming] = useState<Outcome | null>(null)
+  const itemId = useItemId()
   // Only a document already in One is bound to the mailbox.
   const blocked = mailboxClosed && (!!documentInOne || row.mailboxOnly)
 
   const submit = (outcome: Outcome) => {
-    if (documentInOne && !typedId) {
-      setShowRequired(true)
+    if (!documentInOne) {
+      onSettle(outcome)
       return
     }
-    onSettle(outcome, documentInOne ? typedId : undefined)
+    if (itemId.check()) setConfirming(outcome)
+  }
+
+  if (confirming) {
+    return (
+      <ConfirmItemId
+        row={row}
+        documentItemId={itemId.typed}
+        outcome={confirming}
+        isPending={isPending}
+        onBack={() => setConfirming(null)}
+        onConfirm={() => onSettle(confirming, itemId.typed)}
+      />
+    )
   }
 
   return (
@@ -240,21 +325,7 @@ const CreateStepCase = ({
           checked={documentInOne === true}
           onChange={() => setDocumentInOne(true)}
         />
-        {documentInOne && (
-          <TextInput
-            name="document-item-id"
-            label={t.reconcile.documentIdLabel}
-            size="xs"
-            value={documentItemId}
-            hasError={showRequired && !typedId}
-            errorMessage={
-              showRequired && !typedId
-                ? t.reconcile.documentIdRequired
-                : undefined
-            }
-            onChange={(e) => setDocumentItemId(e.target.value)}
-          />
-        )}
+        {documentInOne && itemId.field}
         <RadioButton
           id="resolve-notice-not-found"
           name="resolve-notice-document"
@@ -296,6 +367,49 @@ const CreateStepCase = ({
   )
 }
 
+/**
+ * A notice no longer owed whose letter may be in One. It is not sent again
+ * (the dispatcher would only give it up again), so the one act is to mark
+ * it done when One shows it sent, with the ItemID when none is saved.
+ */
+const NotOwedCase = ({ row, isPending, onClose, onSettle }: CaseProps) => {
+  const saved = row.delivery?.oneDocumentItemId ?? null
+  const [confirming, setConfirming] = useState(false)
+  const itemId = useItemId()
+
+  if (confirming) {
+    return (
+      <ConfirmItemId
+        row={row}
+        documentItemId={itemId.typed}
+        outcome="SENT"
+        isPending={isPending}
+        onBack={() => setConfirming(false)}
+        onConfirm={() => onSettle('SENT', itemId.typed)}
+      />
+    )
+  }
+
+  return (
+    <Stack space={3}>
+      <Text>{t.reconcile.notOwedBody(row.delivery?.oneCaseNumber)}</Text>
+      <Text variant="small">{t.reconcile.notOwedNote}</Text>
+      {!saved && itemId.field}
+      <Actions isPending={isPending} onClose={onClose}>
+        <Button
+          size="small"
+          loading={isPending}
+          onClick={() =>
+            saved ? onSettle('SENT') : itemId.check() && setConfirming(true)
+          }
+        >
+          {t.reconcile.markDoneButton}
+        </Button>
+      </Actions>
+    </Stack>
+  )
+}
+
 /** Which case a row is in, and the dialog title for it. */
 const caseOf = (row: NoticeIssueRowDto) => {
   if (row.action !== NoticeIssueActionEnum.RECONCILE) {
@@ -303,6 +417,9 @@ const caseOf = (row: NoticeIssueRowDto) => {
   }
   if (row.delivery?.sentAt) {
     return { Body: SentConfirmedCase, title: t.reconcile.sentConfirmedTitle }
+  }
+  if (row.reason === NoticeReasonEnum.NOT_OWED_IN_ONE) {
+    return { Body: NotOwedCase, title: t.reconcile.notOwedTitle }
   }
   if (row.delivery?.oneDocumentItemId) {
     return { Body: SendStepCase, title: t.reconcile.title }
@@ -326,31 +443,47 @@ export const ResolveNoticeDialog = ({ row, onClose }: Props) => {
   const trpc = useTRPC()
   const queryClient = useQueryClient()
 
-  const onSuccess = (message: string) => () => {
+  // The row open now. A request outlives the dialog it came from (the X
+  // still closes it), so its answer closes the dialog only if that row is
+  // still the one open.
+  const open = useRef(row)
+  open.current = row
+  const isOpen = (id: string) =>
+    open.current?.noticeId === id || open.current?.delivery?.id === id
+
+  const refresh = () =>
     queryClient.invalidateQueries(trpc.noticeIssues.getIssues.queryFilter())
+
+  const done = (message: string, id: string) => {
+    refresh()
     toast.success(message)
-    onClose()
+    if (isOpen(id)) onClose()
   }
-  const toastError =
-    (message: string) =>
-    (error: { data?: { translatedMessage?: string } | null }) => {
-      const translated = error.data?.translatedMessage
-      toast.error(translated ? `${message} - ${translated}` : message, {
-        autoClose: 5000,
-      })
-    }
+  const failed = (
+    message: string,
+    error: { data?: { translatedMessage?: string } | null },
+  ) => {
+    // The row may have moved on; the list shows where it stands now.
+    refresh()
+    const translated = error.data?.translatedMessage
+    toast.error(translated ? `${message} - ${translated}` : message, {
+      autoClose: 5000,
+    })
+  }
 
-  const retry = useMutation({
-    ...trpc.noticeIssues.retryNotice.mutationOptions(),
-    onSuccess: onSuccess(t.retry.success),
-    onError: toastError(t.retry.error),
-  })
+  const retry = useMutation(
+    trpc.noticeIssues.retryNotice.mutationOptions({
+      onSuccess: (_data, { id }) => done(t.retry.success, id),
+      onError: (error) => failed(t.retry.error, error),
+    }),
+  )
 
-  const reconcile = useMutation({
-    ...trpc.noticeIssues.reconcileDelivery.mutationOptions(),
-    onSuccess: onSuccess(t.reconcile.success),
-    onError: toastError(t.reconcile.error),
-  })
+  const reconcile = useMutation(
+    trpc.noticeIssues.reconcileDelivery.mutationOptions({
+      onSuccess: (_data, { id }) => done(t.reconcile.success, id),
+      onError: (error) => failed(t.reconcile.error, error),
+    }),
+  )
 
   const current = row ? caseOf(row) : null
 

@@ -19,6 +19,7 @@ import { Table } from '@dmr.is/ui/components/Tables/Table'
 import { NoticeIssueExpandedRow } from '../../components/notice-issues/NoticeIssueExpandedRow'
 import {
   filterNoticeIssues,
+  hasNoticeIssueFilters,
   NoticeIssueFilter,
   useNoticeIssueFilters,
 } from '../../components/notice-issues/NoticeIssueFilter'
@@ -53,7 +54,9 @@ const STATUS_VARIANT = {
 export const NoticeIssuesContainer = () => {
   const trpc = useTRPC()
   const [filters, setFilters] = useNoticeIssueFilters()
-  const [resolving, setResolving] = useState<NoticeIssueRowDto | null>(null)
+  // The id, not a copy: the dialog reads the row from the current list, so
+  // a refetch (after a look in One in another tab) reaches it.
+  const [resolvingId, setResolvingId] = useState<string | null>(null)
 
   // Not a suspense query: one would run during the server render, which has
   // no session, and log a 401 on every load before falling back to the client.
@@ -121,7 +124,7 @@ export const NoticeIssuesContainer = () => {
               onClick={(e: React.MouseEvent) => {
                 // The row toggles its detail on click; the button only acts.
                 e.stopPropagation()
-                setResolving(row.original)
+                setResolvingId(row.original.id)
               }}
             >
               {t.actionButton}
@@ -173,7 +176,9 @@ export const NoticeIssuesContainer = () => {
               <Table
                 columns={columns}
                 data={rows}
-                noDataMessage={t.noData}
+                noDataMessage={
+                  hasNoticeIssueFilters(filters) ? t.noFilterMatch : t.noData
+                }
                 layout="auto"
                 getRowExpanded={(row) => <NoticeIssueExpandedRow row={row} />}
               />
@@ -182,7 +187,10 @@ export const NoticeIssuesContainer = () => {
         </GridColumn>
       </GridRow>
 
-      <ResolveNoticeDialog row={resolving} onClose={() => setResolving(null)} />
+      <ResolveNoticeDialog
+        row={items.find((i) => i.id === resolvingId) ?? null}
+        onClose={() => setResolvingId(null)}
+      />
     </GridContainer>
   )
 }

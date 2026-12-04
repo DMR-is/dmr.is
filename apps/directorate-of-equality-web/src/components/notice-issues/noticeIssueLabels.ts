@@ -2,6 +2,7 @@ import {
   NoticeIssueKindEnum,
   type NoticeIssueRowDto,
   NoticeReasonEnum,
+  type ReportTypeEnum,
 } from '../../gen/fetch/types.gen'
 import { noticeIssuesText } from '../../lib/text'
 
@@ -21,6 +22,13 @@ export const isReminder = (row: NoticeIssueRowDto): boolean =>
   row.kind === NoticeIssueKindEnum.EQUALITY_REPORT_DEADLINE_REMINDER
 
 /** The Tegund column: the notice kind with its report type, or the reminder. */
-export const noticeKindLabel = (row: NoticeIssueRowDto): string =>
-  (row.reportType && t.noticeKindLabels[row.kind]?.[row.reportType]) ??
-  t.kindLabels[row.kind]
+export const noticeKindLabel = (row: NoticeIssueRowDto): string => {
+  // A reminder has no entry: its kind already names the report.
+  const byType: Partial<
+    Record<NoticeIssueKindEnum, Record<ReportTypeEnum, string>>
+  > = t.noticeKindLabels
+  return (
+    (row.reportType && byType[row.kind]?.[row.reportType]) ??
+    t.kindLabels[row.kind]
+  )
+}
