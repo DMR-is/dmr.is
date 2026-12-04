@@ -4,19 +4,30 @@ import { Box } from '@dmr.is/ui/components/island-is/Box'
 import { LinkV2 } from '@dmr.is/ui/components/island-is/LinkV2'
 import { Text } from '@dmr.is/ui/components/island-is/Text'
 
-import { type NoticeIssueRowDto } from '../../gen/fetch/types.gen'
+import {
+  type NoticeIssueRowDto,
+  NoticeIssueStatusEnum,
+} from '../../gen/fetch/types.gen'
 import { useIsTablet } from '../../hooks/useIsTablet'
 import { formatDateIS } from '../../lib/constants'
 import { noticeIssuesText } from '../../lib/text'
 import * as styles from './NoticeIssueExpandedRow.css'
+import { noticeReason } from './noticeReason'
 
 const t = noticeIssuesText
 
 type Field = { label: string; value: React.ReactNode }
 
-/** The row's detail: everything the five columns leave out, shown when present. */
+/** Where a delivery stood in One, worth saying only when it got part-way. */
+const PART_WAY = ['CASE_CREATED', 'DOCUMENT_CREATED']
+
+/**
+ * The row's detail: facts the five columns leave out, each shown only when
+ * present. Nothing here repeats the status tag; what to do is in the dialog.
+ */
 const fieldsOf = (row: NoticeIssueRowDto): Field[] => {
   const delivery = row.delivery
+  const reason = noticeReason(row.lastError)
   const fields: (Field | null)[] = [
     row.reportId
       ? {
@@ -28,22 +39,15 @@ const fieldsOf = (row: NoticeIssueRowDto): Field[] => {
           ),
         }
       : null,
-    { label: t.details.status, value: t.statusDescriptions[row.status] },
-    row.lastError ? { label: t.details.reason, value: row.lastError } : null,
-    {
-      label: t.details.mailbox,
-      value: delivery
-        ? (t.deliveryStatusLabels[delivery.status] ?? delivery.status)
-        : t.noDelivery,
-    },
-    delivery?.uncertainStep
-      ? { label: t.details.step, value: t.stepHint[delivery.uncertainStep] }
+    reason ? { label: t.details.reason, value: reason } : null,
+    // A failed notice with no mailbox delivery went, or tried to go, by email.
+    !delivery && row.status === NoticeIssueStatusEnum.FAILED
+      ? { label: t.details.channel, value: t.channelEmail }
       : null,
-    delivery ? { label: t.details.attempts, value: delivery.attempts } : null,
-    delivery?.lastAttemptAt
+    delivery && PART_WAY.includes(delivery.status)
       ? {
-          label: t.details.lastAttempt,
-          value: formatDateIS(delivery.lastAttemptAt),
+          label: t.details.mailbox,
+          value: t.deliveryStatusLabels[delivery.status] ?? delivery.status,
         }
       : null,
     delivery?.oneCaseNumber
@@ -54,6 +58,13 @@ const fieldsOf = (row: NoticeIssueRowDto): Field[] => {
       : null,
     delivery?.sentAt
       ? { label: t.details.sentAt, value: formatDateIS(delivery.sentAt) }
+      : null,
+    delivery ? { label: t.details.attempts, value: delivery.attempts } : null,
+    delivery?.lastAttemptAt
+      ? {
+          label: t.details.lastAttempt,
+          value: formatDateIS(delivery.lastAttemptAt),
+        }
       : null,
     delivery?.lastErrorNumber
       ? { label: t.details.errorNumber, value: delivery.lastErrorNumber }

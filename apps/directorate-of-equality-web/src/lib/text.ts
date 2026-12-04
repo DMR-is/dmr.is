@@ -1781,16 +1781,6 @@ export const noticeIssuesText = {
     IN_PROGRESS: 'Í vinnslu',
     HELD: 'Í bið',
   } as Record<string, string>,
-  statusDescriptions: {
-    UNCERTAIN:
-      'Óvíst er hvort bréfið fór í pósthólfið. Skoða þarf málið í One áður en nokkuð er sent aftur.',
-    FAILED:
-      'Kerfið er hætt að reyna. Fyrirtækið hefur ekki fengið tilkynninguna fyrr en hún er send aftur.',
-    STOPPED:
-      'Áminningin notaði allar tilraunir og sendist ekki aftur sjálfkrafa.',
-    IN_PROGRESS: 'Verið er að senda núna.',
-    HELD: 'Bíður af ástæðunni sem er gefin og sendist sjálfkrafa þegar hún er úr sögunni.',
-  } as Record<string, string>,
   deliveryStatusLabels: {
     PENDING: 'Ekki hafin',
     CASE_CREATED: 'Mál stofnað í One',
@@ -1799,12 +1789,7 @@ export const noticeIssuesText = {
     FAILED: 'Mistókst',
     UNCERTAIN: 'Óvíst hvort sent',
   } as Record<string, string>,
-  stepHint: {
-    CREATE_DOCUMENT:
-      'Óvíst er hvort skjalið var vistað í One. Leitaðu að því undir málinu.',
-    SEND_DOC_TO_ISLAND_IS:
-      'Skjalið er vistað í One. Athugaðu hvort það var sent í pósthólfið.',
-  } as Record<string, string>,
+  channelEmail: 'Tölvupóstur',
   loadError: 'Ekki tókst að sækja tilkynningarnar. Reyndu aftur síðar.',
   noData: 'Engar tilkynningar sem þarf að skoða.',
   filterAll: 'Allar',
@@ -1818,18 +1803,34 @@ export const noticeIssuesText = {
   },
   details: {
     report: 'Skýrsla',
-    status: 'Staða',
-    reason: 'Skýring kerfis',
-    mailbox: 'Pósthólf',
+    reason: 'Ástæða',
+    channel: 'Leið',
+    mailbox: 'Staða í One',
     attempts: 'Tilraunir',
     lastAttempt: 'Síðasta tilraun',
     caseNumber: 'Málsnúmer í One',
     documentId: 'Auðkenni skjals í One',
     sentAt: 'One staðfesti sendingu',
-    step: 'Hvað á að skoða',
     errorNumber: 'Villunúmer frá One',
   },
-  noDelivery: 'Engin sending í pósthólf',
+  /**
+   * The dispatcher's reasons, in Icelandic. Matched on the stable part of its
+   * English text; anything unmatched is shown as it is.
+   */
+  reasons: {
+    noRecipient:
+      'Ekkert netfang á skýrslunni og pósthólf á island.is er ekki opið fyrir fyrirtækið.',
+    sendFailed: 'Sending mistókst ítrekað.',
+    attemptsUsed: 'Sending í pósthólf notaði allar tilraunir.',
+    quarantined: 'Fyrirtækið er í vari.',
+    oneUnavailable: 'Ekki næst samband við One.',
+    unconfigured: 'Tegund tilkynningarinnar er ekki stillt fyrir pósthólf.',
+    waitingForOne: 'Bíður eftir að tenging við One opnist.',
+    mailboxOff: 'Pósthólf á island.is er lokað.',
+    reportNotFound: 'Skýrslan fannst ekki.',
+    companyNotFound: 'Fyrirtækið fannst ekki.',
+    denialReasonNotFound: 'Ástæða synjunar fannst ekki.',
+  },
   actionButton: 'Aðgerðir',
   retry: {
     title: 'Senda tilkynningu aftur',
@@ -1837,24 +1838,38 @@ export const noticeIssuesText = {
     confirm: 'Senda aftur',
     success: 'Tilkynningin er komin aftur í biðröð',
     error: 'Ekki tókst að senda tilkynninguna aftur',
+    noRecipientTitle: 'Engin leið að fyrirtækinu',
+    noRecipientBody:
+      'Skýrslan er ekki með nothæft netfang og pósthólf fyrirtækisins á island.is er ekki opið. Kennitalan dugar til að senda í pósthólfið, svo opnaðu pósthólfið fyrir fyrirtækið í Kerfisstillingum og sendu svo aftur.',
+    noRecipientLink: 'Opna stillingar pósthólfs',
   },
   reconcile: {
-    title: 'Staðfesta stöðu í One',
-    question: (caseNumber: string | null | undefined) =>
+    title: 'Senda bréfið aftur',
+    // The document is in One; only the send is in doubt. A repeat is safe:
+    // island.is answers it as already sent (mailbox-delivery README).
+    sendStepBody: (documentId: string) =>
+      `Skjalið ${documentId} er vistað í One en ekki er vitað hvort það fór í pósthólf fyrirtækisins. Það er óhætt að senda það aftur: hafi það þegar borist skráir island.is það sem sent og fyrirtækið fær ekki annað bréf.`,
+    // Unknown whether the document was filed. Filing it again would send a
+    // second letter, so a person looks in One first.
+    createStepBody: (caseNumber: string | null | undefined) =>
       caseNumber
-        ? `Skoðaðu mál ${caseNumber} í One. Barst bréfið í pósthólf fyrirtækisins?`
-        : 'Skoðaðu málið í One. Barst bréfið í pósthólf fyrirtækisins?',
-    sentConfirmedNote:
-      'One hefur staðfest að bréfið var sent, svo það verður ekki sent aftur.',
+        ? `Ekki er vitað hvort skjalið var vistað í One. Opnaðu mál ${caseNumber} í One og athugaðu hvort þar er skjal fyrir þessa tilkynningu.`
+        : 'Ekki er vitað hvort skjalið var vistað í One. Finndu málið í One og athugaðu hvort þar er skjal fyrir þessa tilkynningu.',
+    createStepWarning:
+      'Ef skjalið er til og þú býrð til nýtt fær fyrirtækið bréfið tvisvar.',
+    foundOption: 'Skjalið er í One',
+    notFoundOption: 'Ekkert skjal er í One',
+    documentIdLabel: 'Auðkenni skjalsins í One (ItemID)',
+    documentIdRequired: 'Sláðu inn auðkenni skjalsins',
+    sendFoundButton: 'Senda skjalið',
+    sendNewButton: 'Búa til skjal og senda',
+    sendButton: 'Senda aftur',
+    sentConfirmedTitle: 'Bréfið var sent',
+    sentConfirmedBody: (date: string) =>
+      `One staðfesti ${date} að bréfið fór í pósthólf fyrirtækisins. Merktu það lokið, það verður ekki sent aftur.`,
+    markDoneButton: 'Merkja lokið',
     reminderNote:
       'Áminning er aðeins send aftur ef fyrirtækið er enn á sama tímabili og skilafresturinn hefur ekki breyst.',
-    documentIdLabel: 'Auðkenni skjals í One (ItemID)',
-    documentIdHelp:
-      'Nauðsynlegt ef bréfið barst. Ef skjalið er til í One en var ekki sent, sláðu það inn svo það verði sent í stað þess að vera vistað aftur.',
-    documentIdRequired: 'Sláðu inn auðkenni skjalsins til að merkja það sent',
-    sentButton: 'Barst: merkja lokið',
-    notSentButton: 'Barst ekki: senda aftur',
-    notSentReminderButton: 'Barst ekki',
     success: 'Staða vistuð',
     error: 'Ekki tókst að vista stöðuna',
   },
