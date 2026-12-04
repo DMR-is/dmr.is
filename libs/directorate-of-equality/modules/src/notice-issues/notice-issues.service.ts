@@ -29,13 +29,14 @@ import { NoticeOutboxStatusEnum } from '../notice-outbox/models/notice-outbox.en
 import { NoticeOutboxModel } from '../notice-outbox/models/notice-outbox.model'
 import { ReportModel } from '../report/models/report.model'
 import {
+  NoticeIssueActionEnum,
   NoticeIssueDeliveryDto,
-  NoticeIssueDto,
+  NoticeIssueRowDto,
   NoticeIssuesDto,
+  NoticeIssueStatusEnum,
   OneSystemsCheckDto,
   RecentDeliveryDto,
   ReconcileDeliveryDto,
-  ReminderDeliveryIssueDto,
 } from './dto/notice-issues.dto'
 import { noticeIssuesMessages } from './notice-issues.messages'
 import {
@@ -128,38 +129,47 @@ export class NoticeIssuesService implements INoticeIssuesService {
       ...reminderRows.map((d) => d.companyId),
     ])
 
-    const toIssue = (row: NoticeOutboxModel): NoticeIssueDto => {
+    const toRow = (
+      row: NoticeOutboxModel,
+      date: Date | null,
+    ): NoticeIssueRowDto => {
       const report = context.reports.get(row.reportId)
       const companyId = context.filingCompany.get(row.reportId)
       const delivery = context.deliveries.get(row.id)
       return {
         id: row.id,
+        ...noticeStanding(row.status, delivery),
         kind: row.kind,
-        status: row.status,
+        noticeId: row.id,
         reportId: row.reportId,
         reportIdentifier: report?.identifier ?? null,
         companyName: companyId ? (companyNames.get(companyId) ?? null) : null,
-        attempts: row.attempts,
         lastError: row.lastError,
-        createdAt: row.createdAt,
-        processedAt: row.processedAt,
+        date,
         delivery: delivery ? toDeliveryDto(delivery) : null,
       }
     }
 
-    const reminders: ReminderDeliveryIssueDto[] = reminderRows.map((d) => ({
-      delivery: toDeliveryDto(d),
-      companyId: d.companyId,
-      companyName: companyNames.get(d.companyId) ?? null,
-    }))
+    const items: NoticeIssueRowDto[] = [
+      ...failedRows.map((row) => toRow(row, row.processedAt ?? row.createdAt)),
+      ...overdueRows.map((row) => toRow(row, row.createdAt)),
+      ...reminderRows.map((d) => ({
+        id: d.id,
+        ...reminderStanding(d),
+        kind: d.kind,
+        noticeId: null,
+        reportId: null,
+        reportIdentifier: null,
+        companyName: companyNames.get(d.companyId) ?? null,
+        lastError: null,
+        date: d.lastAttemptAt,
+        delivery: toDeliveryDto(d),
+      })),
+    ].sort(byStanding)
 
     return {
-      failed: failedRows.map(toIssue),
-      failedTotal,
-      overdue: overdueRows.map(toIssue),
-      overdueTotal,
-      reminders,
-      remindersTotal,
+      items,
+      total: failedTotal + overdueTotal + remindersTotal,
     }
   }
 
@@ -463,6 +473,64 @@ function needsAction(row: MailboxDeliveryModel): {
       state.interrupted ||
       (state.exhausted && filedNotSent),
   }
+}
+
+type Standing = Pick<NoticeIssueRowDto, 'status' | 'action'>
+
+/**
+ * A notice's tag and act. Its delivery decides first: one mid-call is left
+ * alone, one that may have reached One is reconciled whatever the notice
+ * says (the dispatcher holds such a notice until it is). Otherwise a FAILED
+ * notice is retried and an overdue one waits.
+ */
+function noticeStanding(
+  status: NoticeOutboxStatusEnum,
+  delivery: MailboxDeliveryModel | undefined,
+): Standing {
+  const state = delivery ? needsAction(delivery) : null
+  if (state?.inProgress) {
+    return { status: NoticeIssueStatusEnum.IN_PROGRESS, action: null }
+  }
+  if (state?.needsReconciling) {
+    return {
+      status: NoticeIssueStatusEnum.UNCERTAIN,
+      action: NoticeIssueActionEnum.RECONCILE,
+    }
+  }
+  if (status === NoticeOutboxStatusEnum.FAILED) {
+    return {
+      status: NoticeIssueStatusEnum.FAILED,
+      action: NoticeIssueActionEnum.RETRY,
+    }
+  }
+  return { status: NoticeIssueStatusEnum.HELD, action: null }
+}
+
+/** A stuck reminder: reconciled if it may have reached One; else it stopped. */
+function reminderStanding(row: MailboxDeliveryModel): Standing {
+  const state = needsAction(row)
+  if (state.inProgress) {
+    return { status: NoticeIssueStatusEnum.IN_PROGRESS, action: null }
+  }
+  if (state.needsReconciling) {
+    return {
+      status: NoticeIssueStatusEnum.UNCERTAIN,
+      action: NoticeIssueActionEnum.RECONCILE,
+    }
+  }
+  return { status: NoticeIssueStatusEnum.STOPPED, action: null }
+}
+
+/** The order the enum is declared in: rows needing a person first. */
+const STATUS_ORDER = Object.values(NoticeIssueStatusEnum)
+
+/** By status, then oldest first; a row with no date last in its status. */
+function byStanding(a: NoticeIssueRowDto, b: NoticeIssueRowDto): number {
+  const byStatus =
+    STATUS_ORDER.indexOf(a.status) - STATUS_ORDER.indexOf(b.status)
+  if (byStatus !== 0) return byStatus
+  if (!a.date || !b.date) return Number(!a.date) - Number(!b.date)
+  return new Date(a.date).getTime() - new Date(b.date).getTime()
 }
 
 /**

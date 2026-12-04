@@ -9037,13 +9037,13 @@
         },
         "required": ["id", "code", "place", "regionId"]
       },
-      "NoticeOutboxKindEnum": {
+      "NoticeIssueStatusEnum": {
         "type": "string",
-        "enum": ["REPORT_SUBMITTED", "REPORT_APPROVED", "REPORT_DENIED"]
+        "enum": ["UNCERTAIN", "FAILED", "STOPPED", "IN_PROGRESS", "HELD"]
       },
-      "NoticeOutboxStatusEnum": {
+      "NoticeIssueActionEnum": {
         "type": "string",
-        "enum": ["PENDING", "DONE", "SKIPPED", "FAILED"]
+        "enum": ["RETRY", "RECONCILE"]
       },
       "MailboxDeliveryKindEnum": {
         "type": "string",
@@ -9136,36 +9136,48 @@
           "inProgress"
         ]
       },
-      "NoticeIssueDto": {
+      "NoticeIssueRowDto": {
         "type": "object",
         "properties": {
-          "id": { "type": "string", "format": "uuid" },
-          "kind": {
-            "allOf": [{ "$ref": "#/components/schemas/NoticeOutboxKindEnum" }]
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The notice id, or the delivery id for a reminder."
           },
           "status": {
-            "allOf": [{ "$ref": "#/components/schemas/NoticeOutboxStatusEnum" }]
+            "allOf": [{ "$ref": "#/components/schemas/NoticeIssueStatusEnum" }]
           },
-          "reportId": { "type": "string", "format": "uuid" },
+          "action": {
+            "nullable": true,
+            "allOf": [{ "$ref": "#/components/schemas/NoticeIssueActionEnum" }]
+          },
+          "kind": {
+            "type": "string",
+            "description": "The notice kind (NoticeOutboxKindEnum), or the delivery kind (MailboxDeliveryKindEnum) for a reminder."
+          },
+          "noticeId": {
+            "type": "string",
+            "nullable": true,
+            "description": "Null for a reminder."
+          },
+          "reportId": {
+            "type": "string",
+            "nullable": true,
+            "description": "Null for a reminder."
+          },
           "reportIdentifier": { "type": "string", "nullable": true },
           "companyName": { "type": "string", "nullable": true },
-          "attempts": { "type": "number" },
           "lastError": {
             "type": "string",
             "nullable": true,
-            "description": "The dispatcher's own reason, which holds nothing personal."
+            "description": "The dispatcher's own reason, which holds nothing personal. Null for a reminder."
           },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time",
-            "example": "2026-02-19T10:30:00.000Z"
-          },
-          "processedAt": {
+          "date": {
             "type": "string",
             "format": "date-time",
             "example": "2026-02-19T10:30:00.000Z",
             "nullable": true,
-            "description": "When it was given up, for a FAILED notice."
+            "description": "When it was given up (FAILED), queued (overdue), or last attempted (reminder)."
           },
           "delivery": {
             "nullable": true,
@@ -9173,63 +9185,22 @@
             "allOf": [{ "$ref": "#/components/schemas/NoticeIssueDeliveryDto" }]
           }
         },
-        "required": [
-          "id",
-          "kind",
-          "status",
-          "reportId",
-          "attempts",
-          "createdAt"
-        ]
-      },
-      "ReminderDeliveryIssueDto": {
-        "type": "object",
-        "properties": {
-          "delivery": { "$ref": "#/components/schemas/NoticeIssueDeliveryDto" },
-          "companyId": { "type": "string", "format": "uuid" },
-          "companyName": { "type": "string", "nullable": true }
-        },
-        "required": ["delivery", "companyId"]
+        "required": ["id", "status", "kind"]
       },
       "NoticeIssuesDto": {
         "type": "object",
         "properties": {
-          "failed": {
-            "description": "Notices given up as FAILED: the company was not told until someone acts.",
+          "items": {
+            "description": "Rows needing a person first (UNCERTAIN, FAILED), then STOPPED, IN_PROGRESS and HELD; oldest first within each. At most 100 of each source.",
             "type": "array",
-            "items": { "$ref": "#/components/schemas/NoticeIssueDto" }
+            "items": { "$ref": "#/components/schemas/NoticeIssueRowDto" }
           },
-          "failedTotal": {
+          "total": {
             "type": "number",
-            "description": "All FAILED notices; `failed` holds at most 100."
-          },
-          "overdue": {
-            "description": "Notices still PENDING past the overdue limit: held, for the reason in lastError. They go by themselves once the cause is fixed.",
-            "type": "array",
-            "items": { "$ref": "#/components/schemas/NoticeIssueDto" }
-          },
-          "overdueTotal": {
-            "type": "number",
-            "description": "All overdue notices; `overdue` holds at most 100."
-          },
-          "reminders": {
-            "description": "Deadline reminder deliveries that stopped: uncertain, interrupted or out of attempts.",
-            "type": "array",
-            "items": { "$ref": "#/components/schemas/ReminderDeliveryIssueDto" }
-          },
-          "remindersTotal": {
-            "type": "number",
-            "description": "All stopped reminder deliveries; `reminders` holds at most 100."
+            "description": "All FAILED notices, overdue notices and stopped reminder deliveries; `items` may hold fewer."
           }
         },
-        "required": [
-          "failed",
-          "failedTotal",
-          "overdue",
-          "overdueTotal",
-          "reminders",
-          "remindersTotal"
-        ]
+        "required": ["items", "total"]
       },
       "RecentDeliveryDto": {
         "type": "object",

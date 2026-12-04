@@ -16,6 +16,10 @@ import {
   NoticeOutboxStatusEnum,
 } from '../notice-outbox/models/notice-outbox.enums'
 import { ReportTypeEnum } from '../report/models/report.model'
+import {
+  NoticeIssueActionEnum,
+  NoticeIssueStatusEnum,
+} from './dto/notice-issues.dto'
 import { NoticeIssuesService } from './notice-issues.service'
 
 const REPORT_ID = '9feed2d2-c9cb-46cc-8c25-3b11a161a6b7'
@@ -167,12 +171,19 @@ describe('NoticeIssuesService', () => {
 
       const issues = await service.getIssues()
 
-      expect(issues.failed).toHaveLength(1)
-      expect(issues.failedTotal).toBe(1)
-      expect(issues.failed[0]).toMatchObject({
+      expect(issues.items).toHaveLength(1)
+      expect(issues.total).toBe(1)
+      expect(issues.items[0]).toMatchObject({
         id: NOTICE_ID,
+        status: NoticeIssueStatusEnum.FAILED,
+        action: NoticeIssueActionEnum.RETRY,
+        kind: NoticeOutboxKindEnum.REPORT_DENIED,
+        noticeId: NOTICE_ID,
+        reportId: REPORT_ID,
         reportIdentifier: 'KTPQZW',
         companyName: 'Jafnréttisstofa',
+        lastError: 'send failed',
+        date: new Date('2026-11-11T14:30:00Z'),
         delivery: {
           id: DELIVERY_ID,
           exhausted: true,
@@ -184,6 +195,18 @@ describe('NoticeIssuesService', () => {
       expect(JSON.stringify(issues)).not.toContain('kennitala')
       expect(deliveries.findAll).toHaveBeenCalledWith({
         where: { idempotencyKey: [DENIED_KEY] },
+      })
+    })
+
+    it('offers a retry for a failed notice with no delivery (an email failure)', async () => {
+      notices.findAll.mockResolvedValueOnce([notice()])
+
+      const issues = await service.getIssues()
+
+      expect(issues.items[0]).toMatchObject({
+        status: NoticeIssueStatusEnum.FAILED,
+        action: NoticeIssueActionEnum.RETRY,
+        delivery: null,
       })
     })
 
@@ -201,10 +224,32 @@ describe('NoticeIssuesService', () => {
 
       const issues = await service.getIssues()
 
-      expect(issues.failed[0].delivery).toMatchObject({
-        exhausted: true,
-        needsReconciling: true,
-        uncertainStep: MailboxDeliveryStepEnum.SEND_DOC_TO_ISLAND_IS,
+      expect(issues.items[0]).toMatchObject({
+        status: NoticeIssueStatusEnum.UNCERTAIN,
+        action: NoticeIssueActionEnum.RECONCILE,
+        delivery: {
+          exhausted: true,
+          needsReconciling: true,
+          uncertainStep: MailboxDeliveryStepEnum.SEND_DOC_TO_ISLAND_IS,
+        },
+      })
+    })
+
+    it('offers nothing while a worker holds the lease', async () => {
+      notices.findAll.mockResolvedValueOnce([notice()])
+      deliveries.findAll.mockResolvedValueOnce([
+        delivery({
+          status: MailboxDeliveryStatusEnum.CASE_CREATED,
+          inFlightStep: MailboxDeliveryStepEnum.CREATE_DOCUMENT,
+          leaseExpiresAt: new Date(Date.now() + 60_000),
+        }),
+      ])
+
+      const issues = await service.getIssues()
+
+      expect(issues.items[0]).toMatchObject({
+        status: NoticeIssueStatusEnum.IN_PROGRESS,
+        action: null,
       })
     })
 
@@ -218,7 +263,55 @@ describe('NoticeIssuesService', () => {
       })
     })
 
-    it('returns the totals behind each list', async () => {
+    it('shows an overdue notice as held, with no act, dated when it was queued', async () => {
+      const held = notice({
+        status: NoticeOutboxStatusEnum.PENDING,
+        lastError: 'the filing company is quarantined',
+        processedAt: null,
+      })
+      dispatch.findOverdueNotices.mockResolvedValueOnce({
+        total: 1,
+        notices: [{ noticeId: NOTICE_ID }],
+      })
+      notices.findAll
+        .mockResolvedValueOnce([]) // failed
+        .mockResolvedValueOnce([held]) // overdue
+
+      const issues = await service.getIssues()
+
+      expect(issues.items).toEqual([
+        expect.objectContaining({
+          status: NoticeIssueStatusEnum.HELD,
+          action: null,
+          lastError: 'the filing company is quarantined',
+          date: new Date('2026-11-11T14:00:00Z'),
+        }),
+      ])
+    })
+
+    it('offers reconciling for an overdue notice its uncertain delivery holds back', async () => {
+      dispatch.findOverdueNotices.mockResolvedValueOnce({
+        total: 1,
+        notices: [{ noticeId: NOTICE_ID }],
+      })
+      notices.findAll
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([
+          notice({ status: NoticeOutboxStatusEnum.PENDING, processedAt: null }),
+        ])
+      deliveries.findAll.mockResolvedValueOnce([
+        delivery({ status: MailboxDeliveryStatusEnum.UNCERTAIN }),
+      ])
+
+      const issues = await service.getIssues()
+
+      expect(issues.items[0]).toMatchObject({
+        status: NoticeIssueStatusEnum.UNCERTAIN,
+        action: NoticeIssueActionEnum.RECONCILE,
+      })
+    })
+
+    it('returns the total behind all three sources', async () => {
       notices.count.mockResolvedValueOnce(250)
       dispatch.findOverdueNotices.mockResolvedValueOnce({
         total: 120,
@@ -232,11 +325,7 @@ describe('NoticeIssuesService', () => {
 
       const issues = await service.getIssues()
 
-      expect(issues).toMatchObject({
-        failedTotal: 250,
-        overdueTotal: 120,
-        remindersTotal: 7,
-      })
+      expect(issues.total).toBe(377)
       expect(mailbox.countStuckDeliveries).toHaveBeenCalledWith([
         MailboxDeliveryKindEnum.SALARY_REPORT_DEADLINE_REMINDER,
         MailboxDeliveryKindEnum.EQUALITY_REPORT_DEADLINE_REMINDER,
@@ -273,16 +362,20 @@ describe('NoticeIssuesService', () => {
 
         const issues = await service.getIssues()
 
-        expect(issues.failed[0].delivery).toMatchObject({
-          needsReconciling: true,
-          inProgress: false,
-          exhausted: false,
-          uncertainStep: step,
+        expect(issues.items[0]).toMatchObject({
+          status: NoticeIssueStatusEnum.UNCERTAIN,
+          action: NoticeIssueActionEnum.RECONCILE,
+          delivery: {
+            needsReconciling: true,
+            inProgress: false,
+            exhausted: false,
+            uncertainStep: step,
+          },
         })
       },
     )
 
-    it('lists only reminder deliveries among the stuck ones', async () => {
+    it('lists only reminder deliveries among the stuck ones, with no report', async () => {
       mailbox.findStuckDeliveries.mockResolvedValueOnce([{ deliveryId: 'd-1' }])
       deliveries.findAll.mockResolvedValueOnce([
         delivery({
@@ -298,11 +391,84 @@ describe('NoticeIssuesService', () => {
         MailboxDeliveryKindEnum.SALARY_REPORT_DEADLINE_REMINDER,
         MailboxDeliveryKindEnum.EQUALITY_REPORT_DEADLINE_REMINDER,
       ])
-      expect(issues.reminders).toEqual([
+      expect(issues.items).toEqual([
         expect.objectContaining({
+          id: 'd-1',
+          status: NoticeIssueStatusEnum.UNCERTAIN,
+          action: NoticeIssueActionEnum.RECONCILE,
+          kind: MailboxDeliveryKindEnum.EQUALITY_REPORT_DEADLINE_REMINDER,
+          noticeId: null,
+          reportId: null,
           companyName: 'Jafnréttisstofa',
-          delivery: expect.objectContaining({ needsReconciling: true }),
+          lastError: null,
         }),
+      ])
+    })
+
+    it('shows a reminder out of attempts as stopped, with no act', async () => {
+      mailbox.findStuckDeliveries.mockResolvedValueOnce([{ deliveryId: 'd-1' }])
+      deliveries.findAll.mockResolvedValueOnce([
+        delivery({
+          id: 'd-1',
+          kind: MailboxDeliveryKindEnum.SALARY_REPORT_DEADLINE_REMINDER,
+          attempts: MAILBOX_DELIVERY_MAX_ATTEMPTS,
+        }),
+      ])
+
+      const issues = await service.getIssues()
+
+      expect(issues.items[0]).toMatchObject({
+        status: NoticeIssueStatusEnum.STOPPED,
+        action: null,
+      })
+    })
+
+    it('puts rows needing a person first, oldest first within a status', async () => {
+      const OTHER_REPORT = '11111111-2222-4333-8444-555555555555'
+      dispatch.findOverdueNotices.mockResolvedValueOnce({
+        total: 1,
+        notices: [{ noticeId: 'held' }],
+      })
+      notices.findAll
+        .mockResolvedValueOnce([
+          notice({
+            id: 'late',
+            processedAt: new Date('2026-11-12T00:00:00Z'),
+          }),
+          notice({
+            id: 'early',
+            reportId: OTHER_REPORT,
+            processedAt: new Date('2026-11-10T00:00:00Z'),
+          }),
+        ])
+        .mockResolvedValueOnce([
+          notice({
+            id: 'held',
+            status: NoticeOutboxStatusEnum.PENDING,
+            createdAt: new Date('2026-01-01T00:00:00Z'),
+            processedAt: null,
+          }),
+        ])
+      mailbox.findStuckDeliveries.mockResolvedValueOnce([{ deliveryId: 'd-1' }])
+      // The reminders are read before the notices' deliveries.
+      deliveries.findAll
+        .mockResolvedValueOnce([
+          delivery({
+            id: 'd-1',
+            kind: MailboxDeliveryKindEnum.SALARY_REPORT_DEADLINE_REMINDER,
+            status: MailboxDeliveryStatusEnum.UNCERTAIN,
+            lastAttemptAt: new Date('2026-12-01T00:00:00Z'),
+          }),
+        ])
+        .mockResolvedValueOnce([])
+
+      const issues = await service.getIssues()
+
+      expect(issues.items.map((i) => i.id)).toEqual([
+        'd-1',
+        'early',
+        'late',
+        'held',
       ])
     })
   })
