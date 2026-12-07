@@ -89,7 +89,7 @@
           "yarn openapi-generator -o apps/legal-gazette-application-web/src/gen/fetch -i apps/legal-gazette-application-web/clientConfig.json"
         ]
       },
-      "outputs": ["{projectRoot}/gen/fetch"]
+      "outputs": ["{projectRoot}/src/gen/fetch"]
     },
     "update-client": {
       "executor": "nx:run-commands",
@@ -100,7 +100,7 @@
           "yarn openapi-generator -o apps/legal-gazette-application-web/src/gen/fetch -i apps/legal-gazette-application-web/clientConfig.json"
         ]
       },
-      "outputs": ["{projectRoot}/gen/fetch"]
+      "outputs": ["{projectRoot}/src/gen/fetch"]
     },
     "container": {
       "executor": "@nx-tools/nx-container:build",
