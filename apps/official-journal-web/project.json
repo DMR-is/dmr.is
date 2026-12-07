@@ -97,7 +97,7 @@
       "options": {
         "command": "yarn openapi-generator -o apps/official-journal-web/src/gen/fetch -i apps/official-journal-web/clientConfig.json"
       },
-      "outputs": ["{projectRoot}/gen/fetch"]
+      "outputs": ["{projectRoot}/src/gen/fetch"]
     },
     "open-next-build": {
       "executor": "@dmr.is/nx-open-next:build",

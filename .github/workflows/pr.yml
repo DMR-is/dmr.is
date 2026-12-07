@@ -15,10 +15,14 @@ jobs:
   pr-lint:
     name: 🧹 Lint PR title
     runs-on: ubuntu-latest
+    # The workflow token, not a PAT: Dependabot-triggered runs cannot read
+    # ordinary Actions secrets, and reading PR metadata needs nothing more.
+    permissions:
+      pull-requests: read
     steps:
       - uses: amannn/action-semantic-pull-request@v5
         env:
-          GITHUB_TOKEN: ${{ secrets.DMR_ACCOUNT_PAT }}
+          GITHUB_TOKEN: ${{ github.token }}
         with:
           types: |
             feat
