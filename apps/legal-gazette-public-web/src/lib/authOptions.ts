@@ -32,6 +32,21 @@ const LOGGING_CATEGORY = 'next-auth'
 // with the generic message instead of "no access"
 const SIGN_IN_FAILED = 'SignInFailed'
 
+// The generated client hands back Date objects, but the token is JSON: store
+// ISO strings so the value reads the same before and after a decode
+const toIsoDate = (value: Date | string | null | undefined): string | null =>
+  value ? new Date(value).toISOString() : null
+
+const toSubscriptionFields = (member: {
+  isActive: boolean
+  subscribedFrom: Date | string | null
+  subscribedTo: Date | string | null
+}) => ({
+  isActive: member.isActive,
+  subscribedFrom: toIsoDate(member.subscribedFrom),
+  subscribedTo: toIsoDate(member.subscribedTo),
+})
+
 export const identityServerConfig = {
   ...sharedIdentityServerConfig,
   scope: `openid offline_access profile @logbirtingablad.is/logbirtingabladid`,
@@ -98,11 +113,12 @@ export const authOptions: AuthOptions = {
           refreshToken: account.refresh_token,
           userId: user.id,
           idToken: account.id_token,
-          isActive: user.isActive,
+          ...toSubscriptionFields(user),
         } as JWT
       }
 
-      // If we trigger update, we need to refetch the user to see if isActive has changed
+      // If we trigger update, we need to refetch the user to see if isActive
+      // or the subscription dates have changed
       if (trigger === 'update') {
         const member = await authorize(
           token.nationalId as string,
@@ -110,8 +126,10 @@ export const authOptions: AuthOptions = {
           token.idToken as string,
         )
         if (member) {
-          token.isActive = member.isActive
+          Object.assign(token, toSubscriptionFields(member))
         } else {
+          // Leave the dates alone: nulling subscribedFrom would turn an
+          // expired subscriber into a new one
           token.isActive = false
         }
       }
@@ -127,6 +145,8 @@ export const authOptions: AuthOptions = {
         nationalId: token.nationalId,
         id: token.userId as string,
         isActive: token.isActive as boolean,
+        subscribedFrom: token.subscribedFrom ?? null,
+        subscribedTo: token.subscribedTo ?? null,
       }
 
       // Add tokens to session
@@ -161,7 +181,7 @@ export const authOptions: AuthOptions = {
         // Mutate user object to include roles, nationalId and displayName
         user.nationalId = authMember.nationalId
         user.id = authMember.id
-        user.isActive = authMember.isActive
+        Object.assign(user, toSubscriptionFields(authMember))
         return true
       }
 

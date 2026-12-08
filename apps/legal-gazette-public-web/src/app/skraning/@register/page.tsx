@@ -18,6 +18,8 @@ import { Stack } from '@dmr.is/ui/components/island-is/Stack'
 import { Text } from '@dmr.is/ui/components/island-is/Text'
 
 import { RegistrationButton } from '../../../components/client-components/registration/RegistrationButton'
+import { RenewalCard } from '../../../components/client-components/registration/RenewalCard'
+import { getSubscriptionState } from '../../../lib/subscription-state'
 import * as styles from '../skraning.css'
 
 export default function Signup() {
@@ -25,6 +27,18 @@ export default function Signup() {
 
   // New subscription form state
   const [termsApproved, setTermsApproved] = useState(false)
+
+  // SessionProvider is seeded with the server session, so this is settled on
+  // first render and the sign-up form never flashes for an expired subscriber
+  if (session?.user && getSubscriptionState(session.user) === 'expired') {
+    return (
+      <RenewalCard
+        className={styles.contentContainer}
+        name={session.user.name ?? ''}
+        subscribedFrom={session.user.subscribedFrom as string}
+      />
+    )
+  }
 
   return (
     <GridContainer className={styles.contentContainer}>
