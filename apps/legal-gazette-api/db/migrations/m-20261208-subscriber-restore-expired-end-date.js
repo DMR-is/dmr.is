@@ -42,19 +42,15 @@ module.exports = {
     `)
   },
 
+  // Down leaves the restored dates in place. They are the dates those
+  // subscriptions really ended, and a launch subscriber deactivated before the
+  // cohort ended, or expired after this release, holds the same value: down
+  // cannot tell which rows up wrote. The code before this release clears an
+  // expired subscriber's date itself at the next sign-in.
   down: (queryInterface) => {
     return queryInterface.sequelize.query(`
-      BEGIN;
-
-      UPDATE LEGAL_GAZETTE_SUBSCRIBERS
-      SET SUBSCRIBED_TO = NULL
-      WHERE IS_ACTIVE = FALSE
-        AND SUBSCRIBED_TO = '${LAUNCH_COHORT_END}';
-
       COMMENT ON COLUMN LEGAL_GAZETTE_SUBSCRIBERS.SUBSCRIBED_TO IS
         'Date when subscription ended. NULL means subscription is still active';
-
-      COMMIT;
     `)
   },
 }
