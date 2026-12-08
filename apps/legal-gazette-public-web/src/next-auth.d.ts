@@ -1,7 +1,13 @@
 import { SubscriberDto } from './gen/fetch'
 
 declare module 'next-auth' {
-  interface User extends DefaultUser, SubscriberDto {
+  // The subscription dates cross a JSON boundary (token, session), so they are
+  // ISO strings here, not the Date objects SubscriberDto declares
+  interface User
+    extends DefaultUser,
+      Omit<SubscriberDto, 'subscribedFrom' | 'subscribedTo'> {
+    subscribedFrom: string | null
+    subscribedTo: string | null
     accessToken?: string
     refreshToken?: string
     idToken?: string
@@ -27,6 +33,9 @@ declare module 'next-auth/jwt' {
     idToken?: string
     nationalId?: string
     isActive?: boolean
+    // Absent on tokens issued before these fields were added
+    subscribedFrom?: string | null
+    subscribedTo?: string | null
     name?: string
     invalid?: boolean
     error?: string
