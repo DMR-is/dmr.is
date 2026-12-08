@@ -4,6 +4,7 @@ import type { JWT } from 'next-auth/jwt'
 
 import type { SubscriberDto } from '../gen/fetch'
 import { authOptions, identityServerConfig } from './authOptions'
+import { getSubscriptionState } from './subscription-state'
 
 const mockGetMySubscriber = jest.fn()
 
@@ -132,5 +133,79 @@ describe('authOptions subscription fields', () => {
       subscribedFrom: '2025-03-01T10:00:00.000Z',
       subscribedTo: null,
     })
+  })
+
+  describe('a token issued before the subscription dates were added', () => {
+    const now = new Date('2026-12-08T12:00:00.000Z')
+    // No subscribedFrom or subscribedTo keys at all
+    const legacyToken = () =>
+      ({
+        nationalId: '0101302989',
+        accessToken: 'access-token',
+        idToken: 'id-token',
+        isActive: false,
+      }) as JWT
+
+    it('loads the dates, so a subscriber deactivated mid-term gets the notice, not a purchase', async () => {
+      mockGetMySubscriber.mockResolvedValue(
+        member({
+          isActive: false,
+          subscribedFrom: new Date('2026-03-01T10:00:00.000Z'),
+          subscribedTo: new Date('2027-03-01T10:00:00.000Z'),
+        }),
+      )
+
+      const token = (await callbacks.jwt({
+        token: legacyToken(),
+      } as JwtParams)) as JWT
+      const session = await toSession(token)
+
+      expect(mockGetMySubscriber).toHaveBeenCalledTimes(1)
+      expect(session.user).toMatchObject({
+        subscribedFrom: '2026-03-01T10:00:00.000Z',
+        subscribedTo: '2027-03-01T10:00:00.000Z',
+        subscriptionUnknown: false,
+      })
+      expect(getSubscriptionState(session.user, now)).toBe('deactivated')
+    })
+
+    it('leaves the state unknown, with no purchase, when the subscriber cannot be loaded', async () => {
+      mockGetMySubscriber.mockRejectedValue(new Error('network down'))
+
+      const token = (await callbacks.jwt({
+        token: legacyToken(),
+      } as JwtParams)) as JWT
+      const session = await toSession(token)
+
+      expect('subscribedFrom' in token).toBe(false)
+      expect(session.user.subscriptionUnknown).toBe(true)
+      expect(getSubscriptionState(session.user, now)).toBe('unknown')
+    })
+
+    it('still loads a first-time subscriber as new', async () => {
+      mockGetMySubscriber.mockResolvedValue(member({ isActive: false }))
+
+      const token = (await callbacks.jwt({
+        token: legacyToken(),
+      } as JwtParams)) as JWT
+      const session = await toSession(token)
+
+      expect(getSubscriptionState(session.user, now)).toBe('new')
+    })
+  })
+
+  it('does not call the API for a token that already has the dates, even null ones', async () => {
+    const token = {
+      nationalId: '0101302989',
+      accessToken: 'access-token',
+      idToken: 'id-token',
+      isActive: false,
+      subscribedFrom: null,
+      subscribedTo: null,
+    } as JWT
+
+    await callbacks.jwt({ token } as JwtParams)
+
+    expect(mockGetMySubscriber).not.toHaveBeenCalled()
   })
 })

@@ -1,4 +1,9 @@
-export type SubscriptionState = 'active' | 'deactivated' | 'expired' | 'new'
+export type SubscriptionState =
+  | 'active'
+  | 'deactivated'
+  | 'expired'
+  | 'new'
+  | 'unknown'
 
 /**
  * Expiry runs only once the end date has passed (older API versions also
@@ -11,17 +16,25 @@ export type SubscriptionState = 'active' | 'deactivated' | 'expired' | 'new'
  * it, so an inactive subscriber who has one, with no end date ahead, had a
  * subscription that ran out. An admin deactivation after the end date has
  * passed is indistinguishable from that and also lands on `expired`.
+ *
+ * When the dates could not be loaded (`subscriptionUnknown`), an inactive
+ * subscriber is `unknown`: without them a mid-term deactivation would read as
+ * new and be offered a purchase.
  */
 export const getSubscriptionState = (
   user: {
     isActive?: boolean
     subscribedFrom?: Date | string | null
     subscribedTo?: Date | string | null
+    subscriptionUnknown?: boolean
   },
   now: Date = new Date(),
 ): SubscriptionState => {
   if (user.isActive) {
     return 'active'
+  }
+  if (user.subscriptionUnknown) {
+    return 'unknown'
   }
   if (user.subscribedTo && new Date(user.subscribedTo) > now) {
     return 'deactivated'

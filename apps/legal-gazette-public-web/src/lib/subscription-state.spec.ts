@@ -34,8 +34,20 @@ describe('getSubscriptionState', () => {
     ).toBe('new')
   })
 
-  it('is new when subscribedFrom is missing (token issued before the field existed)', () => {
+  it('is new when subscribedFrom is missing', () => {
     expect(getSubscriptionState({ isActive: false })).toBe('new')
+  })
+
+  it('is unknown when inactive and the subscription dates could not be loaded', () => {
+    expect(
+      getSubscriptionState({ isActive: false, subscriptionUnknown: true }),
+    ).toBe('unknown')
+  })
+
+  it('is active when active, even if the dates could not be loaded', () => {
+    expect(
+      getSubscriptionState({ isActive: true, subscriptionUnknown: true }),
+    ).toBe('active')
   })
 
   describe('with an end date', () => {

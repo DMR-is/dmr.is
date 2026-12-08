@@ -132,6 +132,20 @@ export const authOptions: AuthOptions = {
           // expired subscriber into a new one
           token.isActive = false
         }
+      } else if (!('subscribedFrom' in token)) {
+        // Tokens issued before the subscription dates were added have no such
+        // keys, where a known missing date is null. Read as null, a subscriber
+        // deactivated mid-term looks new and is offered a purchase, so fetch
+        // the dates. If that fails the keys stay absent, purchase stays
+        // unavailable, and the next request tries again.
+        const member = await authorize(
+          token.nationalId as string,
+          token.accessToken as string,
+          token.idToken as string,
+        )
+        if (member) {
+          Object.assign(token, toSubscriptionFields(member))
+        }
       }
 
       return token
@@ -147,6 +161,7 @@ export const authOptions: AuthOptions = {
         isActive: token.isActive as boolean,
         subscribedFrom: token.subscribedFrom ?? null,
         subscribedTo: token.subscribedTo ?? null,
+        subscriptionUnknown: !('subscribedFrom' in token),
       }
 
       // Add tokens to session
