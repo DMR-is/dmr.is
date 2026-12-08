@@ -16,6 +16,9 @@ const logger = getLogger('getSubscriptionFee')
  *
  * Formatted here on the server so client components never format it and
  * cannot disagree with the server render.
+ *
+ * Not fetchQueryWithHandler: its handleTRPCError turns a failure into a 404
+ * or rethrows it, and a missing fee must render the page without the amount.
  */
 export const getSubscriptionFee = async (): Promise<string | null> => {
   try {

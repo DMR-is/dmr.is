@@ -252,7 +252,7 @@ describe('SubscriberCreatedListener', () => {
     })
   })
   // ==========================================
-  // TBR Payment Creation Tests
+  // Billed Amount Tests
   // ==========================================
   describe('Billed amount', () => {
     // The amount is read when the module loads, so both modules are loaded
@@ -260,6 +260,7 @@ describe('SubscriberCreatedListener', () => {
     it('bills the amount the public subscription-fee endpoint reports', async () => {
       let Listener!: typeof SubscriberCreatedListener
       let FeeController!: typeof SubscriptionFeeController
+      const previous = process.env.LG_SUBSCRIPTION_AMOUNT
       process.env.LG_SUBSCRIPTION_AMOUNT = '5100'
       try {
         jest.isolateModules(() => {
@@ -271,7 +272,7 @@ describe('SubscriberCreatedListener', () => {
           >('../subscription-fee.controller').SubscriptionFeeController
         })
       } finally {
-        process.env.LG_SUBSCRIPTION_AMOUNT = MOCK_ENV.LG_SUBSCRIPTION_AMOUNT
+        process.env.LG_SUBSCRIPTION_AMOUNT = previous
       }
       const isolated = new Listener(
         tbrService,
@@ -299,6 +300,9 @@ describe('SubscriberCreatedListener', () => {
       )
     })
   })
+  // ==========================================
+  // TBR Payment Creation Tests
+  // ==========================================
   describe('TBR Payment Creation', () => {
     it('should create TBR payment with correct parameters for personal ID', async () => {
       const event = createMockEvent({
