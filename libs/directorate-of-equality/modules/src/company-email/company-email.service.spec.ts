@@ -7,12 +7,20 @@ import { CompanyStatusEnum } from '../company/models/company.enums'
 import { CompanyEventTypeEnum } from '../company/models/company-event.model'
 import { ImportUploadBoundary } from '../import-upload/import-upload.service.interface'
 import {
+  CompanyEmailChannelEnum,
   CompanyEmailRecipientStatusEnum,
   CompanyEmailStatusEnum,
 } from './models/company-email.enums'
 import { CompanyEmailService } from './company-email.service'
 
 const ONE_MB = 1024 * 1024
+
+/** A buffer of `size` bytes that starts like a PDF. */
+const pdfBuffer = (size: number): Buffer => {
+  const buffer = Buffer.alloc(size)
+  buffer.write('%PDF-')
+  return buffer
+}
 
 describe('CompanyEmailService', () => {
   const logger = {
@@ -35,6 +43,13 @@ describe('CompanyEmailService', () => {
     cleanupAfter: jest.fn(),
   }
   const aws = { uploadObject: jest.fn() }
+  // Closed by default, as in prod today: every existing case is an email send.
+  const mailboxOpen = { everyone: false as boolean | null, allows: jest.fn() }
+  const mailboxDeliveryService = {
+    mailboxOpenTest: jest.fn(),
+    deliverToMailbox: jest.fn(),
+  }
+  const pdfRenderService = { renderHtml: jest.fn() }
 
   const companyEmailModel = {
     create: jest.fn(),
@@ -52,6 +67,7 @@ describe('CompanyEmailService', () => {
   ): CompanyMailRecipient => ({
     id: 'company-1',
     name: 'Fyrirtæki ehf.',
+    nationalId: '5501692829',
     email: 'skra@fyrirtaeki.is',
     quarantined: false,
     ...overrides,
@@ -78,6 +94,10 @@ describe('CompanyEmailService', () => {
     attachmentModel.findAll.mockResolvedValue([])
     mailService.sendCustomEmail.mockResolvedValue({ ok: true })
     companyService.findMailRecipientsByIds.mockResolvedValue([makeCompany()])
+    mailboxOpen.everyone = false
+    mailboxOpen.allows.mockReturnValue(false)
+    mailboxDeliveryService.mailboxOpenTest.mockResolvedValue(mailboxOpen)
+    pdfRenderService.renderHtml.mockResolvedValue(Buffer.from('%PDF-letter'))
 
     service = new CompanyEmailService(
       logger as never,
@@ -86,6 +106,8 @@ describe('CompanyEmailService', () => {
       mailService as never,
       uploadService as never,
       aws as never,
+      mailboxDeliveryService as never,
+      pdfRenderService as never,
       companyEmailModel as never,
       recipientModel as never,
       attachmentModel as never,
@@ -102,6 +124,7 @@ describe('CompanyEmailService', () => {
         companyId: 'company-1',
         companyName: 'Fyrirtæki ehf.',
         email: 'skra@fyrirtaeki.is',
+        channel: CompanyEmailChannelEnum.EMAIL,
       })
     })
 
@@ -364,7 +387,7 @@ describe('CompanyEmailService', () => {
     }
 
     it('fetches through the mail-attachment boundary', async () => {
-      uploadService.fetchObject.mockResolvedValue(Buffer.alloc(10))
+      uploadService.fetchObject.mockResolvedValue(pdfBuffer(10))
 
       await service.send({ ...validDto, attachments: [attachment] }, 'user-1')
 
@@ -380,7 +403,7 @@ describe('CompanyEmailService', () => {
     it('rejects attachments whose combined size exceeds the cap', async () => {
       // The running total, not the per-file size: five files each just under the
       // per-file cap would otherwise clear it together and be rejected by SES.
-      uploadService.fetchObject.mockResolvedValue(Buffer.alloc(ONE_MB * 3))
+      uploadService.fetchObject.mockResolvedValue(pdfBuffer(ONE_MB * 3))
 
       await expect(
         service.send(
@@ -456,6 +479,7 @@ describe('CompanyEmailService', () => {
         companyName: 'Fyrirtæki ehf.',
         email: 'skra@fyrirtaeki.is',
         status: CompanyEmailRecipientStatusEnum.PENDING,
+        channel: CompanyEmailChannelEnum.EMAIL,
         // Joined in `deliver`, and the value the timeline event is recorded under.
         company: { id: 'company-1', status: CompanyStatusEnum.ACTIVE },
         update: jest.fn(),
@@ -836,7 +860,7 @@ describe('CompanyEmailService', () => {
 
     it('moves the file to the company-files bucket under the batch prefix', async () => {
       process.env.AWS_DOE_COMPANY_FILES_BUCKET = 'doe-company-files'
-      uploadService.fetchObject.mockResolvedValue(Buffer.alloc(10))
+      uploadService.fetchObject.mockResolvedValue(pdfBuffer(10))
       aws.uploadObject.mockResolvedValue(ResultWrapper.ok('ok'))
       const row = makeAttachmentRow()
       attachmentModel.findAll.mockResolvedValue([row])
@@ -874,7 +898,7 @@ describe('CompanyEmailService', () => {
       // AWS_DOE_COMPANY_FILES_BUCKET is optional and not provisioned. Deleting the
       // staged object with nowhere to have put it would destroy the only copy.
       delete process.env.AWS_DOE_COMPANY_FILES_BUCKET
-      uploadService.fetchObject.mockResolvedValue(Buffer.alloc(10))
+      uploadService.fetchObject.mockResolvedValue(pdfBuffer(10))
       attachmentModel.findAll.mockResolvedValue([makeAttachmentRow()])
 
       await service.send(
@@ -896,7 +920,7 @@ describe('CompanyEmailService', () => {
       // Nothing stops an admin attaching two files with the same name. Keying the
       // archive by `filename` would leave the second overwriting the first.
       process.env.AWS_DOE_COMPANY_FILES_BUCKET = 'doe-company-files'
-      uploadService.fetchObject.mockResolvedValue(Buffer.alloc(10))
+      uploadService.fetchObject.mockResolvedValue(pdfBuffer(10))
       aws.uploadObject.mockResolvedValue(ResultWrapper.ok('ok'))
       attachmentModel.findAll.mockResolvedValue([
         makeAttachmentRow({ s3Key: 'doe-imports/mail-attachment/a.pdf' }),
@@ -925,7 +949,7 @@ describe('CompanyEmailService', () => {
       // An aborted batch has usually already sent to some recipients, so its
       // attachments belong in the audit record too.
       process.env.AWS_DOE_COMPANY_FILES_BUCKET = 'doe-company-files'
-      uploadService.fetchObject.mockResolvedValue(Buffer.alloc(10))
+      uploadService.fetchObject.mockResolvedValue(pdfBuffer(10))
       aws.uploadObject.mockResolvedValue(ResultWrapper.ok('ok'))
       attachmentModel.findAll.mockResolvedValue([makeAttachmentRow()])
       recipientModel.findAll.mockRejectedValue(new Error('connection lost'))
@@ -952,7 +976,7 @@ describe('CompanyEmailService', () => {
 
     it('strips characters that would break out of the Content-Disposition header', async () => {
       process.env.AWS_DOE_COMPANY_FILES_BUCKET = 'doe-company-files'
-      uploadService.fetchObject.mockResolvedValue(Buffer.alloc(10))
+      uploadService.fetchObject.mockResolvedValue(pdfBuffer(10))
       aws.uploadObject.mockResolvedValue(ResultWrapper.ok('ok'))
       attachmentModel.findAll.mockResolvedValue([
         makeAttachmentRow({ filename: '../a"b.pdf' }),
@@ -975,6 +999,252 @@ describe('CompanyEmailService', () => {
       const [, key, headerName] = aws.uploadObject.mock.calls[0]
       expect(key).toBe('company-emails/batch-1/x.pdf')
       expect(headerName).toBe('..ab.pdf')
+    })
+  })
+
+  describe('island.is mailbox', () => {
+    const openMailbox = () => {
+      mailboxOpen.everyone = null
+      mailboxOpen.allows.mockReturnValue(true)
+    }
+
+    const makeMailboxRow = (overrides: Record<string, unknown> = {}) => {
+      const row = {
+        companyId: '0b1c9f5e-6a43-4c1e-9d2f-1f2a3b4c5d6e',
+        companyName: 'Fyrirtæki ehf.',
+        email: null as string | null,
+        error: null as string | null,
+        status: CompanyEmailRecipientStatusEnum.PENDING,
+        channel: CompanyEmailChannelEnum.MAILBOX,
+        company: { id: 'company-1', status: CompanyStatusEnum.ACTIVE },
+        update: jest.fn(),
+        ...overrides,
+      }
+      row.update.mockImplementation(async (values: Record<string, unknown>) => {
+        Object.assign(row, values)
+        return row
+      })
+      return row
+    }
+
+    const batchId = '7d2e8c1a-3b4f-4a5e-8c9d-0e1f2a3b4c5d'
+
+    beforeEach(() => {
+      companyEmailModel.create.mockResolvedValue({ id: batchId })
+    })
+
+    it('routes a company to the mailbox when it is open, even without an address', async () => {
+      openMailbox()
+      companyService.findMailRecipientsByIds.mockResolvedValue([
+        makeCompany({ email: null }),
+      ])
+
+      const preview = await service.preview(validDto)
+
+      expect(mailboxOpen.allows).toHaveBeenCalledWith('5501692829')
+      expect(preview.recipientCount).toBe(1)
+      expect(preview.skippedCount).toBe(0)
+      expect(preview.recipients[0].channel).toBe(
+        CompanyEmailChannelEnum.MAILBOX,
+      )
+    })
+
+    it('still skips a company with no address when the mailbox is closed', async () => {
+      companyService.findMailRecipientsByIds.mockResolvedValue([
+        makeCompany({ email: null }),
+      ])
+
+      const preview = await service.preview(validDto)
+
+      expect(preview.skipped[0].reason).toBe(
+        CompanyEmailRecipientStatusEnum.SKIPPED_NO_EMAIL,
+      )
+    })
+
+    it('never routes a quarantined company to the mailbox', async () => {
+      openMailbox()
+      companyService.findMailRecipientsByIds.mockResolvedValue([
+        makeCompany({ quarantined: true }),
+      ])
+
+      const preview = await service.preview(validDto)
+
+      expect(preview.skipped[0].reason).toBe(
+        CompanyEmailRecipientStatusEnum.SKIPPED_QUARANTINED,
+      )
+    })
+
+    it('emails addresses the admin typed, even with the mailbox open', async () => {
+      openMailbox()
+
+      const preview = await service.preview({
+        ...validDto,
+        recipientEmails: ['a@fyrirtaeki.is'],
+      })
+
+      expect(preview.recipients[0]).toMatchObject({
+        email: 'a@fyrirtaeki.is',
+        channel: CompanyEmailChannelEnum.EMAIL,
+      })
+    })
+
+    it('delivers a MAILBOX row through One with a key built from the batch', async () => {
+      const row = makeMailboxRow()
+      recipientModel.findAll.mockResolvedValue([row])
+      mailboxDeliveryService.deliverToMailbox.mockResolvedValue({
+        status: 'SENT',
+        deliveryId: 'd-1',
+        islandIsDocumentId: null,
+        sentAt: new Date(),
+        alreadySent: false,
+      })
+
+      await service.send(validDto, 'user-1')
+
+      expect(mailboxDeliveryService.deliverToMailbox).toHaveBeenCalledWith(
+        expect.objectContaining({
+          kind: 'COMPANY_MESSAGE',
+          companyId: row.companyId,
+          subject: validDto.subject,
+          idempotencyKey: `mailbox-delivery:v1:COMPANY_MESSAGE:${row.companyId}:${batchId.toUpperCase()}`,
+        }),
+      )
+      expect(mailService.sendCustomEmail).not.toHaveBeenCalled()
+      expect(row.status).toBe(CompanyEmailRecipientStatusEnum.SENT)
+      expect(row.channel).toBe(CompanyEmailChannelEnum.MAILBOX)
+      expect(companyEventService.emitCustomEmailOutcome).toHaveBeenCalledWith(
+        row.companyId,
+        CompanyStatusEnum.ACTIVE,
+        CompanyEventTypeEnum.CUSTOM_EMAIL_SENT,
+        batchId,
+        validDto.subject,
+        'user-1',
+        'sent í stafrænt pósthólf á island.is',
+      )
+    })
+
+    it('renders the letter with the PDF attachments merged in', async () => {
+      const row = makeMailboxRow()
+      recipientModel.findAll.mockResolvedValue([row])
+      uploadService.fetchObject.mockResolvedValue(pdfBuffer(10))
+      let rendered: Promise<Buffer> | undefined
+      mailboxDeliveryService.deliverToMailbox.mockImplementation(
+        async (input: { pdf: () => Promise<Buffer> }) => {
+          rendered = input.pdf().catch((error) => error)
+          return { status: 'SENT', deliveryId: 'd-1' }
+        },
+      )
+
+      await service.send(
+        {
+          ...validDto,
+          attachments: [{ key: 'doe-imports/mail-attachment/x.pdf', filename: 'innkollun.pdf' }],
+        },
+        'user-1',
+      )
+      await rendered
+
+      const [html] = pdfRenderService.renderHtml.mock.calls[0]
+      expect(html).toContain('Fyrirtæki ehf.')
+      expect(html).toContain('<p>Halló</p>')
+      expect(html).toContain('Fylgiskjöl: innkollun.pdf')
+    })
+
+    it.each(['DISABLED', 'UNCONFIGURED'])(
+      'falls back to email when the mailbox answers %s',
+      async (status) => {
+        const row = makeMailboxRow({ email: 'skra@fyrirtaeki.is' })
+        recipientModel.findAll.mockResolvedValue([row])
+        mailboxDeliveryService.deliverToMailbox.mockResolvedValue({
+          status,
+          kind: 'COMPANY_MESSAGE',
+        })
+
+        await service.send(validDto, 'user-1')
+
+        expect(mailService.sendCustomEmail).toHaveBeenCalledWith(
+          'skra@fyrirtaeki.is',
+          validDto.subject,
+          validDto.bodyHtml,
+          [],
+        )
+        expect(row.status).toBe(CompanyEmailRecipientStatusEnum.SENT)
+        expect(row.channel).toBe(CompanyEmailChannelEnum.EMAIL)
+      },
+    )
+
+    it('fails a row with no address when One cannot be reached', async () => {
+      const row = makeMailboxRow()
+      recipientModel.findAll.mockResolvedValue([row])
+      mailboxDeliveryService.deliverToMailbox.mockResolvedValue({
+        status: 'UNAVAILABLE',
+        reason: 'Login 401',
+      })
+
+      await service.send(validDto, 'user-1')
+
+      expect(row.status).toBe(CompanyEmailRecipientStatusEnum.FAILED)
+      expect(row.channel).toBe(CompanyEmailChannelEnum.MAILBOX)
+      expect(mailService.sendCustomEmail).not.toHaveBeenCalled()
+    })
+
+    it.each([
+      ['UNCERTAIN', { status: 'UNCERTAIN', deliveryId: 'd-1' }],
+      ['IN_PROGRESS', { status: 'IN_PROGRESS', deliveryId: 'd-1' }],
+      [
+        'skipped',
+        { status: 'FAILED', deliveryId: 'd-1', attempts: 5, skipped: 'ATTEMPTS_EXHAUSTED' },
+      ],
+    ])(
+      'never emails on top of a delivery One may hold (%s)',
+      async (_label, result) => {
+        const row = makeMailboxRow({ email: 'skra@fyrirtaeki.is' })
+        recipientModel.findAll.mockResolvedValue([row])
+        mailboxDeliveryService.deliverToMailbox.mockResolvedValue(result)
+
+        await service.send(validDto, 'user-1')
+
+        expect(mailService.sendCustomEmail).not.toHaveBeenCalled()
+        expect(row.status).toBe(CompanyEmailRecipientStatusEnum.FAILED)
+        expect(companyEventService.emitCustomEmailOutcome).toHaveBeenCalledWith(
+          expect.anything(),
+          expect.anything(),
+          CompanyEventTypeEnum.CUSTOM_EMAIL_FAILED,
+          expect.anything(),
+          expect.anything(),
+          expect.anything(),
+          'ekki tókst að senda í stafrænt pósthólf',
+        )
+      },
+    )
+
+    it('fails the row, without email, when the delivery throws', async () => {
+      const row = makeMailboxRow({ email: 'skra@fyrirtaeki.is' })
+      recipientModel.findAll.mockResolvedValue([row])
+      mailboxDeliveryService.deliverToMailbox.mockRejectedValue(
+        new Error('SendDocToIslandIs failed'),
+      )
+
+      await service.send(validDto, 'user-1')
+
+      expect(row.status).toBe(CompanyEmailRecipientStatusEnum.FAILED)
+      expect(row.error).toBe('mailbox: SendDocToIslandIs failed')
+      expect(mailService.sendCustomEmail).not.toHaveBeenCalled()
+    })
+
+    it('refuses an attachment that is not a PDF, whatever its name', async () => {
+      uploadService.fetchObject.mockResolvedValue(Buffer.from('PK\u0003\u0004'))
+
+      await expect(
+        service.send(
+          {
+            ...validDto,
+            attachments: [{ key: 'doe-imports/mail-attachment/x.pdf', filename: 'skjal.pdf' }],
+          },
+          'user-1',
+        ),
+      ).rejects.toBeInstanceOf(BadRequestException)
+      expect(companyEmailModel.create).not.toHaveBeenCalled()
     })
   })
 })

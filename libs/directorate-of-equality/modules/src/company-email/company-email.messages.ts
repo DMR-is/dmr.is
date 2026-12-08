@@ -63,4 +63,13 @@ export const companyEmailMessages = {
     message: `Staged attachment "${filename}" could not be read`,
     translatedMessage: `Ekki tókst að lesa viðhengið „${filename}“`,
   }),
+
+  /**
+   * A mailbox letter is one PDF, and attachments are merged into it, so only
+   * PDFs are accepted (Jón, 8 Dec 2026). Checked on the bytes, not the name.
+   */
+  attachmentNotPdf: (filename: string): ErrorMessage => ({
+    message: `Attachment "${filename}" is not a PDF`,
+    translatedMessage: `Viðhengið „${filename}“ er ekki PDF-skjal. Aðeins PDF-skjöl eru leyfð.`,
+  }),
 }

@@ -31,3 +31,18 @@ export enum CompanyEmailRecipientStatusEnum {
   SKIPPED_NO_EMAIL = 'SKIPPED_NO_EMAIL',
   SKIPPED_QUARANTINED = 'SKIPPED_QUARANTINED',
 }
+
+/**
+ * How one recipient row is delivered, decided when the batch is resolved.
+ *
+ *   MAILBOX → the company's island.is mailbox through One, by kennitala. Used
+ *             whenever the mailbox is open for the company (`ONESYSTEMS_ENABLED`
+ *             and the allowlist), so a company with no address is reached too.
+ *             `email`, when set, is the fallback if One cannot be reached.
+ *   EMAIL   → SES, to `email`. The mailbox is not open for the company, or the
+ *             admin typed the addresses for a single-company send.
+ */
+export enum CompanyEmailChannelEnum {
+  EMAIL = 'EMAIL',
+  MAILBOX = 'MAILBOX',
+}

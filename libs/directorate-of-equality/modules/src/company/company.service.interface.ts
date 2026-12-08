@@ -36,6 +36,11 @@ export {
 export type CompanyMailRecipient = {
   id: string
   name: string
+  /**
+   * Read only to test whether the island.is mailbox is open for the company.
+   * Never returned to a client.
+   */
+  nationalId: string
   email: string | null
   quarantined: boolean
 }

@@ -6,7 +6,10 @@ import { MutableModel, MutableTable } from '@dmr.is/shared-models-base'
 import type { CompanyModel as CompanyModelRef } from '../../company/models/company.model'
 import { CompanyModel } from '../../company/models/company.model'
 import { DoeModels } from '../../constants'
-import { CompanyEmailRecipientStatusEnum } from './company-email.enums'
+import {
+  CompanyEmailChannelEnum,
+  CompanyEmailRecipientStatusEnum,
+} from './company-email.enums'
 import type { CompanyEmailModel as CompanyEmailModelRef } from './company-email.model'
 import { CompanyEmailModel } from './company-email.model'
 
@@ -33,6 +36,7 @@ type CompanyEmailRecipientAttributes = {
   companyName: string
   email: string | null
   status: CompanyEmailRecipientStatusEnum
+  channel: CompanyEmailChannelEnum
   error: string | null
   sentAt: Date | null
 }
@@ -43,6 +47,7 @@ type CompanyEmailRecipientCreateAttributes = {
   companyName: string
   email?: string | null
   status: CompanyEmailRecipientStatusEnum
+  channel?: CompanyEmailChannelEnum
   error?: string | null
   sentAt?: Date | null
 }
@@ -76,7 +81,22 @@ export class CompanyEmailRecipientModel extends MutableModel<
   })
   status!: CompanyEmailRecipientStatusEnum
 
-  /** The SES failure, verbatim, for a FAILED row. Null on every other status. */
+  /**
+   * How the row is delivered (see `CompanyEmailChannelEnum`). A MAILBOX row
+   * that falls back to email because One cannot be reached is rewritten to
+   * EMAIL, so the column always says where the message went.
+   */
+  @Column({
+    type: DataType.ENUM(...Object.values(CompanyEmailChannelEnum)),
+    allowNull: false,
+    defaultValue: CompanyEmailChannelEnum.EMAIL,
+  })
+  channel!: CompanyEmailChannelEnum
+
+  /**
+   * The SES failure or the mailbox outcome, verbatim, for a FAILED row. Null on
+   * every other status.
+   */
   @Column({ type: DataType.TEXT, allowNull: true })
   error!: string | null
 
