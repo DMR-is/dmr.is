@@ -40,7 +40,7 @@ export const RenewalConfirmation = ({
           <AlertMessage
             type="success"
             title="Áskriftin hefur verið endurnýjuð"
-            message={`Hún gildir til ${formatDate(subscribedTo)}. Greiðsluseðill hefur verið sendur í heimabanka.`}
+            message={`Hún gildir til ${formatDate(subscribedTo)}.`}
           />
         </GridColumn>
       </GridRow>
