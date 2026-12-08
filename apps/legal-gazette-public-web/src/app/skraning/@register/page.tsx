@@ -43,6 +43,7 @@ export default function Signup() {
         className={styles.contentContainer}
         name={session.user.name ?? ''}
         subscribedFrom={session.user.subscribedFrom as string}
+        subscribedTo={session.user.subscribedTo}
       />
     )
   }

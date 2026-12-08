@@ -1,10 +1,11 @@
 export type SubscriptionState = 'active' | 'deactivated' | 'expired' | 'new'
 
 /**
- * Expiry clears `subscribedTo` once it has passed, but an admin deactivation
- * only sets `isActive: false` and keeps it. So an inactive subscriber whose
- * end date is still ahead was deactivated mid-term, and must not be offered a
- * paid renewal: the purchase would charge again and reset the end date.
+ * Expiry runs only once the end date has passed (older API versions also
+ * cleared `subscribedTo` then), and an admin deactivation only sets
+ * `isActive: false`. So an inactive subscriber whose end date is still ahead
+ * was deactivated mid-term, and must not be offered a paid renewal: the
+ * purchase would charge again and reset the end date.
  *
  * The API sets `subscribedFrom` on the first purchase only and never clears
  * it, so an inactive subscriber who has one, with no end date ahead, had a
