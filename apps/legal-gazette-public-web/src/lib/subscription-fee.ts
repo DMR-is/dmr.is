@@ -10,7 +10,7 @@ const logger = getLogger('getSubscriptionFee')
 
 // The pages showing the fee wait for it, and the API client has no request
 // timeout, so a stalled API would hold them. Past this they render without it
-const FEE_TIMEOUT_MS = 2000
+export const FEE_TIMEOUT_MS = 2000
 
 const withTimeout = <T>(promise: Promise<T>, ms: number): Promise<T> => {
   let timer: ReturnType<typeof setTimeout> | undefined

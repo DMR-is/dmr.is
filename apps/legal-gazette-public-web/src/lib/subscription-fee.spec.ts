@@ -1,4 +1,4 @@
-import { getSubscriptionFee } from './subscription-fee'
+import { FEE_TIMEOUT_MS, getSubscriptionFee } from './subscription-fee'
 
 const mockFetchQuery = jest.fn()
 
@@ -33,13 +33,31 @@ describe('getSubscriptionFee', () => {
 
   // The pages that show the fee wait for it, so a stalled API must not
   // hold them: they render without the amount instead
-  it('gives null when the API does not answer in time', async () => {
+  it('still shows a fee that arrives just inside the timeout', async () => {
+    jest.useFakeTimers()
+    mockFetchQuery.mockReturnValue(
+      new Promise((resolve) =>
+        setTimeout(() => resolve({ amount: 4500 }), FEE_TIMEOUT_MS - 1),
+      ),
+    )
+
+    const fee = getSubscriptionFee()
+    await jest.advanceTimersByTimeAsync(FEE_TIMEOUT_MS - 1)
+
+    await expect(fee).resolves.toBe('4.500')
+  })
+
+  it('gives null when the API does not answer within the timeout', async () => {
     jest.useFakeTimers()
     mockFetchQuery.mockReturnValue(new Promise(() => undefined))
 
     const fee = getSubscriptionFee()
-    await jest.advanceTimersByTimeAsync(5000)
+    await jest.advanceTimersByTimeAsync(FEE_TIMEOUT_MS)
 
     await expect(fee).resolves.toBeNull()
+  })
+
+  it('waits two seconds at most', () => {
+    expect(FEE_TIMEOUT_MS).toBe(2000)
   })
 })
