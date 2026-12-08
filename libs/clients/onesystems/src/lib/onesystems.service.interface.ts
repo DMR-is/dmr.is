@@ -23,7 +23,11 @@ export interface OneSystemsCreateDocumentInput {
   subject: string
   /** `File`: the document bytes. Sent base64-encoded. */
   file: Buffer
-  /** `Extension`: without the dot. Defaults to `PDF`. */
+  /**
+   * `Extension`: without the dot. Defaults to `pdf`, lower case as OneCRM files
+   * an uploaded PDF (a document filed with `PDF` would not open on island.is,
+   * 8 Dec 2026; under test).
+   */
   extension?: string
   /** `CreateDate`. Defaults to now. */
   createDate?: Date

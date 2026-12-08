@@ -109,7 +109,9 @@ const EQUALITY_CASE_TYPE: string | undefined = 'J-AAETLUN'
 const NOTICE_CLASSIFICATION = {
   docCategory: '',
   docType: '',
-  author: '',
+  // A document OneCRM files itself always has a Höfundur; ours had none and
+  // would not open on island.is (8 Dec 2026). Under test.
+  author: 'Jafnréttisstofa',
   islandIsCategory: 'Atvinna',
   islandIsType: 'Tilkynning',
 } as const satisfies Partial<MailboxDeliveryKindConfig>

@@ -1140,7 +1140,7 @@ describe('MailboxDeliveryService', () => {
         caseItemId: 'case-1',
         subject: 'Áminning',
         file: PDF,
-        extension: 'PDF',
+        extension: 'pdf',
         createDate: new Date('2026-09-24T12:00:00.000Z'),
         author: CONFIG.author,
         docCategory: CONFIG.docCategory,
