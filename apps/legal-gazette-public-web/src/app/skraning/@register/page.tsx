@@ -20,6 +20,7 @@ import { Text } from '@dmr.is/ui/components/island-is/Text'
 import { DeactivatedNotice } from '../../../components/client-components/registration/DeactivatedNotice'
 import { RegistrationButton } from '../../../components/client-components/registration/RegistrationButton'
 import { RenewalCard } from '../../../components/client-components/registration/RenewalCard'
+import { SubscriptionUnknownNotice } from '../../../components/client-components/registration/SubscriptionUnknownNotice'
 import { getSubscriptionState } from '../../../lib/subscription-state'
 import * as styles from '../skraning.css'
 
@@ -35,6 +36,10 @@ export default function Signup() {
 
   if (state === 'deactivated') {
     return <DeactivatedNotice className={styles.contentContainer} />
+  }
+
+  if (state === 'unknown') {
+    return <SubscriptionUnknownNotice className={styles.contentContainer} />
   }
 
   if (session?.user && state === 'expired') {

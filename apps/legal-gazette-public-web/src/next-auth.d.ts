@@ -8,6 +8,9 @@ declare module 'next-auth' {
       Omit<SubscriberDto, 'subscribedFrom' | 'subscribedTo'> {
     subscribedFrom: string | null
     subscribedTo: string | null
+    // True when the dates could not be loaded for a token issued before they
+    // were added: the subscription state is not known
+    subscriptionUnknown?: boolean
     accessToken?: string
     refreshToken?: string
     idToken?: string
