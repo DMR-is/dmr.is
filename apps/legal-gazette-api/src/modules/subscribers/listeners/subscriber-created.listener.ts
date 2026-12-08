@@ -19,14 +19,9 @@ import {
 import { IPriceCalculatorService } from '../../advert/calculator/price-calculator.service.interface'
 import { ITBRService } from '../../tbr/tbr.service.interface'
 import { SubscriberCreatedEvent } from '../events/subscriber-created.event'
+import { SUBSCRIPTION_AMOUNT, SUBSCRIPTION_FEE_CODE } from '../subscription-fee'
 
 const logger = getLogger('SubscriberCreatedListener')
-
-const SUBSCRIPTION_FEE_CODE = process.env.LG_SUBSCRIPTION_FEE_CODE || 'RL401'
-const SUBSCRIPTION_AMOUNT = parseInt(
-  process.env.LG_SUBSCRIPTION_AMOUNT || '4500',
-  10,
-)
 
 @Injectable()
 export class SubscriberCreatedListener {

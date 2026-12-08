@@ -14,6 +14,7 @@ import {
 import { IPriceCalculatorService } from '../../advert/calculator/price-calculator.service.interface'
 import { ITBRService } from '../../tbr/tbr.service.interface'
 import { SubscriberCreatedEvent } from '../events/subscriber-created.event'
+import type { SubscriptionFeeController } from '../subscription-fee.controller'
 import { SubscriberCreatedListener } from './subscriber-created.listener'
 // Mock environment variables before importing the listener
 const MOCK_ENV = {
@@ -253,6 +254,51 @@ describe('SubscriberCreatedListener', () => {
   // ==========================================
   // TBR Payment Creation Tests
   // ==========================================
+  describe('Billed amount', () => {
+    // The amount is read when the module loads, so both modules are loaded
+    // afresh under a non-default amount; the 4500 elsewhere is the default
+    it('bills the amount the public subscription-fee endpoint reports', async () => {
+      let Listener!: typeof SubscriberCreatedListener
+      let FeeController!: typeof SubscriptionFeeController
+      process.env.LG_SUBSCRIPTION_AMOUNT = '5100'
+      try {
+        jest.isolateModules(() => {
+          Listener = jest.requireActual<
+            typeof import('./subscriber-created.listener')
+          >('./subscriber-created.listener').SubscriberCreatedListener
+          FeeController = jest.requireActual<
+            typeof import('../subscription-fee.controller')
+          >('../subscription-fee.controller').SubscriptionFeeController
+        })
+      } finally {
+        process.env.LG_SUBSCRIPTION_AMOUNT = MOCK_ENV.LG_SUBSCRIPTION_AMOUNT
+      }
+      const isolated = new Listener(
+        tbrService,
+        priceCalculatorService,
+        tbrTransactionModel,
+        subscriberTransactionModel,
+        subscriberModel,
+        feeCodeModel,
+        sequelize,
+      )
+
+      await isolated.createSubscriptionPayment(createMockEvent())
+
+      expect(new FeeController().getSubscriptionFee()).toEqual({
+        amount: 5100,
+      })
+      expect(tbrTransactionModel.create).toHaveBeenCalledWith(
+        expect.objectContaining({ totalPrice: 5100 }),
+        expect.anything(),
+      )
+      expect(tbrService.postPayment).toHaveBeenCalledWith(
+        expect.objectContaining({
+          expenses: [expect.objectContaining({ unitPrice: 5100, sum: 5100 })],
+        }),
+      )
+    })
+  })
   describe('TBR Payment Creation', () => {
     it('should create TBR payment with correct parameters for personal ID', async () => {
       const event = createMockEvent({
