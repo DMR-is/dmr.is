@@ -1,3 +1,5 @@
+import { Op } from 'sequelize'
+
 import {
   BadRequestException,
   Inject,
@@ -187,16 +189,17 @@ export class SubscriberAdminService implements ISubscriberAdminService {
 
     // Expiry keeps a past end date, and the next sign-in would expire the
     // subscriber again. Clearing it keeps activation open-ended, as it was
-    // when expiry cleared the date itself.
-    const endDatePassed =
-      subscriber.subscribedTo !== null &&
-      new Date(subscriber.subscribedTo) < new Date()
-
-    await subscriber.update(
-      endDatePassed
-        ? { isActive: true, subscribedTo: null }
-        : { isActive: true },
+    // when expiry cleared the date itself. The date is checked in the write,
+    // not on the row read above, so a renewal paid in between keeps its date.
+    await this.subscriberModel.update(
+      { subscribedTo: null },
+      { where: { id: subscriberId, subscribedTo: { [Op.lt]: new Date() } } },
     )
+    await this.subscriberModel.update(
+      { isActive: true },
+      { where: { id: subscriberId } },
+    )
+    await subscriber.reload()
 
     this.logger.info('Subscriber activated by admin', {
       activatedByAdminUserId: user.adminUserId,

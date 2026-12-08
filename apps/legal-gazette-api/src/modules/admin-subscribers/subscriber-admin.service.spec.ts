@@ -1,3 +1,5 @@
+import { Op } from 'sequelize'
+
 import { getModelToken } from '@nestjs/sequelize'
 import { Test, TestingModule } from '@nestjs/testing'
 
@@ -10,38 +12,63 @@ import { SubscriberAdminService } from './subscriber-admin.service'
 
 const adminUser = { adminUserId: 'admin-1' } as unknown as DMRUser
 
-const createSubscriberInstance = (values: {
+type SubscriberRow = {
+  id: string
   isActive: boolean
   subscribedFrom: Date | null
   subscribedTo: Date | null
-}) => {
-  const instance = {
-    id: 'subscriber-123',
-    ...values,
-    update: jest.fn(),
-    fromModel: jest.fn(),
+}
+
+type UpdateWhere = {
+  id: string
+  subscribedTo?: { [Op.lt]: Date }
+}
+
+// A one-row stand-in for the table. Static updates apply their where clause
+// to the stored row, so a test can change the row between the service's read
+// and its write, as a payment committing in that gap would.
+const createSubscriberTable = (initial: Omit<SubscriberRow, 'id'>) => {
+  const row: SubscriberRow = { id: 'subscriber-123', ...initial }
+  const instance: SubscriberRow & {
+    reload: jest.Mock
+    fromModel: jest.Mock
+  } = {
+    ...row,
+    reload: jest.fn(async () => {
+      Object.assign(instance, row)
+    }),
+    fromModel: jest.fn(
+      (): SubscriberRow => ({
+        id: instance.id,
+        isActive: instance.isActive,
+        subscribedFrom: instance.subscribedFrom,
+        subscribedTo: instance.subscribedTo,
+      }),
+    ),
   }
-  instance.update.mockImplementation(
-    async (changes: Partial<typeof values>) => {
-      Object.assign(instance, changes)
-      return instance
+  const update = jest.fn(
+    async (
+      values: Partial<SubscriberRow>,
+      { where }: { where: UpdateWhere },
+    ) => {
+      const before = where.subscribedTo?.[Op.lt]
+      const matches =
+        where.id === row.id &&
+        (before === undefined ||
+          (row.subscribedTo !== null && row.subscribedTo < before))
+      if (matches) Object.assign(row, values)
+      return [matches ? 1 : 0]
     },
   )
-  instance.fromModel.mockImplementation(() => ({
-    id: instance.id,
-    isActive: instance.isActive,
-    subscribedFrom: instance.subscribedFrom,
-    subscribedTo: instance.subscribedTo,
-  }))
-  return instance
+  return { row, instance, update }
 }
 
 describe('SubscriberAdminService', () => {
   let service: SubscriberAdminService
-  let subscriberModel: { findByPk: jest.Mock }
+  let subscriberModel: { findByPk: jest.Mock; update: jest.Mock }
 
   beforeEach(async () => {
-    subscriberModel = { findByPk: jest.fn() }
+    subscriberModel = { findByPk: jest.fn(), update: jest.fn() }
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         SubscriberAdminService,
@@ -58,51 +85,78 @@ describe('SubscriberAdminService', () => {
 
   describe('activateSubscriber', () => {
     const subscribedFrom = new Date('2025-12-06T13:10:19.906Z')
+    const DAY = 24 * 60 * 60 * 1000
+
+    const useTable = (table: ReturnType<typeof createSubscriberTable>) => {
+      subscriberModel.findByPk.mockResolvedValue(table.instance)
+      subscriberModel.update.mockImplementation(table.update)
+    }
 
     it('clears an end date that has passed, so the next sign-in does not expire the subscriber again', async () => {
-      const instance = createSubscriberInstance({
+      const table = createSubscriberTable({
         isActive: false,
         subscribedFrom,
-        subscribedTo: new Date(Date.now() - 24 * 60 * 60 * 1000),
+        subscribedTo: new Date(Date.now() - DAY),
       })
-      subscriberModel.findByPk.mockResolvedValue(instance)
+      useTable(table)
 
-      const result = await service.activateSubscriber(instance.id, adminUser)
+      const result = await service.activateSubscriber(table.row.id, adminUser)
 
-      expect(instance.update).toHaveBeenCalledWith({
-        isActive: true,
-        subscribedTo: null,
-      })
+      expect(table.row).toMatchObject({ isActive: true, subscribedTo: null })
       expect(result.isActive).toBe(true)
       expect(result.subscribedTo).toBeNull()
     })
 
+    it('keeps the end date of a renewal paid after the subscriber was read', async () => {
+      const table = createSubscriberTable({
+        isActive: false,
+        subscribedFrom,
+        subscribedTo: new Date(Date.now() - DAY),
+      })
+      const renewedTo = new Date(Date.now() + 365 * DAY)
+      subscriberModel.findByPk.mockImplementation(async () => {
+        // The admin's read returns the expired row, then the payment commits
+        Object.assign(table.row, { isActive: true, subscribedTo: renewedTo })
+        return table.instance
+      })
+      subscriberModel.update.mockImplementation(table.update)
+
+      const result = await service.activateSubscriber(table.row.id, adminUser)
+
+      expect(table.row).toMatchObject({
+        isActive: true,
+        subscribedTo: renewedTo,
+      })
+      expect(result.subscribedTo).toEqual(renewedTo)
+    })
+
     it('keeps an end date that is still ahead', async () => {
-      const ahead = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)
-      const instance = createSubscriberInstance({
+      const ahead = new Date(Date.now() + 30 * DAY)
+      const table = createSubscriberTable({
         isActive: false,
         subscribedFrom,
         subscribedTo: ahead,
       })
-      subscriberModel.findByPk.mockResolvedValue(instance)
+      useTable(table)
 
-      const result = await service.activateSubscriber(instance.id, adminUser)
+      const result = await service.activateSubscriber(table.row.id, adminUser)
 
-      expect(instance.update).toHaveBeenCalledWith({ isActive: true })
+      expect(table.row).toMatchObject({ isActive: true, subscribedTo: ahead })
       expect(result.subscribedTo).toEqual(ahead)
     })
 
     it('activates a subscriber with no end date as before', async () => {
-      const instance = createSubscriberInstance({
+      const table = createSubscriberTable({
         isActive: false,
         subscribedFrom: null,
         subscribedTo: null,
       })
-      subscriberModel.findByPk.mockResolvedValue(instance)
+      useTable(table)
 
-      await service.activateSubscriber(instance.id, adminUser)
+      const result = await service.activateSubscriber(table.row.id, adminUser)
 
-      expect(instance.update).toHaveBeenCalledWith({ isActive: true })
+      expect(table.row).toMatchObject({ isActive: true, subscribedTo: null })
+      expect(result.isActive).toBe(true)
     })
   })
 })
