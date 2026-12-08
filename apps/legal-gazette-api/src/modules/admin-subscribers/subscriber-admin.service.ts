@@ -185,9 +185,16 @@ export class SubscriberAdminService implements ISubscriberAdminService {
   ): Promise<SubscriberDto> {
     const subscriber = await this.findSubscriberOrThrow(subscriberId)
 
-    await subscriber.update({
-      isActive: true,
-    })
+    // Expiry keeps a past end date, and the next sign-in would expire the
+    // subscriber again. Clearing it keeps activation open-ended, as it was
+    // when expiry cleared the date itself.
+    const endDatePassed =
+      subscriber.subscribedTo !== null &&
+      new Date(subscriber.subscribedTo) < new Date()
+
+    await subscriber.update(
+      endDatePassed ? { isActive: true, subscribedTo: null } : { isActive: true },
+    )
 
     this.logger.info('Subscriber activated by admin', {
       activatedByAdminUserId: user.adminUserId,

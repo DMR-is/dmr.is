@@ -29,7 +29,7 @@ export class SubscriberService implements ISubscriberService {
   private async handleSubscriptionExpiry(
     subscriber: SubscriberDto,
   ): Promise<SubscriberDto> {
-    if (!subscriber.subscribedTo) {
+    if (!subscriber.isActive || !subscriber.subscribedTo) {
       return subscriber
     }
     const now = new Date()
@@ -41,12 +41,13 @@ export class SubscriberService implements ISubscriberService {
         subscribedTo: subscriber.subscribedTo,
         context: LOGGING_CONTEXT,
       })
-      // Subscription has expired, update subscriber
-      const updatedSubscriber = await this.subscriberModel.update(
-        { isActive: false, subscribedTo: null },
-        { where: { id: subscriber.id }, returning: true },
+      // Keep subscribedTo: the renewal page shows when the subscription ran
+      // out, and an inactive subscriber with a past end date reads as expired
+      await this.subscriberModel.update(
+        { isActive: false },
+        { where: { id: subscriber.id } },
       )
-      return updatedSubscriber[1][0].fromModel()
+      return { ...subscriber, isActive: false }
     }
     return subscriber
   }

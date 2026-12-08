@@ -132,6 +132,63 @@ describe('SubscriberService', () => {
     subscriberModel = module.get(getModelToken(SubscriberModel))
     eventEmitter = module.get(EventEmitter2)
   })
+
+  // ==========================================
+  // Expiry on sign-in keeps the end date
+  // ==========================================
+  describe('getUserByNationalId - subscription expiry', () => {
+    const past = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000)
+    const future = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)
+
+    it('deactivates an active subscriber whose end date has passed and keeps the end date', async () => {
+      const subscriber = createMockSubscriber({
+        isActive: true,
+        subscribedFrom: new Date('2025-12-06T13:10:19.906Z'),
+        subscribedTo: past,
+      })
+      subscriberModel.findOrCreate.mockResolvedValue([subscriber, false])
+      subscriberModel.update.mockResolvedValue([1])
+
+      const result = await service.getUserByNationalId(createMockUser())
+
+      expect(subscriberModel.update).toHaveBeenCalledTimes(1)
+      const [values, options] = subscriberModel.update.mock.calls[0]
+      expect(values).toEqual({ isActive: false })
+      expect(options.where).toEqual({ id: subscriber.id })
+      expect(result.isActive).toBe(false)
+      expect(result.subscribedTo).toEqual(past)
+    })
+
+    it('does not write again for an inactive subscriber whose end date has passed', async () => {
+      const subscriber = createMockSubscriber({
+        isActive: false,
+        subscribedFrom: new Date('2025-12-06T13:10:19.906Z'),
+        subscribedTo: past,
+      })
+      subscriberModel.findOrCreate.mockResolvedValue([subscriber, false])
+
+      const result = await service.getUserByNationalId(createMockUser())
+
+      expect(subscriberModel.update).not.toHaveBeenCalled()
+      expect(result.isActive).toBe(false)
+      expect(result.subscribedTo).toEqual(past)
+    })
+
+    it('leaves an active subscriber with an end date ahead untouched', async () => {
+      const subscriber = createMockSubscriber({
+        isActive: true,
+        subscribedTo: future,
+      })
+      subscriberModel.findOrCreate.mockResolvedValue([subscriber, false])
+
+      const result = await service.getUserByNationalId(createMockUser())
+
+      expect(subscriberModel.update).not.toHaveBeenCalled()
+      expect(result.isActive).toBe(true)
+      expect(result.subscribedTo).toEqual(future)
+    })
+  })
+
   // ==========================================
   // C-3: Race Condition - Duplicate Payment Prevention
   // ==========================================
