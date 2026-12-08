@@ -17,6 +17,7 @@ import { LinkV2 } from '@dmr.is/ui/components/island-is/LinkV2'
 import { Stack } from '@dmr.is/ui/components/island-is/Stack'
 import { Text } from '@dmr.is/ui/components/island-is/Text'
 
+import { DeactivatedNotice } from '../../../components/client-components/registration/DeactivatedNotice'
 import { RegistrationButton } from '../../../components/client-components/registration/RegistrationButton'
 import { RenewalCard } from '../../../components/client-components/registration/RenewalCard'
 import { getSubscriptionState } from '../../../lib/subscription-state'
@@ -30,7 +31,13 @@ export default function Signup() {
 
   // SessionProvider is seeded with the server session, so this is settled on
   // first render and the sign-up form never flashes for an expired subscriber
-  if (session?.user && getSubscriptionState(session.user) === 'expired') {
+  const state = session?.user ? getSubscriptionState(session.user) : 'new'
+
+  if (state === 'deactivated') {
+    return <DeactivatedNotice className={styles.contentContainer} />
+  }
+
+  if (session?.user && state === 'expired') {
     return (
       <RenewalCard
         className={styles.contentContainer}
