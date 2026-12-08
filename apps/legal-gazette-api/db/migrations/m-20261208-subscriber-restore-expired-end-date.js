@@ -15,9 +15,19 @@
  * new end date and is not touched. Anyone outside the cohort keeps a null end
  * date rather than getting the cohort's.
  *
- * The WHERE is evaluated at write time, so running it again is safe. Run it
- * once more by hand after the rollout: until every task runs this release, a
- * sign-in on an old task can clear a restored date again.
+ * Run it once more by hand after the rollout: until every task runs this
+ * release, a sign-in on an old task can clear a restored date again. Reconcile
+ * first, because an admin can reactivate a cleared subscriber open-ended and
+ * close them again, and that row matches the WHERE too:
+ *
+ * 1. Run the WHERE as a SELECT of ids.
+ * 2. Keep the ids whose expiry the logs record ("Subscriber subscription has
+ *    expired" with this end date) and that no admin has activated since
+ *    ("Subscriber activated by admin").
+ * 3. Run the UPDATE below with AND ID IN (...) for those ids.
+ *
+ * The WHERE is evaluated at write time, so a subscriber who has renewed by
+ * then is not touched.
  */
 
 const LAUNCH_COHORT_FROM = '2025-12-01T12:00:00.906261Z'
