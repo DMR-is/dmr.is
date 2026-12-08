@@ -190,6 +190,21 @@ describe('SubscriberService', () => {
       expect(result.subscribedTo).toEqual(future)
     })
 
+    it('throws not found when the row is gone by the time of the write', async () => {
+      const subscriber = createMockSubscriber({
+        isActive: true,
+        subscribedFrom: new Date('2025-12-06T13:10:19.906Z'),
+        subscribedTo: past,
+      })
+      subscriberModel.findOrCreate.mockResolvedValue([subscriber, false])
+      subscriberModel.update.mockResolvedValue([0])
+      subscriberModel.findOne.mockResolvedValue(null)
+
+      await expect(
+        service.getUserByNationalId(createMockUser()),
+      ).rejects.toThrow(NotFoundException)
+    })
+
     it('does not write again for an inactive subscriber whose end date has passed', async () => {
       const subscriber = createMockSubscriber({
         isActive: false,

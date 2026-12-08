@@ -56,7 +56,10 @@ export class SubscriberService implements ISubscriberService {
         const current = await this.subscriberModel.findOne({
           where: { id: subscriber.id },
         })
-        return current ? current.fromModel() : subscriber
+        if (!current) {
+          throw new NotFoundException('Subscriber not found')
+        }
+        return current.fromModel()
       }
       this.logger.info('Subscriber subscription has expired', {
         subscriberId: subscriber.id,
