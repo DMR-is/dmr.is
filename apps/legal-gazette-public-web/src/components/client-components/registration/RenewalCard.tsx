@@ -38,14 +38,18 @@ export const RenewalCard = ({
   className?: string
 }) => {
   const [termsApproved, setTermsApproved] = useState(false)
-  // Set after mount: this client component is also rendered on the server,
-  // whose clock and timezone can give a different date and a hydration error
+  // Dates are formatted only after mount: this client component is also
+  // rendered on the server, whose clock and timezone (formatDate uses the
+  // runtime's) can give a different date and a hydration error
   const [today, setToday] = useState<Date | null>(null)
   useEffect(() => setToday(new Date()), [])
 
   const summary = [
     { label: 'Áskrifandi', value: name },
-    { label: 'Áskrifandi frá', value: formatDate(subscribedFrom) },
+    {
+      label: 'Áskrifandi frá',
+      value: today ? formatDate(subscribedFrom) : '',
+    },
     {
       label: 'Nýtt tímabil',
       value: today
