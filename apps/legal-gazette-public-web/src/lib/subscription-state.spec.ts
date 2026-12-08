@@ -37,4 +37,60 @@ describe('getSubscriptionState', () => {
   it('is new when subscribedFrom is missing (token issued before the field existed)', () => {
     expect(getSubscriptionState({ isActive: false })).toBe('new')
   })
+
+  describe('with an end date', () => {
+    const now = new Date('2026-12-08T12:00:00.000Z')
+
+    it('is deactivated when inactive and the end date is still ahead (admin deactivation mid-term)', () => {
+      expect(
+        getSubscriptionState(
+          {
+            isActive: false,
+            subscribedFrom: '2026-03-01T10:00:00.000Z',
+            subscribedTo: '2027-03-01T10:00:00.000Z',
+          },
+          now,
+        ),
+      ).toBe('deactivated')
+    })
+
+    it('is expired when inactive and the end date was cleared by expiry', () => {
+      expect(
+        getSubscriptionState(
+          {
+            isActive: false,
+            subscribedFrom: '2025-03-01T10:00:00.000Z',
+            subscribedTo: null,
+          },
+          now,
+        ),
+      ).toBe('expired')
+    })
+
+    it('is expired when inactive and the end date has passed but is not cleared yet', () => {
+      expect(
+        getSubscriptionState(
+          {
+            isActive: false,
+            subscribedFrom: '2025-03-01T10:00:00.000Z',
+            subscribedTo: '2026-03-01T10:00:00.000Z',
+          },
+          now,
+        ),
+      ).toBe('expired')
+    })
+
+    it('is active when active with the end date ahead', () => {
+      expect(
+        getSubscriptionState(
+          {
+            isActive: true,
+            subscribedFrom: '2026-03-01T10:00:00.000Z',
+            subscribedTo: '2027-03-01T10:00:00.000Z',
+          },
+          now,
+        ),
+      ).toBe('active')
+    })
+  })
 })
