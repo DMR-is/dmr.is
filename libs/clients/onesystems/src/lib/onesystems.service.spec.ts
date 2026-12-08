@@ -737,7 +737,7 @@ describe('OneSystemsService', () => {
       })
     })
 
-    it('createDocument sends the file base64-encoded with PDF as the default extension', async () => {
+    it('createDocument sends the file base64-encoded with lower-case pdf as the default extension', async () => {
       await expect(
         service.createDocument({
           caseItemId: 'case-1',
@@ -757,7 +757,7 @@ describe('OneSystemsService', () => {
       await expect(bodyOf(request)).resolves.toEqual({
         ParentID: 'case-1',
         Subject: 'Áminning',
-        Extension: 'PDF',
+        Extension: 'pdf',
         CreateDate: '2026-09-24T10:00:00.000Z',
         Author: 'Jafnréttisstofa',
         DocCategory: 'cat',

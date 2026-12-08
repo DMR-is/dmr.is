@@ -1093,7 +1093,7 @@ export class MailboxDeliveryService implements IMailboxDeliveryService {
           caseItemId,
           subject: row.subject,
           file: pdf,
-          extension: 'PDF',
+          extension: 'pdf',
           createDate: input.createDate,
           author: config.author,
           docCategory: config.docCategory,
