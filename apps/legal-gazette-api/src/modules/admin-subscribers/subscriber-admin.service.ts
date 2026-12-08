@@ -193,7 +193,9 @@ export class SubscriberAdminService implements ISubscriberAdminService {
       new Date(subscriber.subscribedTo) < new Date()
 
     await subscriber.update(
-      endDatePassed ? { isActive: true, subscribedTo: null } : { isActive: true },
+      endDatePassed
+        ? { isActive: true, subscribedTo: null }
+        : { isActive: true },
     )
 
     this.logger.info('Subscriber activated by admin', {

@@ -21,10 +21,12 @@ const createSubscriberInstance = (values: {
     update: jest.fn(),
     fromModel: jest.fn(),
   }
-  instance.update.mockImplementation(async (changes: Partial<typeof values>) => {
-    Object.assign(instance, changes)
-    return instance
-  })
+  instance.update.mockImplementation(
+    async (changes: Partial<typeof values>) => {
+      Object.assign(instance, changes)
+      return instance
+    },
+  )
   instance.fromModel.mockImplementation(() => ({
     id: instance.id,
     isActive: instance.isActive,
