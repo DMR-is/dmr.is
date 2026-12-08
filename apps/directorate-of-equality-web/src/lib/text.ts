@@ -275,14 +275,20 @@ export const reportText = {
   breadcrumbOverview: 'Yfirlit',
   sidebarTitle: 'Upplýsingar',
   /**
-   * The two documents an approval emails to the company. Reviewers can open
-   * them at any status, which is the point: the document should be read before
-   * the approval that sends it, not after.
+   * The documents an approval emails to the company. Reviewers can open them at
+   * any status, which is the point: the document should be read before the
+   * approval that sends it, not after.
    */
   documents: {
     heading: 'Skjöl',
     report: 'Skoða skýrslu (PDF)',
     improvementPlan: 'Skoða úrbótaáætlun (PDF)',
+    /**
+     * The salary report computed as if kynsegin did not exist, for the company
+     * to publish. Exists only on a calculation-v5 report that has kynsegin —
+     * the full report then carries the men vs kynsegin figures, which a small
+     * cohort could identify a person by.
+     */
     hint: 'Skjölin sem fyrirtækið fær í tölvupósti við afgreiðslu.',
     /**
      * Shown instead of the úrbótaáætlun button when the report has no outlier
@@ -403,6 +409,21 @@ export const reportText = {
     attachmentDownload: 'Sækja',
   },
   salaryTab: {
+    /**
+     * Shown only on a v5 report with kynsegin. "Karlar og konur" is the
+     * default: the figures the regulation asks for, as the salary PDF prints
+     * them. "Með kynsegin" adds kynsegin to every descriptive figure. The
+     * binding men vs women gap and verdict read the same in both.
+     */
+    viewSwitch: {
+      legend: 'Sýna niðurstöður fyrir',
+      menAndWomen: 'Karlar og konur',
+      withNeutral: 'Með kynsegin',
+      menAndWomenHint:
+        'Niðurstöður karla og kvenna, eins og reglugerðin kveður á um. Kynsegin starfsfólk er ekki með í neinum tölum.',
+      withNeutralHint:
+        'Kynsegin starfsfólk bætist við meðaltímakaup, dreifingu, aukagreiðslur og viðbótarlaun, samtölur og ábendingar. Launamunur karla og kvenna og niðurstaða gagnvart 3,9% viðmiði eru óbreytt.',
+    },
     emptyTitle: 'Engin skýrslugjöf ',
     emptyMessage:
       'Engin skýrslugjöf fannst. Vinsamlegast hafðu samband við fyrirtækið til að fá frekari upplýsingar.',
@@ -417,6 +438,9 @@ export const reportText = {
       'Munur á meðaltímakaupi karla og kvenna, án leiðréttingar. Ekki borið við viðmið.',
     avgSalaryMale: 'Meðaltímakaup karla',
     avgSalaryFemale: 'Meðaltímakaup kvenna',
+    // Rendered only when `result.neutralComparison` is non-null — the single
+    // gate for every kynsegin element on this page.
+    avgSalaryNeutral: 'Meðaltímakaup kynsegin',
     wageGapLabel: 'Óleiðréttur launamunur',
 
     /**
@@ -451,6 +475,13 @@ export const reportText = {
     cohortCountsLabel: 'Fjöldi í greiningu',
     cohortMale: 'karlar',
     cohortFemale: 'konur',
+    /**
+     * Calculation v5: kynsegin are outside the binding men vs women gap, so
+     * wherever its cohort counts are printed, the ones left out are named too —
+     * otherwise the counts silently stop adding up to the workforce.
+     */
+    cohortNeutralExcludedPrefix: 'Kynsegin starfsfólk',
+    cohortNeutralExcludedSuffix: 'er ekki með í þessum útreikningi.',
 
     /**
      * ── Unavailable states ───────────────────────────────────────────────────
@@ -476,6 +507,35 @@ export const reportText = {
         'Starfsmatsstig kynjanna skarast ekki. Það er raunveruleg niðurstaða — algjör kynjaskipting starfa — en leiðrétta talan byggir þá á framreikningi utan gagnasviðs.',
       NO_SCORE_VARIATION:
         'Öll starfsmatsstig eru eins, því er ekki unnt að greina hvað stig skýra.',
+      // Mirrors the PDF's copy for the same code word for word.
+      NEUTRAL_EXCLUDED_FROM_GAP:
+        'Launamunur er reiknaður milli karla og kvenna. Kynsegin starfsfólk er ekki með í þessum útreikningi; launamunur karla og kynsegin er sýndur sér, til upplýsinga.',
+    },
+
+    /**
+     * ── Karlar og kynsegin (calculation v5) ──────────────────────────────────
+     *
+     * FOR INFORMATION ONLY. Same method as the binding figures, over a men +
+     * kynsegin fit, but it decides nothing: no benchmark, no Yfir/Undir viðmiði,
+     * no úrbótaáætlun. The description says so first, because on screen it
+     * looks like the binding block above it. Copy mirrors the PDF.
+     */
+    neutralComparison: {
+      heading: 'Launamunur karla og kynsegin',
+      description:
+        'Til upplýsinga — ekki borið við viðmið og kallar ekki á úrbótaáætlun. Reiknaður með sömu aðferð, með karla sem samanburðarhóp.',
+      headcountLabel: 'Fjöldi kynsegin starfsfólks',
+      rawLabel: 'Óleiðréttur launamunur',
+      adjustedLabel: 'Leiðréttur launamunur',
+      disfavourNeutral: 'í óhag kynsegin',
+      disfavourMale: 'í óhag karla',
+      disfavourNone: 'engin átt',
+      blockers: {
+        EMPTY_MALE_COHORT:
+          'Engir karlar í skýrslunni, því er ekki unnt að bera laun kynsegin saman við laun karla.',
+        EMPTY_NEUTRAL_COHORT:
+          'Ekkert kynsegin starfsfólk með gilt tímakaup, því er ekki unnt að bera laun kynsegin saman við laun karla.',
+      },
     },
 
     /**
@@ -525,12 +585,17 @@ export const reportText = {
       label: 'Starfsmenn í greiningu',
       male: 'karlar',
       female: 'konur',
+      neutral: 'kynsegin',
       separator: ' · ',
-      // The counts split men against women-and-kynsegin, exactly as every
-      // figure on this page does. Stated rather than assumed: a reviewer
-      // counting heads against the company's own records needs to know which
-      // convention produced the two numbers.
-      hint: 'Kynsegin og hlutlaus skráning kyns eru talin með konum, eins og í öllum útreikningum á síðunni.',
+      // Which convention produced the counts, stated rather than assumed: a
+      // reviewer counting heads against the company's own records needs to
+      // know. Before calculation v5 the counts split men against
+      // women-and-kynsegin, exactly as every figure on such a report does.
+      hintLegacy:
+        'Kynsegin og hlutlaus skráning kyns eru talin með konum, eins og í öllum útreikningum á síðunni.',
+      // From v5, kynsegin are their own cohort and outside the binding gap.
+      hintNeutral:
+        'Kynsegin eru talin sér. Launamunur er reiknaður milli karla og kvenna; launamunur karla og kynsegin er sýndur sér, til upplýsinga.',
     },
     chartTitle: 'Stig á móti reglulegu tímakaupi',
     chartDescription:
@@ -570,6 +635,12 @@ export const reportText = {
        */
       inMinimumSet: 'Í úrbótaáætlun',
       isAbending: 'Ábending — engra skýringa krafist',
+      /**
+       * On a kynsegin dot (calculation v5): it has no Væntanlegt or
+       * Launafrávik, because those are measured from the men vs women curve
+       * drawn on the chart, which kynsegin are not part of.
+       */
+      notInGap: 'Ekki með í útreikningi launamunar karla og kvenna',
     },
     /**
      * The ring on a marked dot, named in the legend so the mark is never a
@@ -756,6 +827,7 @@ export const reportText = {
       totalHeader: 'Samtals',
       male: 'Karl',
       female: 'Kona',
+      neutral: 'Kynsegin',
       overall: 'Allir',
       /**
        * The screenshot's "Launamunur kynjanna" row. This is the ÓLEIÐRÉTTI

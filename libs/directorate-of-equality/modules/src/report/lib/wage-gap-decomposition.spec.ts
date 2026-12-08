@@ -716,7 +716,7 @@ describe('wage-gap-decomposition', () => {
       expect(s.oskyrtBlockers).toContain(WageGapBlockerEnum.EMPTY_FEMALE_COHORT)
       expect(s.oskyrtPercent).toBeNull()
       // ⚠️ counts stay real — they are the actionable half of the message.
-      expect(s.counts).toEqual({ male: 2, female: 0, excluded: 0 })
+      expect(s.counts).toEqual({ male: 2, female: 0, neutral: 0, excluded: 0 })
     })
 
     it('never reports óskýrt available when the raw gap is not', () => {
@@ -740,17 +740,22 @@ describe('wage-gap-decomposition', () => {
 
       expect(s.oskyrtAvailable).toBe(true)
       expect(s.oskyrtPercent).not.toBeNull()
-      expect(s.counts).toEqual({ male: 26, female: 4, excluded: 0 })
+      expect(s.counts).toEqual({ male: 26, female: 4, neutral: 0, excluded: 0 })
     })
 
-    it('bundles NEUTRAL into the female cohort', () => {
+    // v5: kynsegin are not part of the binding calculation, so men and
+    // kynsegin with no women have no men vs women gap at all.
+    it('leaves NEUTRAL out of both cohorts, so men + kynsegin alone is blocked', () => {
       const s = run([
         employee(1, GenderEnum.MALE, 300, 4000),
         employee(2, GenderEnum.NEUTRAL, 300, 3600),
       ])
 
-      expect(s.counts).toEqual({ male: 1, female: 1, excluded: 0 })
-      expect(s.rawGapAvailable).toBe(true)
+      expect(s.counts).toEqual({ male: 1, female: 0, neutral: 1, excluded: 0 })
+      expect(s.rawGapAvailable).toBe(false)
+      expect(s.oskyrtBlockers).toEqual([WageGapBlockerEnum.EMPTY_FEMALE_COHORT])
+      expect(s.warnings).toContain(WageGapWarningEnum.NEUTRAL_EXCLUDED_FROM_GAP)
+      expect(s.employees).toEqual([])
     })
 
     it('excludes non-positive wages softly, counting and warning', () => {
@@ -882,29 +887,36 @@ describe('wage-gap-decomposition', () => {
       expect(mirrored.minimumSetSize).toBe(forward.minimumSetSize)
     })
 
-    // The one deliberate asymmetry in gender handling, recorded so it is not
-    // mistaken for a bug: NEUTRAL is bundled into FEMALE, so the comparison is
-    // M vs F+N. That is a product decision about a third category, not
-    // differential treatment of men and women.
-    it('bundles NEUTRAL into the female side rather than treating it separately', () => {
-      const withNeutral = run([
-        employee(1, GenderEnum.MALE, 300, 4400),
-        employee(2, GenderEnum.MALE, 500, 5400),
-        employee(3, GenderEnum.NEUTRAL, 300, 4180),
-        employee(4, GenderEnum.FEMALE, 500, 5130),
-      ])
-      const asFemale = run([
+    // v5: the binding comparison is men vs women, as the regulation defines
+    // it. Adding kynsegin employees — anywhere on the scale, at any wage — must
+    // not move the binding figure at all, because they are removed before the
+    // fit rather than merely left out of a cohort.
+    it('is unchanged by adding kynsegin employees', () => {
+      const base = [
         employee(1, GenderEnum.MALE, 300, 4400),
         employee(2, GenderEnum.MALE, 500, 5400),
         employee(3, GenderEnum.FEMALE, 300, 4180),
         employee(4, GenderEnum.FEMALE, 500, 5130),
+      ]
+      const withoutNeutral = run(base)
+      const withNeutral = run([
+        ...base,
+        employee(5, GenderEnum.NEUTRAL, 250, 3000),
+        employee(6, GenderEnum.NEUTRAL, 700, 9000),
       ])
 
-      expect(withNeutral.oskyrtPercent).toBeCloseTo(
-        asFemale.oskyrtPercent ?? 0,
-        12,
-      )
-      expect(withNeutral.counts).toEqual(asFemale.counts)
+      expect(withNeutral.oskyrtLog).toBe(withoutNeutral.oskyrtLog)
+      expect(withNeutral.rawGapPercent).toBe(withoutNeutral.rawGapPercent)
+      expect(withNeutral.pooledFit).toEqual(withoutNeutral.pooledFit)
+      expect(withNeutral.employees).toEqual(withoutNeutral.employees)
+      expect(withNeutral.counts).toEqual({
+        ...withoutNeutral.counts,
+        neutral: 2,
+      })
+      expect(withNeutral.warnings).toEqual([
+        ...withoutNeutral.warnings,
+        WageGapWarningEnum.NEUTRAL_EXCLUDED_FROM_GAP,
+      ])
     })
   })
 
@@ -954,7 +966,12 @@ describe('wage-gap-decomposition', () => {
       )
 
       expect(rounded.oskyrtAvailable).toBe(false)
-      expect(rounded.counts).toEqual({ male: 1, female: 0, excluded: 0 })
+      expect(rounded.counts).toEqual({
+        male: 1,
+        female: 0,
+        neutral: 0,
+        excluded: 0,
+      })
       expect(rounded.oskyrtLog).toBeNull()
     })
   })

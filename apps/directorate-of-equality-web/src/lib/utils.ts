@@ -289,6 +289,21 @@ export const reportTypeLabel = (
       : sharedText.typeLabels.SALARY
     : sharedText.typeLabels.EQUALITY
 
+/**
+ * Whether a frozen result was computed before kynsegin became their own cohort
+ * (calculation v1–v4). Those reports counted kynsegin with women ("M vs F+N")
+ * everywhere, and the API keeps serving them that way, so they render exactly
+ * as they always did.
+ *
+ * ⚠️ Not a kynsegin gate. Whether to show a kynsegin element is decided by
+ * `result.neutralComparison` alone — this only answers "was the old convention
+ * in force", which is a different question (a v5 report with no kynsegin has a
+ * null comparison and is not legacy).
+ */
+export const isLegacyCalculationVersion = (
+  version: string | null | undefined,
+): boolean => version != null && /^v[1-4]$/.test(version)
+
 export const COMPANY_SIZE_LABEL: Record<CompanySizeEnum, string> = {
   [CompanySizeEnum.UNKNOWN]: 'Óþekkt',
   [CompanySizeEnum.SMALL]: '0–24',

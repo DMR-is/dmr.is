@@ -6,10 +6,18 @@ import { IPdfRenderService } from '../pdf-render/pdf-render.service.interface'
 import { ReportDetailDto } from '../report/dto/report-detail.dto'
 import {
   EqualityContentTypeEnum,
+  GenderEnum,
   ReportTypeEnum,
 } from '../report/models/report.enums'
 import { IReportService } from '../report/report.service.interface'
 import { ReportEmployeeOutlierDto } from '../report-employee/dto/report-employee-outlier.dto'
+import { type ReportResultDto } from '../report-result/dto/report-result.dto'
+import {
+  bundlesNeutralWithFemale,
+  legacyGender,
+} from '../report-result/lib/calculation-version'
+import { type PayDispersionDto } from '../report-statistics/dto/pay-dispersion.dto'
+import { computePayDispersionWithoutNeutral } from '../report-statistics/lib/pay-dispersion-without-neutral'
 import { IReportStatisticsService } from '../report-statistics/report-statistics.service.interface'
 import { buildEqualityReportHtml } from './lib/equality-report-template'
 import {
@@ -175,14 +183,36 @@ export class ReportPdfService implements IReportPdfService {
     }
   }
 
+  /**
+   * ⚠️ **Kynsegin-free (calculation v5).** This is the one salary PDF
+   * — attached to the approval email, downloaded from My Pages and the admin
+   * screen — and a company may publish it. Kynsegin are usually one or two
+   * people, so every live figure is computed as if they did not exist: totals,
+   * counts, buckets, chart points, pay components and ábendingar. Removing
+   * only their rows from a table would not do — an overall average or
+   * headcount beside the men's and women's would give theirs away by
+   * subtraction. The full figures live on My Pages and the admin screen; the
+   * binding men vs women gap is identical either way.
+   *
+   * A pre-v5 report keeps the PDF it was filed with: its frozen gap counted
+   * kynsegin as women, so its live figures do too (see
+   * `bundlesNeutralWithFemale`) and nothing is excluded.
+   */
   private async buildSalaryReportPdf(report: ReportDetailDto): Promise<Buffer> {
     // `payComponents` is its own call for the same reason the admin screen
     // fetches it separately: these are monthly krónur, not rates, so they are
     // not part of the chart payload.
+    const excludeNeutral = !bundlesNeutralWithFemale(
+      report.result?.calculationVersion,
+    )
     const [statistics, outliers, payComponents] = await Promise.all([
-      this.reportStatisticsService.getRegularHourlyWageByScoreAll(report.id),
+      this.reportStatisticsService.getRegularHourlyWageByScoreAll(report.id, {
+        excludeNeutral,
+      }),
       this.fetchAllOutliers(report.id),
-      this.reportStatisticsService.getBenefitsBreakdown(report.id),
+      this.reportStatisticsService.getBenefitsBreakdown(report.id, {
+        excludeNeutral,
+      }),
     ])
 
     const html = buildSalaryReportHtml({
@@ -190,6 +220,23 @@ export class ReportPdfService implements IReportPdfService {
       statistics,
       outliers,
       payComponents,
+      ...(report.result
+        ? {
+            payDispersion: excludeNeutral
+              ? computePayDispersionWithoutNeutral(
+                  report.result.wageGapDecomposition,
+                )
+              : // A pre-v5 report counted kynsegin as women, so its ábendingar
+                // rows say "Kona" for them: as filed, and with no row in the
+                // PDF disclosing a kynsegin employee.
+                report.result.payDispersion && {
+                  ...report.result.payDispersion,
+                  employees: report.result.payDispersion.employees.map(
+                    (row) => ({ ...row, gender: legacyGender(row.gender) }),
+                  ),
+                },
+          }
+        : {}),
     })
 
     return this.renderPdf(html)

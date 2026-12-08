@@ -87,10 +87,12 @@ check against the rest of the cohort, reported as a caveat rather than a
 rejection. That does not exist yet and is the known remaining gap in input
 validation.
 
-**NEUTRAL is bundled with FEMALE** for every computation and every display — the
-comparison is M vs F+N. The raw three-way value survives untouched in
-`report_employee.gender` and in the snapshot's `employees[]`, so anyone returning
-to this data later can still analyse three genders.
+**Three genders, and the binding comparison is men vs women** (calculation `v5`,
+December 2026). Kynsegin (`NEUTRAL`) employees are left out of the leiðréttur and
+óleiðréttur figures entirely, compared with men separately for information, and
+shown as their own group everywhere else. See [§11](#11-kynsegin--a-third-gender).
+Reports frozen before `v5` counted kynsegin as women (M vs F+N) and keep those
+figures.
 
 ## 2. Two figures, and only one of them decides anything
 
@@ -506,10 +508,10 @@ flat list of reasons.
 
 **Blockers — hard. Figures are `null`.**
 
-| Code                  | Meaning                                    |
-| --------------------- | ------------------------------------------ |
-| `EMPTY_MALE_COHORT`   | No men, after exclusions                   |
-| `EMPTY_FEMALE_COHORT` | No women (incl. NEUTRAL), after exclusions |
+| Code                  | Meaning                                                                                               |
+| --------------------- | ----------------------------------------------------------------------------------------------------- |
+| `EMPTY_MALE_COHORT`   | No men, after exclusions                                                                              |
+| `EMPTY_FEMALE_COHORT` | No women, after exclusions. Since `v5` kynsegin do not count: men + kynsegin with no women lands here |
 
 **Warnings — soft. Figures ARE computed, and must be shown caveated.**
 
@@ -518,6 +520,7 @@ flat list of reasons.
 | `ROWS_EXCLUDED_NON_POSITIVE_WAGE` | Rows with a non-finite or ≤ 0 tímakaup were dropped; see `counts.excluded`                                                                                                                                                                                                           |
 | `NO_SCORE_VARIATION`              | Every score identical, so no slope is identifiable. Óskýrt collapses to the raw gap rather than nulling. The chart also draws no reference line in this case: the observed range is a single point, and stretching a line across the plot from one score would be pure extrapolation |
 | `NO_SCORE_OVERLAP`                | The two cohorts share no score range at all — total occupational segregation. A genuine, reportable finding, so it warns rather than blocks: nulling it would hide the most extreme case the instrument exists to detect                                                             |
+| `NEUTRAL_EXCLUDED_FROM_GAP`       | Kynsegin are in the data and are not part of this calculation; `counts.neutral` is their full headcount. Not a caveat on the figure, a statement of who it is about — see §11                                                                                                        |
 
 Identifiability is tested with `xSumSquares <= 0`, **never** `slope !== null` — a
 degenerate fit returns slope `0`, not null, so the slope alone cannot distinguish
@@ -667,9 +670,16 @@ company sees before submitting is byte-identical to what gets frozen. Both paths
 derive tímakaup at the two decimal places the columns store, so a database
 round-trip cannot move a figure — asserted by a spec.
 
-`report_result.calculation_version` marks the shape. **`v3`** is the
-two-directional set; `v2` was reglulegt tímakaup with a lift-only set; `v1` was
-FTE-adjusted monthly salary and is not comparable to either.
+`report_result.calculation_version` marks the shape. **`v5`** is three genders:
+men vs women binding, kynsegin compared separately (§11). `v4` is launaliðir 2.0
+(§1), with kynsegin counted as women. `v3` is the two-directional set; `v2` was
+reglulegt tímakaup with a lift-only set; `v1` was FTE-adjusted monthly salary and
+is not comparable to any of them.
+
+Two more frozen columns since `v5`, both NULL on older rows:
+`neutral_comparison_snapshot` (men vs kynsegin, NULL when a report has none) and
+`pay_dispersion_basis_snapshot` (the gender-blind fit ábendingar are measured
+against, and the chart's points).
 
 The fields most likely to be read wrongly:
 
@@ -1001,9 +1011,20 @@ the chance sentence. See "Why the list is a shortlist".
 
 ### Where it comes from
 
-Derived from `report_result.wage_gap_decomposition_snapshot` on read —
-`employees[].residualLog`, `employees[].score` and `pooledFit` — by
-`report-statistics/lib/pay-dispersion.ts`. Never stored.
+Derived on read by `report-statistics/lib/pay-dispersion.ts`. Never stored.
+
+- **`v5` reports:** from `report_result.pay_dispersion_basis_snapshot` — ONE fit of
+  `log(tímakaup)` on stig over **every** employee, whatever their gender. Ábendingar
+  ask a question with no gender in it, so their line has none either: kynsegin are
+  in them, and a workforce of men and kynsegin with no women — no binding gap —
+  still gets them. With no kynsegin in a report this fit **is** the binding one,
+  bit for bit, so nothing changed for those reports (a spec pins it).
+- **Older reports:** from `wage_gap_decomposition_snapshot` — `employees[].residualLog`,
+  `employees[].score` and `pooledFit`, as before.
+
+The population (`ALL_EMPLOYEES` / `EXCLUDING_MINIMUM_SET`) is still decided by the
+binding gap in both cases: whether a lágmarksmengi was withheld is a fact about men
+vs women.
 
 That is deliberate. An advisory rule must stay tunable without rewriting
 published history; a regulatory figure must not. It also means the instrument
@@ -1025,3 +1046,132 @@ this design deliberately declines.
 ⚠️ A snapshot whose employees carry no usable `residualLog` reports
 `GAP_NOT_COMPUTABLE`, **not** an empty list. "Cannot tell" and "nobody deviates"
 are different answers and they must not share a rendering.
+
+## 11. Kynsegin — a third gender
+
+Calculation `v5`. Until then kynsegin (`NEUTRAL`) employees were counted with
+women in every figure — the comparison was men vs women + kynsegin. From `v5`
+there are **three genders, with every gap measured against men**.
+
+### What is binding, and why only men vs women
+
+| Comparison          | Figures                               | 3,9% test | Lágmarksmengi / úrbótaáætlun |
+| ------------------- | ------------------------------------- | --------- | ---------------------------- |
+| men vs women        | leiðréttur + óleiðréttur (§2)         | **yes**   | **yes**                      |
+| men vs kynsegin     | leiðréttur + óleiðréttur, same method | no        | no                           |
+| everyone, no gender | ábendingar (§10)                      | —         | — (no obligation)            |
+
+Only men vs women is binding, for two reasons:
+
+- **The regulation defines the comparison as men vs women.** A binding men vs
+  kynsegin test would impose an obligation it does not contain.
+- **Kynsegin are usually one or two people in a company.** The 3,9% test works
+  because it compares group averages, where individual deviations cancel. With one
+  kynsegin employee, "the men vs kynsegin gap" is that one person's distance from
+  the line — an individual pay assessment, which the system dropped deliberately
+  (§3) — and an úrbótaáætlun would name them.
+
+### How the binding figure leaves kynsegin out
+
+Kynsegin rows are removed from the **input**, before the pooled fit — not merely
+left out of the women's cohort. Kept in the fit but on neither side of the gap,
+they would move the reference line without belonging to either group, and
+`Σ framlag ≡ óskýrt` would stop holding. Removing them first also means **adding a
+kynsegin employee never moves the men vs women figure** (a spec pins it).
+
+Consequences:
+
+- A kynsegin employee can never be in the lágmarksmengi or an úrbótaáætlun.
+- `counts.neutral` on the binding snapshot is the full kynsegin headcount
+  (non-positive wages included), with the warning `NEUTRAL_EXCLUDED_FROM_GAP`.
+- **Men + kynsegin, no women** → `EMPTY_FEMALE_COHORT`: no binding gap, no 3,9%
+  test, no úrbótaáætlun. That follows from the regulation — there are no women to
+  compare with. Ábendingar still appear (§10).
+
+### The men vs kynsegin comparison
+
+`neutral-comparison.ts`, frozen in `report_result.neutral_comparison_snapshot`.
+The same Oaxaca-Blinder method over its own **pairwise** men + kynsegin pooled fit
+— never shared with the binding fit, so neither can move the other. It carries
+both figures, both means and the counts, and deliberately **no verdict and no
+list**: with one kynsegin employee such a list would just name them.
+
+It is `null` when a report has no kynsegin row at all, and that makes it **the
+single gate**: every surface shows a kynsegin element (card, chart series,
+comparison block, pay-component group) only when it is non-null. It stays non-null
+when the comparison is blocked (no men, or no kynsegin with a usable wage), so a
+surface can still say why. Direction is its own enum,
+`NeutralGapDirectionEnum { NEUTRAL, MALE, NONE }`.
+
+### Display
+
+Everywhere else kynsegin are their own group: meðaltímakaup, the distribution
+chart (a third series; one curve, the men vs women fit), score buckets, and
+aukagreiðslur og viðbótarlaun (the gaps there stay men vs women). There is **no
+minimum headcount for showing a kynsegin figure** inside the system: the
+employer and the reviewers already see the raw rows. (The PDF is
+the exception, below.) The headcount is always shown beside the figure.
+
+### The PDF never mentions kynsegin
+
+There is **one** salary PDF — attached to the approval email, downloaded from My
+Pages and the admin screen — and a company may publish it. Kynsegin figures would
+identify individuals, so on a `v5` report the PDF is computed **as if kynsegin did
+not exist**: every figure, including totals, headcounts, chart points, pay
+components and ábendingar. Removing only the kynsegin rows from a table would not
+be enough — an overall average and headcount printed beside the men's and women's
+would give theirs away by subtraction.
+
+It also never says that anything was left out, because that sentence would itself
+disclose that the company has kynsegin employees. For the same reason it leaves
+out the self-reported kynsegin headcount and the forstjóri's gender (one named
+person). The full figures stay on My Pages and the admin screen: the screens show
+the figures with and without kynsegin, and the PDF is the "without".
+
+The binding men vs women figure — the one the regulation turns on — is identical
+either way. Implementation: `ReportPdfService.buildSalaryReportPdf` and
+`StatisticsOptions.excludeNeutral`.
+
+### Two views on screen: "Karlar og konur" and "Með kynsegin"
+
+A report with kynsegin shows a switch on every results screen (the island.is
+application, My Pages, the admin web). **"Karlar og konur"** is the default: every
+figure as if kynsegin did not exist, the same figures the PDF prints. **"Með
+kynsegin"** adds them to every descriptive figure: their own meðaltímakaup and
+pay-component row, the men vs kynsegin comparison, their chart points, Samtals
+over everyone, and ábendingar measured against the fit over everyone. The
+binding men vs women gap, its verdict and the úrbótaáætlun are the same in both
+views, because kynsegin are never part of them. A report without kynsegin has no
+switch.
+
+The default view is named for what it contains, not for the PDF: the regulation
+asks for men vs women, and the PDF follows it, not the other way round.
+
+Most of the "Karlar og konur" view is the existing figures minus the kynsegin
+ones. Two cannot be had that way, so the API returns them alongside, each null
+when there are no kynsegin:
+
+- `payDispersionWithoutNeutral` (on the frozen result and the preview):
+  ábendingar as if kynsegin did not exist — the pre-`v5` calculation over the
+  men vs women decomposition. One function, `computePayDispersionWithoutNeutral`,
+  serves the screens and the PDF, so they cannot disagree. A men + kynsegin
+  report with no women therefore has no ábendingar in this view, exactly as a
+  men-only report never has.
+- `benefitsBreakdown.overallWithoutNeutral`: the Samtals row over men and women.
+
+Chart points for that view are `chartPoints` without `NEUTRAL`.
+
+The gender-blind ábendingar fit is used **only when the report has kynsegin**.
+Without them a report reads exactly as before `v5`, including a single-gender
+workforce, whose ábendingar stay blocked (`GAP_NOT_COMPUTABLE`) rather than
+being measured against a fit over one gender.
+
+### Reports filed before `v5`
+
+**No backfill.** Their frozen figures stay as filed, and because the
+admin statistics and the PDF compute averages and buckets **live**, those follow
+the report's `calculation_version` too: a pre-`v5` report still groups kynsegin
+with women on every screen, so its averages agree with its frozen gap
+(`report-result/lib/calculation-version.ts`). Its PDF labels a kynsegin
+ábending row "Kona", the group they were counted in, so no PDF discloses a
+kynsegin employee.

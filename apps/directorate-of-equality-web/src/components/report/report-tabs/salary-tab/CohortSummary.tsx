@@ -7,6 +7,19 @@ const t = reportText.salaryTab.cohort
 
 interface CohortSummaryProps {
   totals: SalaryTotalsDto
+  /**
+   * Whether the report was computed before kynsegin became their own cohort
+   * (calculation v1–v4). Only then is the "kynsegin are counted with women" hint
+   * true; the API folds them into `femaleCount` for those reports itself.
+   */
+  legacyBundling?: boolean
+  /**
+   * The "Með kynsegin" view. In "Karlar og konur" (the default) kynsegin are
+   * left out of the count and the total, as in every other figure of that
+   * view. `neutralCount` is 0 on v1–v4 and without kynsegin, so this only
+   * matters on a v5 report that has them.
+   */
+  showNeutral?: boolean
 }
 
 /**
@@ -29,19 +42,30 @@ interface CohortSummaryProps {
  * whose chart renders — the frozen snapshot carries a three-way count, but only
  * per score bucket, and only once a result exists.
  */
-export const CohortSummary = ({ totals }: CohortSummaryProps) => {
-  // femaleCount already includes NEUTRAL: the API bundles M vs F+N before it
-  // counts, so this total is the whole cohort and needs no third term.
-  const total = totals.maleCount + totals.femaleCount
+export const CohortSummary = ({
+  totals,
+  legacyBundling = false,
+  showNeutral = false,
+}: CohortSummaryProps) => {
+  // Three terms since calculation v5: `femaleCount` is women only and kynsegin
+  // are `neutralCount`. On a v1–v4 report the API still folds kynsegin into
+  // `femaleCount` and reports `neutralCount` as 0, so the sum is the whole
+  // cohort either way.
+  const neutralCount = showNeutral ? totals.neutralCount : 0
+  const total = totals.maleCount + totals.femaleCount + neutralCount
 
   if (total === 0) return null
+
+  const hasNeutral = neutralCount > 0
+  const hint = hasNeutral ? t.hintNeutral : legacyBundling ? t.hintLegacy : null
 
   // One line, not a labelled stack: this is context for the chart it sits
   // under, so it must not compete with the analysis figures for attention.
   return (
     <Text variant="small" color="dark300">
       {`${t.label}: ${total}${t.separator}${totals.maleCount} ${t.male}${t.separator}${totals.femaleCount} ${t.female}`}
-      {` — ${t.hint}`}
+      {hasNeutral && `${t.separator}${neutralCount} ${t.neutral}`}
+      {hint && ` — ${hint}`}
     </Text>
   )
 }

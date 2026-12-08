@@ -533,8 +533,20 @@ so a dry run is the filing minus the filing. Returns:
   the employer is being asked about a row.
 - `wageGapDecomposition` — the same decomposition frozen onto the report at
   submit, computed over the same rows at the same precision. The leiðréttur
-  launamunur previewed here is the figure that gets filed.
-- `regularHourlyWageByScoreAll` — the chart series.
+  launamunur previewed here is the figure that gets filed. It is **men vs
+  women only**: kynsegin (`NEUTRAL`) employees are not part of it and can never
+  be in the lágmarksmengi; `counts.neutral` says how many were left out.
+- `neutralComparison` — **men vs kynsegin, for information only**: the same two
+  figures computed the same way, with no benchmark verdict and no list. `null`
+  when the payload has no kynsegin; non-null whenever it has any, even when the
+  comparison is blocked (`blockers` says why).
+- `regularHourlyWageByScoreAll` — the chart series, with separate `neutral*`
+  figures beside the men's and women's. `chartPoints` lists every employee with
+  a usable wage, with gender — one source for a chart.
+- `benefitsBreakdown` — aukagreiðslur and viðbótarlaun by gender, as monthly
+  amounts over all rows. `neutral` is null when `neutralComparison` is.
+  `overallWithoutNeutral` is the overall row for men and women only, also null
+  without kynsegin.
 - **`payDispersion` — ábendingar. Informational only.** A second instrument
   over the same data answering a different question ("whose pay is far from
   what their starfsmatsstig imply"). It asks nothing: no group, no reason, no
@@ -542,6 +554,9 @@ so a dry run is the filing minus the filing. Returns:
   úrbótaáætlun inputs, do not require it to be filled in. Render rows only for
   `population: ALL_EMPLOYEES`; when `available` is false, show the `blockers`
   reason whatever the population.
+- `payDispersionWithoutNeutral` — the same ábendingar computed as if kynsegin
+  did not exist (men and women only), as printed in the salary PDF. `null` when
+  `neutralComparison` is.
 
 **It answers with the submission's rules, not a copy of them.** The payload is
 expanded and validated through the identical calls the submission makes, so a
@@ -684,7 +699,11 @@ history: it is true only while the report is `POSTPONED`, and reads `false` once
 B9 moves it to `SUBMITTED` — do not poll it to confirm your PUT applied, read
 `status`), `includesImprovementPlan` (true when
 the report has at least one outlier), and `result` — the frozen `ReportResultDto` snapshot the
-decision rests on.
+decision rests on. Reports filed since calculation `v5` (December 2026) also carry
+`result.neutralComparison`, `result.chartPoints` and `result.payDispersionWithoutNeutral`; on
+older reports these are `null`, and
+their figures count kynsegin employees as women — read `result.calculationVersion` before
+comparing reports across the change.
 
 ### B8. `GET /partner/reports/:providerId/outliers` — the filed outlier list
 

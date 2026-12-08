@@ -8,6 +8,7 @@ import { ReportSubCriterionStepModel } from '../report-criterion/models/report-s
 import { ReportEmployeeModel } from '../report-employee/models/report-employee.model'
 import { ReportEmployeePersonalCriterionStepModel } from '../report-employee/models/report-employee-personal-criterion-step.model'
 import { ReportEmployeeRoleCriterionStepModel } from '../report-employee/models/report-employee-role-criterion-step.model'
+import { ReportResultModel } from '../report-result/models/report-result.model'
 import { ReportStatisticsService } from './report-statistics.service'
 import { IReportStatisticsService } from './report-statistics.service.interface'
 
@@ -21,6 +22,7 @@ import { IReportStatisticsService } from './report-statistics.service.interface'
       ReportEmployeeRoleCriterionStepModel,
       ReportEmployeePersonalCriterionStepModel,
       ConfigModel,
+      ReportResultModel,
     ]),
   ],
   providers: [

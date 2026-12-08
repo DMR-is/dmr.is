@@ -19,6 +19,7 @@ import { theme } from '@island.is/island-ui/theme'
 import {
   type PayDispersionDto,
   SalaryByGenderAndScoreDto,
+  type SalaryChartPointDto,
   type WageGapDecompositionDto,
   type WageGapEmployeeDto,
 } from '../../../../gen/fetch'
@@ -61,14 +62,36 @@ function niceAxisMax(dataMax: number) {
 const CURVE_SAMPLES = 48
 
 /**
- * One plotted employee. `employee` is null only on the no-decomposition
- * fallback, where the source rows carry no identity.
+ * The kynsegin series colour. mint600 (`#00b39e`), the same colour the PDF's
+ * chart uses for kynsegin, so the two renderings of one report agree.
+ */
+const NEUTRAL_COLOR = theme.color.mint600
+
+/**
+ * One plotted employee.
+ *
+ * `ordinal` is null only on the no-decomposition fallback, where the source rows
+ * carry no identity. `employee` is null there too, and also for a kynsegin point
+ * on a v5 report: kynsegin are not in the men vs women decomposition, so they
+ * have an ordinal but no Væntanlegt / Launafrávik to look up.
  */
 type ChartPoint = {
   score: number
   regularHourlyWage: number
   gender: string
+  ordinal: number | null
   employee: WageGapEmployeeDto | null
+  /**
+   * Væntanlegt / Launafrávik for the tooltip, looked up by ordinal in order:
+   * the binding decomposition row (men and women — the same figure the
+   * úrbótaáætlun table prints), else the ábending row (kynsegin, and anyone
+   * flagged on a report with no binding gap), else none. Agreed with the
+   * island.is surfaces so all three read the same.
+   */
+  fit: Pick<
+    WageGapEmployeeDto,
+    'expectedHourlyWage' | 'deviationPercent' | 'payStatus'
+  > | null
   marked: boolean
 }
 
@@ -83,18 +106,22 @@ type ChartPoint = {
  * selection walk gained the ability to decline every candidate.
  */
 function isMarked(
-  employee: WageGapEmployeeDto,
-  decomposition: WageGapDecompositionDto,
+  ordinal: number,
+  employee: WageGapEmployeeDto | null,
+  decomposition: WageGapDecompositionDto | null | undefined,
   payDispersion: PayDispersionDto | null | undefined,
 ): boolean {
-  if (decomposition.oskyrtWithinBenchmark === false) {
-    return employee.inMinimumSet
+  if (decomposition?.oskyrtWithinBenchmark === false) {
+    return employee?.inMinimumSet ?? false
   }
 
+  // ⚠️ By ORDINAL, not through `employee`. Since v5 ábendingar cover everyone,
+  // kynsegin included, while `employees[]` is men and women only — and is empty
+  // when the binding gap is blocked (men + kynsegin, no women). Keying on the
+  // employee row would leave those ábendingar unmarked.
   return (
-    payDispersion?.employees.some(
-      (row) => row.employeeOrdinal === employee.ordinal,
-    ) ?? false
+    payDispersion?.employees.some((row) => row.employeeOrdinal === ordinal) ??
+    false
   )
 }
 
@@ -193,26 +220,28 @@ function ChartTooltip({
   if (!isChartPoint(datum)) return null
 
   const rows: [string, string][] = []
-  const { employee } = datum
-  const heading = employee
-    ? `${t.employee} ${employee.ordinal}`
-    : reportText.salaryTab.chartTitle
+  const { employee, ordinal } = datum
+  const heading =
+    ordinal != null
+      ? `${t.employee} ${ordinal}`
+      : reportText.salaryTab.chartTitle
 
-  if (employee) rows.push([t.gender, genderLabel(employee.gender)])
+  if (ordinal != null) rows.push([t.gender, genderLabel(datum.gender)])
   rows.push([t.score, String(Math.round(datum.score))])
   rows.push([t.salary, formatHourlyRate(datum.regularHourlyWage)])
 
-  if (employee) {
-    rows.push([t.expected, formatHourlyRate(employee.expectedHourlyWage)])
+  const { fit } = datum
+  if (fit) {
+    rows.push([t.expected, formatHourlyRate(fit.expectedHourlyWage)])
     // Signed percentage plus the direction word, matching both tables and the
     // PDF — the sign alone only works for a reader who knows the convention.
     const direction =
-      employee.payStatus === 'UNDERPAID'
+      fit.payStatus === 'UNDERPAID'
         ? reportText.salaryTab.payDispersion.directionBelow
-        : employee.payStatus === 'OVERPAID'
+        : fit.payStatus === 'OVERPAID'
           ? reportText.salaryTab.payDispersion.directionAbove
           : null
-    const deviation = formatPercent(employee.deviationPercent, { signed: true })
+    const deviation = formatPercent(fit.deviationPercent, { signed: true })
     rows.push([
       t.deviation,
       direction ? `${deviation} (${direction})` : deviation,
@@ -247,11 +276,24 @@ function ChartTooltip({
           </Text>
         </Box>
       )}
+      {/* A kynsegin dot on a v5 report: no expected wage to print, because the
+          curve it would be measured from is the men vs women one. Said rather
+          than left as an unexplained gap in the card. */}
+      {datum.gender === 'NEUTRAL' && ordinal != null && employee == null && (
+        <Box marginTop={1}>
+          <Text variant="small" color="dark350">
+            {t.notInGap}
+          </Text>
+        </Box>
+      )}
     </Box>
   )
 }
 
-/** Gender code → Icelandic. NEUTRAL is shown as itself here, not folded. */
+/**
+ * Gender code → Icelandic. NEUTRAL is shown as itself here, not folded — even on
+ * a v1–v4 report, whose kynsegin dots are drawn in the women's series.
+ */
 function genderLabel(gender: string): string {
   if (gender === 'MALE') return sharedText.genders.male
   if (gender === 'FEMALE') return sharedText.genders.female
@@ -264,16 +306,19 @@ function genderLabel(gender: string): string {
  * ⚠️ Not recharts' automatic legend: the marked swatch has to read as a RING to
  * match the dots it describes, and recharts 3 does not allow supplying a legend
  * payload (`Legend` is typed `Omit<Props, 'payload' | …>`). Drawing it here also
- * keeps the four entries in a fixed order rather than series-declaration order.
+ * keeps the entries in a fixed order rather than series-declaration order.
  */
 function ChartLegend({
   hasMale,
   hasFemale,
+  hasNeutral,
   hasCurve,
   markedLabel,
 }: {
   hasMale: boolean
   hasFemale: boolean
+  /** True only behind the kynsegin gate and when kynsegin points exist. */
+  hasNeutral: boolean
   hasCurve: boolean
   /** Null when nothing on this report is marked. */
   markedLabel: string | null
@@ -285,9 +330,21 @@ function ChartLegend({
     </svg>
   )
 
-  if (hasMale) items.push({ label: 'Karl', swatch: dot(theme.color.blue400) })
+  if (hasMale)
+    items.push({
+      label: sharedText.genders.male,
+      swatch: dot(theme.color.blue400),
+    })
   if (hasFemale)
-    items.push({ label: 'Kona', swatch: dot(theme.color.purple400) })
+    items.push({
+      label: sharedText.genders.female,
+      swatch: dot(theme.color.purple400),
+    })
+  if (hasNeutral)
+    items.push({
+      label: sharedText.genders.neutral,
+      swatch: dot(NEUTRAL_COLOR),
+    })
   if (hasCurve) {
     items.push({
       label: reportText.salaryTab.chartRegressionSeries,
@@ -353,12 +410,30 @@ type Props = {
    * `markedOrdinals` below for why only one of the two can ever apply.
    */
   payDispersion?: PayDispersionDto | null
+  /**
+   * `result.chartPoints` — every employee with a usable wage, with raw gender
+   * (calculation v5). The ONLY chart source on a v5 report, because v5's
+   * `decomposition.employees` is men and women only and would drop every
+   * kynsegin dot. Null on a v1–v4 report: the old path below applies there.
+   */
+  chartPoints?: SalaryChartPointDto[] | null
+  /**
+   * Whether `result.neutralComparison` is non-null — THE gate for every
+   * kynsegin element. Without it the chart has two series and any NEUTRAL point
+   * is drawn with the women, which is how a v1–v4 report always read.
+   */
+  showNeutral?: boolean
+  /** Calculation v1–v4: drives only the cohort line's wording. */
+  legacyBundling?: boolean
 }
 
 export function SalaryDistributionChart({
   data,
   decomposition,
   payDispersion,
+  chartPoints,
+  showNeutral = false,
+  legacyBundling = false,
 }: Props) {
   if (!data) {
     return (
@@ -399,7 +474,11 @@ export function SalaryDistributionChart({
   const predict = (score: number) =>
     hasFit ? Math.exp(intercept + slope * score) : 0
 
-  // NEUTRAL is bundled into the female series (M vs F+N).
+  // Three series from calculation v5: Karl, Kona and Kynsegin. Still ONE curve —
+  // the men vs women fit from the decomposition, which is the binding one.
+  // Kynsegin are plotted against it for context but are not part of it, and
+  // the men vs kynsegin pairwise fit (`neutralComparison.pooledFit`) is
+  // deliberately not drawn: a second curve would read as a second threshold.
   //
   // ⚠️ There is deliberately NO tolerance band. This chart used to shade a
   // ±1,95% wedge around the line, which was the old per-employee outlier rule.
@@ -434,24 +513,74 @@ export function SalaryDistributionChart({
   // No decomposition ⇒ fall back to `dataPoints` for a bare scatter. Identity is
   // simply unavailable there, so `marked` is false and the tooltip degrades to
   // score and wage.
-  const points: ChartPoint[] = decomposition?.employees?.length
-    ? decomposition.employees.map((employee) => ({
-        score: employee.score,
-        regularHourlyWage: employee.hourlyWage,
-        gender: employee.gender,
-        employee,
-        marked: isMarked(employee, decomposition, payDispersion),
-      }))
-    : data.dataPoints.map((point) => ({
-        score: point.score,
-        regularHourlyWage: point.regularHourlyWage,
-        gender: point.gender,
-        employee: null,
-        marked: false,
-      }))
+  //
+  // ⚠️ Calculation v5 ⇒ plotted from `chartPoints` instead, joined to
+  // `employees[]` by ordinal for identity. v5's `employees[]` is men and women
+  // only — kynsegin are outside the binding decomposition — so plotting from it
+  // would silently drop every kynsegin dot. A kynsegin point keeps its ordinal
+  // but has no `employee`; it can still be an ábending (see `isMarked`).
+  const employeesByOrdinal = new Map(
+    (decomposition?.employees ?? []).map((employee) => [
+      employee.ordinal,
+      employee,
+    ]),
+  )
+  const identified = (
+    ordinal: number,
+  ): Pick<ChartPoint, 'employee' | 'fit' | 'marked'> => {
+    const employee = employeesByOrdinal.get(ordinal) ?? null
+    const abending =
+      payDispersion?.employees.find((row) => row.employeeOrdinal === ordinal) ??
+      null
+    // The fit the MARK stands for, so the tooltip and the list beside the
+    // chart print the same expected wage: the binding row for a lágmarksmengi
+    // mark, the ábending row for an ábending mark (with kynsegin in the view,
+    // ábendingar are measured against the fit over everyone, not the binding
+    // one). Unmarked points fall back to whichever row exists.
+    const overBenchmark = decomposition?.oskyrtWithinBenchmark === false
+    return {
+      employee,
+      fit: overBenchmark ? (employee ?? abending) : (abending ?? employee),
+      marked: isMarked(ordinal, employee, decomposition, payDispersion),
+    }
+  }
 
+  const points: ChartPoint[] = chartPoints
+    ? chartPoints.map((point) => ({
+        score: point.score,
+        regularHourlyWage: point.hourlyWage,
+        gender: point.gender,
+        ordinal: point.ordinal,
+        ...identified(point.ordinal),
+      }))
+    : decomposition?.employees?.length
+      ? decomposition.employees.map((employee) => ({
+          score: employee.score,
+          regularHourlyWage: employee.hourlyWage,
+          gender: employee.gender,
+          ordinal: employee.ordinal,
+          ...identified(employee.ordinal),
+        }))
+      : data.dataPoints.map((point) => ({
+          score: point.score,
+          regularHourlyWage: point.regularHourlyWage,
+          gender: point.gender,
+          ordinal: null,
+          employee: null,
+          fit: null,
+          marked: false,
+        }))
+
+  // Women are FEMALE only once the gate is open. Without it (a v1–v4 report, or
+  // one with no kynsegin) any NEUTRAL point stays in the women's series, which
+  // is how those reports were computed and always drawn.
   const malePoints = points.filter((p) => p.gender === 'MALE')
-  const femalePoints = points.filter((p) => p.gender !== 'MALE')
+  const femalePoints = points.filter((p) =>
+    showNeutral ? p.gender === 'FEMALE' : p.gender !== 'MALE',
+  )
+  const neutralPoints = showNeutral
+    ? points.filter((p) => p.gender === 'NEUTRAL')
+    : []
 
   /** Which instrument the marks represent — drives the legend and the tooltip. */
   const markedLabel =
@@ -470,7 +599,14 @@ export function SalaryDistributionChart({
   // data would both extrapolate beyond any support and inflate the y-axis until
   // the real points flatten into the bottom of the plot; and the model has
   // nothing to say about scores nobody holds.
-  const scores = points.map((p) => p.score)
+  //
+  // Men and women only, in both views: the curve is the men vs women fit, so
+  // kynsegin scores lie outside its support, and leaving them out keeps the
+  // line identical when the view switches (and the same as the PDF's).
+  // Without the gate (v1–v4) a NEUTRAL point was part of the fit and counts.
+  const scores = points
+    .filter((p) => !(showNeutral && p.gender === 'NEUTRAL'))
+    .map((p) => p.score)
   const curveFrom = scores.length > 0 ? Math.min(...scores) : 0
   const curveTo = scores.length > 0 ? Math.max(...scores) : 0
   const regressionData = hasFit
@@ -500,7 +636,11 @@ export function SalaryDistributionChart({
           above the heading, and it qualifies the curve directly: a line fitted
           through six points deserves less trust than one through six hundred. */}
       <Box marginBottom={2}>
-        <CohortSummary totals={data.totals} />
+        <CohortSummary
+          totals={data.totals}
+          legacyBundling={legacyBundling}
+          showNeutral={showNeutral}
+        />
       </Box>
 
       <ResponsiveContainer
@@ -608,6 +748,7 @@ export function SalaryDistributionChart({
               <ChartLegend
                 hasMale={malePoints.length > 0}
                 hasFemale={femalePoints.length > 0}
+                hasNeutral={neutralPoints.length > 0}
                 hasCurve={regressionData.length > 0}
                 markedLabel={hasMarked ? markedLabel : null}
               />
@@ -629,6 +770,16 @@ export function SalaryDistributionChart({
               name="Kona"
               data={femalePoints}
               fill={theme.color.purple400}
+              legendType="none"
+              shape={<EmployeeDot />}
+            />
+          )}
+
+          {neutralPoints.length > 0 && (
+            <Scatter
+              name="Kynsegin"
+              data={neutralPoints}
+              fill={NEUTRAL_COLOR}
               legendType="none"
               shape={<EmployeeDot />}
             />

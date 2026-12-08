@@ -88,6 +88,21 @@ export class ScoreBucketDto {
 
   @ApiNumber()
   femaleCount!: number
+
+  @ApiOptionalNumber({
+    nullable: true,
+    description:
+      'Meðaltímakaup kynsegin (v5). Null when there are none. `female*` is women only.',
+  })
+  neutralAverageSalary!: number | null
+
+  @ApiOptionalNumber({ nullable: true })
+  neutralMedianSalary!: number | null
+
+  @ApiNumber({
+    description: 'Kynsegin headcount. `femaleCount` is women only.',
+  })
+  neutralCount!: number
 }
 
 export class SalaryTotalsDto {
@@ -117,6 +132,21 @@ export class SalaryTotalsDto {
 
   @ApiNumber()
   femaleCount!: number
+
+  @ApiOptionalNumber({
+    nullable: true,
+    description:
+      'Meðaltímakaup kynsegin (v5). Null when there are none. `female*` is women only.',
+  })
+  neutralAverageSalary!: number | null
+
+  @ApiOptionalNumber({ nullable: true })
+  neutralMedianSalary!: number | null
+
+  @ApiNumber({
+    description: 'Kynsegin headcount. `femaleCount` is women only.',
+  })
+  neutralCount!: number
 }
 
 export class SalaryByGenderAndScoreDto {

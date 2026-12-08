@@ -140,6 +140,37 @@ export const parsedRegularHourlyWage = (
 }
 
 /**
+ * Viðbótarlaun and aukagreiðslur for an employee that has **not been persisted
+ * yet**, each sub-component quantized to storage precision before summing —
+ * so a preview prints the amounts the stored rows will, to the króna, rather
+ * than differing at a rounding boundary. Same reasoning as
+ * `parsedRegularHourlyWage`.
+ */
+export const parsedPayComponents = (employee: {
+  additionalFixedOvertime?: number | null
+  additionalFixedCarAllowance?: number | null
+  additionalFixedOther?: number | null
+  bonusOccasionalCarAllowance?: number | null
+  bonusOccasionalOvertime?: number | null
+  bonusOther?: number | null
+}): { additional: number; bonus: number } => ({
+  additional: computeAdditionalSalary({
+    additionalFixedOvertime: nullableToStored(employee.additionalFixedOvertime),
+    additionalFixedCarAllowance: nullableToStored(
+      employee.additionalFixedCarAllowance,
+    ),
+    additionalFixedOther: nullableToStored(employee.additionalFixedOther),
+  }),
+  bonus: computeBonusSalary({
+    bonusOccasionalCarAllowance: nullableToStored(
+      employee.bonusOccasionalCarAllowance,
+    ),
+    bonusOccasionalOvertime: nullableToStored(employee.bonusOccasionalOvertime),
+    bonusOther: nullableToStored(employee.bonusOther),
+  }),
+})
+
+/**
  * `== null` catches `undefined` as well as `null`, deliberately. **This is a
  * live path, not a defensive flourish**, and the reachable route is worth
  * naming because the types actively hide it:

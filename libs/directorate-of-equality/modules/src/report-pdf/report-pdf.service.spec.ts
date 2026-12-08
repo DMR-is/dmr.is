@@ -86,6 +86,9 @@ const statistics: SalaryByGenderAndScoreDto = {
     wageGapPercent: null,
     maleCount: 0,
     femaleCount: 0,
+    neutralAverageSalary: null,
+    neutralMedianSalary: null,
+    neutralCount: 0,
   },
 }
 
@@ -219,6 +222,8 @@ function makeService(reportOverrides = {}) {
           count: 0,
         },
         additionalWageGapPercent: null,
+        neutral: null,
+        overallWithoutNeutral: null,
         bonusWageGapPercent: null,
         totalWageGapPercent: null,
       }),
@@ -258,9 +263,99 @@ describe('ReportPdfService', () => {
       expect(reportService.getById).toHaveBeenCalledWith('r1')
       expect(
         statisticsService.getRegularHourlyWageByScoreAll,
-      ).toHaveBeenCalledWith('r1')
+      ).toHaveBeenCalledWith('r1', {
+        excludeNeutral: true,
+      })
       expect(reportService.getOutliers).toHaveBeenCalled()
       expect(closeMock).toHaveBeenCalled()
+    })
+
+    /**
+     * The one salary PDF is the document a company may publish, so on a v5
+     * report every live figure is computed as if kynsegin did not exist.
+     */
+    it('computes a v5 report without kynsegin', async () => {
+      const { service, statisticsService } = makeService({
+        result: {
+          calculationVersion: 'v5',
+          neutralComparison: { available: true },
+          wageGapDecomposition: {
+            oskyrtAvailable: false,
+            pooledFit: null,
+            employees: [],
+            oskyrtWithinBenchmark: null,
+          },
+          chartPoints: [],
+        },
+      })
+
+      const result = await service.generateReportPdf('r1')
+
+      expect(result.fileName).toBe('launagreining-r1.pdf')
+      expect(
+        statisticsService.getRegularHourlyWageByScoreAll,
+      ).toHaveBeenCalledWith('r1', { excludeNeutral: true })
+      expect(statisticsService.getBenefitsBreakdown).toHaveBeenCalledWith(
+        'r1',
+        { excludeNeutral: true },
+      )
+    })
+
+    // No backfill: a pre-v5 report counted kynsegin as women in its frozen
+    // gap, and its PDF keeps doing so.
+    it('keeps a pre-v5 report as it was filed', async () => {
+      const { service, statisticsService } = makeService({
+        result: {
+          calculationVersion: 'v4',
+          neutralComparison: null,
+          wageGapDecomposition: { oskyrtAvailable: false, employees: [] },
+          payDispersion: null,
+        },
+      })
+
+      await service.generateReportPdf('r1')
+
+      expect(
+        statisticsService.getRegularHourlyWageByScoreAll,
+      ).toHaveBeenCalledWith('r1', { excludeNeutral: false })
+    })
+
+    it('labels a kynsegin ábending as Kona on a pre-v5 report, as it was counted', async () => {
+      const row = {
+        employeeOrdinal: 7,
+        gender: GenderEnum.NEUTRAL,
+        score: 300,
+        regularHourlyWage: 2500,
+        expectedHourlyWage: 4000,
+        deviationPercent: -37.5,
+        payStatus: 'BELOW',
+        studentizedResidual: -2.4,
+      }
+      const { service } = makeService({
+        result: {
+          calculationVersion: 'v4',
+          neutralComparison: null,
+          wageGapDecomposition: { oskyrtAvailable: false, employees: [] },
+          payDispersion: {
+            available: true,
+            blockers: [],
+            population: 'ALL_EMPLOYEES',
+            threshold: 2,
+            cohortResidualSpreadPercentUp: 10,
+            cohortResidualSpreadPercentDown: 10,
+            employees: [row],
+            countBelowExpected: 1,
+            countAboveExpected: 0,
+            chanceCriticalSpreads: null,
+          },
+        },
+      })
+
+      await service.generateReportPdf('r1')
+
+      const html = (setContentMock.mock.calls as unknown as [string][])[0][0]
+      expect(html).toContain('Starfsmaður 7')
+      expect(html).not.toContain('Hlutlaust')
     })
 
     it('renders an equality report without fetching salary statistics or outliers', async () => {

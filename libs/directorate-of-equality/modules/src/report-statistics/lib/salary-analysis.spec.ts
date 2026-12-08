@@ -97,7 +97,12 @@ describe('analyzeSalaryPayload', () => {
       expect(gap.rawGapAvailable).toBe(true)
       expect(gap.oskyrtAvailable).toBe(true)
       expect(gap.rawGapBlockers).toEqual([])
-      expect(gap.counts).toEqual({ male: 4, female: 4, excluded: 0 })
+      expect(gap.counts).toEqual({
+        male: 4,
+        female: 4,
+        neutral: 0,
+        excluded: 0,
+      })
       expect(gap.oskyrtPercent).toBeGreaterThan(0)
       expect(gap.employees).toHaveLength(8)
     })
@@ -213,7 +218,12 @@ describe('analyzeSalaryPayload', () => {
       expect(gap.oskyrtPercent).toBeNull()
       // Counts stay real even when the figures cannot be — they are the
       // actionable half of the message ("you have 0 women, we need at least 1").
-      expect(gap.counts).toEqual({ male: 8, female: 0, excluded: 0 })
+      expect(gap.counts).toEqual({
+        male: 8,
+        female: 0,
+        neutral: 0,
+        excluded: 0,
+      })
       // ...and the rest of the analysis is unaffected by the gate.
       expect(result.regularHourlyWageByScoreAll.dataPoints).toHaveLength(8)
     })

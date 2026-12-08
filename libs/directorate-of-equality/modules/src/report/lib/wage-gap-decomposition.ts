@@ -42,7 +42,6 @@
  */
 
 import { GenderEnum } from '../models/report.enums'
-import { bundleNeutralIntoFemale } from './compensation-aggregates'
 import { fitLinear, type LinearFit } from './linear-fit'
 
 export enum WageGapDecompositionMethodEnum {
@@ -84,7 +83,11 @@ export enum PooledReferenceModeEnum {
 export enum WageGapBlockerEnum {
   /** No men with a usable wage — a mean over an empty cohort does not exist. */
   EMPTY_MALE_COHORT = 'EMPTY_MALE_COHORT',
-  /** No women (incl. NEUTRAL, which bundles into FEMALE) with a usable wage. */
+  /**
+   * No women with a usable wage. Since `v5` that means women only: kynsegin are
+   * not part of this calculation, so a workforce of men and kynsegin with no
+   * women lands here and has no binding gap.
+   */
   EMPTY_FEMALE_COHORT = 'EMPTY_FEMALE_COHORT',
 }
 
@@ -106,6 +109,14 @@ export enum WageGapWarningEnum {
    * with — but it means the "adjusted" figure is not adjusted for anything.
    */
   NO_SCORE_VARIATION = 'NO_SCORE_VARIATION',
+  /**
+   * Kynsegin employees are in the data and were left out of this calculation
+   * (`counts.neutral`). Since `v5` the binding gap is men vs women only, as the
+   * regulation defines it; kynsegin are compared with men separately, for
+   * information, in `neutral-comparison.ts`. Not a caveat on the figure — a
+   * statement of who it is about, so surfaces can say so.
+   */
+  NEUTRAL_EXCLUDED_FROM_GAP = 'NEUTRAL_EXCLUDED_FROM_GAP',
 }
 
 export enum PayStatusEnum {
@@ -159,6 +170,21 @@ export type WageGapEmployeeSnapshot = {
   inMinimumSet: boolean
 }
 
+export type WageGapCounts = {
+  male: number
+  female: number
+  neutral?: number
+  excluded: number
+}
+
+/**
+ * Whether a row belongs in the BINDING calculation. Men vs women only, as the
+ * regulation defines the comparison — kynsegin are compared with men separately,
+ * for information, and can never enter the lágmarksmengi.
+ */
+export const isInBindingCohort = (gender: GenderEnum): boolean =>
+  gender === GenderEnum.MALE || gender === GenderEnum.FEMALE
+
 export type WageGapDecompositionSnapshot = {
   method: WageGapDecompositionMethodEnum
   pooledReferenceMode: PooledReferenceModeEnum
@@ -170,8 +196,16 @@ export type WageGapDecompositionSnapshot = {
   oskyrtBlockers: WageGapBlockerEnum[]
   warnings: WageGapWarningEnum[]
 
-  /** Always real numbers, whatever failed — this is the actionable diagnostic. */
-  counts: { male: number; female: number; excluded: number }
+  /**
+   * Always real numbers, whatever failed — this is the actionable diagnostic.
+   *
+   * `male`/`female` are the usable rows in the calculation and `excluded` the
+   * men and women dropped for a non-positive wage. `neutral` is the FULL
+   * kynsegin headcount, non-positive wages included: none of them are in this
+   * calculation, so it reads as "N kynsegin not part of this figure". It is
+   * optional only because frozen `v4` snapshots predate it.
+   */
+  counts: WageGapCounts
 
   pooledFit: LinearFit | null
 
@@ -352,7 +386,7 @@ const mean = (values: number[]): number =>
 const emptySnapshot = (
   blockers: WageGapBlockerEnum[],
   warnings: WageGapWarningEnum[],
-  counts: { male: number; female: number; excluded: number },
+  counts: WageGapCounts,
   benchmarkPercent: number,
 ): WageGapDecompositionSnapshot => ({
   method:
@@ -409,7 +443,7 @@ function directionOfLogGap(signedLogGap: number): WageGapDirectionEnum {
 }
 
 /** One fit's worth of output: the gap, its split, and each employee's part. */
-type GapAttribution = {
+export type GapAttribution = {
   pooledFit: LinearFit
   rawGapLog: number
   explained: number
@@ -427,7 +461,7 @@ type GapAttribution = {
  * here is a pure function of `usable`, so calling it with one wage changed gives
  * the genuinely refitted answer.
  */
-function attributeGap(
+export function attributeGap(
   usable: WageGapEmployeeInput[],
   isMale: (employee: WageGapEmployeeInput) => boolean,
 ): GapAttribution {
@@ -938,25 +972,43 @@ export function computeWageGapDecomposition(input: {
 }): WageGapDecompositionSnapshot {
   const { benchmarkPercent } = input
 
+  // ── Kynsegin leave the binding calculation, before anything is fitted ────
+  // Removed from the INPUT, not merely from the women's cohort: kept in the
+  // pooled fit but in neither cohort, they would move the line without being on
+  // either side of the gap, and `Σ framlag ≡ óskýrt` would no longer hold.
+  // Removing them first also means adding a kynsegin employee never moves the
+  // men vs women figure.
+  const neutralCount = input.employees.filter(
+    (e) => e.gender === GenderEnum.NEUTRAL,
+  ).length
+  const binding = input.employees.filter((e) => isInBindingCohort(e.gender))
+
   // ── Guard 1: non-positive wages, SOFT ────────────────────────────────────
   // Excluded rather than fatal, because the level-OLS outlier path tolerates
   // such rows: if this were hard, the two analyses could disagree about whether
   // a report is computable at all.
-  const usable = input.employees.filter(
+  const usable = binding.filter(
     (e) => Number.isFinite(e.hourlyWage) && e.hourlyWage > 0,
   )
-  const excluded = input.employees.length - usable.length
+  const excluded = binding.length - usable.length
   const warnings: WageGapWarningEnum[] = []
   if (excluded > 0) {
     warnings.push(WageGapWarningEnum.ROWS_EXCLUDED_NON_POSITIVE_WAGE)
   }
+  if (neutralCount > 0) {
+    warnings.push(WageGapWarningEnum.NEUTRAL_EXCLUDED_FROM_GAP)
+  }
 
-  const isMale = (e: WageGapEmployeeInput) =>
-    bundleNeutralIntoFemale(e.gender) === GenderEnum.MALE
+  const isMale = (e: WageGapEmployeeInput) => e.gender === GenderEnum.MALE
 
   const men = usable.filter(isMale)
   const women = usable.filter((e) => !isMale(e))
-  const counts = { male: men.length, female: women.length, excluded }
+  const counts: WageGapCounts = {
+    male: men.length,
+    female: women.length,
+    neutral: neutralCount,
+    excluded,
+  }
 
   // ── Guard 2: empty cohort, HARD ──────────────────────────────────────────
   // Not a policy threshold — you cannot take the mean of an empty cohort. There

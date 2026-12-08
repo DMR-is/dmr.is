@@ -97,6 +97,9 @@ function makeData(
       wageGapPercent: 6.33,
       maleCount: 1,
       femaleCount: 1,
+      neutralAverageSalary: null,
+      neutralMedianSalary: null,
+      neutralCount: 0,
     },
   }
 
@@ -773,6 +776,8 @@ describe('buildSalaryReportHtml', () => {
         count: 14,
       },
       additionalWageGapPercent: 40,
+      neutral: null,
+      overallWithoutNeutral: null,
       bonusWageGapPercent: 50,
       totalWageGapPercent: 42.9,
     }
@@ -849,6 +854,67 @@ describe('buildSalaryReportHtml', () => {
       const html = buildSalaryReportHtml(makeData())
 
       expect(html).not.toContain('Viðbótarlaun og aukagreiðslur')
+    })
+  })
+
+  /**
+   * The one salary PDF — emailed at approval, downloaded from My Pages — is the
+   * document a company may publish. Kynsegin are usually one or two people, so
+   * it never names, counts or mentions them, not even to say they were left
+   * out: that sentence would itself disclose that there are some.
+   */
+  describe('kynsegin (calculation v5)', () => {
+    it('never mentions kynsegin, even when the report has them', () => {
+      const base = makeData()
+      const html = buildSalaryReportHtml({
+        ...base,
+        report: {
+          ...base.report,
+          result: {
+            ...base.report.result,
+            calculationVersion: 'v5',
+            neutralComparison: { available: true, oskyrtPercent: 4 },
+            wageGapDecomposition: {
+              ...base.report.result?.wageGapDecomposition,
+              counts: { male: 8, female: 6, neutral: 2, excluded: 0 },
+              warnings: ['NEUTRAL_EXCLUDED_FROM_GAP'],
+            },
+          },
+        } as unknown as ReportDetailDto,
+      })
+
+      expect(html).not.toMatch(/kynsegin/i)
+      expect(html).not.toContain('Hlutlaus skráning kyns')
+      // The binding figure is printed as always.
+      expect(html).toContain('Leiðréttur launamunur')
+    })
+
+    it("leaves out the forstjóri's gender — one named person", () => {
+      const html = buildSalaryReportHtml(makeData())
+
+      expect(html).toContain('Æðsti stjórnandi')
+      expect(html).not.toContain('Kyn æðsta stjórnanda')
+    })
+
+    it('prints the ábendingar it is handed over the frozen ones', () => {
+      const html = buildSalaryReportHtml(
+        makeData({
+          payDispersion: {
+            available: false,
+            blockers: [PayDispersionBlockerEnum.COHORT_TOO_SMALL],
+            population: PayDispersionPopulationEnum.ALL_EMPLOYEES,
+            threshold: 2,
+            cohortResidualSpreadPercentUp: null,
+            cohortResidualSpreadPercentDown: null,
+            employees: [],
+            countBelowExpected: 0,
+            countAboveExpected: 0,
+            chanceCriticalSpreads: null,
+          },
+        }),
+      )
+
+      expect(html).toContain('Of fáir starfsmenn')
     })
   })
 })

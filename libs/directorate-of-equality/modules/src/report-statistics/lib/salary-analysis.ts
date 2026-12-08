@@ -3,19 +3,24 @@ import {
   computeEmployeeScores,
 } from '../../report/lib/employee-scores'
 import {
-  computeWageGapDecomposition,
-  roundWageGapDecompositionSnapshot,
-  type WageGapEmployeeInput,
-} from '../../report/lib/wage-gap-decomposition'
-import { parsedRegularHourlyWage } from '../../report-employee/models/report-employee.model'
+  computeSalaryAnalysisCore,
+  toSalaryChartPoints,
+} from '../../report/lib/salary-analysis-core'
+import { type WageGapEmployeeInput } from '../../report/lib/wage-gap-decomposition'
+import {
+  parsedPayComponents,
+  parsedRegularHourlyWage,
+} from '../../report-employee/models/report-employee.model'
 import { ParsedReportDto } from '../../report-excel/dto/parsed-report.dto'
 import { SalaryAnalysisResponseDto } from '../dto/salary-analysis.response.dto'
+import { computeBenefitsBreakdown } from './benefits-breakdown'
 import {
   buildChartFromEmployeePoints,
   type EmployeeDataPoint,
 } from './build-chart'
 import { toMinimumSetDtos } from './minimum-set'
 import { computePayDispersion } from './pay-dispersion'
+import { computePayDispersionWithoutNeutral } from './pay-dispersion-without-neutral'
 
 /**
  * Runs the salary analysis over a parsed workbook payload, WITHOUT persisting
@@ -67,9 +72,10 @@ export function analyzeSalaryPayload(
   //    previewed leiðréttur launamunur is byte-for-byte the figure
   //    `report_result` will freeze at submit — same rounding, same benchmark,
   //    same cohort.
-  const wageGapDecomposition = roundWageGapDecompositionSnapshot(
-    computeWageGapDecomposition({ employees, benchmarkPercent }),
-  )
+  //    The men vs kynsegin comparison and the ábendingar basis come from the
+  //    same call, so a preview can never disagree with the frozen result.
+  const core = computeSalaryAnalysisCore({ employees, benchmarkPercent })
+  const wageGapDecomposition = core.decomposition
 
   // 5. The chart, from the same rows. Descriptive only — no tolerance band,
   //    because no per-employee band decides anything now.
@@ -86,15 +92,35 @@ export function analyzeSalaryPayload(
     parsed.employees.map((employee) => [employee.ordinal, employee.roleTitle]),
   )
 
+  const salaryChartPoints = toSalaryChartPoints(core.payDispersionBasis)
+
   return {
     outliers: toMinimumSetDtos(wageGapDecomposition, roleTitleByOrdinal),
     regularHourlyWageByScoreAll: buildChartFromEmployeePoints(chartPoints),
     wageGapDecomposition,
+    neutralComparison: core.neutralComparison,
+    chartPoints: salaryChartPoints,
+    benefitsBreakdown: computeBenefitsBreakdown(
+      // At storage precision, so the preview prints the amounts the stored
+      // rows (admin screen, PDF) will.
+      parsed.employees.map((employee) => ({
+        gender: employee.gender,
+        ...parsedPayComponents(employee),
+      })),
+    ),
     // 6. Ábendingar — derived from the decomposition above, never stored. A
     //    SECOND instrument over the same data, asking whose pay is far from what
     //    their stig imply rather than who carries the gender gap, and carrying no
     //    obligation at all. Computed here so the preview and the frozen result
     //    agree; `ReportResultModel.fromModel` derives it the same way on read.
-    payDispersion: computePayDispersion(wageGapDecomposition),
+    payDispersion: computePayDispersion(
+      wageGapDecomposition,
+      core.payDispersionBasis,
+    ),
+    // The "Karlar og konur" view, and what the PDF prints. Only when there
+    // are kynsegin to leave out — otherwise it would equal `payDispersion`.
+    payDispersionWithoutNeutral: core.neutralComparison
+      ? computePayDispersionWithoutNeutral(wageGapDecomposition)
+      : null,
   }
 }

@@ -1,7 +1,10 @@
-import {
-  type WageGapDecompositionSnapshot,
-  type WageGapEmployeeSnapshot,
-} from '../../report/lib/wage-gap-decomposition'
+import type { LinearFit } from '../../report/lib/linear-fit'
+import type {
+  PayDispersionBasisEmployee,
+  PayDispersionBasisSnapshot,
+} from '../../report/lib/pay-dispersion-basis'
+import { type WageGapDecompositionSnapshot } from '../../report/lib/wage-gap-decomposition'
+import { GenderEnum } from '../../report/models/report.enums'
 import {
   PayDispersionBlockerEnum,
   type PayDispersionDto,
@@ -105,9 +108,19 @@ export const PAY_DISPERSION_LIST_CEILING = 50
  */
 const CHANCE_ALPHA = 0.05
 
+/**
+ * The line and the rows ábendingar are measured over. A `v4` decomposition
+ * snapshot satisfies this as it is; a `v5` report passes its
+ * {@link PayDispersionBasisSnapshot} — the gender-blind fit over everyone.
+ */
+export type PayDispersionSource = {
+  pooledFit: LinearFit | null
+  employees: PayDispersionBasisEmployee[]
+}
+
 /** One employee's position relative to the fitted line, in spreads. */
 export type StudentizedResidual = {
-  employee: WageGapEmployeeSnapshot
+  employee: PayDispersionBasisEmployee
   /** Signed. `residualLog / (s · √(1 − h))`. */
   studentizedResidual: number
   /** `h` — how much this employee's own stig pulled the fitted line. */
@@ -142,9 +155,9 @@ export type StudentizedResidual = {
  * zero is a perfect fit, where nobody deviates from anything.
  */
 export function studentizedResiduals(
-  snapshot: WageGapDecompositionSnapshot,
+  source: PayDispersionSource,
 ): StudentizedResidual[] {
-  const { employees, pooledFit } = snapshot
+  const { employees, pooledFit } = source
   const n = employees.length
 
   if (!pooledFit || pooledFit.xMean === null || pooledFit.xSumSquares <= 0) {
@@ -178,7 +191,7 @@ export function studentizedResiduals(
  * fit is exact.
  */
 function residualSpread(
-  employees: WageGapEmployeeSnapshot[],
+  employees: PayDispersionBasisEmployee[],
   n: number,
 ): number | null {
   if (n < 3) return null
@@ -215,12 +228,45 @@ function residualSpread(
  * 5 in the set. Filtering on `widensGap` would silence the other 68 and is the
  * likeliest way to get this wrong.
  *
- * The two lists are never compared to each other. Both are measured against the
- * same pooled fit; neither is a baseline for the other.
+ * The two lists are never compared to each other; neither is a baseline for the
+ * other.
+ *
+ * ⚠️ **Which line (calculation `v5`).** Pass `basis` for a `v5` report and
+ * ábendingar are measured against the gender-blind fit over EVERY employee,
+ * kynsegin included — see `pay-dispersion-basis.ts`. Without one (a frozen `v4`
+ * report) they are measured against the decomposition's own pooled fit, as
+ * before. With no kynsegin in the data the two are the same fit. The binding
+ * snapshot still decides the POPULATION: whether a lágmarksmengi was withheld
+ * is a fact about the men vs women gap, and `inMinimumSet` on the basis rows
+ * mirrors it.
  */
 export function computePayDispersion(
   snapshot: WageGapDecompositionSnapshot,
+  basis: PayDispersionBasisSnapshot | null = null,
 ): PayDispersionDto {
+  // ⚠️ The basis is used only when it holds kynsegin. Without them a report
+  // must read exactly as it did before v5 — including a men-only (or
+  // women-only) workforce, whose ábendingar stay blocked by GAP_NOT_COMPUTABLE
+  // rather than being measured against a fit over one gender. With kynsegin
+  // the basis is what lets men + kynsegin with no women still get ábendingar.
+  const useBasis =
+    basis !== null &&
+    basis.employees.some((e) => e.gender === GenderEnum.NEUTRAL)
+  const source: PayDispersionSource & { available: boolean } = useBasis
+    ? {
+        // Fitted over everyone with a usable wage, so it exists whenever
+        // anyone does — including when the men vs women gap cannot be
+        // computed. `blockersFor` still fails closed on an empty fit.
+        available: true,
+        pooledFit: basis.pooledFit,
+        employees: basis.employees,
+      }
+    : {
+        available: snapshot.oskyrtAvailable,
+        pooledFit: snapshot.pooledFit,
+        employees: snapshot.employees,
+      }
+
   // ⚠️ `!== false`, NOT `=== true`. The question this answers is *did we withhold
   // a lágmarksmengi*, and we withhold one only when the company is over the
   // benchmark. `oskyrtWithinBenchmark` is `null` when no gap is computable — a
@@ -236,7 +282,7 @@ export function computePayDispersion(
       ? PayDispersionPopulationEnum.ALL_EMPLOYEES
       : PayDispersionPopulationEnum.EXCLUDING_MINIMUM_SET
 
-  const blockers = blockersFor(snapshot)
+  const blockers = blockersFor(source)
 
   if (blockers.length > 0) {
     return {
@@ -257,12 +303,12 @@ export function computePayDispersion(
     }
   }
 
-  const spread = residualSpread(snapshot.employees, snapshot.employees.length)
+  const spread = residualSpread(source.employees, source.employees.length)
 
   const eligible =
     population === PayDispersionPopulationEnum.ALL_EMPLOYEES
       ? () => true
-      : (employee: WageGapEmployeeSnapshot) => !employee.inMinimumSet
+      : (employee: PayDispersionBasisEmployee) => !employee.inMinimumSet
 
   // ⚠️ Rounded BEFORE the comparison, not after. Filtering on the raw value and
   // publishing a 2dp one makes the list unreproducible at the boundary: |t| =
@@ -272,7 +318,7 @@ export function computePayDispersion(
   //
   // ⚠️ The rounding is also what makes the tie grouping in `shortlist` correct —
   // it groups on THIS value, the one that prints. See the note there.
-  const qualifying = studentizedResiduals(snapshot)
+  const qualifying = studentizedResiduals(source)
     .map((row) => ({
       ...row,
       studentizedResidual: round2(row.studentizedResidual),
@@ -323,7 +369,7 @@ export function computePayDispersion(
     // only undisplayed.
     countBelowExpected: below.total,
     countAboveExpected: above.total,
-    chanceCriticalSpreads: chanceCriticalSpreads(snapshot.employees.length),
+    chanceCriticalSpreads: chanceCriticalSpreads(source.employees.length),
   }
 }
 
@@ -450,7 +496,7 @@ function chanceCriticalSpreads(n: number): number | null {
  * variation — and three codes describing one absence reads as three problems.
  */
 function blockersFor(
-  snapshot: WageGapDecompositionSnapshot,
+  snapshot: PayDispersionSource & { available: boolean },
 ): PayDispersionBlockerEnum[] {
   // ⚠️ Optional-chained, and `!fit` rather than `fit === null`. A snapshot with
   // `pooledFit` ABSENT (an undefined key rather than a JSON null) passed the
@@ -460,7 +506,7 @@ function blockersFor(
   // rather than degrading one advisory section. Nothing upstream catches it:
   // `application.service.ts` catches only `NotFoundException`.
   if (
-    !snapshot.oskyrtAvailable ||
+    !snapshot.available ||
     !snapshot.pooledFit ||
     !snapshot.employees?.length
   ) {
