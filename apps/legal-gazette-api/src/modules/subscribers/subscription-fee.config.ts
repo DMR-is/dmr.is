@@ -7,14 +7,15 @@ export const SUBSCRIPTION_FEE_CODE =
 // A whole number of krónur. Anything else throws when the module loads, so the
 // API fails to boot instead of billing parseInt's guess ("4.500" gives 4)
 const parseAmount = (raw: string | undefined): number => {
-  // Surrounding whitespace, e.g. from a pasted value, is not a typo
-  const value = raw?.trim()
-  if (!value) {
+  if (raw === undefined || raw === '') {
     // The public web shows the same default when it can't reach this API
     // (legal-gazette-public-web, DEFAULT_SUBSCRIPTION_AMOUNT): change the two
     // together
     return 4500
   }
+  // Surrounding whitespace, e.g. from a pasted value, is not a typo, but a
+  // value that is only whitespace is: it fails below rather than meaning unset
+  const value = raw.trim()
   const amount = Number(value)
   if (!/^[1-9]\d*$/.test(value) || !Number.isSafeInteger(amount)) {
     throw new Error(
