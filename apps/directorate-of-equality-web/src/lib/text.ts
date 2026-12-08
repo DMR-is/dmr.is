@@ -905,22 +905,24 @@ export const reportText = {
       'Ekki tókst við sendingu að staðfesta að áminning um skil jafnréttisáætlunar hefði borist í pósthólf á island.is',
     reminderUnconfirmedSalary:
       'Ekki tókst við sendingu að staðfesta að áminning um skil jafnlaunaskýrslu hefði borist í pósthólf á island.is',
-    // Admin-authored mail. All three outcomes are recorded, and the two
-    // non-deliveries are worded as such: an entry that read "sendi tölvupóst"
-    // for a message that never arrived is worse than no entry at all.
-    customEmailSent: 'sendi tölvupóst',
-    customEmailSentNoActor: 'Tölvupóstur sendur á fyrirtæki {company}',
-    customEmailFailed: 'sendi tölvupóst sem komst ekki til skila',
+    // Admin-authored messages. All three outcomes are recorded, and the two
+    // non-deliveries are worded as such: an entry that read "sendi skilaboð"
+    // for a message that never arrived is worse than no entry at all. The
+    // channel (pósthólf or tölvupóstur) is in each entry's detail, after the
+    // subject, since one message reaches some companies each way.
+    customEmailSent: 'sendi skilaboð',
+    customEmailSentNoActor: 'Skilaboð send á fyrirtæki {company}',
+    customEmailFailed: 'sendi skilaboð sem komust ekki til skila',
     customEmailFailedNoActor:
-      'Tölvupóstur til fyrirtækis {company} komst ekki til skila',
-    customEmailSkipped: 'sendi tölvupóst sem var ekki sendur',
+      'Skilaboð til fyrirtækis {company} komust ekki til skila',
+    customEmailSkipped: 'sendi skilaboð sem voru ekki send',
     customEmailSkippedNoActor:
-      'Tölvupóstur til fyrirtækis {company} var ekki sendur',
+      'Skilaboð til fyrirtækis {company} voru ekki send',
     customEmailSubject: 'Efni',
-    customEmailShow: 'Sjá tölvupóst',
-    customEmailHide: 'Fela tölvupóst',
-    customEmailLoading: 'Sæki tölvupóst…',
-    customEmailError: 'Ekki tókst að sækja tölvupóstinn',
+    customEmailShow: 'Sjá skilaboð',
+    customEmailHide: 'Fela skilaboð',
+    customEmailLoading: 'Sæki skilaboð…',
+    customEmailError: 'Ekki tókst að sækja skilaboðin',
     customEmailAttachments: 'Viðhengi',
     customEmailCopyTo: 'Afrit sent á',
     reminderTierSixMonths: 'Sex mánaða áminning',
@@ -1122,10 +1124,14 @@ export const companiesText = {
     rowPrefix: 'Lína',
   },
   sendEmail: {
-    // Both entry points, list and detail, open the same modal.
-    listButton: 'Senda tölvupóst',
-    detailButton: 'Senda tölvupóst',
-    title: 'Senda tölvupóst',
+    // Both entry points, list and detail, open the same modal. "Skilaboð", not
+    // "tölvupóstur": each company gets the message in its island.is mailbox
+    // where that is open, and by email otherwise.
+    listButton: 'Senda skilaboð',
+    detailButton: 'Senda skilaboð',
+    title: 'Senda skilaboð',
+    channelHint:
+      'Skilaboðin fara í stafrænt pósthólf fyrirtækis á island.is þar sem það er opið, annars í tölvupósti. Í næsta skrefi sérðu hvert hvert fyrirtæki fær þau.',
 
     // Step 1 — compose
     stepComposeHeading: 'Efni',
@@ -1181,8 +1187,16 @@ export const companiesText = {
 
     // "Sett í sendingu", not "Sent": the API returns before anything is
     // delivered, and per-recipient outcomes land on the company timelines.
-    successToast: 'Tölvupóstur settur í sendingu',
-    errorToast: 'Villa við að senda tölvupóst',
+    successToast: 'Skilaboð sett í sendingu',
+    errorToast: 'Villa við að senda skilaboð',
+    // Counts per channel, on the send button, the summary and the toast.
+    channelSummary: (mailbox: number, email: number) =>
+      [
+        mailbox ? `${mailbox} í stafrænt pósthólf` : null,
+        email ? `${email} í tölvupósti` : null,
+      ]
+        .filter(Boolean)
+        .join(', '),
   },
   detailView: {
     heading: 'Upplýsingar um fyrirtæki',

@@ -46,12 +46,9 @@ const MAX_RECIPIENTS = 10
 /**
  * Must stay in step with `BOUNDARY_EXTENSIONS[MAIL_ATTACHMENT]` on the API,
  * which is the list that actually decides. Checked here only so the admin gets
- * a clear message instead of a 400 after a pointless upload.
- */
-/**
- * PDF only: in the island.is mailbox the message is one PDF letter with the
- * attachments merged in, and only PDFs can be merged. The server checks the
- * bytes as well.
+ * a clear message instead of a 400 after a pointless upload. PDF only: in the
+ * island.is mailbox the message is one PDF letter with the attachments merged
+ * in, and the server checks the bytes as well.
  */
 const ALLOWED_EXTENSIONS = ['pdf']
 
@@ -294,6 +291,18 @@ export const SendCompanyEmailModal = ({ isOpen, onClose, target }: Props) => {
     preview: CompanyEmailPreviewDto
   } | null>(null)
 
+  /** How many of the approved recipients go to the mailbox, and how many by email. */
+  const approvedSplit = approved
+    ? {
+        mailbox: approved.preview.recipients.filter(
+          (r) => r.channel === CompanyEmailChannelEnum.MAILBOX,
+        ).length,
+        email: approved.preview.recipients.filter(
+          (r) => r.channel !== CompanyEmailChannelEnum.MAILBOX,
+        ).length,
+      }
+    : null
+
   /*
    * Which composing session an in-flight preview belongs to. Bumped whenever the
    * message stops being the one an outstanding preview was asked about, and a
@@ -375,7 +384,14 @@ export const SendCompanyEmailModal = ({ isOpen, onClose, target }: Props) => {
     onSuccess: (result) => {
       // "Sett í sendingu", not "Sent" — the API returns before anything is
       // delivered.
-      toast.success(`${t.successToast} — ${result.recipientCount}`)
+      // The split is the approved preview's: the send resolves the same input.
+      toast.success(
+        `${t.successToast} — ${
+          approvedSplit
+            ? t.channelSummary(approvedSplit.mailbox, approvedSplit.email)
+            : result.recipientCount
+        }`,
+      )
       handleSent()
     },
     onError: () => toast.error(t.errorToast),
@@ -589,7 +605,11 @@ export const SendCompanyEmailModal = ({ isOpen, onClose, target }: Props) => {
                 approved && sendMutation.mutate(approved.payload as never)
               }
             >
-              {`${t.send} (${approved?.preview.recipientCount ?? 0})`}
+              {`${t.send} (${
+                approvedSplit
+                  ? t.channelSummary(approvedSplit.mailbox, approvedSplit.email)
+                  : 0
+              })`}
             </Button>
           </Inline>
         )
@@ -598,6 +618,9 @@ export const SendCompanyEmailModal = ({ isOpen, onClose, target }: Props) => {
       {/* Gated on `hasOpened`, deliberately — see the note on that state. */}
       {!hasOpened ? null : step === 'compose' ? (
         <Stack space={3}>
+          <Text variant="small" color="dark400">
+            {t.channelHint}
+          </Text>
           {isSingle && (
             <RecipientEmailsInput
               label={t.recipientEmailsLabel}

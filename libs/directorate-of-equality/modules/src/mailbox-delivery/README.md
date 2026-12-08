@@ -4,9 +4,17 @@ Delivers a notice to a company's island.is Stafrænt pósthólf through
 Jafnréttisstofa's case system, One: CreateCase, then CreateDocument, then
 SendDocToIslandIs. Each delivery is one row in `mailbox_delivery`.
 
-Two callers, both in doe-api: the notice dispatcher (`notice-dispatch/`, the
-submission receipt and the approval and denial letters, from `notice_outbox`)
-and the deadline-reminder task.
+Three callers, all in doe-api: the notice dispatcher (`notice-dispatch/`, the
+submission receipt and the approval and denial letters, from `notice_outbox`),
+the deadline-reminder task, and the company-register message send
+(`company-email/`, kind `COMPANY_MESSAGE`, keyed on the batch id).
+
+`COMPANY_MESSAGE` has no re-driver: nothing calls its key again after the
+batch has walked its rows. A FAILED one was never accepted by island.is, so
+the admin may send the message again as a new batch. An UNCERTAIN or exhausted
+one is recorded on the recipient row as `MAILBOX_UNCONFIRMED`: check One first,
+and settle it SENT here if the letter is there. Re-arming one or settling it
+NOT_SENT sends nothing, since no caller will use the key again.
 
 A company gets a letter only when all three hold:
 

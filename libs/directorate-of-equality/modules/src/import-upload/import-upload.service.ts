@@ -100,18 +100,9 @@ const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
 const BOUNDARY_EXTENSIONS: Record<ImportUploadBoundary, readonly string[]> = {
   [ImportUploadBoundary.ADMIN]: ['xlsx'],
   [ImportUploadBoundary.APPLICATION]: ['xlsx'],
-  [ImportUploadBoundary.MAIL_ATTACHMENT]: [
-    'pdf',
-    'doc',
-    'docx',
-    'xlsx',
-    'xls',
-    'csv',
-    'txt',
-    'png',
-    'jpg',
-    'jpeg',
-  ],
+  // PDF only: a company-register message can go to the island.is mailbox as
+  // one PDF letter with its attachments merged in (decided 8 Dec 2026).
+  [ImportUploadBoundary.MAIL_ATTACHMENT]: ['pdf'],
   // Mirrors ReportAttachmentExtensionEnum and the report_attachment CHECK.
   [ImportUploadBoundary.EQUALITY_ATTACHMENT]: ['pdf', 'docx', 'xlsx', 'xls'],
   // The plan is stored as a PDF or as HTML; only the PDF arrives as a file.

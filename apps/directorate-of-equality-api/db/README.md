@@ -610,7 +610,7 @@ companies, also unprefixed); `doe_` is for service-level tables such as `doe_api
 | `id`                    | `uuid` PK                                                                                                                                                 |
 | `company_id`            | `fk → company`                                                                                                                                            |
 | `national_id`           | `text` (the recipient's kennitala as sent; pinned to `company_id` by the composite FK)                                                                    |
-| `kind`                  | `mailbox_delivery_kind_enum` (`OVERDUE_NOTICE`/`FINES_PRECURSOR`, and `SALARY_`/`EQUALITY_REPORT_` + `SUBMITTED`/`APPROVED`/`DENIED`/`DEADLINE_REMINDER`) |
+| `kind`                  | `mailbox_delivery_kind_enum` (`OVERDUE_NOTICE`/`FINES_PRECURSOR`, and `SALARY_`/`EQUALITY_REPORT_` + `SUBMITTED`/`APPROVED`/`DENIED`/`DEADLINE_REMINDER`, and `COMPANY_MESSAGE` for a company-register message) |
 | `idempotency_key`       | `text` (unique — the caller's key; a repeat call resumes this row)                                                                                        |
 | `subject`               | `text` (the document's title in One and in the mailbox)                                                                                                   |
 | `status`                | `mailbox_delivery_status_enum` (`PENDING`/`CASE_CREATED`/`DOCUMENT_CREATED`/`SENT`/`FAILED`/`UNCERTAIN`)                                                  |

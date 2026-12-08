@@ -48,6 +48,7 @@ describe('CompanyEmailService', () => {
   const mailboxDeliveryService = {
     mailboxOpenTest: jest.fn(),
     deliverToMailbox: jest.fn(),
+    findDelivery: jest.fn(),
   }
   const pdfRenderService = { renderHtml: jest.fn() }
 
@@ -520,7 +521,7 @@ describe('CompanyEmailService', () => {
         'Áminning',
         // The reviewer who sent it, so the timeline can name them.
         'user-1',
-        null,
+        'sent í tölvupósti',
       )
     })
 
@@ -677,7 +678,7 @@ describe('CompanyEmailService', () => {
         'batch-1',
         'Áminning',
         'user-1',
-        null,
+        'sent í tölvupósti',
       )
     })
 
@@ -1138,7 +1139,12 @@ describe('CompanyEmailService', () => {
       await service.send(
         {
           ...validDto,
-          attachments: [{ key: 'doe-imports/mail-attachment/x.pdf', filename: 'innkollun.pdf' }],
+          attachments: [
+            {
+              key: 'doe-imports/mail-attachment/x.pdf',
+              filename: 'innkollun.pdf',
+            },
+          ],
         },
         'user-1',
       )
@@ -1173,7 +1179,7 @@ describe('CompanyEmailService', () => {
       },
     )
 
-    it('fails a row with no address when One cannot be reached', async () => {
+    it('skips a row with no address when One cannot be reached', async () => {
       const row = makeMailboxRow()
       recipientModel.findAll.mockResolvedValue([row])
       mailboxDeliveryService.deliverToMailbox.mockResolvedValue({
@@ -1183,7 +1189,7 @@ describe('CompanyEmailService', () => {
 
       await service.send(validDto, 'user-1')
 
-      expect(row.status).toBe(CompanyEmailRecipientStatusEnum.FAILED)
+      expect(row.status).toBe(CompanyEmailRecipientStatusEnum.SKIPPED_NO_EMAIL)
       expect(row.channel).toBe(CompanyEmailChannelEnum.MAILBOX)
       expect(mailService.sendCustomEmail).not.toHaveBeenCalled()
     })
@@ -1193,7 +1199,12 @@ describe('CompanyEmailService', () => {
       ['IN_PROGRESS', { status: 'IN_PROGRESS', deliveryId: 'd-1' }],
       [
         'skipped',
-        { status: 'FAILED', deliveryId: 'd-1', attempts: 5, skipped: 'ATTEMPTS_EXHAUSTED' },
+        {
+          status: 'FAILED',
+          deliveryId: 'd-1',
+          attempts: 5,
+          skipped: 'ATTEMPTS_EXHAUSTED',
+        },
       ],
     ])(
       'never emails on top of a delivery One may hold (%s)',
@@ -1205,7 +1216,9 @@ describe('CompanyEmailService', () => {
         await service.send(validDto, 'user-1')
 
         expect(mailService.sendCustomEmail).not.toHaveBeenCalled()
-        expect(row.status).toBe(CompanyEmailRecipientStatusEnum.FAILED)
+        expect(row.status).toBe(
+          CompanyEmailRecipientStatusEnum.MAILBOX_UNCONFIRMED,
+        )
         expect(companyEventService.emitCustomEmailOutcome).toHaveBeenCalledWith(
           expect.anything(),
           expect.anything(),
@@ -1213,24 +1226,66 @@ describe('CompanyEmailService', () => {
           expect.anything(),
           expect.anything(),
           expect.anything(),
-          'ekki tókst að senda í stafrænt pósthólf',
+          expect.stringContaining('athugið í One'),
         )
       },
     )
 
-    it('fails the row, without email, when the delivery throws', async () => {
+    it('fails the row, without email, when a clean failure throws', async () => {
       const row = makeMailboxRow({ email: 'skra@fyrirtaeki.is' })
       recipientModel.findAll.mockResolvedValue([row])
       mailboxDeliveryService.deliverToMailbox.mockRejectedValue(
         new Error('SendDocToIslandIs failed'),
       )
+      mailboxDeliveryService.findDelivery.mockResolvedValue({
+        status: 'FAILED',
+        documentFiled: false,
+        interrupted: false,
+      })
 
       await service.send(validDto, 'user-1')
 
       expect(row.status).toBe(CompanyEmailRecipientStatusEnum.FAILED)
       expect(row.error).toBe('mailbox: SendDocToIslandIs failed')
       expect(mailService.sendCustomEmail).not.toHaveBeenCalled()
+      expect(companyEventService.emitCustomEmailOutcome).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.anything(),
+        CompanyEventTypeEnum.CUSTOM_EMAIL_FAILED,
+        expect.anything(),
+        expect.anything(),
+        expect.anything(),
+        'ekki tókst að senda í stafrænt pósthólf',
+      )
     })
+
+    it.each([
+      [
+        'UNCERTAIN',
+        { status: 'UNCERTAIN', documentFiled: false, interrupted: false },
+      ],
+      [
+        'a filed document',
+        { status: 'FAILED', documentFiled: true, interrupted: false },
+      ],
+      ['unreadable', null],
+    ])(
+      'marks the row unconfirmed when a throw leaves the delivery %s',
+      async (_label, state) => {
+        const row = makeMailboxRow()
+        recipientModel.findAll.mockResolvedValue([row])
+        mailboxDeliveryService.deliverToMailbox.mockRejectedValue(
+          new Error('CreateDocument timed out'),
+        )
+        mailboxDeliveryService.findDelivery.mockResolvedValue(state)
+
+        await service.send(validDto, 'user-1')
+
+        expect(row.status).toBe(
+          CompanyEmailRecipientStatusEnum.MAILBOX_UNCONFIRMED,
+        )
+      },
+    )
 
     it('refuses an attachment that is not a PDF, whatever its name', async () => {
       uploadService.fetchObject.mockResolvedValue(Buffer.from('PK\u0003\u0004'))
@@ -1239,7 +1294,12 @@ describe('CompanyEmailService', () => {
         service.send(
           {
             ...validDto,
-            attachments: [{ key: 'doe-imports/mail-attachment/x.pdf', filename: 'skjal.pdf' }],
+            attachments: [
+              {
+                key: 'doe-imports/mail-attachment/x.pdf',
+                filename: 'skjal.pdf',
+              },
+            ],
           },
           'user-1',
         ),

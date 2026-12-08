@@ -39,7 +39,10 @@ import {
   DeliverToMailboxResult,
   IMailboxDeliveryService,
 } from '../mailbox-delivery/mailbox-delivery.service.interface'
-import { MailboxDeliveryKindEnum } from '../mailbox-delivery/models/mailbox-delivery.enums'
+import {
+  MailboxDeliveryKindEnum,
+  MailboxDeliveryStatusEnum,
+} from '../mailbox-delivery/models/mailbox-delivery.enums'
 import {
   buildCompanyMessageLetter,
   noticeLetterStyles,
@@ -101,6 +104,9 @@ const EVENT_FOR_STATUS: Record<
     CompanyEventTypeEnum.CUSTOM_EMAIL_SKIPPED,
   [CompanyEmailRecipientStatusEnum.SKIPPED_QUARANTINED]:
     CompanyEventTypeEnum.CUSTOM_EMAIL_SKIPPED,
+  // Recorded as not delivered: nothing confirms it arrived.
+  [CompanyEmailRecipientStatusEnum.MAILBOX_UNCONFIRMED]:
+    CompanyEventTypeEnum.CUSTOM_EMAIL_FAILED,
   // Nothing has happened yet, so there is nothing to record.
   [CompanyEmailRecipientStatusEnum.PENDING]: null,
 }
@@ -153,6 +159,17 @@ const MAILBOX_FAILURE_DETAIL = 'ekki tókst að senda í stafrænt pósthólf'
 
 /** Timeline detail for a message delivered to the mailbox. */
 const MAILBOX_SENT_DETAIL = 'sent í stafrænt pósthólf á island.is'
+
+/** Timeline detail for a message delivered by email. */
+const EMAIL_SENT_DETAIL = 'sent í tölvupósti'
+
+/** Timeline detail for a mailbox letter One did not confirm. */
+const MAILBOX_UNCONFIRMED_DETAIL =
+  'óvíst hvort skilaboðin bárust í stafrænt pósthólf — athugið í One áður en þau eru send aftur'
+
+/** Timeline detail when the mailbox was closed and there was no address. */
+const MAILBOX_NO_FALLBACK_DETAIL =
+  'ekki náðist í stafrænt pósthólf og ekkert netfang skráð'
 
 /** Every PDF starts with this, whatever its name says. */
 const PDF_MAGIC = '%PDF-'
@@ -403,7 +420,11 @@ export class CompanyEmailService implements ICompanyEmailService {
         ? `${batch.createdBy.firstName} ${batch.createdBy.lastName}`
         : null,
       sentCount: counts[CompanyEmailRecipientStatusEnum.SENT],
-      failedCount: counts[CompanyEmailRecipientStatusEnum.FAILED],
+      // Unconfirmed mailbox letters count as not delivered: nothing says they
+      // arrived. Their timeline entries say to check One before resending.
+      failedCount:
+        counts[CompanyEmailRecipientStatusEnum.FAILED] +
+        counts[CompanyEmailRecipientStatusEnum.MAILBOX_UNCONFIRMED],
       skippedCount:
         counts[CompanyEmailRecipientStatusEnum.SKIPPED_NO_EMAIL] +
         counts[CompanyEmailRecipientStatusEnum.SKIPPED_QUARANTINED],
@@ -446,9 +467,9 @@ export class CompanyEmailService implements ICompanyEmailService {
         )
 
     // Read once for the batch: the register can be ~1700 companies.
-    const mailbox = await this.mailboxDeliveryService.mailboxOpenTest()
+    const mailboxOpenTest = await this.mailboxDeliveryService.mailboxOpenTest()
     const mailboxOpen = (company: CompanyMailRecipient): boolean =>
-      mailbox.everyone ?? mailbox.allows(company.nationalId)
+      mailboxOpenTest.everyone ?? mailboxOpenTest.allows(company.nationalId)
 
     // Admin-typed addresses apply only when exactly one company is addressed —
     // there is otherwise no one company they could be the addresses of.
@@ -525,7 +546,9 @@ export class CompanyEmailService implements ICompanyEmailService {
 
       // On the bytes: a mailbox letter merges its attachments into one PDF,
       // and a renamed .docx would only fail there, after the batch is queued.
-      if (buffer.subarray(0, PDF_MAGIC.length).toString('latin1') !== PDF_MAGIC) {
+      if (
+        buffer.subarray(0, PDF_MAGIC.length).toString('latin1') !== PDF_MAGIC
+      ) {
         throw new BadRequestException(
           companyEmailMessages.attachmentNotPdf(attachment.filename),
         )
@@ -831,17 +854,26 @@ export class CompanyEmailService implements ICompanyEmailService {
     bodyHtml: string,
     mailAttachments: MailAttachment[],
   ): Promise<DeliveryOutcome> {
-    const channel = CompanyEmailChannelEnum.MAILBOX
     const kind = MailboxDeliveryKindEnum.COMPANY_MESSAGE
+    const outcome = (
+      status: CompanyEmailRecipientStatusEnum,
+      error: string | null = null,
+    ): DeliveryOutcome => ({
+      status,
+      channel: CompanyEmailChannelEnum.MAILBOX,
+      error,
+    })
+
+    const idempotencyKey = buildMailboxDeliveryIdempotencyKey({
+      kind,
+      companyId: row.companyId,
+      discriminator: companyEmailId,
+    })
 
     let result: DeliverToMailboxResult
     try {
       result = await this.mailboxDeliveryService.deliverToMailbox({
-        idempotencyKey: buildMailboxDeliveryIdempotencyKey({
-          kind,
-          companyId: row.companyId,
-          discriminator: companyEmailId,
-        }),
+        idempotencyKey,
         kind,
         companyId: row.companyId,
         subject,
@@ -854,38 +886,41 @@ export class CompanyEmailService implements ICompanyEmailService {
           ),
       })
     } catch (error) {
-      // Recorded on the delivery row (FAILED, or UNCERTAIN at CreateDocument)
-      // by `deliverToMailbox` before it rethrew.
-      return {
-        status: CompanyEmailRecipientStatusEnum.FAILED,
-        channel,
-        error: `mailbox: ${
-          error instanceof Error ? error.message : String(error)
-        }`,
-      }
+      // `deliverToMailbox` recorded the outcome on its own row before it
+      // rethrew: FAILED is a clean failure, UNCERTAIN means CreateDocument may
+      // have filed the letter. Read it back to tell the two apart.
+      const message = `mailbox: ${
+        error instanceof Error ? error.message : String(error)
+      }`
+      const state = await this.mailboxDeliveryService
+        .findDelivery(idempotencyKey)
+        .catch(() => null)
+      const unconfirmed =
+        !state ||
+        state.status === MailboxDeliveryStatusEnum.UNCERTAIN ||
+        state.documentFiled ||
+        state.interrupted
+
+      return outcome(
+        unconfirmed
+          ? CompanyEmailRecipientStatusEnum.MAILBOX_UNCONFIRMED
+          : CompanyEmailRecipientStatusEnum.FAILED,
+        message,
+      )
     }
 
     if ('skipped' in result) {
-      return {
-        status: CompanyEmailRecipientStatusEnum.FAILED,
-        channel,
-        error: `mailbox: ${result.status} (${result.skipped})`,
-      }
+      return outcome(
+        CompanyEmailRecipientStatusEnum.MAILBOX_UNCONFIRMED,
+        `mailbox: ${result.status} (${result.skipped})`,
+      )
     }
 
     switch (result.status) {
       case 'SENT':
-        return {
-          status: CompanyEmailRecipientStatusEnum.SENT,
-          channel,
-          error: null,
-        }
+        return outcome(CompanyEmailRecipientStatusEnum.SENT)
       case 'QUARANTINED':
-        return {
-          status: CompanyEmailRecipientStatusEnum.SKIPPED_QUARANTINED,
-          channel,
-          error: null,
-        }
+        return outcome(CompanyEmailRecipientStatusEnum.SKIPPED_QUARANTINED)
       case 'DISABLED':
       case 'UNCONFIGURED':
       case 'UNAVAILABLE': {
@@ -895,11 +930,12 @@ export class CompanyEmailService implements ICompanyEmailService {
             : result.status
 
         if (!row.email) {
-          return {
-            status: CompanyEmailRecipientStatusEnum.FAILED,
-            channel,
-            error: `mailbox: ${reason}, and no email address to fall back to`,
-          }
+          // Skipped, not failed: nothing reached One, and there is no address
+          // to try instead (plan: "otherwise skip").
+          return outcome(
+            CompanyEmailRecipientStatusEnum.SKIPPED_NO_EMAIL,
+            `mailbox: ${reason}, and no email address to fall back to`,
+          )
         }
 
         this.logger.warn('Mailbox not reachable, emailing company message', {
@@ -909,15 +945,19 @@ export class CompanyEmailService implements ICompanyEmailService {
           mailboxStatus: result.status,
         })
 
-        return this.deliverByEmail(row.email, subject, bodyHtml, mailAttachments)
+        return this.deliverByEmail(
+          row.email,
+          subject,
+          bodyHtml,
+          mailAttachments,
+        )
       }
       case 'UNCERTAIN':
       case 'IN_PROGRESS':
-        return {
-          status: CompanyEmailRecipientStatusEnum.FAILED,
-          channel,
-          error: `mailbox: ${result.status} (delivery ${result.deliveryId})`,
-        }
+        return outcome(
+          CompanyEmailRecipientStatusEnum.MAILBOX_UNCONFIRMED,
+          `mailbox: ${result.status} (delivery ${result.deliveryId})`,
+        )
     }
   }
 
@@ -978,8 +1018,6 @@ export class CompanyEmailService implements ICompanyEmailService {
         // The reviewer who sent it, so the timeline reads "Jóna sendi tölvupóst"
         // rather than leaving an outbound message with no name against it.
         actorUserId,
-        // Never the raw `error` — see `failureDetail`. The transport's own text
-        // stays on the recipient row and in the log.
         timelineDetail(row.channel, status, error),
       )
     } catch (eventError) {
@@ -1136,13 +1174,20 @@ const timelineDetail = (
 ): string | null => {
   const mailbox = channel === CompanyEmailChannelEnum.MAILBOX
 
-  if (status === CompanyEmailRecipientStatusEnum.FAILED) {
-    return mailbox ? MAILBOX_FAILURE_DETAIL : failureDetail(error)
+  switch (status) {
+    case CompanyEmailRecipientStatusEnum.SENT:
+      return mailbox ? MAILBOX_SENT_DETAIL : EMAIL_SENT_DETAIL
+    case CompanyEmailRecipientStatusEnum.FAILED:
+      return mailbox ? MAILBOX_FAILURE_DETAIL : failureDetail(error)
+    case CompanyEmailRecipientStatusEnum.MAILBOX_UNCONFIRMED:
+      return MAILBOX_UNCONFIRMED_DETAIL
+    case CompanyEmailRecipientStatusEnum.SKIPPED_NO_EMAIL:
+      return mailbox
+        ? MAILBOX_NO_FALLBACK_DETAIL
+        : (SKIP_DETAIL[status] ?? null)
+    default:
+      return SKIP_DETAIL[status] ?? null
   }
-  if (status === CompanyEmailRecipientStatusEnum.SENT) {
-    return mailbox ? MAILBOX_SENT_DETAIL : null
-  }
-  return SKIP_DETAIL[status] ?? null
 }
 
 /**

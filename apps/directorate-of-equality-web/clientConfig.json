@@ -8605,7 +8605,8 @@
           "SENT",
           "FAILED",
           "SKIPPED_NO_EMAIL",
-          "SKIPPED_QUARANTINED"
+          "SKIPPED_QUARANTINED",
+          "MAILBOX_UNCONFIRMED"
         ],
         "description": "Why this company is excluded — SKIPPED_NO_EMAIL or SKIPPED_QUARANTINED."
       },

@@ -30,6 +30,14 @@ export enum CompanyEmailRecipientStatusEnum {
   FAILED = 'FAILED',
   SKIPPED_NO_EMAIL = 'SKIPPED_NO_EMAIL',
   SKIPPED_QUARANTINED = 'SKIPPED_QUARANTINED',
+  /**
+   * MAILBOX only: One may hold or have sent the letter, but did not confirm it
+   * (the mailbox delivery is UNCERTAIN, interrupted, in progress elsewhere or
+   * out of attempts). Never emailed on top, and never to be "fixed" by sending
+   * the message again: a new batch is a new delivery key, so it could put a
+   * second letter in the mailbox. Check the delivery in One first.
+   */
+  MAILBOX_UNCONFIRMED = 'MAILBOX_UNCONFIRMED',
 }
 
 /**

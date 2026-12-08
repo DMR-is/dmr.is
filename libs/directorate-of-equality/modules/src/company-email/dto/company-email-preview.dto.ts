@@ -32,7 +32,7 @@ export class CompanyEmailDeliverablePreviewDto extends CompanyEmailRecipientPrev
   @ApiEnum(CompanyEmailChannelEnum, {
     enumName: 'CompanyEmailChannelEnum',
     description:
-      'MAILBOX: the company\'s island.is mailbox, by kennitala (`email`, when set, is only the fallback). EMAIL: an email to `email`.',
+      "MAILBOX: the company's island.is mailbox, by kennitala (`email`, when set, is only the fallback). EMAIL: an email to `email`.",
   })
   channel!: CompanyEmailChannelEnum
 }

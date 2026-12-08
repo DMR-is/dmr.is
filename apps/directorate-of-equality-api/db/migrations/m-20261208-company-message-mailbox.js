@@ -7,6 +7,8 @@
  *   of one admin-authored message to one company. Nothing here may use the
  *   new value: an enum value added in a transaction cannot be used in that
  *   same transaction.
+ * - `MAILBOX_UNCONFIRMED` on `company_email_recipient_status_enum`: a mailbox
+ *   letter One may hold or have sent but did not confirm.
  * - `company_email_recipient.channel`: how each recipient row is delivered.
  *   Every existing row was an email, hence the default.
  */
@@ -16,6 +18,7 @@ module.exports = {
       BEGIN;
 
       ALTER TYPE mailbox_delivery_kind_enum ADD VALUE IF NOT EXISTS 'COMPANY_MESSAGE';
+      ALTER TYPE company_email_recipient_status_enum ADD VALUE IF NOT EXISTS 'MAILBOX_UNCONFIRMED';
 
       DO $$
       BEGIN
@@ -31,8 +34,9 @@ module.exports = {
     `)
   },
 
-  // PostgreSQL cannot drop an enum value, so COMPANY_MESSAGE stays; nothing
-  // writes it once the code that uses it is rolled back.
+  // PostgreSQL cannot drop an enum value, so COMPANY_MESSAGE and
+  // MAILBOX_UNCONFIRMED stay; nothing writes them once the code that uses
+  // them is rolled back.
   down: (queryInterface) => {
     return queryInterface.sequelize.query(`
       BEGIN;
