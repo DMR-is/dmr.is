@@ -43,10 +43,30 @@ describe('SubscriptionFeeController', () => {
 
   // A malformed amount would otherwise be billed (parseInt gives 4 for
   // "4.500" and NaN for "abc"), so the API refuses to boot instead
-  it.each(['abc', '4.500', '0', '-4500', '4500kr'])(
-    'refuses to load with LG_SUBSCRIPTION_AMOUNT=%s',
+  it.each(['', '  '])(
+    'returns 4500 when LG_SUBSCRIPTION_AMOUNT is blank (%j)',
     (amount) => {
-      expect(() => loadController(amount)).toThrow('LG_SUBSCRIPTION_AMOUNT')
+      expect(loadController(amount).getSubscriptionFee()).toEqual({
+        amount: 4500,
+      })
     },
   )
+
+  it('ignores whitespace around a configured amount', () => {
+    expect(loadController(' 5100\n').getSubscriptionFee()).toEqual({
+      amount: 5100,
+    })
+  })
+
+  it.each([
+    'abc',
+    '4.500',
+    '0',
+    '-4500',
+    '4500kr',
+    '04500',
+    '99999999999999999999',
+  ])('refuses to load with LG_SUBSCRIPTION_AMOUNT=%s', (amount) => {
+    expect(() => loadController(amount)).toThrow('LG_SUBSCRIPTION_AMOUNT')
+  })
 })

@@ -7,18 +7,21 @@ export const SUBSCRIPTION_FEE_CODE =
 // A whole number of krónur. Anything else throws when the module loads, so the
 // API fails to boot instead of billing parseInt's guess ("4.500" gives 4)
 const parseAmount = (raw: string | undefined): number => {
-  if (!raw) {
+  // Surrounding whitespace, e.g. from a pasted value, is not a typo
+  const value = raw?.trim()
+  if (!value) {
     // The public web shows the same default when it can't reach this API
     // (legal-gazette-public-web, DEFAULT_SUBSCRIPTION_AMOUNT): change the two
     // together
     return 4500
   }
-  if (!/^[1-9]\d*$/.test(raw)) {
+  const amount = Number(value)
+  if (!/^[1-9]\d*$/.test(value) || !Number.isSafeInteger(amount)) {
     throw new Error(
       `LG_SUBSCRIPTION_AMOUNT must be a positive whole number of krónur, got "${raw}"`,
     )
   }
-  return Number(raw)
+  return amount
 }
 
 export const SUBSCRIPTION_AMOUNT = parseAmount(
