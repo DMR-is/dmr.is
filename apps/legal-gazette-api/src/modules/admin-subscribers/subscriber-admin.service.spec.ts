@@ -1,4 +1,4 @@
-import { Op } from 'sequelize'
+import { Utils } from 'sequelize'
 
 import { getModelToken } from '@nestjs/sequelize'
 import { Test, TestingModule } from '@nestjs/testing'
@@ -19,14 +19,11 @@ type SubscriberRow = {
   subscribedTo: Date | null
 }
 
-type UpdateWhere = {
-  id: string
-  subscribedTo?: { [Op.lt]: Date }
-}
+// The only SQL the fake table evaluates. Its semantics are checked against
+// Postgres separately; any other literal fails the test.
+const CLEAR_PAST_END_DATE =
+  'CASE WHEN subscribed_to < NOW() THEN NULL ELSE subscribed_to END'
 
-// A one-row stand-in for the table. Static updates apply their where clause
-// to the stored row, so a test can change the row between the service's read
-// and its write, as a payment committing in that gap would.
 const createSubscriberTable = (initial: Omit<SubscriberRow, 'id'>) => {
   const row: SubscriberRow = { id: 'subscriber-123', ...initial }
   const instance: SubscriberRow & {
@@ -48,16 +45,22 @@ const createSubscriberTable = (initial: Omit<SubscriberRow, 'id'>) => {
   }
   const update = jest.fn(
     async (
-      values: Partial<SubscriberRow>,
-      { where }: { where: UpdateWhere },
+      values: Record<string, unknown>,
+      { where }: { where: { id: string } },
     ) => {
-      const before = where.subscribedTo?.[Op.lt]
-      const matches =
-        where.id === row.id &&
-        (before === undefined ||
-          (row.subscribedTo !== null && row.subscribedTo < before))
-      if (matches) Object.assign(row, values)
-      return [matches ? 1 : 0]
+      if (where.id !== row.id) return [0]
+      const next = { ...values }
+      if (next.subscribedTo instanceof Utils.Literal) {
+        if (next.subscribedTo.val !== CLEAR_PAST_END_DATE) {
+          throw new Error(`fake table cannot evaluate ${next.subscribedTo.val}`)
+        }
+        next.subscribedTo =
+          row.subscribedTo !== null && row.subscribedTo < new Date()
+            ? null
+            : row.subscribedTo
+      }
+      Object.assign(row, next)
+      return [1]
     },
   )
   return { row, instance, update }
@@ -102,6 +105,7 @@ describe('SubscriberAdminService', () => {
 
       const result = await service.activateSubscriber(table.row.id, adminUser)
 
+      expect(subscriberModel.update).toHaveBeenCalledTimes(1)
       expect(table.row).toMatchObject({ isActive: true, subscribedTo: null })
       expect(result.isActive).toBe(true)
       expect(result.subscribedTo).toBeNull()
