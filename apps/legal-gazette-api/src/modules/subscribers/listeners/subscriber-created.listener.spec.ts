@@ -272,7 +272,11 @@ describe('SubscriberCreatedListener', () => {
           >('../subscription-fee.controller').SubscriptionFeeController
         })
       } finally {
-        process.env.LG_SUBSCRIPTION_AMOUNT = previous
+        if (previous === undefined) {
+          delete process.env.LG_SUBSCRIPTION_AMOUNT
+        } else {
+          process.env.LG_SUBSCRIPTION_AMOUNT = previous
+        }
       }
       const isolated = new Listener(
         tbrService,
