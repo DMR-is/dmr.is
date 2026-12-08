@@ -25,29 +25,37 @@ describe('getSubscriptionFee', () => {
     await expect(getSubscriptionFee()).resolves.toBe('5.100')
   })
 
-  it('gives null when the API fails', async () => {
+  // The amount is always shown. Without an answer from the API the pages
+  // fall back to the API's own default, the price billed when nothing sets it
+  it('falls back to the default fee when the API fails', async () => {
     mockFetchQuery.mockRejectedValue(new Error('Not Found'))
 
-    await expect(getSubscriptionFee()).resolves.toBeNull()
+    await expect(getSubscriptionFee()).resolves.toBe('4.500')
+  })
+
+  it('falls back to the default fee when the API gives no usable amount', async () => {
+    mockFetchQuery.mockResolvedValue({ amount: null })
+
+    await expect(getSubscriptionFee()).resolves.toBe('4.500')
   })
 
   it('still shows a fee that arrives just inside the timeout', async () => {
     jest.useFakeTimers()
     mockFetchQuery.mockReturnValue(
       new Promise((resolve) =>
-        setTimeout(() => resolve({ amount: 4500 }), FEE_TIMEOUT_MS - 1),
+        setTimeout(() => resolve({ amount: 5100 }), FEE_TIMEOUT_MS - 1),
       ),
     )
 
     const fee = getSubscriptionFee()
     await jest.advanceTimersByTimeAsync(FEE_TIMEOUT_MS - 1)
 
-    await expect(fee).resolves.toBe('4.500')
+    await expect(fee).resolves.toBe('5.100')
   })
 
   // The pages that show the fee wait for it, so a stalled API must not
-  // hold them: they render without the amount instead
-  it('gives null when the API does not answer within the timeout', async () => {
+  // hold them: they render with the default fee instead
+  it('falls back to the default fee when the API does not answer within the timeout', async () => {
     jest.useFakeTimers()
     mockFetchQuery.mockReturnValue(new Promise(() => undefined))
     let settled = false
@@ -59,7 +67,7 @@ describe('getSubscriptionFee', () => {
     expect(settled).toBe(false)
     await jest.advanceTimersByTimeAsync(1)
 
-    await expect(fee).resolves.toBeNull()
+    await expect(fee).resolves.toBe('4.500')
   })
 
   it('waits two seconds at most', () => {

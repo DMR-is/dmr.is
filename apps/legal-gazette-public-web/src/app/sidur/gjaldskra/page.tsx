@@ -7,7 +7,6 @@ import { Text } from '@dmr.is/ui/components/island-is/Text'
 import { getSubscriptionFee } from '../../../lib/subscription-fee'
 
 export default async function Page() {
-  // Without a fee the first item is left out rather than showing a wrong one
   const fee = await getSubscriptionFee()
 
   return (
@@ -225,12 +224,8 @@ export default async function Page() {
                         }}
                       >
                         <p>
-                          {fee && (
-                            <>
-                              1. Verð fyrir netáskrift er kr. {fee} fyrir árið.{' '}
-                              <br />
-                            </>
-                          )}
+                          1. Verð fyrir netáskrift er kr. {fee} fyrir árið.{' '}
+                          <br />
                           2. Fyrir Lögbirtingablað í prentuðu formi skal
                           greiddur kostnaður við prentun og sendingu, hvort
                           heldur sem er við sölu eða í áskrift.

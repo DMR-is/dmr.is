@@ -2,16 +2,15 @@
 
 import { createContext, useContext } from 'react'
 
-// The formatted subscription fee, fetched once by the server layout
-// of /skraning, whose @login and @register slots can't take props. null means
-// the fee is unknown and the pages leave the amount out
-const SubscriptionFeeContext = createContext<string | null>(null)
+// The formatted subscription fee, fetched once by the server layout of
+// /skraning, whose @login and @register slots can't take props
+const SubscriptionFeeContext = createContext<string | undefined>(undefined)
 
 export const SubscriptionFeeProvider = ({
   fee,
   children,
 }: {
-  fee: string | null
+  fee: string
   children: React.ReactNode
 }) => (
   <SubscriptionFeeContext.Provider value={fee}>
@@ -19,4 +18,12 @@ export const SubscriptionFeeProvider = ({
   </SubscriptionFeeContext.Provider>
 )
 
-export const useSubscriptionFee = () => useContext(SubscriptionFeeContext)
+export const useSubscriptionFee = (): string => {
+  const fee = useContext(SubscriptionFeeContext)
+  if (fee === undefined) {
+    throw new Error(
+      'useSubscriptionFee must be used inside SubscriptionFeeProvider',
+    )
+  }
+  return fee
+}

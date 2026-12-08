@@ -43,11 +43,11 @@ export default function Signup() {
                 Lögbirtingablaðsins
               </Text>
               <Text>
-                Við skráninguna verður til greiðsluseðill
-                {fee ? ` að fjárhæð ${fee} kr.` : null} sem er ársáskriftargjald
-                sem greitt er fyrirfram. Það opnast fyrir aðgang að kerfinu í
-                eitt ár daginn eftir að sú upphæð hefur verið greidd. Hefjið
-                skráningarferlið með því að skrá inn með rafrænum skilríkjum.
+                Við skráninguna verður til greiðsluseðill að fjárhæð {fee} kr.
+                sem er ársáskriftargjald sem greitt er fyrirfram. Það opnast
+                fyrir aðgang að kerfinu í eitt ár daginn eftir að sú upphæð
+                hefur verið greidd. Hefjið skráningarferlið með því að skrá inn
+                með rafrænum skilríkjum.
               </Text>
               <Box marginTop={[2, 2, 3]}>
                 <Button

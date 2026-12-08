@@ -78,10 +78,9 @@ export default function Signup() {
                 Lögbirtingablaðsins
               </Text>
               <Text>
-                Við skráninguna verður til greiðsluseðill
-                {fee ? ` að fjárhæð ${fee} kr.` : null} sem er ársáskriftargjald
-                sem greitt er fyrirfram. Það opnast fyrir aðgang að kerfinu í
-                eitt ár daginn sem að þú skráir þig.
+                Við skráninguna verður til greiðsluseðill að fjárhæð {fee} kr.
+                sem er ársáskriftargjald sem greitt er fyrirfram. Það opnast
+                fyrir aðgang að kerfinu í eitt ár daginn sem að þú skráir þig.
               </Text>
             </Stack>
 
