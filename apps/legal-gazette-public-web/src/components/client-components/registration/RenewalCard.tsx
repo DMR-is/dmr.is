@@ -31,10 +31,12 @@ const SummaryRow = ({ label, value }: { label: string; value: string }) => (
 export const RenewalCard = ({
   name,
   subscribedFrom,
+  subscribedTo,
   className,
 }: {
   name: string
   subscribedFrom: string
+  subscribedTo: string | null
   className?: string
 }) => {
   const [termsApproved, setTermsApproved] = useState(false)
@@ -46,10 +48,17 @@ export const RenewalCard = ({
 
   const summary = [
     { label: 'Áskrifandi', value: name },
-    {
-      label: 'Áskrifandi frá',
-      value: today ? formatDate(subscribedFrom) : '',
-    },
+    // When the subscription ran out. Older sessions and subscribers whose
+    // end date the API cleared have none, so they see when it started
+    subscribedTo
+      ? {
+          label: 'Áskrift til',
+          value: today ? formatDate(subscribedTo) : '',
+        }
+      : {
+          label: 'Áskrifandi frá',
+          value: today ? formatDate(subscribedFrom) : '',
+        },
     {
       label: 'Nýtt tímabil',
       value: today
