@@ -1145,16 +1145,20 @@ export const companiesText = {
     addAttachment: 'Bæta við viðhengi',
     removeAttachment: 'Fjarlægja',
     attachmentUploading: 'Hleð upp…',
-    attachmentLimits: 'Að hámarki 5 viðhengi, samtals 5 MB.',
+    attachmentLimits: 'Aðeins PDF-skjöl, að hámarki 5 viðhengi, samtals 5 MB.',
     attachmentTooManyError: 'Að hámarki er hægt að hengja við 5 skrár',
     attachmentTooLargeError: 'Viðhengi mega samtals ekki vera stærri en 5 MB',
-    attachmentTypeError: 'Þessi skráargerð er ekki leyfð sem viðhengi',
+    attachmentTypeError: 'Aðeins PDF-skjöl eru leyfð sem viðhengi',
     attachmentUploadError: 'Ekki tókst að hlaða upp viðhengi',
     continue: 'Halda áfram',
 
     // Step 2 — confirm
     stepPreviewHeading: 'Yfirlit',
     recipientsHeading: 'Viðtakendur',
+    // Split by channel: the mailbox reaches companies by kennitala, so a company
+    // with no address on file still gets the message there.
+    recipientsMailboxHeading: 'Í stafrænt pósthólf á island.is',
+    recipientsEmailHeading: 'Í tölvupósti',
     showRecipients: 'Sýna netföng',
     hideRecipients: 'Fela netföng',
     // The gap between the button count and this one is deliberate and explained
@@ -1170,7 +1174,7 @@ export const companiesText = {
     previewError: 'Ekki tókst að sækja viðtakendur',
     previewMessage:
       'Vinsamlegast farðu vel yfir tölvupóstinn og viðtakendur áður en þú sendir.',
-    noRecipients: 'Engin fyrirtæki með skráð netfang fundust',
+    noRecipients: 'Engin fyrirtæki fundust sem hægt er að senda á',
     back: 'Til baka',
     send: 'Senda',
     cancel: 'Hætta við',

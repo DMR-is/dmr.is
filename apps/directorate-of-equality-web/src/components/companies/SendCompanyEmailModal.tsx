@@ -15,6 +15,7 @@ import { toast } from '@dmr.is/ui/components/island-is/ToastContainer'
 import { Modal } from '@dmr.is/ui/components/Modal/Modal'
 
 import {
+  CompanyEmailChannelEnum,
   CompanyEmailPreviewDto,
   CompanyEmailRecipientStatusEnum,
 } from '../../gen/fetch'
@@ -47,18 +48,12 @@ const MAX_RECIPIENTS = 10
  * which is the list that actually decides. Checked here only so the admin gets
  * a clear message instead of a 400 after a pointless upload.
  */
-const ALLOWED_EXTENSIONS = [
-  'pdf',
-  'doc',
-  'docx',
-  'xlsx',
-  'xls',
-  'csv',
-  'txt',
-  'png',
-  'jpg',
-  'jpeg',
-]
+/**
+ * PDF only: in the island.is mailbox the message is one PDF letter with the
+ * attachments merged in, and only PDFs can be merged. The server checks the
+ * bytes as well.
+ */
+const ALLOWED_EXTENSIONS = ['pdf']
 
 const EDITOR_TOOLBAR: Array<ToolbarItem> = [
   'bold',
@@ -529,13 +524,18 @@ export const SendCompanyEmailModal = ({ isOpen, onClose, target }: Props) => {
     // them, so refusing here would block a form the admin has filled in.
     (!isSingle || committedRecipients.emails.length > 0)
 
-  const recipientRows: RecipientRow[] = (
-    approved?.preview.recipients ?? []
-  ).map((r) => ({
+  const recipients = approved?.preview.recipients ?? []
+  const toRow = (r: (typeof recipients)[number]): RecipientRow => ({
     companyId: r.companyId,
     companyName: r.companyName,
     email: r.email ?? null,
-  }))
+  })
+  const mailboxRows = recipients
+    .filter((r) => r.channel === CompanyEmailChannelEnum.MAILBOX)
+    .map(toRow)
+  const emailRows = recipients
+    .filter((r) => r.channel !== CompanyEmailChannelEnum.MAILBOX)
+    .map(toRow)
 
   const skippedRows: RecipientRow[] = (approved?.preview.skipped ?? []).map(
     (r) => ({
@@ -732,8 +732,16 @@ export const SendCompanyEmailModal = ({ isOpen, onClose, target }: Props) => {
                 </Text>
               </Box>
               <CompanyEmailRecipientList
-                heading={t.recipientsHeading}
-                rows={recipientRows}
+                heading={t.recipientsMailboxHeading}
+                rows={mailboxRows}
+              />
+              <CompanyEmailRecipientList
+                heading={
+                  mailboxRows.length
+                    ? t.recipientsEmailHeading
+                    : t.recipientsHeading
+                }
+                rows={emailRows}
               />
 
               {/*

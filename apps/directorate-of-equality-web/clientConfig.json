@@ -8571,7 +8571,12 @@
         },
         "required": ["subject", "bodyHtml"]
       },
-      "CompanyEmailRecipientPreviewDto": {
+      "CompanyEmailChannelEnum": {
+        "type": "string",
+        "enum": ["EMAIL", "MAILBOX"],
+        "description": "MAILBOX: the company's island.is mailbox, by kennitala (`email`, when set, is only the fallback). EMAIL: an email to `email`."
+      },
+      "CompanyEmailDeliverablePreviewDto": {
         "type": "object",
         "properties": {
           "companyId": { "type": "string", "format": "uuid" },
@@ -8583,9 +8588,15 @@
             "type": "string",
             "nullable": true,
             "description": "Address the message will go to, revealed when the recipient row is expanded. Null when no address could be resolved — the company has none on file, or was skipped for quarantine and happens to have none either. `reason` says which."
+          },
+          "channel": {
+            "description": "MAILBOX: the company's island.is mailbox, by kennitala (`email`, when set, is only the fallback). EMAIL: an email to `email`.",
+            "allOf": [
+              { "$ref": "#/components/schemas/CompanyEmailChannelEnum" }
+            ]
           }
         },
-        "required": ["companyId", "companyName"]
+        "required": ["companyId", "companyName", "channel"]
       },
       "CompanyEmailRecipientStatusEnum": {
         "type": "string",
@@ -8630,7 +8641,7 @@
           "recipients": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/CompanyEmailRecipientPreviewDto"
+              "$ref": "#/components/schemas/CompanyEmailDeliverablePreviewDto"
             }
           },
           "skipped": {
@@ -8641,7 +8652,7 @@
           },
           "recipientCount": {
             "type": "number",
-            "description": "Messages that will be sent. One per company as a rule — but a single-company send may name several addresses, and each of those is its own message, so this counts addresses rather than companies."
+            "description": "Messages that will be sent, to the mailbox or by email. One per company as a rule — but a single-company send may name several addresses, and each of those is its own message, so this counts addresses rather than companies."
           },
           "skippedCount": {
             "type": "number",
@@ -9095,7 +9106,8 @@
           "SALARY_REPORT_DENIED",
           "EQUALITY_REPORT_DENIED",
           "SALARY_REPORT_DEADLINE_REMINDER",
-          "EQUALITY_REPORT_DEADLINE_REMINDER"
+          "EQUALITY_REPORT_DEADLINE_REMINDER",
+          "COMPANY_MESSAGE"
         ]
       },
       "MailboxDeliveryStatusEnum": {
