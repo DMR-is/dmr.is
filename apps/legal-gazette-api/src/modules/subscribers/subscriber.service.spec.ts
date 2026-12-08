@@ -1,3 +1,5 @@
+import { Op } from 'sequelize'
+
 import { NotFoundException } from '@nestjs/common'
 import { EventEmitter2 } from '@nestjs/event-emitter'
 import { getModelToken } from '@nestjs/sequelize'
@@ -154,9 +156,38 @@ describe('SubscriberService', () => {
       expect(subscriberModel.update).toHaveBeenCalledTimes(1)
       const [values, options] = subscriberModel.update.mock.calls[0]
       expect(values).toEqual({ isActive: false })
-      expect(options.where).toEqual({ id: subscriber.id })
+      expect(options.where).toEqual({
+        id: subscriber.id,
+        isActive: true,
+        subscribedTo: { [Op.lt]: expect.any(Date) },
+      })
       expect(result.isActive).toBe(false)
       expect(result.subscribedTo).toEqual(past)
+    })
+
+    it('returns the current row when a renewal was paid since the read', async () => {
+      const subscriber = createMockSubscriber({
+        isActive: true,
+        subscribedFrom: new Date('2025-12-06T13:10:19.906Z'),
+        subscribedTo: past,
+      })
+      const renewed = createMockSubscriber({
+        isActive: true,
+        subscribedFrom: new Date('2025-12-06T13:10:19.906Z'),
+        subscribedTo: future,
+      })
+      subscriberModel.findOrCreate.mockResolvedValue([subscriber, false])
+      // the where clause no longer matches: the row is active with a new date
+      subscriberModel.update.mockResolvedValue([0])
+      subscriberModel.findOne.mockResolvedValue(renewed)
+
+      const result = await service.getUserByNationalId(createMockUser())
+
+      expect(subscriberModel.findOne).toHaveBeenCalledWith({
+        where: { id: subscriber.id },
+      })
+      expect(result.isActive).toBe(true)
+      expect(result.subscribedTo).toEqual(future)
     })
 
     it('does not write again for an inactive subscriber whose end date has passed', async () => {
