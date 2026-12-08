@@ -10,11 +10,17 @@
  * Every wipe logged the date it removed, and all of them carry this value.
  *
  * A row is restored only if expiry could have wiped it: inactive, with no end
- * date, with a start date (it had a subscription), and last written after the
- * cohort ended (the wipe bumped updated_at). A subscriber who has renewed is
- * active with a new end date and is not touched.
+ * date, started with the launch cohort, and last written after the cohort ended
+ * (the wipe bumped updated_at). A subscriber who has renewed is active with a
+ * new end date and is not touched. Anyone outside the cohort keeps a null end
+ * date rather than getting the cohort's.
+ *
+ * The WHERE is evaluated at write time, so running it again is safe. Run it
+ * once more by hand after the rollout: until every task runs this release, a
+ * sign-in on an old task can clear a restored date again.
  */
 
+const LAUNCH_COHORT_FROM = '2025-12-01T12:00:00.906261Z'
 const LAUNCH_COHORT_END = '2026-12-06T13:10:19.906Z'
 
 module.exports = {
@@ -26,7 +32,7 @@ module.exports = {
       SET SUBSCRIBED_TO = '${LAUNCH_COHORT_END}'
       WHERE IS_ACTIVE = FALSE
         AND SUBSCRIBED_TO IS NULL
-        AND SUBSCRIBED_FROM IS NOT NULL
+        AND SUBSCRIBED_FROM = '${LAUNCH_COHORT_FROM}'
         AND UPDATED_AT >= '${LAUNCH_COHORT_END}';
 
       COMMENT ON COLUMN LEGAL_GAZETTE_SUBSCRIBERS.SUBSCRIBED_TO IS
