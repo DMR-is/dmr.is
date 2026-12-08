@@ -927,9 +927,10 @@ describe('MailboxDeliveryService', () => {
     )
 
     it.each(MAILBOX_DELIVERY_KINDS_IN_USE)(
-      '%s goes to island.is as Atvinna / Tilkynning',
+      '%s goes to island.is as Atvinna / Tilkynning, authored by Jafnréttisstofa',
       (kind) => {
         expect(resolveKindConfig(kind)).toMatchObject({
+          author: 'Jafnréttisstofa',
           islandIsCategory: 'Atvinna',
           islandIsType: 'Tilkynning',
         })

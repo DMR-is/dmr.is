@@ -737,7 +737,7 @@ describe('OneSystemsService', () => {
       })
     })
 
-    it('createDocument sends the file base64-encoded with PDF as the default extension', async () => {
+    it('createDocument sends the file base64-encoded with lower-case pdf as the default extension', async () => {
       await expect(
         service.createDocument({
           caseItemId: 'case-1',

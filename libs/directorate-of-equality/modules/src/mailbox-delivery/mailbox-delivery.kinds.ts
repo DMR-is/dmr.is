@@ -40,13 +40,16 @@ export type IslandIsType = (typeof ISLAND_IS_TYPES)[number]
 /**
  * How one notice kind is filed in One and classified in island.is.
  *
- * Every string is a value One or island.is defines, not one we choose, so none
- * can be guessed. `caseType` is required. One's own classification
- * (`docCategory`, `docType`, `author`) may be empty strings, which One accepts
- * (OneSystems, 9 Oct 2026). The island.is pair is unrelated to it: it must be
- * one of Stafrænt Ísland's values (`ISLAND_IS_CATEGORIES`, `ISLAND_IS_TYPES`),
- * and island.is refuses a send without it ("Nauðsynleg gildi vantar"), so a
- * kind without it is not configured.
+ * `caseType` and the island.is pair are values One or island.is defines, not
+ * ones we choose, so they cannot be guessed. `caseType` is required. One's own
+ * classification (`docCategory`, `docType`, `author`) may be empty strings,
+ * which One accepts (OneSystems, 9 Oct 2026); `author` is the one we set, a
+ * provisional value (see `NOTICE_CLASSIFICATION`). A kind that does not spread
+ * `NOTICE_CLASSIFICATION` files with `author: ''`. The island.is pair is
+ * unrelated to it: it must be one of Stafrænt Ísland's values
+ * (`ISLAND_IS_CATEGORIES`, `ISLAND_IS_TYPES`), and island.is refuses a send
+ * without it ("Nauðsynleg gildi vantar"), so a kind without it is not
+ * configured.
  */
 export interface MailboxDeliveryKindConfig {
   /** CreateCase `CaseType`: the unique key of the case template. */
@@ -101,16 +104,17 @@ const EQUALITY_CASE_TYPE: string | undefined = 'J-AAETLUN'
 
 /**
  * How every DoE notice is classified, in two unrelated halves:
- * - One's own (`docCategory`, `docType`, `author`) stays empty, which One
- *   accepts, until Jafnréttisstofa asks for values.
+ * - One's own `docCategory` and `docType` stay empty, which One accepts, until
+ *   Jafnréttisstofa asks for values. `author` is provisional, pending
+ *   OneSystems' answer on why our documents do not open on island.is.
  * - island.is's is Atvinna / Tilkynning for every notice kind in use (chosen
  *   26 Nov 2026 from Stafrænt Ísland's lists).
  */
 const NOTICE_CLASSIFICATION = {
   docCategory: '',
   docType: '',
-  // A document OneCRM files itself always has a Höfundur; ours had none and
-  // would not open on island.is (8 Dec 2026). Under test.
+  // Set to match a document OneCRM files itself, which has a Höfundur where
+  // ours had none. Under test (8 Dec 2026); not a value One confirmed.
   author: 'Jafnréttisstofa',
   islandIsCategory: 'Atvinna',
   islandIsType: 'Tilkynning',
