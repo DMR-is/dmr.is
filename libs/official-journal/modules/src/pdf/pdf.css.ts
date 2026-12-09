@@ -202,6 +202,30 @@ export const pdfCss = `
     list-style: decimal;
   }
 
+  /* A centered list is centered as a block, not only its text. The list
+     shrinks to its widest item and sits in the middle, and its items stay
+     left-aligned inside it, so markers and items each line up in a column.
+     The sanitizer writes styles as prop:value with no space, which these
+     selectors rely on. */
+  ol[style*='text-align:center' i],
+  ul[style*='text-align:center' i],
+  [style*='text-align:center' i] > ol,
+  [style*='text-align:center' i] > ul,
+  [align='center' i] > ol,
+  [align='center' i] > ul {
+    display: table;
+    margin-left: auto;
+    margin-right: auto;
+  }
+  ol[style*='text-align:center' i] > li,
+  ul[style*='text-align:center' i] > li,
+  [style*='text-align:center' i] > ol > li,
+  [style*='text-align:center' i] > ul > li,
+  [align='center' i] > ol > li,
+  [align='center' i] > ul > li {
+    text-align: left;
+  }
+
   strong,
   b {
     font-weight: var(--font-weight--bold);
@@ -462,7 +486,13 @@ export const pdfCss = `
     text-decoration: underline;
   }
 
-  .appendix__text > p:not([align]) {
+  /* A paragraph aligned center or right, by attribute or style, is left as
+     the author set it: no first-line indent, no justify. A justified style
+     is common in pasted Word text and keeps the indent. */
+  .appendix__text
+    > p:not([align]):not([style*='text-align:center' i]):not(
+      [style*='text-align:right' i]
+    ) {
     text-indent: 2em;
     text-align: justify;
   }
@@ -580,7 +610,10 @@ export const pdfCss = `
     margin-bottom: 2em;
   }
 
-  .regulation__text > p:not(.indented):not([align]) {
+  .regulation__text
+    > p:not(.indented):not([align]):not([style*='text-align:center' i]):not(
+      [style*='text-align:right' i]
+    ) {
     text-indent: 2em;
     text-align: justify;
   }
@@ -590,10 +623,14 @@ export const pdfCss = `
     padding-left: 1em;
   }
   .regulation__text > ul > li,
-
   .regulation__text > ol > li {
-    text-align: justify;
     margin-bottom: 1em;
+  }
+  /* Items are justified unless the author aligned the list, which they then
+     inherit. Set on the item, this would otherwise beat that alignment. */
+  .regulation__text > ul:not([style*='text-align' i]) > li,
+  .regulation__text > ol:not([style*='text-align' i]) > li {
+    text-align: justify;
   }
 
   /* ======================================================================= */
