@@ -16,6 +16,7 @@ import { Tag } from '@dmr.is/ui/components/island-is/Tag'
 import { Text } from '@dmr.is/ui/components/island-is/Text'
 import { Table } from '@dmr.is/ui/components/Tables/Table'
 
+import { MailboxRecentDeliveries } from '../../components/notice-issues/MailboxRecentDeliveries'
 import { NoticeIssueExpandedRow } from '../../components/notice-issues/NoticeIssueExpandedRow'
 import {
   filterNoticeIssues,
@@ -183,6 +184,17 @@ export const NoticeIssuesContainer = () => {
                 getRowExpanded={(row) => <NoticeIssueExpandedRow row={row} />}
               />
             </Stack>
+          </Box>
+        </GridColumn>
+      </GridRow>
+
+      <GridRow marginTop={4}>
+        <GridColumn
+          span={['12/12', '12/12', '12/12', '8/12', '9/12']}
+          offset={['0', '0', '0', '4/12', '3/12']}
+        >
+          <Box marginLeft={[0, 0, 0, 2]}>
+            <MailboxRecentDeliveries />
           </Box>
         </GridColumn>
       </GridRow>

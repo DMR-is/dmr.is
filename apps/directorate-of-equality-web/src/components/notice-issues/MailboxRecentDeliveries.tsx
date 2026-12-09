@@ -9,12 +9,12 @@ import { Table } from '@dmr.is/ui/components/Tables/Table'
 
 import { type RecentDeliveryDto } from '../../gen/fetch/types.gen'
 import { formatDateIS } from '../../lib/constants'
-import { systemSettingsText } from '../../lib/text'
+import { noticeIssuesText } from '../../lib/text'
 import { useTRPC } from '../../lib/trpc/client/trpc'
 
 import { type ColumnDef } from '@tanstack/react-table'
 
-const t = systemSettingsText.mailbox
+const t = noticeIssuesText.recent
 
 const time = (iso: string) =>
   new Date(iso).toLocaleTimeString('is-IS', {
@@ -25,21 +25,20 @@ const time = (iso: string) =>
 const COLUMNS: ColumnDef<RecentDeliveryDto>[] = [
   {
     id: 'kind',
-    header: t.recentColumns.kind,
+    header: t.columns.kind,
     enableSorting: false,
     cell: ({ row }) =>
-      t.mailboxKindLabels[row.original.delivery.kind] ??
-      row.original.delivery.kind,
+      t.kindLabels[row.original.delivery.kind] ?? row.original.delivery.kind,
   },
   {
     accessorKey: 'companyName',
-    header: t.recentColumns.company,
+    header: t.columns.company,
     enableSorting: false,
     cell: ({ row }) => row.original.companyName ?? '',
   },
   {
     id: 'sentAt',
-    header: t.recentColumns.sentAt,
+    header: t.columns.sentAt,
     enableSorting: false,
     cell: ({ row }) => {
       const sentAt = row.original.delivery.sentAt
@@ -48,13 +47,17 @@ const COLUMNS: ColumnDef<RecentDeliveryDto>[] = [
   },
   {
     id: 'document',
-    header: t.recentColumns.document,
+    header: t.columns.document,
     enableSorting: false,
     cell: ({ row }) => row.original.delivery.oneDocumentItemId ?? '',
   },
 ]
 
-/** The latest letters that reached a mailbox, whatever the current setting. */
+/**
+ * The latest letters that reached a mailbox, whatever the current setting.
+ * Below the issues on Tilkynningar, so "did it go out?" is answered on the
+ * page that lists what did not.
+ */
 export const MailboxRecentDeliveries = () => {
   const trpc = useTRPC()
   const { data, isError } = useQuery(trpc.noticeIssues.getRecent.queryOptions())
@@ -63,17 +66,13 @@ export const MailboxRecentDeliveries = () => {
     <Box background="white" borderRadius="large" padding={[3, 3, 4]}>
       <Stack space={2}>
         <Text variant="h4" fontWeight="semiBold">
-          {t.recentHeading}
+          {t.heading}
         </Text>
         {isError ? (
           // Not "no sends yet": that would be a false negative here.
-          <AlertMessage type="error" message={t.recentLoadError} />
+          <AlertMessage type="error" message={t.loadError} />
         ) : (
-          <Table
-            columns={COLUMNS}
-            data={data ?? []}
-            noDataMessage={t.recentNoData}
-          />
+          <Table columns={COLUMNS} data={data ?? []} noDataMessage={t.noData} />
         )}
       </Stack>
     </Box>

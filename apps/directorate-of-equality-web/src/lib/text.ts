@@ -1565,33 +1565,8 @@ export const systemSettingsText = {
     checkFailedMessage: (reason: string, time: string) =>
       `${reason}. Prófað kl. ${time}`,
     checkError: 'Ekki tókst að prófa tenginguna',
-    recentHeading: 'Nýlegar sendingar í pósthólf',
-    recentNoData: 'Engar sendingar í pósthólf enn',
-    recentLoadError: 'Ekki tókst að sækja nýlegar sendingar',
-    recentColumns: {
-      kind: 'Tegund',
-      company: 'Fyrirtæki',
-      sentAt: 'Sent',
-      document: 'Skjal í One',
-    },
-    mailboxKindLabels: {
-      OVERDUE_NOTICE: 'Tilkynning um vanskil',
-      FINES_PRECURSOR: 'Viðvörun um dagsektir',
-      SALARY_REPORT_SUBMITTED: 'Staðfesting á móttöku, jafnlaunaskýrsla',
-      EQUALITY_REPORT_SUBMITTED: 'Staðfesting á móttöku, jafnréttisáætlun',
-      SALARY_REPORT_APPROVED: 'Samþykkt, jafnlaunaskýrsla',
-      EQUALITY_REPORT_APPROVED: 'Samþykkt, jafnréttisáætlun',
-      SALARY_REPORT_DENIED: 'Synjun, jafnlaunaskýrsla',
-      EQUALITY_REPORT_DENIED: 'Synjun, jafnréttisáætlun',
-      SALARY_REPORT_DEADLINE_REMINDER: 'Áminning, jafnlaunaskýrsla',
-      EQUALITY_REPORT_DEADLINE_REMINDER: 'Áminning, jafnréttisáætlun',
-      COMPANY_MESSAGE: 'Skilaboð úr fyrirtækjaskrá',
-      // Typed by the enum, so a new kind without a label fails tsc instead of
-      // showing its raw name.
-    } satisfies Record<MailboxDeliveryKindEnum, string> as Record<
-      string,
-      string
-    >,
+    recentMovedText: 'Nýlegar sendingar í pósthólf eru á síðunni',
+    recentMovedLink: 'Tilkynningar',
     unknownCompany: 'Fannst ekki í fyrirtækjaskrá',
     removeButton: 'Fjarlægja',
     removeSuccess: 'Fyrirtækið hefur verið fjarlægt',
@@ -1826,8 +1801,37 @@ const NOTICE_KIND_LABELS = {
 export const noticeIssuesText = {
   heroTitle: 'Tilkynningar',
   heroDescription:
-    'Tilkynningar til fyrirtækja sem komust ekki til skila, í pósthólf á island.is eða í tölvupósti. Hér má senda þær aftur eða staðfesta stöðu þeirra eftir að hafa skoðað þær í One.',
+    'Tilkynningar til fyrirtækja sem komust ekki til skila, í pósthólf á island.is eða í tölvupósti. Hér má senda þær aftur eða staðfesta stöðu þeirra eftir að hafa skoðað þær í One. Neðst eru nýjustu sendingarnar sem bárust í pósthólf.',
   heroImageAlt: 'Tilkynningar',
+  recent: {
+    heading: 'Nýlegar sendingar í pósthólf',
+    noData: 'Engar sendingar í pósthólf enn',
+    loadError: 'Ekki tókst að sækja nýlegar sendingar',
+    columns: {
+      kind: 'Tegund',
+      company: 'Fyrirtæki',
+      sentAt: 'Sent',
+      document: 'Skjal í One',
+    },
+    kindLabels: {
+      OVERDUE_NOTICE: 'Tilkynning um vanskil',
+      FINES_PRECURSOR: 'Viðvörun um dagsektir',
+      SALARY_REPORT_SUBMITTED: 'Staðfesting á móttöku, jafnlaunaskýrsla',
+      EQUALITY_REPORT_SUBMITTED: 'Staðfesting á móttöku, jafnréttisáætlun',
+      SALARY_REPORT_APPROVED: 'Samþykkt, jafnlaunaskýrsla',
+      EQUALITY_REPORT_APPROVED: 'Samþykkt, jafnréttisáætlun',
+      SALARY_REPORT_DENIED: 'Synjun, jafnlaunaskýrsla',
+      EQUALITY_REPORT_DENIED: 'Synjun, jafnréttisáætlun',
+      SALARY_REPORT_DEADLINE_REMINDER: 'Áminning, jafnlaunaskýrsla',
+      EQUALITY_REPORT_DEADLINE_REMINDER: 'Áminning, jafnréttisáætlun',
+      COMPANY_MESSAGE: 'Skilaboð úr fyrirtækjaskrá',
+      // Typed by the enum, so a new kind without a label fails tsc instead of
+      // showing its raw name.
+    } satisfies Record<MailboxDeliveryKindEnum, string> as Record<
+      string,
+      string
+    >,
+  },
   kindLabels: {
     REPORT_SUBMITTED: 'Móttaka',
     REPORT_APPROVED: 'Samþykki',

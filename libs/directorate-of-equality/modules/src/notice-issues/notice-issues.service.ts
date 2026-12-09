@@ -62,7 +62,7 @@ const LOGGING_CONTEXT = 'NoticeIssuesService'
 /** Rows of each list. A page of more than this means something larger is wrong. */
 const LIST_LIMIT = 100
 
-/** Recent sends shown on Kerfisstillingar. */
+/** Recent sends shown below the issues on Tilkynningar. */
 const RECENT_LIMIT = 20
 
 const REMINDER_KINDS: ReminderKind[] = [

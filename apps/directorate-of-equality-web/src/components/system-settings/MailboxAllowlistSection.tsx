@@ -1,6 +1,7 @@
 'use client'
 
 import { AlertMessage } from '@dmr.is/ui/components/island-is/AlertMessage'
+import { LinkV2 } from '@dmr.is/ui/components/island-is/LinkV2'
 import { SkeletonLoader } from '@dmr.is/ui/components/island-is/SkeletonLoader'
 import { Stack } from '@dmr.is/ui/components/island-is/Stack'
 import { Text } from '@dmr.is/ui/components/island-is/Text'
@@ -10,12 +11,11 @@ import {
   type ConfigDto,
   type OneSystemsCheckDto,
 } from '../../gen/fetch/types.gen'
-import { formatDateIS } from '../../lib/constants'
+import { formatDateIS, NAV_PATHS } from '../../lib/constants'
 import { systemSettingsText } from '../../lib/text'
 import { formatNationalId } from '../../lib/utils'
 import { parseMailboxAllowlist } from './mailboxAllowlist'
 import { MailboxCompanyList } from './MailboxCompanyList'
-import { MailboxRecentDeliveries } from './MailboxRecentDeliveries'
 import { useMailboxAllowlist } from './useMailboxAllowlist'
 
 import { type ColumnDef } from '@tanstack/react-table'
@@ -140,7 +140,12 @@ export const MailboxAllowlistSection = ({ check }: Props) => {
         />
       )}
 
-      <MailboxRecentDeliveries />
+      <Text>
+        {`${t.recentMovedText} `}
+        <LinkV2 href={NAV_PATHS.tilkynningar.href} underline="normal">
+          {t.recentMovedLink}
+        </LinkV2>
+      </Text>
 
       {pastValues.length > 0 && (
         <Stack space={2}>
