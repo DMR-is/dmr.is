@@ -104,9 +104,10 @@ const EVENT_FOR_STATUS: Record<
     CompanyEventTypeEnum.CUSTOM_EMAIL_SKIPPED,
   [CompanyEmailRecipientStatusEnum.SKIPPED_QUARANTINED]:
     CompanyEventTypeEnum.CUSTOM_EMAIL_SKIPPED,
-  // Recorded as not delivered: nothing confirms it arrived.
+  // Its own entry, not a failure: One may have filed and sent the letter, and
+  // a "did not arrive" title would invite a resend that duplicates it.
   [CompanyEmailRecipientStatusEnum.MAILBOX_UNCONFIRMED]:
-    CompanyEventTypeEnum.CUSTOM_EMAIL_FAILED,
+    CompanyEventTypeEnum.CUSTOM_EMAIL_UNCONFIRMED,
   // Nothing has happened yet, so there is nothing to record.
   [CompanyEmailRecipientStatusEnum.PENDING]: null,
 }
@@ -173,6 +174,9 @@ const MAILBOX_NO_FALLBACK_DETAIL =
 
 /** Every PDF starts with this, whatever its name says. */
 const PDF_MAGIC = '%PDF-'
+
+/** A mailbox outcome as stored on the recipient row, told apart from SES's. */
+const mailboxError = (text: string): string => `mailbox: ${text}`
 
 /** What one recipient's send came to. */
 type DeliveryOutcome = {
@@ -554,6 +558,18 @@ export class CompanyEmailService implements ICompanyEmailService {
         )
       }
 
+      // And through the merge itself, once, here: an encrypted or corrupt PDF
+      // passes the magic bytes but fails `mergePdfs`, which runs after
+      // CreateCase, and would leave a case in One for every company in the
+      // batch with no letter in it.
+      try {
+        await mergePdfs([buffer])
+      } catch {
+        throw new BadRequestException(
+          companyEmailMessages.attachmentNotPdf(attachment.filename),
+        )
+      }
+
       total += buffer.length
       // Running total, so several files just under the per-file cap cannot
       // together clear the batch cap.
@@ -889,9 +905,9 @@ export class CompanyEmailService implements ICompanyEmailService {
       // `deliverToMailbox` recorded the outcome on its own row before it
       // rethrew: FAILED is a clean failure, UNCERTAIN means CreateDocument may
       // have filed the letter. Read it back to tell the two apart.
-      const message = `mailbox: ${
-        error instanceof Error ? error.message : String(error)
-      }`
+      const message = mailboxError(
+        error instanceof Error ? error.message : String(error),
+      )
       const state = await this.mailboxDeliveryService
         .findDelivery(idempotencyKey)
         .catch(() => null)
@@ -912,7 +928,7 @@ export class CompanyEmailService implements ICompanyEmailService {
     if ('skipped' in result) {
       return outcome(
         CompanyEmailRecipientStatusEnum.MAILBOX_UNCONFIRMED,
-        `mailbox: ${result.status} (${result.skipped})`,
+        mailboxError(`${result.status} (${result.skipped})`),
       )
     }
 
@@ -934,7 +950,7 @@ export class CompanyEmailService implements ICompanyEmailService {
           // to try instead (plan: "otherwise skip").
           return outcome(
             CompanyEmailRecipientStatusEnum.SKIPPED_NO_EMAIL,
-            `mailbox: ${reason}, and no email address to fall back to`,
+            mailboxError(`${reason}, and no email address to fall back to`),
           )
         }
 
@@ -956,7 +972,7 @@ export class CompanyEmailService implements ICompanyEmailService {
       case 'IN_PROGRESS':
         return outcome(
           CompanyEmailRecipientStatusEnum.MAILBOX_UNCONFIRMED,
-          `mailbox: ${result.status} (delivery ${result.deliveryId})`,
+          mailboxError(`${result.status} (delivery ${result.deliveryId})`),
         )
     }
   }

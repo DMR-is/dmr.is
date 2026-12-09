@@ -6,12 +6,18 @@ import { CompanyMailRecipient } from '../company/company.service.interface'
 import { CompanyStatusEnum } from '../company/models/company.enums'
 import { CompanyEventTypeEnum } from '../company/models/company-event.model'
 import { ImportUploadBoundary } from '../import-upload/import-upload.service.interface'
+import { mergePdfs } from '../report-pdf/lib/merge'
 import {
   CompanyEmailChannelEnum,
   CompanyEmailRecipientStatusEnum,
   CompanyEmailStatusEnum,
 } from './models/company-email.enums'
 import { CompanyEmailService } from './company-email.service'
+
+// The attachments below only start like a PDF; the merge itself is pdf-lib's.
+jest.mock('../report-pdf/lib/merge', () => ({
+  mergePdfs: jest.fn(async (buffers: Buffer[]) => buffers[0]),
+}))
 
 const ONE_MB = 1024 * 1024
 
@@ -68,7 +74,7 @@ describe('CompanyEmailService', () => {
   ): CompanyMailRecipient => ({
     id: 'company-1',
     name: 'Fyrirtæki ehf.',
-    nationalId: '5501692829',
+    nationalId: '5501234567',
     email: 'skra@fyrirtaeki.is',
     quarantined: false,
     ...overrides,
@@ -1042,7 +1048,7 @@ describe('CompanyEmailService', () => {
 
       const preview = await service.preview(validDto)
 
-      expect(mailboxOpen.allows).toHaveBeenCalledWith('5501692829')
+      expect(mailboxOpen.allows).toHaveBeenCalledWith('5501234567')
       expect(preview.recipientCount).toBe(1)
       expect(preview.skippedCount).toBe(0)
       expect(preview.recipients[0].channel).toBe(
@@ -1222,7 +1228,7 @@ describe('CompanyEmailService', () => {
         expect(companyEventService.emitCustomEmailOutcome).toHaveBeenCalledWith(
           expect.anything(),
           expect.anything(),
-          CompanyEventTypeEnum.CUSTOM_EMAIL_FAILED,
+          CompanyEventTypeEnum.CUSTOM_EMAIL_UNCONFIRMED,
           expect.anything(),
           expect.anything(),
           expect.anything(),
@@ -1305,6 +1311,30 @@ describe('CompanyEmailService', () => {
         ),
       ).rejects.toBeInstanceOf(BadRequestException)
       expect(companyEmailModel.create).not.toHaveBeenCalled()
+    })
+
+    it('refuses a PDF the letter merge cannot read, before queuing the batch', async () => {
+      uploadService.fetchObject.mockResolvedValue(pdfBuffer(1024))
+      jest
+        .mocked(mergePdfs)
+        .mockRejectedValueOnce(new Error('Input document is encrypted'))
+
+      await expect(
+        service.send(
+          {
+            ...validDto,
+            attachments: [
+              {
+                key: 'doe-imports/mail-attachment/x.pdf',
+                filename: 'laest.pdf',
+              },
+            ],
+          },
+          'user-1',
+        ),
+      ).rejects.toBeInstanceOf(BadRequestException)
+      expect(companyEmailModel.create).not.toHaveBeenCalled()
+      expect(mailboxDeliveryService.deliverToMailbox).not.toHaveBeenCalled()
     })
   })
 })

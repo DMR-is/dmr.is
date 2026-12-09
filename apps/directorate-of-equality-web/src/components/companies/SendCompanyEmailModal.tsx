@@ -291,16 +291,16 @@ export const SendCompanyEmailModal = ({ isOpen, onClose, target }: Props) => {
     preview: CompanyEmailPreviewDto
   } | null>(null)
 
-  /** How many of the approved recipients go to the mailbox, and how many by email. */
+  /** The approved recipients by channel: the lists, the button and the toast. */
+  const recipients = approved?.preview.recipients ?? []
+  const mailboxRecipients = recipients.filter(
+    (r) => r.channel === CompanyEmailChannelEnum.MAILBOX,
+  )
+  const emailRecipients = recipients.filter(
+    (r) => r.channel !== CompanyEmailChannelEnum.MAILBOX,
+  )
   const approvedSplit = approved
-    ? {
-        mailbox: approved.preview.recipients.filter(
-          (r) => r.channel === CompanyEmailChannelEnum.MAILBOX,
-        ).length,
-        email: approved.preview.recipients.filter(
-          (r) => r.channel !== CompanyEmailChannelEnum.MAILBOX,
-        ).length,
-      }
+    ? { mailbox: mailboxRecipients.length, email: emailRecipients.length }
     : null
 
   /*
@@ -540,18 +540,13 @@ export const SendCompanyEmailModal = ({ isOpen, onClose, target }: Props) => {
     // them, so refusing here would block a form the admin has filled in.
     (!isSingle || committedRecipients.emails.length > 0)
 
-  const recipients = approved?.preview.recipients ?? []
   const toRow = (r: (typeof recipients)[number]): RecipientRow => ({
     companyId: r.companyId,
     companyName: r.companyName,
     email: r.email ?? null,
   })
-  const mailboxRows = recipients
-    .filter((r) => r.channel === CompanyEmailChannelEnum.MAILBOX)
-    .map(toRow)
-  const emailRows = recipients
-    .filter((r) => r.channel !== CompanyEmailChannelEnum.MAILBOX)
-    .map(toRow)
+  const mailboxRows = mailboxRecipients.map(toRow)
+  const emailRows = emailRecipients.map(toRow)
 
   const skippedRows: RecipientRow[] = (approved?.preview.skipped ?? []).map(
     (r) => ({
@@ -757,6 +752,9 @@ export const SendCompanyEmailModal = ({ isOpen, onClose, target }: Props) => {
               <CompanyEmailRecipientList
                 heading={t.recipientsMailboxHeading}
                 rows={mailboxRows}
+                // A company's address under the mailbox heading would read as
+                // though it were emailed too.
+                showAddresses={false}
               />
               <CompanyEmailRecipientList
                 heading={

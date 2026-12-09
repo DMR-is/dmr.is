@@ -905,7 +905,7 @@ export const reportText = {
       'Ekki tókst við sendingu að staðfesta að áminning um skil jafnréttisáætlunar hefði borist í pósthólf á island.is',
     reminderUnconfirmedSalary:
       'Ekki tókst við sendingu að staðfesta að áminning um skil jafnlaunaskýrslu hefði borist í pósthólf á island.is',
-    // Admin-authored messages. All three outcomes are recorded, and the two
+    // Admin-authored messages. Every outcome is recorded, and the
     // non-deliveries are worded as such: an entry that read "sendi skilaboð"
     // for a message that never arrived is worse than no entry at all. The
     // channel (pósthólf or tölvupóstur) is in each entry's detail, after the
@@ -918,6 +918,11 @@ export const reportText = {
     customEmailSkipped: 'sendi skilaboð sem voru ekki send',
     customEmailSkippedNoActor:
       'Skilaboð til fyrirtækis {company} voru ekki send',
+    // Not "komust ekki": One may have sent it, and a resend would duplicate it.
+    customEmailUnconfirmed:
+      'sendi skilaboð í pósthólf á island.is en ekki tókst að staðfesta að þau bærust',
+    customEmailUnconfirmedNoActor:
+      'Ekki tókst að staðfesta að skilaboð til fyrirtækis {company} bærust í pósthólf á island.is',
     customEmailSubject: 'Efni',
     customEmailShow: 'Sjá skilaboð',
     customEmailHide: 'Fela skilaboð',
@@ -1179,7 +1184,7 @@ export const companiesText = {
     previewLoading: 'Sæki viðtakendur…',
     previewError: 'Ekki tókst að sækja viðtakendur',
     previewMessage:
-      'Vinsamlegast farðu vel yfir tölvupóstinn og viðtakendur áður en þú sendir.',
+      'Vinsamlegast farðu vel yfir skilaboðin og viðtakendur áður en þú sendir.',
     noRecipients: 'Engin fyrirtæki fundust sem hægt er að senda á',
     back: 'Til baka',
     send: 'Senda',
@@ -1196,7 +1201,7 @@ export const companiesText = {
         email ? `${email} í tölvupósti` : null,
       ]
         .filter(Boolean)
-        .join(', '),
+        .join(', ') || '0',
   },
   detailView: {
     heading: 'Upplýsingar um fyrirtæki',

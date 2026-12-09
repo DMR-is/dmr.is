@@ -9,6 +9,10 @@
  *   same transaction.
  * - `MAILBOX_UNCONFIRMED` on `company_email_recipient_status_enum`: a mailbox
  *   letter One may hold or have sent but did not confirm.
+ * - `CUSTOM_EMAIL_UNCONFIRMED` on `company_event_type_enum`: the timeline
+ *   entry for such a letter. Not `CUSTOM_EMAIL_FAILED`, which would read as
+ *   not delivered and invite a resend that duplicates it; the same split as
+ *   the reminders' `_UNCONFIRMED` events.
  * - `company_email_recipient.channel`: how each recipient row is delivered.
  *   Every existing row was an email, hence the default.
  */
@@ -19,6 +23,7 @@ module.exports = {
 
       ALTER TYPE mailbox_delivery_kind_enum ADD VALUE IF NOT EXISTS 'COMPANY_MESSAGE';
       ALTER TYPE company_email_recipient_status_enum ADD VALUE IF NOT EXISTS 'MAILBOX_UNCONFIRMED';
+      ALTER TYPE company_event_type_enum ADD VALUE IF NOT EXISTS 'CUSTOM_EMAIL_UNCONFIRMED';
 
       DO $$
       BEGIN
@@ -34,8 +39,8 @@ module.exports = {
     `)
   },
 
-  // PostgreSQL cannot drop an enum value, so COMPANY_MESSAGE and
-  // MAILBOX_UNCONFIRMED stay; nothing writes them once the code that uses
+  // PostgreSQL cannot drop an enum value, so COMPANY_MESSAGE,
+  // MAILBOX_UNCONFIRMED and CUSTOM_EMAIL_UNCONFIRMED stay; nothing writes them once the code that uses
   // them is rolled back.
   down: (queryInterface) => {
     return queryInterface.sequelize.query(`

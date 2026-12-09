@@ -24,6 +24,8 @@ type Props = {
   rows: RecipientRow[]
   /** `red600` for the skipped list, so the two are distinguishable at a glance. */
   tone?: 'default' | 'warning'
+  /** False for a list that does not go by email: names only, no toggle. */
+  showAddresses?: boolean
 }
 
 /**
@@ -38,6 +40,7 @@ export const CompanyEmailRecipientList = ({
   heading,
   rows,
   tone = 'default',
+  showAddresses = true,
 }: Props) => {
   const [isOpen, setIsOpen] = useState(false)
 
@@ -65,16 +68,18 @@ export const CompanyEmailRecipientList = ({
         >
           {heading} ({rows.length})
         </Text>
-        <Button
-          variant="text"
-          size="small"
-          icon={isOpen ? 'chevronUp' : 'chevronDown'}
-          iconType="outline"
-          onClick={() => setIsOpen((open) => !open)}
-          aria-expanded={isOpen}
-        >
-          {isOpen ? t.hideRecipients : t.showRecipients}
-        </Button>
+        {showAddresses && (
+          <Button
+            variant="text"
+            size="small"
+            icon={isOpen ? 'chevronUp' : 'chevronDown'}
+            iconType="outline"
+            onClick={() => setIsOpen((open) => !open)}
+            aria-expanded={isOpen}
+          >
+            {isOpen ? t.hideRecipients : t.showRecipients}
+          </Button>
+        )}
       </Box>
 
       <Box
@@ -104,18 +109,19 @@ export const CompanyEmailRecipientList = ({
             <Text variant="small" fontWeight="semiBold">
               {row.companyName}
             </Text>
-            {(isOpen || repeated.has(row.companyId)) && (
+            {showAddresses && (isOpen || repeated.has(row.companyId)) && (
               <Text variant="small" color="dark400">
                 {row.email ?? t.noEmailPlaceholder}
                 {row.note ? ` · ${row.note}` : ''}
               </Text>
             )}
             {/* The reason stays visible collapsed — it is why the row is here. */}
-            {!isOpen && !repeated.has(row.companyId) && row.note && (
-              <Text variant="small" color="dark400">
-                {row.note}
-              </Text>
-            )}
+            {(!showAddresses || (!isOpen && !repeated.has(row.companyId))) &&
+              row.note && (
+                <Text variant="small" color="dark400">
+                  {row.note}
+                </Text>
+              )}
           </Box>
         ))}
       </Box>
