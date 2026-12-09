@@ -26,8 +26,14 @@ const LOGGING_CONTEXT = COMPANY_EMAIL_RESUME_LOGGING_CONTEXT
  * transaction, and a batch can run for an hour. The claim itself is
  * conditional, so two containers never take the same batch.
  *
+ * One batch per run: a claim holds for the stale window only, so a batch
+ * claimed and left waiting behind another's resume would go stale and be
+ * claimed again. `@Cron` does not await `run`, so the next tick can take the
+ * next batch while this one is still sending.
+ *
  * Every five minutes, in every environment and behind no flag: what it resumes
- * was already queued by a person.
+ * was already queued by a person. Only batches from the last 24 hours, so a
+ * batch stranded before this task existed is not sent late on its own.
  */
 @Injectable()
 export class CompanyEmailResumeTask {
@@ -48,15 +54,16 @@ export class CompanyEmailResumeTask {
    * rejection exits the container. See `NoticeOutboxTask.run`.
    */
   async run(): Promise<void> {
-    try {
-      let claimed: string[] = []
+    // A holder, not a `let`: assigned inside the lock's callback.
+    const claim: { id: string | null } = { id: null }
 
+    try {
       const { ran, reason } =
         await this.advisoryLockService.runWithDistributedLock(
           DOE_TASK_NAMESPACE,
           DOE_TASK_JOB_IDS.companyEmailResume,
           async () => {
-            claimed = await this.companyEmailService.claimStaleBatches()
+            claim.id = await this.companyEmailService.claimStaleBatch()
           },
           {
             cooldownMs: 60 * 1000,
@@ -70,13 +77,24 @@ export class CompanyEmailResumeTask {
         })
         return
       }
-
-      for (const companyEmailId of claimed) {
-        await this.companyEmailService.resumeBatch(companyEmailId)
-      }
     } catch (error) {
-      this.logger.error('Company email resume task failed', {
+      this.logger.error('Company email resume task could not claim a batch', {
         context: LOGGING_CONTEXT,
+        errorMessage: error instanceof Error ? error.message : String(error),
+      })
+      return
+    }
+
+    if (!claim.id) return
+
+    try {
+      await this.companyEmailService.resumeBatch(claim.id)
+    } catch (error) {
+      // Left claimed: the batch goes stale again and a later run retries it,
+      // until it is older than the resume window.
+      this.logger.error('Company email resume task could not resume a batch', {
+        context: LOGGING_CONTEXT,
+        companyEmailId: claim.id,
         errorMessage: error instanceof Error ? error.message : String(error),
       })
     }

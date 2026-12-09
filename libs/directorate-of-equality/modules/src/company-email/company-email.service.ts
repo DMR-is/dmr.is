@@ -35,6 +35,7 @@ import {
 import { IDoeMailService } from '../mail/doe-mail.service.interface'
 import { looksLikeOneAddress } from '../mail/recipient'
 import { buildMailboxDeliveryIdempotencyKey } from '../mailbox-delivery/mailbox-delivery.idempotency-key'
+import { MAILBOX_DELIVERY_SLOWEST_CALL_MS } from '../mailbox-delivery/mailbox-delivery.service'
 import {
   DeliverToMailboxResult,
   IMailboxDeliveryService,
@@ -90,11 +91,21 @@ const MAX_SINGLE_ATTACHMENT_BYTES = MAX_ATTACHMENT_TOTAL_BYTES
 
 /**
  * How long a QUEUED or SENDING batch may go without a heartbeat before the
- * resume task treats its process as gone. Well above one row's work (a letter
- * render, a merge and up to three One calls), so a slow row is never taken
- * over by a second process while the first is still on it.
+ * resume task treats its process as gone. The heartbeat is written per row,
+ * and one mailbox row is at worst three calls to One at their slowest (about
+ * 13 minutes with today's timeouts, from `MAILBOX_DELIVERY_SLOWEST_CALL_MS`)
+ * plus the render and merge. Doubled, so a slow row is never taken over by a
+ * second process while the first is still on it.
  */
-const COMPANY_EMAIL_STALE_MS = 15 * 60 * 1000
+const COMPANY_EMAIL_STALE_MS =
+  2 * (3 * MAILBOX_DELIVERY_SLOWEST_CALL_MS + 5 * 60 * 1000)
+
+/**
+ * The oldest batch the resume task will finish. A batch stranded longer than
+ * this, including any left in SENDING before the task existed, is not sent
+ * late on its own: a person decides. Its staged attachments may also be gone.
+ */
+const COMPANY_EMAIL_RESUME_MAX_AGE_MS = 24 * 60 * 60 * 1000
 
 /** Durable home for sent attachments — the bucket approval-mail PDFs go to. */
 const archiveBucket = (): string | undefined =>
@@ -177,9 +188,6 @@ const EMAIL_SENT_DETAIL = 'sent í tölvupósti'
 const MAILBOX_UNCONFIRMED_DETAIL =
   'óvíst hvort skilaboðin bárust í stafrænt pósthólf — athugið í One áður en þau eru send aftur'
 
-/** The end of a row's error when the mailbox was unreachable and there was no address. */
-const NO_FALLBACK_SUFFIX = 'and no email address to fall back to'
-
 /** Timeline detail when the mailbox was closed and there was no address. */
 const MAILBOX_NO_FALLBACK_DETAIL =
   'ekki náðist í stafrænt pósthólf og ekkert netfang skráð'
@@ -195,6 +203,8 @@ type DeliveryOutcome = {
   status: CompanyEmailRecipientStatusEnum
   channel: CompanyEmailChannelEnum
   error: string | null
+  /** The mailbox was unreachable and there was no address to email instead. */
+  noFallback?: boolean
 }
 
 /** A mail attachment as `IDoeMailService.sendCustomEmail` takes it. */
@@ -381,11 +391,12 @@ export class CompanyEmailService implements ICompanyEmailService {
 
     // After the commit: the loop reads the rows written above through its own
     // queries, so starting earlier would find an empty batch.
-    const mailAttachments = attachments.map((attachment, index) => ({
-      filename: attachment.filename,
-      content: buffers[index],
-      label: attachment.filename,
-    }))
+    const mailAttachments = toMailAttachments(
+      attachments.map(({ filename }, index) => ({
+        filename,
+        content: buffers[index],
+      })),
+    )
 
     await this.runAfterCommit(`company email ${batch.id}`, () =>
       this.deliver(
@@ -394,6 +405,8 @@ export class CompanyEmailService implements ICompanyEmailService {
         bodyHtml,
         mailAttachments,
         actorUserId,
+        // A new batch has no heartbeat yet.
+        null,
       ),
     )
 
@@ -466,37 +479,28 @@ export class CompanyEmailService implements ICompanyEmailService {
     }
   }
 
-  async claimStaleBatches(): Promise<string[]> {
-    const staleWhere = () => {
-      const cutoff = new Date(Date.now() - COMPANY_EMAIL_STALE_MS)
-      return {
-        status: [CompanyEmailStatusEnum.QUEUED, CompanyEmailStatusEnum.SENDING],
-        [Op.or]: [
-          { heartbeatAt: { [Op.lt]: cutoff } },
-          { heartbeatAt: null, createdAt: { [Op.lt]: cutoff } },
-        ],
-      }
-    }
-
+  async claimStaleBatch(): Promise<string | null> {
     const stale = await this.companyEmailModel.findAll({
-      where: staleWhere(),
+      where: staleBatchWhere(new Date()),
       attributes: ['id'],
       order: [['createdAt', 'ASC']],
     })
 
-    const claimed: string[] = []
     for (const { id } of stale) {
       // Conditional on still being stale, so of two containers that both found
       // it, one claims it. `transaction: null`: the task calls this inside its
       // lock's transaction, and the claim must hold as soon as it is made.
       const [affected] = await this.companyEmailModel.update(
         { heartbeatAt: new Date() },
-        { where: { id, ...staleWhere() }, transaction: null },
+        {
+          where: { id, ...staleBatchWhere(new Date()) },
+          transaction: null,
+        },
       )
-      if (affected === 1) claimed.push(id)
+      if (affected === 1) return id
     }
 
-    return claimed
+    return null
   }
 
   async resumeBatch(companyEmailId: string): Promise<void> {
@@ -510,7 +514,15 @@ export class CompanyEmailService implements ICompanyEmailService {
         },
       ],
     })
-    if (!batch) return
+    // Settled since it was claimed: a late resume would emit every row's
+    // timeline entry again.
+    if (
+      !batch ||
+      (batch.status !== CompanyEmailStatusEnum.QUEUED &&
+        batch.status !== CompanyEmailStatusEnum.SENDING)
+    ) {
+      return
+    }
 
     this.logger.warn('Resuming a company email batch its process left', {
       context: LOGGING_CONTEXT,
@@ -521,19 +533,16 @@ export class CompanyEmailService implements ICompanyEmailService {
     // Still staged: they are archived only once a batch ends. A file that
     // cannot be read means the batch cannot go out as written, so it fails,
     // and its PENDING rows name who never got it.
-    let mailAttachments: MailAttachment[]
+    const files: { filename: string; content: Buffer }[] = []
     try {
-      mailAttachments = []
       for (const attachment of batch.attachments ?? []) {
-        const content = await this.uploadService.fetchObject(
-          attachment.s3Key,
-          ImportUploadBoundary.MAIL_ATTACHMENT,
-          MAX_SINGLE_ATTACHMENT_BYTES,
-        )
-        mailAttachments.push({
+        files.push({
           filename: attachment.filename,
-          content,
-          label: attachment.filename,
+          content: await this.uploadService.fetchObject(
+            attachment.s3Key,
+            ImportUploadBoundary.MAIL_ATTACHMENT,
+            MAX_SINGLE_ATTACHMENT_BYTES,
+          ),
         })
       }
     } catch (error) {
@@ -556,8 +565,10 @@ export class CompanyEmailService implements ICompanyEmailService {
       companyEmailId,
       batch.subject,
       batch.bodyHtml,
-      mailAttachments,
+      toMailAttachments(files),
       batch.createdByUserId,
+      // The heartbeat the claim wrote: the token this run holds the batch by.
+      batch.heartbeatAt,
     )
   }
 
@@ -689,7 +700,13 @@ export class CompanyEmailService implements ICompanyEmailService {
       if (mergedIntoLetter) {
         try {
           await mergePdfs([buffer])
-        } catch {
+        } catch (error) {
+          this.logger.warn('A mail attachment cannot be merged into a letter', {
+            context: LOGGING_CONTEXT,
+            filename: attachment.filename,
+            errorMessage:
+              error instanceof Error ? error.message : String(error),
+          })
           throw new BadRequestException(
             companyEmailMessages.attachmentNotMergeable(attachment.filename),
           )
@@ -723,7 +740,44 @@ export class CompanyEmailService implements ICompanyEmailService {
     bodyHtml: string,
     mailAttachments: MailAttachment[],
     actorUserId: string,
+    claimedHeartbeat: Date | null,
   ): Promise<void> {
+    /*
+     * The heartbeat is also the claim token. Each write is conditional on the
+     * value this run last wrote, so a run whose batch has been taken over (it
+     * stalled past `COMPANY_EMAIL_STALE_MS` and the resume task claimed it)
+     * finds its write refused and stops, instead of emailing again the rows
+     * the resume has already sent. At most the row it stalled on goes twice.
+     */
+    let heartbeat = claimedHeartbeat
+    const holdClaim = async (
+      values: { status?: CompanyEmailStatusEnum } = {},
+    ): Promise<boolean> => {
+      const next = new Date()
+      const [affected] = await this.companyEmailModel.update(
+        { ...values, heartbeatAt: next },
+        {
+          where: {
+            id: companyEmailId,
+            status: [
+              CompanyEmailStatusEnum.QUEUED,
+              CompanyEmailStatusEnum.SENDING,
+            ],
+            heartbeatAt: heartbeat,
+          },
+        },
+      )
+      if (affected !== 1) {
+        this.logger.warn('Lost the claim on a company email batch; stopping', {
+          context: LOGGING_CONTEXT,
+          companyEmailId,
+        })
+        return false
+      }
+      heartbeat = next
+      return true
+    }
+
     try {
       // Read before claiming it, to tell a first run from a resume. Rows skipped at
       // resolve time need their timeline entry on a first run; emitting again on a
@@ -733,11 +787,6 @@ export class CompanyEmailService implements ICompanyEmailService {
         attributes: ['status', 'copyToEmail', 'copySentAt'],
       })
       const isFirstRun = existing?.status !== CompanyEmailStatusEnum.SENDING
-
-      await this.companyEmailModel.update(
-        { status: CompanyEmailStatusEnum.SENDING, heartbeatAt: new Date() },
-        { where: { id: companyEmailId } },
-      )
 
       // The register status is joined once for the batch: `emitOutcome` records the
       // status the event happened under, and a filter without a `status` constraint
@@ -755,6 +804,29 @@ export class CompanyEmailService implements ICompanyEmailService {
         order: [['companyName', 'ASC']],
       })
 
+      // Every skip's timeline entry before any send, and before the batch is
+      // SENDING: a run that died part-way through the register would otherwise
+      // leave the skips after that point without one, since a resume does not
+      // emit them. A run that dies inside this pass is still QUEUED, so its
+      // resume repeats the pass, and some entries twice.
+      if (isFirstRun) {
+        for (const row of rows) {
+          if (row.status === CompanyEmailRecipientStatusEnum.PENDING) continue
+          await this.emitOutcome(
+            row,
+            companyEmailId,
+            subject,
+            row.status,
+            row.error,
+            actorUserId,
+          )
+        }
+      }
+
+      if (!(await holdClaim({ status: CompanyEmailStatusEnum.SENDING }))) {
+        return
+      }
+
       // Before the recipients: a batch that dies halfway through the register
       // should still have put the sender's copy in their inbox.
       await this.sendCopy(
@@ -767,6 +839,12 @@ export class CompanyEmailService implements ICompanyEmailService {
       )
 
       for (const row of rows) {
+        if (row.status !== CompanyEmailRecipientStatusEnum.PENDING) continue
+
+        // Before every row, so the resume task can tell this batch is alive,
+        // and so this run stops once it no longer holds the batch.
+        if (!(await holdClaim())) return
+
         await this.deliverOne(
           row,
           companyEmailId,
@@ -774,13 +852,6 @@ export class CompanyEmailService implements ICompanyEmailService {
           bodyHtml,
           mailAttachments,
           actorUserId,
-          isFirstRun,
-        )
-
-        // After every row, so the resume task can tell this batch is alive.
-        await this.companyEmailModel.update(
-          { heartbeatAt: new Date() },
-          { where: { id: companyEmailId } },
         )
       }
 
@@ -789,7 +860,7 @@ export class CompanyEmailService implements ICompanyEmailService {
           status: CompanyEmailStatusEnum.COMPLETED,
           completedAt: new Date(),
         },
-        { where: { id: companyEmailId } },
+        { where: { id: companyEmailId, heartbeatAt: heartbeat } },
       )
 
       // Best-effort. The rows are already SENT and the batch COMPLETED, so an
@@ -821,7 +892,7 @@ export class CompanyEmailService implements ICompanyEmailService {
       await this.companyEmailModel
         .update(
           { status: CompanyEmailStatusEnum.FAILED, completedAt: new Date() },
-          { where: { id: companyEmailId } },
+          { where: { id: companyEmailId, heartbeatAt: heartbeat } },
         )
         .catch(() => undefined)
 
@@ -882,7 +953,7 @@ export class CompanyEmailService implements ICompanyEmailService {
     }
   }
 
-  /** One recipient: send if it should be sent, then record what happened. */
+  /** One PENDING recipient: send it, then record what happened. */
   private async deliverOne(
     row: CompanyEmailRecipientModel,
     companyEmailId: string,
@@ -890,26 +961,8 @@ export class CompanyEmailService implements ICompanyEmailService {
     bodyHtml: string,
     mailAttachments: MailAttachment[],
     actorUserId: string,
-    isFirstRun: boolean,
   ): Promise<void> {
-    // Already terminal: a skip decided when the batch was resolved, or a row a
-    // previous partial run finished. On a first run the skip still needs its
-    // timeline entry; on a resume it already has one.
-    if (row.status !== CompanyEmailRecipientStatusEnum.PENDING) {
-      if (isFirstRun) {
-        await this.emitOutcome(
-          row,
-          companyEmailId,
-          subject,
-          row.status,
-          row.error,
-          actorUserId,
-        )
-      }
-      return
-    }
-
-    const { status, channel, error } =
+    const { status, channel, error, noFallback } =
       row.channel === CompanyEmailChannelEnum.MAILBOX
         ? await this.deliverToMailbox(
             row,
@@ -940,6 +993,7 @@ export class CompanyEmailService implements ICompanyEmailService {
       status,
       error,
       actorUserId,
+      noFallback,
     )
   }
 
@@ -1000,10 +1054,12 @@ export class CompanyEmailService implements ICompanyEmailService {
     const outcome = (
       status: CompanyEmailRecipientStatusEnum,
       error: string | null = null,
+      noFallback = false,
     ): DeliveryOutcome => ({
       status,
       channel: CompanyEmailChannelEnum.MAILBOX,
       error,
+      noFallback,
     })
 
     const idempotencyKey = buildMailboxDeliveryIdempotencyKey({
@@ -1037,7 +1093,14 @@ export class CompanyEmailService implements ICompanyEmailService {
       let state: MailboxDeliveryState | null | undefined
       try {
         state = await this.mailboxDeliveryService.findDelivery(idempotencyKey)
-      } catch {
+      } catch (readError) {
+        this.logger.warn('Could not read back a company message delivery', {
+          context: LOGGING_CONTEXT,
+          companyEmailId,
+          companyId: row.companyId,
+          errorMessage:
+            readError instanceof Error ? readError.message : String(readError),
+        })
         state = undefined
       }
 
@@ -1080,7 +1143,8 @@ export class CompanyEmailService implements ICompanyEmailService {
             result.status === 'UNAVAILABLE'
               ? CompanyEmailRecipientStatusEnum.FAILED
               : CompanyEmailRecipientStatusEnum.SKIPPED_NO_EMAIL,
-            mailboxError(`${reason}, ${NO_FALLBACK_SUFFIX}`),
+            mailboxError(`${reason}, and no email address to fall back to`),
+            result.status === 'UNAVAILABLE',
           )
         }
 
@@ -1148,6 +1212,7 @@ export class CompanyEmailService implements ICompanyEmailService {
     status: CompanyEmailRecipientStatusEnum,
     error: string | null,
     actorUserId: string,
+    noFallback = false,
   ): Promise<void> {
     const eventType = EVENT_FOR_STATUS[status]
     if (!eventType) return
@@ -1164,7 +1229,7 @@ export class CompanyEmailService implements ICompanyEmailService {
         // The reviewer who sent it, so the timeline reads "Jóna sendi tölvupóst"
         // rather than leaving an outbound message with no name against it.
         actorUserId,
-        timelineDetail(row.channel, status, error),
+        timelineDetail(row.channel, status, error, noFallback),
       )
     } catch (eventError) {
       this.logger.error('Could not record company email outcome on timeline', {
@@ -1317,6 +1382,7 @@ const timelineDetail = (
   channel: CompanyEmailChannelEnum,
   status: CompanyEmailRecipientStatusEnum,
   error: string | null,
+  noFallback: boolean,
 ): string | null => {
   const mailbox = channel === CompanyEmailChannelEnum.MAILBOX
 
@@ -1325,9 +1391,7 @@ const timelineDetail = (
       return mailbox ? MAILBOX_SENT_DETAIL : EMAIL_SENT_DETAIL
     case CompanyEmailRecipientStatusEnum.FAILED:
       if (!mailbox) return failureDetail(error)
-      return error?.endsWith(NO_FALLBACK_SUFFIX)
-        ? MAILBOX_NO_FALLBACK_DETAIL
-        : MAILBOX_FAILURE_DETAIL
+      return noFallback ? MAILBOX_NO_FALLBACK_DETAIL : MAILBOX_FAILURE_DETAIL
     case CompanyEmailRecipientStatusEnum.MAILBOX_UNCONFIRMED:
       return MAILBOX_UNCONFIRMED_DETAIL
     case CompanyEmailRecipientStatusEnum.SKIPPED_NO_EMAIL:
@@ -1472,3 +1536,27 @@ const isCleanFailure = (
     !state.documentFiled &&
     !state.interrupted &&
     !state.inProgress)
+
+/**
+ * A QUEUED or SENDING batch with no heartbeat for `COMPANY_EMAIL_STALE_MS`,
+ * created within `COMPANY_EMAIL_RESUME_MAX_AGE_MS`. A batch whose loop never
+ * started has no heartbeat, so its age stands in.
+ */
+const staleBatchWhere = (now: Date) => {
+  const cutoff = new Date(now.getTime() - COMPANY_EMAIL_STALE_MS)
+  const oldest = new Date(now.getTime() - COMPANY_EMAIL_RESUME_MAX_AGE_MS)
+  return {
+    status: [CompanyEmailStatusEnum.QUEUED, CompanyEmailStatusEnum.SENDING],
+    createdAt: { [Op.gte]: oldest },
+    [Op.or]: [
+      { heartbeatAt: { [Op.lt]: cutoff } },
+      { heartbeatAt: null, createdAt: { [Op.lt]: cutoff } },
+    ],
+  }
+}
+
+/** Files as `IDoeMailService.sendCustomEmail` takes them, labelled by name. */
+const toMailAttachments = (
+  files: { filename: string; content: Buffer }[],
+): MailAttachment[] =>
+  files.map(({ filename, content }) => ({ filename, content, label: filename }))

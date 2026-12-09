@@ -12,9 +12,10 @@ the deadline-reminder task, and the company-register message send
 A `COMPANY_MESSAGE` key is called again only when a batch is resumed: the
 `CompanyEmailResumeTask` (doe-api, every five minutes) finishes a QUEUED or
 SENDING batch whose process left it, by its `company_email.heartbeat_at`, under
-the same keys. Never send an interrupted batch again as a new one: new keys
-file a second letter for every company it reached. Once a batch has walked its
-rows nothing calls its keys again. A FAILED one was never accepted by
+the same keys, one batch per run and only batches from the last 24 hours. An
+older stranded batch is left for a person. Never send an interrupted batch
+again as a new one: new keys file a second letter for every company it reached.
+Once a batch has walked its rows nothing calls its keys again. A FAILED one was never accepted by
 island.is, so the admin may send the message again as a new batch. An UNCERTAIN
 or exhausted one is recorded on the recipient row as `MAILBOX_UNCONFIRMED`:
 check One first, and settle it SENT here if the letter is there. Settling it

@@ -12,7 +12,7 @@ const mockLogger = {
 
 describe('CompanyEmailResumeTask', () => {
   const companyEmailService = {
-    claimStaleBatches: jest.fn(),
+    claimStaleBatch: jest.fn(),
     resumeBatch: jest.fn(),
   }
   const runWithDistributedLock = jest.fn()
@@ -30,7 +30,7 @@ describe('CompanyEmailResumeTask', () => {
         return { ran: true }
       },
     )
-    companyEmailService.claimStaleBatches.mockResolvedValue(['a', 'b'])
+    companyEmailService.claimStaleBatch.mockResolvedValue('a')
     companyEmailService.resumeBatch.mockResolvedValue(undefined)
 
     task = new CompanyEmailResumeTask(
@@ -40,7 +40,7 @@ describe('CompanyEmailResumeTask', () => {
     )
   })
 
-  it('claims inside the lock and sends each claimed batch after it', async () => {
+  it('claims inside the lock and resumes the claimed batch after it', async () => {
     const resumedInsideLock: boolean[] = []
     companyEmailService.resumeBatch.mockImplementation(async () => {
       resumedInsideLock.push(insideLock)
@@ -54,23 +54,43 @@ describe('CompanyEmailResumeTask', () => {
       expect.any(Function),
       expect.anything(),
     )
-    expect(companyEmailService.resumeBatch.mock.calls).toEqual([['a'], ['b']])
+    expect(companyEmailService.resumeBatch.mock.calls).toEqual([['a']])
     // A batch can run for an hour; the lock's transaction must not span it.
-    expect(resumedInsideLock).toEqual([false, false])
+    expect(resumedInsideLock).toEqual([false])
   })
 
-  it('resumes nothing when another container holds the lock', async () => {
-    runWithDistributedLock.mockResolvedValue({ ran: false, reason: 'locked' })
+  it('resumes nothing when the lock run reports it did not run', async () => {
+    // Even if a claim was made: only a run that holds the lock may resume.
+    runWithDistributedLock.mockImplementation(
+      async (_ns: number, _key: number, fn: () => Promise<void>) => {
+        await fn()
+        return { ran: false, reason: 'cooldown' }
+      },
+    )
 
     await task.run()
 
     expect(companyEmailService.resumeBatch).not.toHaveBeenCalled()
   })
 
-  it('never lets a failure out of the cron callback', async () => {
-    companyEmailService.claimStaleBatches.mockRejectedValue(new Error('db'))
+  it('resumes nothing when no batch is stale', async () => {
+    companyEmailService.claimStaleBatch.mockResolvedValue(null)
 
-    await expect(task.run()).resolves.toBeUndefined()
-    expect(mockLogger.error).toHaveBeenCalled()
+    await task.run()
+
+    expect(companyEmailService.resumeBatch).not.toHaveBeenCalled()
   })
+
+  it.each([
+    ['claim', 'claimStaleBatch'],
+    ['resume', 'resumeBatch'],
+  ] as const)(
+    'never lets a failed %s out of the cron callback',
+    async (_label, method) => {
+      companyEmailService[method].mockRejectedValue(new Error('db'))
+
+      await expect(task.run()).resolves.toBeUndefined()
+      expect(mockLogger.error).toHaveBeenCalled()
+    },
+  )
 })

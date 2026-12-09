@@ -554,9 +554,11 @@ keyed on the message's id, and by email otherwise. `company_email_recipient.chan
 the timeline must say which. `MAILBOX_UNCONFIRMED` is the recipient status for a letter One
 may hold or have sent but did not confirm; it is not `FAILED`, so nobody resends a letter
 that may already be in the mailbox, and its timeline entry is `CUSTOM_EMAIL_UNCONFIRMED`.
-`company_email.heartbeat_at` is bumped after every recipient while a batch is sent, so the
-resume task can finish a batch whose process died (no heartbeat for 15 minutes) under the
-same delivery keys, rather than leave its rows `PENDING`.
+`company_email.heartbeat_at` is bumped before every recipient while a batch is sent, so the
+resume task can finish a batch whose process died (no heartbeat for 40 minutes, created in
+the last 24 hours) under the same delivery keys, rather than leave its rows `PENDING`. It is
+also the claim token: each write is conditional on the value the run last wrote, so a run
+whose batch the resume task took over stops instead of emailing its rows a second time.
 
 **Why its own table, not `company_event`.** A delivery is state that moves: a row is
 written, gains a case id, a document id, a send time, and may fail and resume in between.

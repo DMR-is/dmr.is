@@ -50,17 +50,21 @@ export interface ICompanyEmailService {
   getById(id: string): Promise<CompanyEmailDto>
 
   /**
-   * Claim the QUEUED or SENDING batches whose process is gone: no heartbeat for
-   * `COMPANY_EMAIL_STALE_MS`, as after a deploy or a crash mid-send. Each claim
-   * is conditional on the batch still being stale, so one caller gets it. Safe
-   * to call inside a transaction: the claims are written outside it.
+   * Claim the oldest QUEUED or SENDING batch whose process is gone: no
+   * heartbeat for `COMPANY_EMAIL_STALE_MS`, as after a deploy or a crash
+   * mid-send, and created within `COMPANY_EMAIL_RESUME_MAX_AGE_MS`. One at a
+   * time: a claim is good for the stale window only, so claiming several and
+   * resuming them in turn would let the later ones go stale and be claimed
+   * again. Conditional, so one caller gets it. Safe to call inside a
+   * transaction: the claim is written outside it.
    */
-  claimStaleBatches(): Promise<string[]>
+  claimStaleBatch(): Promise<string | null>
 
   /**
    * Finish a claimed batch: its PENDING rows, under the same delivery keys, so
    * a mailbox letter One already holds is resumed rather than filed again. Call
-   * outside any transaction; it runs as long as the batch does.
+   * outside any transaction; it runs as long as the batch does. Does nothing
+   * when the batch has been settled since it was claimed.
    */
   resumeBatch(companyEmailId: string): Promise<void>
 }
