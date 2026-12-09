@@ -50,7 +50,8 @@ export const getSubscriptionFee = async (): Promise<string> => {
       FEE_TIMEOUT_MS,
     )
 
-    if (!Number.isFinite(amount)) {
+    // The same rule the API enforces at boot: a positive whole number of krónur
+    if (!Number.isSafeInteger(amount) || amount <= 0) {
       logger.warn('The API returned no usable subscription fee', { amount })
       return fallback
     }

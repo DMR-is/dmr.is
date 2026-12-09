@@ -33,11 +33,14 @@ describe('getSubscriptionFee', () => {
     await expect(getSubscriptionFee()).resolves.toBe('4.500')
   })
 
-  it('falls back to the default fee when the API gives no usable amount', async () => {
-    mockFetchQuery.mockResolvedValue({ amount: null })
+  it.each([null, Number.NaN, Number.POSITIVE_INFINITY, 0, -4500, 4500.5])(
+    'falls back to the default fee when the API gives amount %p',
+    async (amount) => {
+      mockFetchQuery.mockResolvedValue({ amount })
 
-    await expect(getSubscriptionFee()).resolves.toBe('4.500')
-  })
+      await expect(getSubscriptionFee()).resolves.toBe('4.500')
+    },
+  )
 
   it('still shows a fee that arrives just inside the timeout', async () => {
     jest.useFakeTimers()
