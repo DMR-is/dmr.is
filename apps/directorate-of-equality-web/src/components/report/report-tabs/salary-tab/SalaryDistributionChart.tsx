@@ -17,6 +17,7 @@ import { Text } from '@dmr.is/ui/components/island-is/Text'
 import { theme } from '@island.is/island-ui/theme'
 
 import {
+  GenderEnum,
   type PayDispersionDto,
   SalaryByGenderAndScoreDto,
   type SalaryChartPointDto,
@@ -62,8 +63,8 @@ function niceAxisMax(dataMax: number) {
 const CURVE_SAMPLES = 48
 
 /**
- * The kynsegin series colour. mint600 (`#00b39e`), the same colour the PDF's
- * chart uses for kynsegin, so the two renderings of one report agree.
+ * The kynsegin series colour, mint600 (`#00b39e`). "Með kynsegin" only: the
+ * PDF's chart has no kynsegin series.
  */
 const NEUTRAL_COLOR = theme.color.mint600
 
@@ -279,13 +280,15 @@ function ChartTooltip({
       {/* A kynsegin dot on a v5 report: no expected wage to print, because the
           curve it would be measured from is the men vs women one. Said rather
           than left as an unexplained gap in the card. */}
-      {datum.gender === 'NEUTRAL' && ordinal != null && employee == null && (
-        <Box marginTop={1}>
-          <Text variant="small" color="dark350">
-            {t.notInGap}
-          </Text>
-        </Box>
-      )}
+      {datum.gender === GenderEnum.NEUTRAL &&
+        ordinal != null &&
+        employee == null && (
+          <Box marginTop={1}>
+            <Text variant="small" color="dark350">
+              {t.notInGap}
+            </Text>
+          </Box>
+        )}
     </Box>
   )
 }
@@ -576,10 +579,10 @@ export function SalaryDistributionChart({
   // is how those reports were computed and always drawn.
   const malePoints = points.filter((p) => p.gender === 'MALE')
   const femalePoints = points.filter((p) =>
-    showNeutral ? p.gender === 'FEMALE' : p.gender !== 'MALE',
+    showNeutral ? p.gender === GenderEnum.FEMALE : p.gender !== GenderEnum.MALE,
   )
   const neutralPoints = showNeutral
-    ? points.filter((p) => p.gender === 'NEUTRAL')
+    ? points.filter((p) => p.gender === GenderEnum.NEUTRAL)
     : []
 
   /** Which instrument the marks represent — drives the legend and the tooltip. */
@@ -605,7 +608,7 @@ export function SalaryDistributionChart({
   // line identical when the view switches (and the same as the PDF's).
   // Without the gate (v1–v4) a NEUTRAL point was part of the fit and counts.
   const scores = points
-    .filter((p) => !(showNeutral && p.gender === 'NEUTRAL'))
+    .filter((p) => !(showNeutral && p.gender === GenderEnum.NEUTRAL))
     .map((p) => p.score)
   const curveFrom = scores.length > 0 ? Math.min(...scores) : 0
   const curveTo = scores.length > 0 ? Math.max(...scores) : 0
@@ -631,7 +634,10 @@ export function SalaryDistributionChart({
   return (
     <Box display="flex" flexDirection="column" rowGap={2} marginY={4}>
       <Text variant="h4">{reportText.salaryTab.chartTitle}</Text>
-      <Text variant="default">{reportText.salaryTab.chartDescription}</Text>
+      <Text variant="default">
+        {reportText.salaryTab.chartDescription}
+        {showNeutral && ` ${reportText.salaryTab.chartDescriptionWithNeutral}`}
+      </Text>
       {/* Cohort size reads as chart context here rather than as a stray stat
           above the heading, and it qualifies the curve directly: a line fitted
           through six points deserves less trust than one through six hundred. */}

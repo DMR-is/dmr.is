@@ -198,7 +198,10 @@ export class WageGapCountsDto {
   @ApiNumber()
   male!: number
 
-  @ApiNumber()
+  @ApiNumber({
+    description:
+      'Women only from calculation v5; kynsegin are outside this gap and counted in `neutral`. A pre-v5 result counts kynsegin here.',
+  })
   female!: number
 
   @ApiOptionalNumber({
@@ -246,24 +249,6 @@ export class WageGapPooledFitDto {
   xRangeTo!: number | null
 }
 
-/**
- * Kynbundinn launamunur, decomposed.
- *
- * Two figures are displayed and they are NOT interchangeable:
- *
- * - `oskyrtPercent` — **leiðréttur launamunur**, the Oaxaca unexplained term.
- *   This is the figure compared to the 3,9% benchmark.
- * - `rawGapPercent` — **óleiðréttur launamunur**, the plain difference in mean
- *   tímakaup. Informational; it has no compliance role.
- *
- * They use different averages by design (geometric vs arithmetic), so they do
- * not decompose into one another, and leiðréttur can legitimately exceed
- * óleiðréttur when the job-score mix favours the lower-paid group.
- *
- * Percentages are **magnitudes**; direction is carried separately so the
- * benchmark test is direction-agnostic. Codes only — the web maps blockers and
- * warnings to Icelandic copy.
- */
 export class NeutralComparisonCountsDto {
   @ApiNumber({ description: 'Men with a usable hourly wage.' })
   male!: number
@@ -385,6 +370,24 @@ export const NEUTRAL_COMPARISON_DESCRIPTION =
 export const CHART_POINTS_DESCRIPTION =
   'Every employee with a usable hourly wage, with raw gender — the ONLY chart source on a v5 report (men, women and kynsegin). Mark the lágmarksmengi by matching `ordinal` against `wageGapDecomposition.employees`, ábendingar against `payDispersion.employees[].employeeOrdinal`. Null on a v4 report: keep the old chart path there.'
 
+/**
+ * Kynbundinn launamunur, decomposed.
+ *
+ * Two figures are displayed and they are NOT interchangeable:
+ *
+ * - `oskyrtPercent` — **leiðréttur launamunur**, the Oaxaca unexplained term.
+ *   This is the figure compared to the 3,9% benchmark.
+ * - `rawGapPercent` — **óleiðréttur launamunur**, the plain difference in mean
+ *   tímakaup. Informational; it has no compliance role.
+ *
+ * They use different averages by design (geometric vs arithmetic), so they do
+ * not decompose into one another, and leiðréttur can legitimately exceed
+ * óleiðréttur when the job-score mix favours the lower-paid group.
+ *
+ * Percentages are **magnitudes**; direction is carried separately so the
+ * benchmark test is direction-agnostic. Codes only — the web maps blockers and
+ * warnings to Icelandic copy.
+ */
 export class WageGapDecompositionDto {
   @ApiEnum(WageGapDecompositionMethodEnum)
   method!: WageGapDecompositionMethodEnum

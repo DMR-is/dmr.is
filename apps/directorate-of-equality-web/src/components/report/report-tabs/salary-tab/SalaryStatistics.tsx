@@ -70,7 +70,8 @@ const neutralDisfavourLabel = (
 
 /**
  * The full kynsegin headcount behind the comparison: those with a usable wage
- * plus those excluded for a non-positive one. Same figure the PDF prints.
+ * plus those excluded for a non-positive one. Shown in the comparison block;
+ * the mean card shows `counts.neutral`, the rows its mean is over.
  */
 const neutralHeadcount = (comparison: NeutralComparisonDto): number =>
   comparison.counts.neutral + comparison.counts.excluded
@@ -108,10 +109,11 @@ export const SalaryStatistics = ({
               content={femaleAverageSalary}
             />
             {/*
-              Calculation v5 only, behind the single gate. Read off the frozen
-              comparison rather than the live totals, as the PDF does, and with
-              its headcount in the label: a mean resting on one person reads
-              very differently from one resting on thirty.
+              Calculation v5 only, behind the single gate ("Með kynsegin";
+              the PDF never shows it). Read off the frozen comparison rather
+              than the live totals, with the number of rows the mean is over in
+              the label: a mean resting on one person reads very differently
+              from one resting on thirty.
 
               ⚠️ The raw gap card that follows is still men vs women only —
               kynsegin are not in it, which the warning under the leiðréttur
@@ -119,7 +121,7 @@ export const SalaryStatistics = ({
             */}
             {neutralComparison && (
               <StatisticCard
-                title={`${t.avgSalaryNeutral} (${neutralHeadcount(neutralComparison)})`}
+                title={`${t.avgSalaryNeutral} (${neutralComparison.counts.neutral})`}
                 content={
                   neutralComparison.meanHourlyWageNeutral == null
                     ? '—'
@@ -282,11 +284,16 @@ const AdjustedGapContent = ({
   decomposition: WageGapDecompositionDto
   /**
    * The "Með kynsegin" view. In "Karlar og konur" the line naming the
-   * kynsegin left out is hidden: that view reads as if kynsegin did not exist,
-   * as the PDF does, and the switch's hint already says they are left out.
+   * kynsegin left out and the `NEUTRAL_EXCLUDED_FROM_GAP` warning are hidden:
+   * that view reads as if kynsegin did not exist, as the PDF does, and the
+   * switch's hint already says they are left out.
    */
   showNeutral: boolean
 }) => {
+  const warnings = d.warnings.filter(
+    (code) => showNeutral || code !== 'NEUTRAL_EXCLUDED_FROM_GAP',
+  )
+
   if (!d.oskyrtAvailable) {
     return (
       <Box marginTop={1}>
@@ -389,9 +396,9 @@ const AdjustedGapContent = ({
       </Box>
 
       {/* Soft caveats: the figures ARE computed, but must be shown qualified. */}
-      {d.warnings.length > 0 && (
+      {warnings.length > 0 && (
         <Stack space={1}>
-          {d.warnings.map((code) => (
+          {warnings.map((code) => (
             <Text key={code} variant="small">
               {t.warnings[code as keyof typeof t.warnings] ?? code}
             </Text>

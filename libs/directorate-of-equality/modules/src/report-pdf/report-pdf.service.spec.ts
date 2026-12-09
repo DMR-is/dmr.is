@@ -355,6 +355,58 @@ describe('ReportPdfService', () => {
 
       const html = (setContentMock.mock.calls as unknown as [string][])[0][0]
       expect(html).toContain('Starfsmaður 7')
+      expect(html).toMatch(/<td>Starfsmaður 7<\/td>\s*<td>Kona<\/td>/)
+      expect(html).not.toContain('Hlutlaust')
+    })
+
+    /**
+     * On v5 the frozen `payDispersion` is measured against the fit over every
+     * employee and holds kynsegin rows. The PDF must print the kynsegin-free
+     * ábendingar instead, so this kynsegin row — in the result, but with no
+     * usable men vs women fit to measure it against — never reaches the HTML.
+     */
+    it('prints no kynsegin ábending on a v5 report', async () => {
+      const { service } = makeService({
+        result: {
+          calculationVersion: 'v5',
+          neutralComparison: { available: true },
+          wageGapDecomposition: {
+            oskyrtAvailable: false,
+            pooledFit: null,
+            employees: [],
+            oskyrtWithinBenchmark: null,
+          },
+          chartPoints: [],
+          payDispersion: {
+            available: true,
+            blockers: [],
+            population: 'ALL_EMPLOYEES',
+            threshold: 2,
+            cohortResidualSpreadPercentUp: 10,
+            cohortResidualSpreadPercentDown: 10,
+            employees: [
+              {
+                employeeOrdinal: 7,
+                gender: GenderEnum.NEUTRAL,
+                score: 300,
+                regularHourlyWage: 2500,
+                expectedHourlyWage: 4000,
+                deviationPercent: -37.5,
+                payStatus: 'BELOW',
+                studentizedResidual: -2.4,
+              },
+            ],
+            countBelowExpected: 1,
+            countAboveExpected: 0,
+            chanceCriticalSpreads: null,
+          },
+        },
+      })
+
+      await service.generateReportPdf('r1')
+
+      const html = (setContentMock.mock.calls as unknown as [string][])[0][0]
+      expect(html).not.toContain('Starfsmaður 7')
       expect(html).not.toContain('Hlutlaust')
     })
 
@@ -640,6 +692,29 @@ describe('ReportPdfService', () => {
         'r1',
         expect.objectContaining({ groupId: 'g2' }),
       )
+    })
+
+    // Pre-v5 kynsegin were counted with women, so they can be in a v4
+    // lágmarksmengi. The plan labels them as that report counted them.
+    it('labels a kynsegin member as Kona on a pre-v5 report', async () => {
+      const { service, reportService } = makeService({
+        result: { calculationVersion: 'v4' },
+      })
+      reportService.getOutlierGroups.mockResolvedValue({
+        groups: [makeGroup()],
+      })
+      reportService.getOutliers.mockResolvedValue({
+        outliers: [
+          makeOutlier({ employeeOrdinal: 7, gender: GenderEnum.NEUTRAL }),
+        ],
+        paging: makePaging(),
+      })
+
+      await service.generateImprovementPlanPdf('r1')
+
+      const html = (setContentMock.mock.calls as unknown as [string][])[0][0]
+      expect(html).toContain('<td>Kona</td>')
+      expect(html).not.toContain('Hlutlaust')
     })
 
     /**

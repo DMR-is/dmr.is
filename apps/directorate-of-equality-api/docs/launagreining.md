@@ -1172,6 +1172,7 @@ being measured against a fit over one gender.
 admin statistics and the PDF compute averages and buckets **live**, those follow
 the report's `calculation_version` too: a pre-`v5` report still groups kynsegin
 with women on every screen, so its averages agree with its frozen gap
-(`report-result/lib/calculation-version.ts`). Its PDF labels a kynsegin
-ábending row "Kona", the group they were counted in, so no PDF discloses a
+(`report-result/lib/calculation-version.ts`). Its PDFs label a kynsegin
+employee "Kona", the group they were counted in — an ábending row in the salary
+PDF, and a lágmarksmengi member in the úrbótaáætlun — so no PDF discloses a
 kynsegin employee.

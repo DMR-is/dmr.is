@@ -6726,14 +6726,25 @@
           "rangeFrom": { "type": "number" },
           "rangeTo": { "type": "number" },
           "maleAverageSalary": { "type": "number", "nullable": true },
-          "femaleAverageSalary": { "type": "number", "nullable": true },
+          "femaleAverageSalary": {
+            "type": "number",
+            "nullable": true,
+            "description": "Women only from calculation v5; add the `neutral*` fields for kynsegin. A frozen pre-v5 result (`calculationVersion` v1–v4) counts kynsegin here."
+          },
           "overallAverageSalary": { "type": "number" },
           "maleMedianSalary": { "type": "number", "nullable": true },
-          "femaleMedianSalary": { "type": "number", "nullable": true },
+          "femaleMedianSalary": {
+            "type": "number",
+            "nullable": true,
+            "description": "Women only from calculation v5; add the `neutral*` fields for kynsegin. A frozen pre-v5 result (`calculationVersion` v1–v4) counts kynsegin here."
+          },
           "overallMedianSalary": { "type": "number" },
           "wageGapPercent": { "type": "number", "nullable": true },
           "maleCount": { "type": "number" },
-          "femaleCount": { "type": "number" },
+          "femaleCount": {
+            "type": "number",
+            "description": "Women only from calculation v5; add the `neutral*` fields for kynsegin. A frozen pre-v5 result (`calculationVersion` v1–v4) counts kynsegin here."
+          },
           "neutralAverageSalary": {
             "type": "number",
             "nullable": true,
@@ -6759,14 +6770,23 @@
         "type": "object",
         "properties": {
           "maleAverageSalary": { "type": "number" },
-          "femaleAverageSalary": { "type": "number" },
+          "femaleAverageSalary": {
+            "type": "number",
+            "description": "Women only from calculation v5; add the `neutral*` fields for kynsegin. A frozen pre-v5 result (`calculationVersion` v1–v4) counts kynsegin here."
+          },
           "overallAverageSalary": { "type": "number" },
           "maleMedianSalary": { "type": "number" },
-          "femaleMedianSalary": { "type": "number" },
+          "femaleMedianSalary": {
+            "type": "number",
+            "description": "Women only from calculation v5; add the `neutral*` fields for kynsegin. A frozen pre-v5 result (`calculationVersion` v1–v4) counts kynsegin here."
+          },
           "overallMedianSalary": { "type": "number" },
           "wageGapPercent": { "type": "number", "nullable": true },
           "maleCount": { "type": "number" },
-          "femaleCount": { "type": "number" },
+          "femaleCount": {
+            "type": "number",
+            "description": "Women only from calculation v5; add the `neutral*` fields for kynsegin. A frozen pre-v5 result (`calculationVersion` v1–v4) counts kynsegin here."
+          },
           "neutralAverageSalary": {
             "type": "number",
             "nullable": true,
@@ -6812,7 +6832,10 @@
         "type": "object",
         "properties": {
           "male": { "type": "number" },
-          "female": { "type": "number" },
+          "female": {
+            "type": "number",
+            "description": "Women only from calculation v5; kynsegin are outside this gap and counted in `neutral`. A pre-v5 result counts kynsegin here."
+          },
           "neutral": {
             "type": "number",
             "description": "Full kynsegin headcount (calculation v5), non-positive wages included. None of them are in this men vs women calculation — use it for the \"N kynsegin not part of this figure\" line. Absent on v4 reports, where kynsegin were counted in `female`."

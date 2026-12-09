@@ -283,12 +283,6 @@ export const reportText = {
     heading: 'Skjöl',
     report: 'Skoða skýrslu (PDF)',
     improvementPlan: 'Skoða úrbótaáætlun (PDF)',
-    /**
-     * The salary report computed as if kynsegin did not exist, for the company
-     * to publish. Exists only on a calculation-v5 report that has kynsegin —
-     * the full report then carries the men vs kynsegin figures, which a small
-     * cohort could identify a person by.
-     */
     hint: 'Skjölin sem fyrirtækið fær í tölvupósti við afgreiðslu.',
     /**
      * Shown instead of the úrbótaáætlun button when the report has no outlier
@@ -422,7 +416,7 @@ export const reportText = {
       menAndWomenHint:
         'Niðurstöður karla og kvenna, eins og reglugerðin kveður á um. Kynsegin starfsfólk er ekki með í neinum tölum.',
       withNeutralHint:
-        'Kynsegin starfsfólk bætist við meðaltímakaup, dreifingu, aukagreiðslur og viðbótarlaun, samtölur og ábendingar. Launamunur karla og kvenna og niðurstaða gagnvart 3,9% viðmiði eru óbreytt.',
+        'Kynsegin starfsfólk bætist við meðaltímakaup, dreifingu, aukagreiðslur og viðbótarlaun, samtölur og ábendingar. Launamunur karla og kvenna og niðurstaða gagnvart viðmiði eru óbreytt.',
     },
     emptyTitle: 'Engin skýrslugjöf ',
     emptyMessage:
@@ -507,7 +501,8 @@ export const reportText = {
         'Starfsmatsstig kynjanna skarast ekki. Það er raunveruleg niðurstaða — algjör kynjaskipting starfa — en leiðrétta talan byggir þá á framreikningi utan gagnasviðs.',
       NO_SCORE_VARIATION:
         'Öll starfsmatsstig eru eins, því er ekki unnt að greina hvað stig skýra.',
-      // Mirrors the PDF's copy for the same code word for word.
+      // "Með kynsegin" only. The PDF and the "Karlar og konur" view leave it
+      // out: they read as if kynsegin did not exist.
       NEUTRAL_EXCLUDED_FROM_GAP:
         'Launamunur er reiknaður milli karla og kvenna. Kynsegin starfsfólk er ekki með í þessum útreikningi; launamunur karla og kynsegin er sýndur sér, til upplýsinga.',
     },
@@ -518,7 +513,8 @@ export const reportText = {
      * FOR INFORMATION ONLY. Same method as the binding figures, over a men +
      * kynsegin fit, but it decides nothing: no benchmark, no Yfir/Undir viðmiði,
      * no úrbótaáætlun. The description says so first, because on screen it
-     * looks like the binding block above it. Copy mirrors the PDF.
+     * looks like the binding block above it. "Með kynsegin" only; the PDF
+     * never shows it.
      */
     neutralComparison: {
       heading: 'Launamunur karla og kynsegin',
@@ -600,6 +596,13 @@ export const reportText = {
     chartTitle: 'Stig á móti reglulegu tímakaupi',
     chartDescription:
       'Viðmiðslínan er væntanlegt tímakaup eftir stigum. Launafrávik hvers starfsmanns er mælt frá henni, og úrbótaáætlun getur tekið til starfsmanna á báða vegu — bæði undir línunni og yfir henni.',
+    /**
+     * "Með kynsegin" only. The drawn line stays the binding men vs women fit,
+     * but there ábendingar are measured against the gender-blind fit over every
+     * employee, so a marked point can sit on the other side of the line.
+     */
+    chartDescriptionWithNeutral:
+      'Ábendingar eru mældar frá línu yfir allt starfsfólk, ekki frá viðmiðslínunni.',
     chartScaleScore: 'stig',
     chartScaleCurrency: 'kr./klst.',
     chartRegressionSeries: 'Væntanlegt tímakaup',

@@ -8,6 +8,14 @@ import {
 
 import { GenderEnum } from '../../report/models/report.model'
 
+/**
+ * The `female*` fields' meaning changed at calculation v5, with the same shape.
+ * Said on every field because a vendor summing men + women would otherwise
+ * silently undercount the workforce.
+ */
+const FEMALE_DESCRIPTION =
+  'Women only from calculation v5; add the `neutral*` fields for kynsegin. A frozen pre-v5 result (`calculationVersion` v1–v4) counts kynsegin here.'
+
 export class ScatterDataPointDto {
   @ApiNumber()
   score!: number
@@ -65,7 +73,7 @@ export class ScoreBucketDto {
   @ApiOptionalNumber({ nullable: true })
   maleAverageSalary!: number | null
 
-  @ApiOptionalNumber({ nullable: true })
+  @ApiOptionalNumber({ nullable: true, description: FEMALE_DESCRIPTION })
   femaleAverageSalary!: number | null
 
   @ApiNumber()
@@ -74,7 +82,7 @@ export class ScoreBucketDto {
   @ApiOptionalNumber({ nullable: true })
   maleMedianSalary!: number | null
 
-  @ApiOptionalNumber({ nullable: true })
+  @ApiOptionalNumber({ nullable: true, description: FEMALE_DESCRIPTION })
   femaleMedianSalary!: number | null
 
   @ApiNumber()
@@ -86,7 +94,7 @@ export class ScoreBucketDto {
   @ApiNumber()
   maleCount!: number
 
-  @ApiNumber()
+  @ApiNumber({ description: FEMALE_DESCRIPTION })
   femaleCount!: number
 
   @ApiOptionalNumber({
@@ -109,7 +117,7 @@ export class SalaryTotalsDto {
   @ApiNumber()
   maleAverageSalary!: number
 
-  @ApiNumber()
+  @ApiNumber({ description: FEMALE_DESCRIPTION })
   femaleAverageSalary!: number
 
   @ApiNumber()
@@ -118,7 +126,7 @@ export class SalaryTotalsDto {
   @ApiNumber()
   maleMedianSalary!: number
 
-  @ApiNumber()
+  @ApiNumber({ description: FEMALE_DESCRIPTION })
   femaleMedianSalary!: number
 
   @ApiNumber()
@@ -130,7 +138,7 @@ export class SalaryTotalsDto {
   @ApiNumber()
   maleCount!: number
 
-  @ApiNumber()
+  @ApiNumber({ description: FEMALE_DESCRIPTION })
   femaleCount!: number
 
   @ApiOptionalNumber({

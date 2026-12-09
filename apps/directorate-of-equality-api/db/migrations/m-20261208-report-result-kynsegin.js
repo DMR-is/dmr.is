@@ -23,8 +23,13 @@ module.exports = {
     --   used to read the binding fit, which is now men + women only.
     --
     -- Both NULLABLE, with no backfill: reports submitted before v5 keep their
-    -- frozen figures, and NULL is how a reader
-    -- tells a v4 row from a v5 one alongside calculation_version.
+    -- frozen figures. calculation_version is what tells a v4 row from a v5
+    -- one: pay_dispersion_basis_snapshot is set on every v5 row, but
+    -- neutral_comparison_snapshot is also NULL on a v5 report with no kynsegin.
+    --
+    -- down is for rolling back before release only. Once a v5 report is filed
+    -- it drops snapshots that cannot be recomputed, leaving rows that still
+    -- say v5.
     -- ============================================================
 
     ALTER TABLE report_result

@@ -536,6 +536,10 @@ so a dry run is the filing minus the filing. Returns:
   launamunur previewed here is the figure that gets filed. It is **men vs
   women only**: kynsegin (`NEUTRAL`) employees are not part of it and can never
   be in the lágmarksmengi; `counts.neutral` says how many were left out.
+  When it has any, `warnings[]` carries `NEUTRAL_EXCLUDED_FROM_GAP`: it says
+  kynsegin are outside this figure, for information. It is not a caveat on the
+  figure. **New `warnings[]` codes can be added at any time; ignore any code you
+  do not recognise** rather than failing on it.
 - `neutralComparison` — **men vs kynsegin, for information only**: the same two
   figures computed the same way, with no benchmark verdict and no list. `null`
   when the payload has no kynsegin; non-null whenever it has any, even when the
@@ -557,6 +561,27 @@ so a dry run is the filing minus the filing. Returns:
 - `payDispersionWithoutNeutral` — the same ábendingar computed as if kynsegin
   did not exist (men and women only), as printed in the salary PDF. `null` when
   `neutralComparison` is.
+
+**From calculation `v5`, `female*` means women only.** The score-bucket
+`female*` figures and `femaleCount`, `totals.female*` and
+`wageGapDecomposition.counts.female` no longer include kynsegin, with the same
+response shape. Add the `neutral*` figures for the full headcount. The preview
+is always computed under the current rules.
+
+**What is safe to publish.** Kynsegin are usually one or two people in a
+company, so any kynsegin figure identifies individuals, and a total printed
+beside the men's and women's gives theirs away by subtraction. For anything a
+company prints or publishes, use what the salary PDF uses:
+
+- ábendingar: `payDispersionWithoutNeutral`;
+- aukagreiðslur and viðbótarlaun: `benefitsBreakdown.overallWithoutNeutral`
+  with `male` and `female`;
+- the chart and averages: `chartPoints` without the `NEUTRAL` rows, and the
+  men's and women's figures without the `neutral*` ones;
+- never `neutralComparison`.
+
+When those fields are `null` the report has no kynsegin, and `payDispersion`
+and `benefitsBreakdown.overall` are already safe.
 
 **It answers with the submission's rules, not a copy of them.** The payload is
 expanded and validated through the identical calls the submission makes, so a
@@ -703,7 +728,9 @@ decision rests on. Reports filed since calculation `v5` (December 2026) also car
 `result.neutralComparison`, `result.chartPoints` and `result.payDispersionWithoutNeutral`; on
 older reports these are `null`, and
 their figures count kynsegin employees as women — read `result.calculationVersion` before
-comparing reports across the change.
+comparing reports across the change. It is the only version marker: `neutralComparison` and
+`payDispersionWithoutNeutral` are also `null` on a `v5` report with no kynsegin. What is safe to
+publish is the same as for the preview (B4).
 
 ### B8. `GET /partner/reports/:providerId/outliers` — the filed outlier list
 

@@ -6,17 +6,14 @@ import { IPdfRenderService } from '../pdf-render/pdf-render.service.interface'
 import { ReportDetailDto } from '../report/dto/report-detail.dto'
 import {
   EqualityContentTypeEnum,
-  GenderEnum,
   ReportTypeEnum,
 } from '../report/models/report.enums'
 import { IReportService } from '../report/report.service.interface'
 import { ReportEmployeeOutlierDto } from '../report-employee/dto/report-employee-outlier.dto'
-import { type ReportResultDto } from '../report-result/dto/report-result.dto'
 import {
   bundlesNeutralWithFemale,
   legacyGender,
 } from '../report-result/lib/calculation-version'
-import { type PayDispersionDto } from '../report-statistics/dto/pay-dispersion.dto'
 import { computePayDispersionWithoutNeutral } from '../report-statistics/lib/pay-dispersion-without-neutral'
 import { IReportStatisticsService } from '../report-statistics/report-statistics.service.interface'
 import { buildEqualityReportHtml } from './lib/equality-report-template'
@@ -175,7 +172,25 @@ export class ReportPdfService implements IReportPdfService {
       )
     }
 
-    const html = buildImprovementPlanHtml({ report, groups: populated })
+    /*
+     * Pre-v5 a kynsegin employee was counted with women, so they can be in a
+     * v4 lágmarksmengi. Label them "Kona" as that report counted them, the
+     * same as the salary PDF's ábendingar. From v5 kynsegin are outside the
+     * binding gap and cannot be members at all.
+     */
+    const groupsToRender = bundlesNeutralWithFemale(
+      report.result?.calculationVersion,
+    )
+      ? populated.map((entry) => ({
+          ...entry,
+          members: entry.members.map((m) => ({
+            ...m,
+            gender: m.gender && legacyGender(m.gender),
+          })),
+        }))
+      : populated
+
+    const html = buildImprovementPlanHtml({ report, groups: groupsToRender })
 
     return {
       pdf: await this.renderPdf(html),

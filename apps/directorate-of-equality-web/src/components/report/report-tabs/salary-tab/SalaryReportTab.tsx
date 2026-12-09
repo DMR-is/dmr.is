@@ -11,6 +11,7 @@ import { Stack } from '@island.is/island-ui/core'
 
 import {
   type BenefitsBreakdownDto,
+  GenderEnum,
   type NeutralComparisonDto,
   type PayDispersionDto,
   ReportOutlierGroupDto,
@@ -114,7 +115,9 @@ export const SalaryReportTab = ({
   const showNeutral = hasNeutral && view === 'withNeutral'
   const shownChartPoints =
     hasNeutral && !showNeutral
-      ? (chartPoints ?? null)?.filter((point) => point.gender !== 'NEUTRAL')
+      ? (chartPoints ?? null)?.filter(
+          (point) => point.gender !== GenderEnum.NEUTRAL,
+        )
       : chartPoints
   const shownPayDispersion =
     hasNeutral && !showNeutral
@@ -136,27 +139,29 @@ export const SalaryReportTab = ({
     <Stack space={6}>
       {hasNeutral && (
         <Stack space={1}>
-          <Text variant="h5" as="h3">
+          <Text id="salary-view-label" variant="h5" as="h3">
             {v.legend}
           </Text>
-          <Inline space={3}>
-            <RadioButton
-              id="salary-view-men-and-women"
-              name="salary-view"
-              value="menAndWomen"
-              label={v.menAndWomen}
-              checked={view === 'menAndWomen'}
-              onChange={() => setView('menAndWomen')}
-            />
-            <RadioButton
-              id="salary-view-with-neutral"
-              name="salary-view"
-              value="withNeutral"
-              label={v.withNeutral}
-              checked={view === 'withNeutral'}
-              onChange={() => setView('withNeutral')}
-            />
-          </Inline>
+          <div role="radiogroup" aria-labelledby="salary-view-label">
+            <Inline space={3}>
+              <RadioButton
+                id="salary-view-men-and-women"
+                name="salary-view"
+                value="menAndWomen"
+                label={v.menAndWomen}
+                checked={view === 'menAndWomen'}
+                onChange={() => setView('menAndWomen')}
+              />
+              <RadioButton
+                id="salary-view-with-neutral"
+                name="salary-view"
+                value="withNeutral"
+                label={v.withNeutral}
+                checked={view === 'withNeutral'}
+                onChange={() => setView('withNeutral')}
+              />
+            </Inline>
+          </div>
           <Text variant="small">
             {showNeutral ? v.withNeutralHint : v.menAndWomenHint}
           </Text>
