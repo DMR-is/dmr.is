@@ -51,10 +51,10 @@ import { CompanyModel } from './company.model'
  *                    withdrew that. `reason` names the firm. `actor_user_id` is
  *                    null on the self-service path, where the person is
  *                    recorded on the delegation row instead.
- *   CUSTOM_EMAIL_SENT / CUSTOM_EMAIL_FAILED / CUSTOM_EMAIL_SKIPPED
+ *   CUSTOM_EMAIL_SENT / _FAILED / _SKIPPED / _UNCONFIRMED
  *                  → an admin-authored message, one row per company per send.
  *                    `reason` holds the subject and `companyEmailId` points at
- *                    the batch. All three outcomes are recorded: a mail that
+ *                    the batch. Every outcome is recorded: a mail that
  *                    never went out is the one an admin most needs to see.
  *   EQUALITY_REPORT_DUE_DATE_CHANGED / SALARY_REPORT_DUE_DATE_CHANGED
  *                  → an admin moved the company's next-due date by hand.
@@ -92,6 +92,7 @@ export enum CompanyEventTypeEnum {
   CUSTOM_EMAIL_SENT = 'CUSTOM_EMAIL_SENT',
   CUSTOM_EMAIL_FAILED = 'CUSTOM_EMAIL_FAILED',
   CUSTOM_EMAIL_SKIPPED = 'CUSTOM_EMAIL_SKIPPED',
+  CUSTOM_EMAIL_UNCONFIRMED = 'CUSTOM_EMAIL_UNCONFIRMED',
   EQUALITY_REPORT_DUE_DATE_CHANGED = 'EQUALITY_REPORT_DUE_DATE_CHANGED',
   SALARY_REPORT_DUE_DATE_CHANGED = 'SALARY_REPORT_DUE_DATE_CHANGED',
   SECTOR_CHANGED = 'SECTOR_CHANGED',
@@ -102,11 +103,12 @@ export type CompanyDueDateChangedEventType =
   | CompanyEventTypeEnum.EQUALITY_REPORT_DUE_DATE_CHANGED
   | CompanyEventTypeEnum.SALARY_REPORT_DUE_DATE_CHANGED
 
-/** The three outcomes one company can have within a custom-email batch. */
+/** The outcomes one company can have within a custom-email batch. */
 export type CompanyCustomEmailEventType =
   | CompanyEventTypeEnum.CUSTOM_EMAIL_SENT
   | CompanyEventTypeEnum.CUSTOM_EMAIL_FAILED
   | CompanyEventTypeEnum.CUSTOM_EMAIL_SKIPPED
+  | CompanyEventTypeEnum.CUSTOM_EMAIL_UNCONFIRMED
 
 /**
  * Deadline-reminder event types the reminder task may emit — the

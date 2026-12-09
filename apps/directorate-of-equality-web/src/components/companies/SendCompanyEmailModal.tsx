@@ -15,6 +15,7 @@ import { toast } from '@dmr.is/ui/components/island-is/ToastContainer'
 import { Modal } from '@dmr.is/ui/components/Modal/Modal'
 
 import {
+  CompanyEmailChannelEnum,
   CompanyEmailPreviewDto,
   CompanyEmailRecipientStatusEnum,
 } from '../../gen/fetch'
@@ -45,20 +46,11 @@ const MAX_RECIPIENTS = 10
 /**
  * Must stay in step with `BOUNDARY_EXTENSIONS[MAIL_ATTACHMENT]` on the API,
  * which is the list that actually decides. Checked here only so the admin gets
- * a clear message instead of a 400 after a pointless upload.
+ * a clear message instead of a 400 after a pointless upload. PDF only: in the
+ * island.is mailbox the message is one PDF letter with the attachments merged
+ * in, and the server checks the bytes as well.
  */
-const ALLOWED_EXTENSIONS = [
-  'pdf',
-  'doc',
-  'docx',
-  'xlsx',
-  'xls',
-  'csv',
-  'txt',
-  'png',
-  'jpg',
-  'jpeg',
-]
+const ALLOWED_EXTENSIONS = ['pdf']
 
 const EDITOR_TOOLBAR: Array<ToolbarItem> = [
   'bold',
@@ -299,6 +291,18 @@ export const SendCompanyEmailModal = ({ isOpen, onClose, target }: Props) => {
     preview: CompanyEmailPreviewDto
   } | null>(null)
 
+  /** The approved recipients by channel: the lists, the button and the toast. */
+  const recipients = approved?.preview.recipients ?? []
+  const mailboxRecipients = recipients.filter(
+    (r) => r.channel === CompanyEmailChannelEnum.MAILBOX,
+  )
+  const emailRecipients = recipients.filter(
+    (r) => r.channel !== CompanyEmailChannelEnum.MAILBOX,
+  )
+  const approvedSplit = approved
+    ? { mailbox: mailboxRecipients.length, email: emailRecipients.length }
+    : null
+
   /*
    * Which composing session an in-flight preview belongs to. Bumped whenever the
    * message stops being the one an outstanding preview was asked about, and a
@@ -366,11 +370,16 @@ export const SendCompanyEmailModal = ({ isOpen, onClose, target }: Props) => {
         setApproved({ payload, preview: result })
         setStep('preview')
       },
-      onError: () => {
+      onError: (error) => {
         // Same guard: an error toast for a message the admin has walked away
         // from is noise.
         if (session !== previewSessionRef.current) return
-        toast.error(t.previewError)
+        // The API's reason, such as an attachment it refuses, in Icelandic.
+        const translated = error.data?.translatedMessage
+        toast.error(
+          translated ? `${t.previewError} - ${translated}` : t.previewError,
+          { autoClose: 5000 },
+        )
       },
     })
   }
@@ -379,11 +388,22 @@ export const SendCompanyEmailModal = ({ isOpen, onClose, target }: Props) => {
     ...trpc.companyEmail.send.mutationOptions(),
     onSuccess: (result) => {
       // "Sett í sendingu", not "Sent" — the API returns before anything is
-      // delivered.
-      toast.success(`${t.successToast} — ${result.recipientCount}`)
+      // delivered. The counts are what the send queued, not the preview's.
+      toast.success(
+        `${t.successToast} — ${t.channelSummary(
+          result.mailboxCount,
+          result.recipientCount - result.mailboxCount,
+        )}`,
+      )
       handleSent()
     },
-    onError: () => toast.error(t.errorToast),
+    onError: (error) => {
+      const translated = error.data?.translatedMessage
+      toast.error(
+        translated ? `${t.errorToast} - ${translated}` : t.errorToast,
+        { autoClose: 5000 },
+      )
+    },
   })
 
   const reset = () => {
@@ -529,13 +549,13 @@ export const SendCompanyEmailModal = ({ isOpen, onClose, target }: Props) => {
     // them, so refusing here would block a form the admin has filled in.
     (!isSingle || committedRecipients.emails.length > 0)
 
-  const recipientRows: RecipientRow[] = (
-    approved?.preview.recipients ?? []
-  ).map((r) => ({
+  const toRow = (r: (typeof recipients)[number]): RecipientRow => ({
     companyId: r.companyId,
     companyName: r.companyName,
     email: r.email ?? null,
-  }))
+  })
+  const mailboxRows = mailboxRecipients.map(toRow)
+  const emailRows = emailRecipients.map(toRow)
 
   const skippedRows: RecipientRow[] = (approved?.preview.skipped ?? []).map(
     (r) => ({
@@ -589,7 +609,11 @@ export const SendCompanyEmailModal = ({ isOpen, onClose, target }: Props) => {
                 approved && sendMutation.mutate(approved.payload as never)
               }
             >
-              {`${t.send} (${approved?.preview.recipientCount ?? 0})`}
+              {`${t.send} (${
+                approvedSplit
+                  ? t.channelSummary(approvedSplit.mailbox, approvedSplit.email)
+                  : 0
+              })`}
             </Button>
           </Inline>
         )
@@ -598,6 +622,9 @@ export const SendCompanyEmailModal = ({ isOpen, onClose, target }: Props) => {
       {/* Gated on `hasOpened`, deliberately — see the note on that state. */}
       {!hasOpened ? null : step === 'compose' ? (
         <Stack space={3}>
+          <Text variant="small" color="dark400">
+            {t.channelHint}
+          </Text>
           {isSingle && (
             <RecipientEmailsInput
               label={t.recipientEmailsLabel}
@@ -732,8 +759,19 @@ export const SendCompanyEmailModal = ({ isOpen, onClose, target }: Props) => {
                 </Text>
               </Box>
               <CompanyEmailRecipientList
-                heading={t.recipientsHeading}
-                rows={recipientRows}
+                heading={t.recipientsMailboxHeading}
+                rows={mailboxRows}
+                // A company's address under the mailbox heading would read as
+                // though it were emailed too.
+                showAddresses={false}
+              />
+              <CompanyEmailRecipientList
+                heading={
+                  mailboxRows.length
+                    ? t.recipientsEmailHeading
+                    : t.recipientsHeading
+                }
+                rows={emailRows}
               />
 
               {/*

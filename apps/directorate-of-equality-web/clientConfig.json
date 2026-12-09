@@ -7981,6 +7981,7 @@
           "CUSTOM_EMAIL_SENT",
           "CUSTOM_EMAIL_FAILED",
           "CUSTOM_EMAIL_SKIPPED",
+          "CUSTOM_EMAIL_UNCONFIRMED",
           "EQUALITY_REPORT_DUE_DATE_CHANGED",
           "SALARY_REPORT_DUE_DATE_CHANGED",
           "SECTOR_CHANGED"
@@ -8571,7 +8572,12 @@
         },
         "required": ["subject", "bodyHtml"]
       },
-      "CompanyEmailRecipientPreviewDto": {
+      "CompanyEmailChannelEnum": {
+        "type": "string",
+        "enum": ["EMAIL", "MAILBOX"],
+        "description": "MAILBOX: the company's island.is mailbox, by kennitala (`email`, when set, is only the fallback). EMAIL: an email to `email`."
+      },
+      "CompanyEmailDeliverablePreviewDto": {
         "type": "object",
         "properties": {
           "companyId": { "type": "string", "format": "uuid" },
@@ -8583,9 +8589,15 @@
             "type": "string",
             "nullable": true,
             "description": "Address the message will go to, revealed when the recipient row is expanded. Null when no address could be resolved — the company has none on file, or was skipped for quarantine and happens to have none either. `reason` says which."
+          },
+          "channel": {
+            "description": "MAILBOX: the company's island.is mailbox, by kennitala (`email`, when set, is only the fallback). EMAIL: an email to `email`.",
+            "allOf": [
+              { "$ref": "#/components/schemas/CompanyEmailChannelEnum" }
+            ]
           }
         },
-        "required": ["companyId", "companyName"]
+        "required": ["companyId", "companyName", "channel"]
       },
       "CompanyEmailRecipientStatusEnum": {
         "type": "string",
@@ -8594,7 +8606,8 @@
           "SENT",
           "FAILED",
           "SKIPPED_NO_EMAIL",
-          "SKIPPED_QUARANTINED"
+          "SKIPPED_QUARANTINED",
+          "MAILBOX_UNCONFIRMED"
         ],
         "description": "Why this company is excluded — SKIPPED_NO_EMAIL or SKIPPED_QUARANTINED."
       },
@@ -8630,7 +8643,7 @@
           "recipients": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/CompanyEmailRecipientPreviewDto"
+              "$ref": "#/components/schemas/CompanyEmailDeliverablePreviewDto"
             }
           },
           "skipped": {
@@ -8641,7 +8654,7 @@
           },
           "recipientCount": {
             "type": "number",
-            "description": "Messages that will be sent. One per company as a rule — but a single-company send may name several addresses, and each of those is its own message, so this counts addresses rather than companies."
+            "description": "Messages that will be sent, to the mailbox or by email. One per company as a rule — but a single-company send may name several addresses, and each of those is its own message, so this counts addresses rather than companies."
           },
           "skippedCount": {
             "type": "number",
@@ -8668,12 +8681,16 @@
             "type": "number",
             "description": "Messages queued. One per company as a rule — but a single-company send may name several addresses, and each is queued as its own message."
           },
+          "mailboxCount": {
+            "type": "number",
+            "description": "Of `recipientCount`, the messages queued for the island.is mailbox; the rest go by email."
+          },
           "skippedCount": {
             "type": "number",
             "description": "Companies excluded before sending — no address on file, or quarantined."
           }
         },
-        "required": ["id", "recipientCount", "skippedCount"]
+        "required": ["id", "recipientCount", "mailboxCount", "skippedCount"]
       },
       "CompanyEmailStatusEnum": {
         "type": "string",
@@ -8714,7 +8731,11 @@
           },
           "failedCount": {
             "type": "number",
-            "description": "Recipients whose send failed."
+            "description": "Recipients whose send failed. Safe to send to again."
+          },
+          "unconfirmedCount": {
+            "type": "number",
+            "description": "Mailbox letters One did not confirm. It may hold or have sent them, so check One before sending again."
           },
           "skippedCount": {
             "type": "number",
@@ -8754,6 +8775,7 @@
           "status",
           "sentCount",
           "failedCount",
+          "unconfirmedCount",
           "skippedCount",
           "pendingCount",
           "attachments",
@@ -9095,7 +9117,8 @@
           "SALARY_REPORT_DENIED",
           "EQUALITY_REPORT_DENIED",
           "SALARY_REPORT_DEADLINE_REMINDER",
-          "EQUALITY_REPORT_DEADLINE_REMINDER"
+          "EQUALITY_REPORT_DEADLINE_REMINDER",
+          "COMPANY_MESSAGE"
         ]
       },
       "MailboxDeliveryStatusEnum": {

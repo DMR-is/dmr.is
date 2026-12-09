@@ -8,7 +8,10 @@ import {
   ApiUUId,
 } from '@dmr.is/decorators'
 
-import { CompanyEmailRecipientStatusEnum } from '../models/company-email.enums'
+import {
+  CompanyEmailChannelEnum,
+  CompanyEmailRecipientStatusEnum,
+} from '../models/company-email.enums'
 
 export class CompanyEmailRecipientPreviewDto {
   @ApiUUId()
@@ -23,6 +26,15 @@ export class CompanyEmailRecipientPreviewDto {
       'Address the message will go to, revealed when the recipient row is expanded. Null when no address could be resolved — the company has none on file, or was skipped for quarantine and happens to have none either. `reason` says which.',
   })
   email!: string | null
+}
+
+export class CompanyEmailDeliverablePreviewDto extends CompanyEmailRecipientPreviewDto {
+  @ApiEnum(CompanyEmailChannelEnum, {
+    enumName: 'CompanyEmailChannelEnum',
+    description:
+      "MAILBOX: the company's island.is mailbox, by kennitala (`email`, when set, is only the fallback). EMAIL: an email to `email`.",
+  })
+  channel!: CompanyEmailChannelEnum
 }
 
 export class CompanyEmailSkippedPreviewDto extends CompanyEmailRecipientPreviewDto {
@@ -48,15 +60,15 @@ export class CompanyEmailPreviewDto {
   })
   bodyHtml!: string
 
-  @ApiProperty({ type: CompanyEmailRecipientPreviewDto, isArray: true })
-  recipients!: CompanyEmailRecipientPreviewDto[]
+  @ApiProperty({ type: CompanyEmailDeliverablePreviewDto, isArray: true })
+  recipients!: CompanyEmailDeliverablePreviewDto[]
 
   @ApiProperty({ type: CompanyEmailSkippedPreviewDto, isArray: true })
   skipped!: CompanyEmailSkippedPreviewDto[]
 
   @ApiNumber({
     description:
-      'Messages that will be sent. One per company as a rule — but a single-company send may name several addresses, and each of those is its own message, so this counts addresses rather than companies.',
+      'Messages that will be sent, to the mailbox or by email. One per company as a rule — but a single-company send may name several addresses, and each of those is its own message, so this counts addresses rather than companies.',
   })
   recipientCount!: number
 

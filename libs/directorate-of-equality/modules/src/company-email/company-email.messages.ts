@@ -63,4 +63,22 @@ export const companyEmailMessages = {
     message: `Staged attachment "${filename}" could not be read`,
     translatedMessage: `Ekki tókst að lesa viðhengið „${filename}“`,
   }),
+
+  /**
+   * A PDF that pdf-lib cannot load (encrypted, even with only an owner
+   * password, or damaged), refused only when a mailbox letter merges it.
+   */
+  attachmentNotMergeable: (filename: string): ErrorMessage => ({
+    message: `Attachment "${filename}" cannot be merged into a mailbox letter (encrypted or damaged PDF)`,
+    translatedMessage: `Ekki er hægt að setja viðhengið „${filename}“ í bréf í stafrænt pósthólf. Skjalið er læst eða skemmt; vistið það aftur sem venjulegt PDF-skjal.`,
+  }),
+
+  /**
+   * A mailbox letter is one PDF, and attachments are merged into it, so only
+   * PDFs are accepted (Jón, 8 Dec 2026). Checked on the bytes, not the name.
+   */
+  attachmentNotPdf: (filename: string): ErrorMessage => ({
+    message: `Attachment "${filename}" is not a PDF`,
+    translatedMessage: `Viðhengið „${filename}“ er ekki PDF-skjal. Aðeins PDF-skjöl eru leyfð.`,
+  }),
 }

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 
 import type {
+  MailboxDeliveryKindEnum,
   MailboxDeliveryStatusEnum,
   NoticeIssueChannelEnum,
   NoticeIssueKindEnum,
@@ -905,22 +906,29 @@ export const reportText = {
       'Ekki tókst við sendingu að staðfesta að áminning um skil jafnréttisáætlunar hefði borist í pósthólf á island.is',
     reminderUnconfirmedSalary:
       'Ekki tókst við sendingu að staðfesta að áminning um skil jafnlaunaskýrslu hefði borist í pósthólf á island.is',
-    // Admin-authored mail. All three outcomes are recorded, and the two
-    // non-deliveries are worded as such: an entry that read "sendi tölvupóst"
-    // for a message that never arrived is worse than no entry at all.
-    customEmailSent: 'sendi tölvupóst',
-    customEmailSentNoActor: 'Tölvupóstur sendur á fyrirtæki {company}',
-    customEmailFailed: 'sendi tölvupóst sem komst ekki til skila',
+    // Admin-authored messages. Every outcome is recorded, and the
+    // non-deliveries are worded as such: an entry that read "sendi skilaboð"
+    // for a message that never arrived is worse than no entry at all. The
+    // channel (pósthólf or tölvupóstur) is in each entry's detail, after the
+    // subject, since one message reaches some companies each way.
+    customEmailSent: 'sendi skilaboð',
+    customEmailSentNoActor: 'Skilaboð send á fyrirtæki {company}',
+    customEmailFailed: 'sendi skilaboð sem komust ekki til skila',
     customEmailFailedNoActor:
-      'Tölvupóstur til fyrirtækis {company} komst ekki til skila',
-    customEmailSkipped: 'sendi tölvupóst sem var ekki sendur',
+      'Skilaboð til fyrirtækis {company} komust ekki til skila',
+    customEmailSkipped: 'sendi skilaboð sem voru ekki send',
     customEmailSkippedNoActor:
-      'Tölvupóstur til fyrirtækis {company} var ekki sendur',
+      'Skilaboð til fyrirtækis {company} voru ekki send',
+    // Not "komust ekki": One may have sent it, and a resend would duplicate it.
+    customEmailUnconfirmed:
+      'sendi skilaboð í pósthólf á island.is en ekki tókst að staðfesta að þau bærust',
+    customEmailUnconfirmedNoActor:
+      'Ekki tókst að staðfesta að skilaboð til fyrirtækis {company} bærust í pósthólf á island.is',
     customEmailSubject: 'Efni',
-    customEmailShow: 'Sjá tölvupóst',
-    customEmailHide: 'Fela tölvupóst',
-    customEmailLoading: 'Sæki tölvupóst…',
-    customEmailError: 'Ekki tókst að sækja tölvupóstinn',
+    customEmailShow: 'Sjá skilaboð',
+    customEmailHide: 'Fela skilaboð',
+    customEmailLoading: 'Sæki skilaboð…',
+    customEmailError: 'Ekki tókst að sækja skilaboðin',
     customEmailAttachments: 'Viðhengi',
     customEmailCopyTo: 'Afrit sent á',
     reminderTierSixMonths: 'Sex mánaða áminning',
@@ -1122,10 +1130,14 @@ export const companiesText = {
     rowPrefix: 'Lína',
   },
   sendEmail: {
-    // Both entry points, list and detail, open the same modal.
-    listButton: 'Senda tölvupóst',
-    detailButton: 'Senda tölvupóst',
-    title: 'Senda tölvupóst',
+    // Both entry points, list and detail, open the same modal. "Skilaboð", not
+    // "tölvupóstur": each company gets the message in its island.is mailbox
+    // where that is open, and by email otherwise.
+    listButton: 'Senda skilaboð',
+    detailButton: 'Senda skilaboð',
+    title: 'Senda skilaboð',
+    channelHint:
+      'Skilaboðin fara í stafrænt pósthólf fyrirtækis á island.is þar sem það er opið, annars í tölvupósti. Í næsta skrefi sérðu hvert hvert fyrirtæki fær þau.',
 
     // Step 1 — compose
     stepComposeHeading: 'Efni',
@@ -1145,16 +1157,20 @@ export const companiesText = {
     addAttachment: 'Bæta við viðhengi',
     removeAttachment: 'Fjarlægja',
     attachmentUploading: 'Hleð upp…',
-    attachmentLimits: 'Að hámarki 5 viðhengi, samtals 5 MB.',
+    attachmentLimits: 'Aðeins PDF-skjöl, að hámarki 5 viðhengi, samtals 5 MB.',
     attachmentTooManyError: 'Að hámarki er hægt að hengja við 5 skrár',
     attachmentTooLargeError: 'Viðhengi mega samtals ekki vera stærri en 5 MB',
-    attachmentTypeError: 'Þessi skráargerð er ekki leyfð sem viðhengi',
+    attachmentTypeError: 'Aðeins PDF-skjöl eru leyfð sem viðhengi',
     attachmentUploadError: 'Ekki tókst að hlaða upp viðhengi',
     continue: 'Halda áfram',
 
     // Step 2 — confirm
     stepPreviewHeading: 'Yfirlit',
     recipientsHeading: 'Viðtakendur',
+    // Split by channel: the mailbox reaches companies by kennitala, so a company
+    // with no address on file still gets the message there.
+    recipientsMailboxHeading: 'Í stafrænt pósthólf á island.is',
+    recipientsEmailHeading: 'Í tölvupósti',
     showRecipients: 'Sýna netföng',
     hideRecipients: 'Fela netföng',
     // The gap between the button count and this one is deliberate and explained
@@ -1169,16 +1185,24 @@ export const companiesText = {
     previewLoading: 'Sæki viðtakendur…',
     previewError: 'Ekki tókst að sækja viðtakendur',
     previewMessage:
-      'Vinsamlegast farðu vel yfir tölvupóstinn og viðtakendur áður en þú sendir.',
-    noRecipients: 'Engin fyrirtæki með skráð netfang fundust',
+      'Vinsamlegast farðu vel yfir skilaboðin og viðtakendur áður en þú sendir.',
+    noRecipients: 'Engin fyrirtæki fundust sem hægt er að senda á',
     back: 'Til baka',
     send: 'Senda',
     cancel: 'Hætta við',
 
     // "Sett í sendingu", not "Sent": the API returns before anything is
     // delivered, and per-recipient outcomes land on the company timelines.
-    successToast: 'Tölvupóstur settur í sendingu',
-    errorToast: 'Villa við að senda tölvupóst',
+    successToast: 'Skilaboð sett í sendingu',
+    errorToast: 'Villa við að senda skilaboð',
+    // Counts per channel, on the send button, the summary and the toast.
+    channelSummary: (mailbox: number, email: number) =>
+      [
+        mailbox ? `${mailbox} í stafrænt pósthólf` : null,
+        email ? `${email} í tölvupósti` : null,
+      ]
+        .filter(Boolean)
+        .join(', ') || '0',
   },
   detailView: {
     heading: 'Upplýsingar um fyrirtæki',
@@ -1561,7 +1585,13 @@ export const systemSettingsText = {
       EQUALITY_REPORT_DENIED: 'Synjun, jafnréttisáætlun',
       SALARY_REPORT_DEADLINE_REMINDER: 'Áminning, jafnlaunaskýrsla',
       EQUALITY_REPORT_DEADLINE_REMINDER: 'Áminning, jafnréttisáætlun',
-    } as Record<string, string>,
+      COMPANY_MESSAGE: 'Skilaboð úr fyrirtækjaskrá',
+      // Typed by the enum, so a new kind without a label fails tsc instead of
+      // showing its raw name.
+    } satisfies Record<MailboxDeliveryKindEnum, string> as Record<
+      string,
+      string
+    >,
     unknownCompany: 'Fannst ekki í fyrirtækjaskrá',
     removeButton: 'Fjarlægja',
     removeSuccess: 'Fyrirtækið hefur verið fjarlægt',

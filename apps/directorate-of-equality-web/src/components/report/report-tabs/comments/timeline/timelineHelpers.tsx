@@ -471,6 +471,10 @@ export function timelineEntryText(
       reportText.timeline.customEmailSkipped,
       reportText.timeline.customEmailSkippedNoActor,
     ],
+    CUSTOM_EMAIL_UNCONFIRMED: [
+      reportText.timeline.customEmailUnconfirmed,
+      reportText.timeline.customEmailUnconfirmedNoActor,
+    ],
   }
   if (eventTypeStr in COMPANY_EVENT_ACTOR_LABELS) {
     const [withActor, withoutActor] = COMPANY_EVENT_ACTOR_LABELS[eventTypeStr]

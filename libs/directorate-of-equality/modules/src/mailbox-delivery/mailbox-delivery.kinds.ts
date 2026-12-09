@@ -143,6 +143,10 @@ export const MAILBOX_DELIVERY_KINDS: MailboxDeliveryKindConfigs = {
   [MailboxDeliveryKindEnum.EQUALITY_REPORT_DENIED]: equality,
   [MailboxDeliveryKindEnum.SALARY_REPORT_DEADLINE_REMINDER]: salary,
   [MailboxDeliveryKindEnum.EQUALITY_REPORT_DEADLINE_REMINDER]: equality,
+  // Filed under the equality-plan template until Jafnréttisstofa has a
+  // template of its own for free messages (Jón, 8 Dec 2026): the first use is
+  // the recall of equality plans.
+  [MailboxDeliveryKindEnum.COMPANY_MESSAGE]: equality,
 }
 
 /**
