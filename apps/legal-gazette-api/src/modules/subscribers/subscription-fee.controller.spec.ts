@@ -41,8 +41,6 @@ describe('SubscriptionFeeController', () => {
     })
   })
 
-  // A malformed amount would otherwise be billed (parseInt gives 4 for
-  // "4.500" and NaN for "abc"), so the API refuses to boot instead
   it('returns 4500 when LG_SUBSCRIPTION_AMOUNT is empty', () => {
     expect(loadController('').getSubscriptionFee()).toEqual({ amount: 4500 })
   })
@@ -53,6 +51,8 @@ describe('SubscriptionFeeController', () => {
     })
   })
 
+  // A malformed amount would otherwise be billed (parseInt gives 4 for
+  // "4.500" and NaN for "abc"), so the API refuses to boot instead
   it.each([
     'abc',
     '4.500',
