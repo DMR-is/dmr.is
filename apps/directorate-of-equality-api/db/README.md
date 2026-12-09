@@ -986,7 +986,7 @@ Until `v5` `NEUTRAL` was folded into `FEMALE` at aggregation time ("M vs F+N"). 
 - Men vs kynsegin is computed separately, for information only, into `neutral_comparison_snapshot`.
 - Ábendingar are measured against a gender-blind fit over everyone, frozen in `pay_dispersion_basis_snapshot`.
 
-**No backfill.** Rows frozen before `v5` keep their bundled figures (`female` includes kynsegin, `neutral` empty). The live statistics endpoints and the PDF follow each report's `calculation_version`, so a pre-`v5` report still reads as filed — see `report-result/lib/calculation-version.ts`. Methodology and the reasoning: [`docs/launagreining.md` §11](../docs/launagreining.md#11-kynsegin--a-third-gender).
+**No backfill.** Rows frozen before `v5` keep their bundled figures (`female` includes kynsegin, `neutral` empty). The live statistics endpoints and the PDF follow each report's `calculation_version`, so a pre-`v5` report still reads as filed — see `report-result/lib/calculation-version.ts`. Methodology and the reasoning: [`docs/launagreining.md` §11](../docs/launagreining.md#11-kynsegin--a-third-gender). The migration's `down` refuses while any `v5` row exists: dropping the two columns then would lose frozen figures that cannot be recomputed.
 
 ### Reconstructing the gender-vs-score chart from a stored result
 

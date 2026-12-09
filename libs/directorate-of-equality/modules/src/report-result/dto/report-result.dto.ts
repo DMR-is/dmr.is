@@ -30,7 +30,7 @@ import { GenderEnum } from '../../report/models/report.model'
 import { PayDispersionDto } from '../../report-statistics/dto/pay-dispersion.dto'
 
 export const PAY_DISPERSION_WITHOUT_NEUTRAL_DESCRIPTION =
-  'Ábendingar as if kynsegin did not exist — the "Karlar og konur" view, and exactly what the salary PDF prints. Null when `neutralComparison` is null (then it would equal `payDispersion`). Same shape and the same rendering rules as `payDispersion`; it never contains a kynsegin row.'
+  'Ábendingar as if kynsegin did not exist — the "Karlar og konur" view, and exactly what the salary PDF prints. Same shape and the same rendering rules as `payDispersion`; it never contains a kynsegin row. On a v5 report it is null when `neutralComparison` is null, and `payDispersion` then has no kynsegin row either. It is always null before v5 (`calculationVersion` v1–v4), where `payDispersion` can hold `NEUTRAL` rows: kynsegin were counted with women then, so show such a row as a woman, as the PDF does.'
 
 export class SalaryAggregateMetricsDto {
   @ApiOptionalNumber({ nullable: true })

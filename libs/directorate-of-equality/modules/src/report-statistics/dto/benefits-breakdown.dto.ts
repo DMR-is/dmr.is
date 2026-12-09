@@ -32,7 +32,10 @@ export class BenefitsBreakdownDto {
   @ApiDto(GenderBenefitsDto)
   male!: GenderBenefitsDto
 
-  @ApiDto(GenderBenefitsDto)
+  @ApiDto(GenderBenefitsDto, {
+    description:
+      'Women only from calculation v5; `neutral` holds kynsegin. A pre-v5 report (`calculationVersion` v1–v4) counts kynsegin here.',
+  })
   female!: GenderBenefitsDto
 
   @ApiOptionalDto(GenderBenefitsDto, {

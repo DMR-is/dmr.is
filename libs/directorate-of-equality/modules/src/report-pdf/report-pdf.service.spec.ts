@@ -7,6 +7,11 @@ import { Paging } from '@dmr.is/shared-dto'
 import { getBrowser } from '../pdf-render/lib/browser'
 import { PdfRenderService } from '../pdf-render/pdf-render.service'
 import { GetReportOutlierGroupsResponseDto } from '../report/dto/get-report-outlier-groups-response.dto'
+import { computeSalaryAnalysisCore } from '../report/lib/salary-analysis-core'
+import {
+  PayStatusEnum,
+  type WageGapEmployeeInput,
+} from '../report/lib/wage-gap-decomposition'
 import {
   EqualityContentTypeEnum,
   GenderEnum,
@@ -17,6 +22,9 @@ import { ReportEmployeeOutlierDto } from '../report-employee/dto/report-employee
 import { ReportOutlierGroupDto } from '../report-employee/dto/report-outlier-group.dto'
 import { BenefitsBreakdownDto } from '../report-statistics/dto/benefits-breakdown.dto'
 import { SalaryByGenderAndScoreDto } from '../report-statistics/dto/salary-by-gender-and-score.dto'
+import { computePayDispersion } from '../report-statistics/lib/pay-dispersion'
+import { computePayDispersionWithoutNeutral } from '../report-statistics/lib/pay-dispersion-without-neutral'
+import { formatHourlyRate } from './lib/format'
 import { ReportPdfService } from './report-pdf.service'
 
 jest.mock('../pdf-render/lib/browser', () => ({ getBrowser: jest.fn() }))
@@ -328,7 +336,7 @@ describe('ReportPdfService', () => {
         regularHourlyWage: 2500,
         expectedHourlyWage: 4000,
         deviationPercent: -37.5,
-        payStatus: 'BELOW',
+        payStatus: PayStatusEnum.UNDERPAID,
         studentizedResidual: -2.4,
       }
       const { service } = makeService({
@@ -392,7 +400,7 @@ describe('ReportPdfService', () => {
                 regularHourlyWage: 2500,
                 expectedHourlyWage: 4000,
                 deviationPercent: -37.5,
-                payStatus: 'BELOW',
+                payStatus: PayStatusEnum.UNDERPAID,
                 studentizedResidual: -2.4,
               },
             ],
@@ -408,6 +416,93 @@ describe('ReportPdfService', () => {
       const html = (setContentMock.mock.calls as unknown as [string][])[0][0]
       expect(html).not.toContain('Starfsmaður 7')
       expect(html).not.toContain('Hlutlaust')
+    })
+
+    /**
+     * Not only "no kynsegin row": the ábendingar printed are the ones computed
+     * as if kynsegin did not exist — against the men vs women fit. Keeping the
+     * fit over every employee and merely dropping the kynsegin rows would
+     * print different expected wages, and this test would catch it.
+     */
+    it('prints the ábendingar computed without kynsegin on a v5 report', async () => {
+      const employee = (
+        ordinal: number,
+        gender: GenderEnum,
+        score: number,
+        hourlyWage: number,
+      ): WageGapEmployeeInput => ({ ordinal, gender, score, hourlyWage })
+      const core = computeSalaryAnalysisCore({
+        benchmarkPercent: 3.9,
+        employees: [
+          // Men and women on one line, within the benchmark, so ábendingar
+          // cover everyone: one man and one woman (7, 14) far below it.
+          employee(1, GenderEnum.MALE, 200, 3100),
+          employee(2, GenderEnum.MALE, 300, 3900),
+          employee(3, GenderEnum.MALE, 400, 4500),
+          employee(4, GenderEnum.MALE, 500, 5300),
+          employee(5, GenderEnum.MALE, 600, 6100),
+          employee(6, GenderEnum.MALE, 350, 4300),
+          employee(7, GenderEnum.MALE, 450, 2600),
+          employee(8, GenderEnum.FEMALE, 200, 3150),
+          employee(9, GenderEnum.FEMALE, 300, 3850),
+          employee(10, GenderEnum.FEMALE, 400, 4550),
+          employee(11, GenderEnum.FEMALE, 500, 5250),
+          employee(12, GenderEnum.FEMALE, 600, 6150),
+          employee(13, GenderEnum.FEMALE, 350, 4250),
+          employee(14, GenderEnum.FEMALE, 450, 2600),
+          // Two kynsegin far above it, which move the fit over everyone.
+          employee(15, GenderEnum.NEUTRAL, 250, 6500),
+          employee(16, GenderEnum.NEUTRAL, 300, 7000),
+        ],
+      })
+      const withoutNeutral = computePayDispersionWithoutNeutral(
+        core.decomposition,
+      )
+      const overEveryone = computePayDispersion(
+        core.decomposition,
+        core.payDispersionBasis,
+      )
+      // The fixture must tell the two apart, or the test proves nothing.
+      expect(withoutNeutral.employees.length).toBeGreaterThan(0)
+      const differs = withoutNeutral.employees.some((row) => {
+        const other = overEveryone.employees.find(
+          (o) => o.employeeOrdinal === row.employeeOrdinal,
+        )
+        return (
+          !other ||
+          formatHourlyRate(other.expectedHourlyWage) !==
+            formatHourlyRate(row.expectedHourlyWage)
+        )
+      })
+      expect(differs).toBe(true)
+
+      const { service } = makeService({
+        result: {
+          calculationVersion: 'v5',
+          neutralComparison: core.neutralComparison,
+          wageGapDecomposition: core.decomposition,
+          chartPoints: [],
+          payDispersion: overEveryone,
+          payDispersionWithoutNeutral: withoutNeutral,
+        },
+      })
+
+      await service.generateReportPdf('r1')
+
+      const html = (setContentMock.mock.calls as unknown as [string][])[0][0]
+      const printed = [
+        ...html.matchAll(/<td>Starfsmaður (\d+)<\/td>[\s\S]*?<\/tr>/g),
+      ]
+      const printedRow = (ordinal: number) =>
+        printed.find((m) => Number(m[1]) === ordinal)?.[0]
+      for (const row of withoutNeutral.employees) {
+        expect(printedRow(row.employeeOrdinal)).toContain(
+          formatHourlyRate(row.expectedHourlyWage),
+        )
+      }
+      expect(printed).toHaveLength(withoutNeutral.employees.length)
+      expect(printedRow(15)).toBeUndefined()
+      expect(printedRow(16)).toBeUndefined()
     })
 
     it('renders an equality report without fetching salary statistics or outliers', async () => {

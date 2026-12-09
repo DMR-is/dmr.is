@@ -39,34 +39,75 @@ const withKynsegin = (): WageGapEmployeeInput[] => [
   employee(16, GenderEnum.NEUTRAL, 500, 4600),
 ]
 
-/** A frozen row as `ReportResultService.create` would write it. */
-const frozen = (
+const row = (
   calculationVersion: string,
-  employees: WageGapEmployeeInput[],
-): ReportResultModel => {
-  const core = computeSalaryAnalysisCore({ employees, benchmarkPercent: 3.9 })
-  const isV5 = calculationVersion === 'v5'
-  return {
+  snapshots: Pick<
+    ReportResultModel,
+    | 'wageGapDecompositionSnapshot'
+    | 'neutralComparisonSnapshot'
+    | 'payDispersionBasisSnapshot'
+  >,
+): ReportResultModel =>
+  ({
     id: 'result-1',
     reportId: 'report-1',
     salaryDifferenceThresholdPercent: 3.9,
     calculationVersion,
     salarySnapshot: {},
+    ...snapshots,
+  }) as unknown as ReportResultModel
+
+/** A v5 row as `ReportResultService.create` writes it. */
+const frozenV5 = (employees: WageGapEmployeeInput[]): ReportResultModel => {
+  const core = computeSalaryAnalysisCore({ employees, benchmarkPercent: 3.9 })
+  return row('v5', {
     wageGapDecompositionSnapshot: core.decomposition,
-    neutralComparisonSnapshot: isV5 ? core.neutralComparison : null,
-    payDispersionBasisSnapshot: isV5 ? core.payDispersionBasis : null,
-  } as unknown as ReportResultModel
+    neutralComparisonSnapshot: core.neutralComparison,
+    payDispersionBasisSnapshot: core.payDispersionBasis,
+  })
+}
+
+/**
+ * A v4 row as v4 wrote it: kynsegin counted with women in the fit and the
+ * cohorts, while each employee row kept its recorded gender — so a `NEUTRAL`
+ * employee sits in `employees[]`. No v5 snapshots.
+ */
+const frozenV4 = (employees: WageGapEmployeeInput[]): ReportResultModel => {
+  const { decomposition } = computeSalaryAnalysisCore({
+    employees: employees.map((e) =>
+      e.gender === GenderEnum.NEUTRAL ? { ...e, gender: GenderEnum.FEMALE } : e,
+    ),
+    benchmarkPercent: 3.9,
+  })
+  const recorded = new Map(employees.map((e) => [e.ordinal, e.gender]))
+  return row('v4', {
+    wageGapDecompositionSnapshot: {
+      ...decomposition,
+      employees: decomposition.employees.map((e) => ({
+        ...e,
+        gender: recorded.get(e.ordinal) ?? e.gender,
+      })),
+    },
+    neutralComparisonSnapshot: null,
+    payDispersionBasisSnapshot: null,
+  })
 }
 
 describe('ReportResultModel.fromModel', () => {
   // No backfill: a pre-v5 row has neither snapshot, and every v5 field reads
   // null so clients keep the old paths.
   it('reads a v4 row with every v5 field null', () => {
-    const model = frozen('v4', withKynsegin())
+    const model = frozenV4(withKynsegin())
 
     const dto = ReportResultModel.fromModel(model)
 
     expect(dto.calculationVersion).toBe('v4')
+    // Read verbatim: the kynsegin employees v4 counted with women stay in.
+    expect(
+      dto.wageGapDecomposition.employees.filter(
+        (e) => e.gender === GenderEnum.NEUTRAL,
+      ),
+    ).toHaveLength(2)
     expect(dto.neutralComparison).toBeNull()
     expect(dto.chartPoints).toBeNull()
     expect(dto.payDispersionWithoutNeutral).toBeNull()
@@ -76,7 +117,7 @@ describe('ReportResultModel.fromModel', () => {
   })
 
   it('reads a v5 row without kynsegin with no kynsegin fields', () => {
-    const model = frozen('v5', menAndWomen())
+    const model = frozenV5(menAndWomen())
 
     const dto = ReportResultModel.fromModel(model)
 
@@ -97,7 +138,7 @@ describe('ReportResultModel.fromModel', () => {
   })
 
   it('reads a v5 row with kynsegin with both views', () => {
-    const model = frozen('v5', withKynsegin())
+    const model = frozenV5(withKynsegin())
 
     const dto = ReportResultModel.fromModel(model)
 

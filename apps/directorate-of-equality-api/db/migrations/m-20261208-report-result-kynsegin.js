@@ -27,9 +27,9 @@ module.exports = {
     -- one: pay_dispersion_basis_snapshot is set on every v5 row, but
     -- neutral_comparison_snapshot is also NULL on a v5 report with no kynsegin.
     --
-    -- down is for rolling back before release only. Once a v5 report is filed
-    -- it drops snapshots that cannot be recomputed, leaving rows that still
-    -- say v5.
+    -- down is for rolling back before release only: once a v5 report is filed
+    -- it would drop snapshots that cannot be recomputed, leaving rows that
+    -- still say v5. So down refuses while any v5 row exists.
     -- ============================================================
 
     ALTER TABLE report_result
@@ -49,6 +49,20 @@ module.exports = {
   async down(queryInterface) {
     return await queryInterface.sequelize.query(`
     BEGIN;
+
+    -- Lock first, so a filing in progress either commits before the check sees
+    -- the table or waits until the rollback is done. Checking first would let
+    -- one commit in the gap before ALTER TABLE takes its lock and lose its
+    -- snapshots.
+    LOCK TABLE report_result IN ACCESS EXCLUSIVE MODE;
+
+    DO $$
+    BEGIN
+      IF EXISTS (SELECT 1 FROM report_result WHERE calculation_version = 'v5') THEN
+        RAISE EXCEPTION 'report_result has v5 rows; dropping the kynsegin snapshots would lose figures that cannot be recomputed';
+      END IF;
+    END
+    $$;
 
     ALTER TABLE report_result
       DROP COLUMN neutral_comparison_snapshot,

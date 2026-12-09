@@ -14,7 +14,7 @@ import { GenderEnum } from '../../report/models/report.model'
  * silently undercount the workforce.
  */
 const FEMALE_DESCRIPTION =
-  'Women only from calculation v5; add the `neutral*` fields for kynsegin. A frozen pre-v5 result (`calculationVersion` v1–v4) counts kynsegin here.'
+  'Women only from calculation v5; add the `neutral*` fields for kynsegin. A pre-v5 report (`calculationVersion` v1–v4) counts kynsegin here.'
 
 export class ScatterDataPointDto {
   @ApiNumber()

@@ -298,8 +298,8 @@ function ChartTooltip({
  * a v1–v4 report, whose kynsegin dots are drawn in the women's series.
  */
 function genderLabel(gender: string): string {
-  if (gender === 'MALE') return sharedText.genders.male
-  if (gender === 'FEMALE') return sharedText.genders.female
+  if (gender === GenderEnum.MALE) return sharedText.genders.male
+  if (gender === GenderEnum.FEMALE) return sharedText.genders.female
   return sharedText.genders.neutral
 }
 
@@ -577,7 +577,7 @@ export function SalaryDistributionChart({
   // Women are FEMALE only once the gate is open. Without it (a v1–v4 report, or
   // one with no kynsegin) any NEUTRAL point stays in the women's series, which
   // is how those reports were computed and always drawn.
-  const malePoints = points.filter((p) => p.gender === 'MALE')
+  const malePoints = points.filter((p) => p.gender === GenderEnum.MALE)
   const femalePoints = points.filter((p) =>
     showNeutral ? p.gender === GenderEnum.FEMALE : p.gender !== GenderEnum.MALE,
   )
