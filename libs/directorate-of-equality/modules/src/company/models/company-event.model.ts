@@ -103,7 +103,7 @@ export type CompanyDueDateChangedEventType =
   | CompanyEventTypeEnum.EQUALITY_REPORT_DUE_DATE_CHANGED
   | CompanyEventTypeEnum.SALARY_REPORT_DUE_DATE_CHANGED
 
-/** The three outcomes one company can have within a custom-email batch. */
+/** The outcomes one company can have within a custom-email batch. */
 export type CompanyCustomEmailEventType =
   | CompanyEventTypeEnum.CUSTOM_EMAIL_SENT
   | CompanyEventTypeEnum.CUSTOM_EMAIL_FAILED

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 
 import type {
+  MailboxDeliveryKindEnum,
   MailboxDeliveryStatusEnum,
   NoticeIssueChannelEnum,
   NoticeIssueKindEnum,
@@ -1584,7 +1585,13 @@ export const systemSettingsText = {
       EQUALITY_REPORT_DENIED: 'Synjun, jafnréttisáætlun',
       SALARY_REPORT_DEADLINE_REMINDER: 'Áminning, jafnlaunaskýrsla',
       EQUALITY_REPORT_DEADLINE_REMINDER: 'Áminning, jafnréttisáætlun',
-    } as Record<string, string>,
+      COMPANY_MESSAGE: 'Skilaboð úr fyrirtækjaskrá',
+      // Typed by the enum, so a new kind without a label fails tsc instead of
+      // showing its raw name.
+    } satisfies Record<MailboxDeliveryKindEnum, string> as Record<
+      string,
+      string
+    >,
     unknownCompany: 'Fannst ekki í fyrirtækjaskrá',
     removeButton: 'Fjarlægja',
     removeSuccess: 'Fyrirtækið hefur verið fjarlægt',

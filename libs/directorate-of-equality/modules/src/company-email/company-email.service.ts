@@ -1,5 +1,5 @@
 import { getNamespace } from 'cls-hooked'
-import { Transaction } from 'sequelize'
+import { Op, Transaction } from 'sequelize'
 
 import {
   BadRequestException,
@@ -38,6 +38,7 @@ import { buildMailboxDeliveryIdempotencyKey } from '../mailbox-delivery/mailbox-
 import {
   DeliverToMailboxResult,
   IMailboxDeliveryService,
+  MailboxDeliveryState,
 } from '../mailbox-delivery/mailbox-delivery.service.interface'
 import {
   MailboxDeliveryKindEnum,
@@ -86,6 +87,14 @@ const MAX_ATTACHMENT_TOTAL_BYTES = ONE_MB * 5
 
 /** Per-file cap, so one oversized file is rejected on its own terms. */
 const MAX_SINGLE_ATTACHMENT_BYTES = MAX_ATTACHMENT_TOTAL_BYTES
+
+/**
+ * How long a QUEUED or SENDING batch may go without a heartbeat before the
+ * resume task treats its process as gone. Well above one row's work (a letter
+ * render, a merge and up to three One calls), so a slow row is never taken
+ * over by a second process while the first is still on it.
+ */
+const COMPANY_EMAIL_STALE_MS = 15 * 60 * 1000
 
 /** Durable home for sent attachments — the bucket approval-mail PDFs go to. */
 const archiveBucket = (): string | undefined =>
@@ -168,6 +177,9 @@ const EMAIL_SENT_DETAIL = 'sent í tölvupósti'
 const MAILBOX_UNCONFIRMED_DETAIL =
   'óvíst hvort skilaboðin bárust í stafrænt pósthólf — athugið í One áður en þau eru send aftur'
 
+/** The end of a row's error when the mailbox was unreachable and there was no address. */
+const NO_FALLBACK_SUFFIX = 'and no email address to fall back to'
+
 /** Timeline detail when the mailbox was closed and there was no address. */
 const MAILBOX_NO_FALLBACK_DETAIL =
   'ekki náðist í stafrænt pósthólf og ekkert netfang skráð'
@@ -246,8 +258,6 @@ export class CompanyEmailService implements ICompanyEmailService {
   }
 
   async preview(dto: SendCompanyEmailDto): Promise<CompanyEmailPreviewDto> {
-    // Count cap only, so an over-limit message is refused while composing. The
-    // size cap needs the objects read, so it stays in `send`.
     if ((dto.attachments?.length ?? 0) > MAX_ATTACHMENTS) {
       throw new BadRequestException(
         companyEmailMessages.tooManyAttachments(MAX_ATTACHMENTS),
@@ -265,6 +275,11 @@ export class CompanyEmailService implements ICompanyEmailService {
     const skipped = resolved.filter(
       (r) => r.status !== CompanyEmailRecipientStatusEnum.PENDING,
     )
+
+    // The same attachment checks `send` runs, on the same recipients: a
+    // preview that passes a file the send then refuses is the "previews clean,
+    // rejected at submit" bug. It costs reading the objects once more.
+    await this.fetchAttachments(dto.attachments ?? [], hasMailbox(recipients))
 
     return {
       // Same sanitising pass as `send`, so the confirmation step renders the
@@ -318,7 +333,10 @@ export class CompanyEmailService implements ICompanyEmailService {
 
     // Fetched in the request, not in the loop: the size cap is only enforceable by
     // reading the objects, and a cap enforced after the 202 has nothing to reject.
-    const buffers = await this.fetchAttachments(attachments)
+    const buffers = await this.fetchAttachments(
+      attachments,
+      hasMailbox(deliverable),
+    )
 
     // Sanitised before storing; delivery and the timeline read-back both use this
     // stored value, and `preview` runs the same pass.
@@ -363,13 +381,18 @@ export class CompanyEmailService implements ICompanyEmailService {
 
     // After the commit: the loop reads the rows written above through its own
     // queries, so starting earlier would find an empty batch.
+    const mailAttachments = attachments.map((attachment, index) => ({
+      filename: attachment.filename,
+      content: buffers[index],
+      label: attachment.filename,
+    }))
+
     await this.runAfterCommit(`company email ${batch.id}`, () =>
       this.deliver(
         batch.id,
         dto.subject,
         bodyHtml,
-        attachments,
-        buffers,
+        mailAttachments,
         actorUserId,
       ),
     )
@@ -385,6 +408,9 @@ export class CompanyEmailService implements ICompanyEmailService {
     return {
       id: batch.id,
       recipientCount,
+      mailboxCount: deliverable.filter(
+        (r) => r.channel === CompanyEmailChannelEnum.MAILBOX,
+      ).length,
       skippedCount: resolved.length - recipientCount,
     }
   }
@@ -424,10 +450,10 @@ export class CompanyEmailService implements ICompanyEmailService {
         ? `${batch.createdBy.firstName} ${batch.createdBy.lastName}`
         : null,
       sentCount: counts[CompanyEmailRecipientStatusEnum.SENT],
-      // Unconfirmed mailbox letters count as not delivered: nothing says they
-      // arrived. Their timeline entries say to check One before resending.
-      failedCount:
-        counts[CompanyEmailRecipientStatusEnum.FAILED] +
+      failedCount: counts[CompanyEmailRecipientStatusEnum.FAILED],
+      // Apart from the failures: One may hold or have sent these, so they are
+      // not safe to resend the way a failure is.
+      unconfirmedCount:
         counts[CompanyEmailRecipientStatusEnum.MAILBOX_UNCONFIRMED],
       skippedCount:
         counts[CompanyEmailRecipientStatusEnum.SKIPPED_NO_EMAIL] +
@@ -438,6 +464,101 @@ export class CompanyEmailService implements ICompanyEmailService {
       createdAt: batch.createdAt,
       completedAt: batch.completedAt,
     }
+  }
+
+  async claimStaleBatches(): Promise<string[]> {
+    const staleWhere = () => {
+      const cutoff = new Date(Date.now() - COMPANY_EMAIL_STALE_MS)
+      return {
+        status: [CompanyEmailStatusEnum.QUEUED, CompanyEmailStatusEnum.SENDING],
+        [Op.or]: [
+          { heartbeatAt: { [Op.lt]: cutoff } },
+          { heartbeatAt: null, createdAt: { [Op.lt]: cutoff } },
+        ],
+      }
+    }
+
+    const stale = await this.companyEmailModel.findAll({
+      where: staleWhere(),
+      attributes: ['id'],
+      order: [['createdAt', 'ASC']],
+    })
+
+    const claimed: string[] = []
+    for (const { id } of stale) {
+      // Conditional on still being stale, so of two containers that both found
+      // it, one claims it. `transaction: null`: the task calls this inside its
+      // lock's transaction, and the claim must hold as soon as it is made.
+      const [affected] = await this.companyEmailModel.update(
+        { heartbeatAt: new Date() },
+        { where: { id, ...staleWhere() }, transaction: null },
+      )
+      if (affected === 1) claimed.push(id)
+    }
+
+    return claimed
+  }
+
+  async resumeBatch(companyEmailId: string): Promise<void> {
+    const batch = await this.companyEmailModel.findOne({
+      where: { id: companyEmailId },
+      include: [
+        {
+          model: CompanyEmailAttachmentModel,
+          as: 'attachments',
+          required: false,
+        },
+      ],
+    })
+    if (!batch) return
+
+    this.logger.warn('Resuming a company email batch its process left', {
+      context: LOGGING_CONTEXT,
+      companyEmailId,
+      status: batch.status,
+    })
+
+    // Still staged: they are archived only once a batch ends. A file that
+    // cannot be read means the batch cannot go out as written, so it fails,
+    // and its PENDING rows name who never got it.
+    let mailAttachments: MailAttachment[]
+    try {
+      mailAttachments = []
+      for (const attachment of batch.attachments ?? []) {
+        const content = await this.uploadService.fetchObject(
+          attachment.s3Key,
+          ImportUploadBoundary.MAIL_ATTACHMENT,
+          MAX_SINGLE_ATTACHMENT_BYTES,
+        )
+        mailAttachments.push({
+          filename: attachment.filename,
+          content,
+          label: attachment.filename,
+        })
+      }
+    } catch (error) {
+      this.logger.error(
+        'Could not resume a company email batch: an attachment is unreadable',
+        {
+          context: LOGGING_CONTEXT,
+          companyEmailId,
+          errorMessage: error instanceof Error ? error.message : String(error),
+        },
+      )
+      await this.companyEmailModel.update(
+        { status: CompanyEmailStatusEnum.FAILED, completedAt: new Date() },
+        { where: { id: companyEmailId } },
+      )
+      return
+    }
+
+    await this.deliver(
+      companyEmailId,
+      batch.subject,
+      batch.bodyHtml,
+      mailAttachments,
+      batch.createdByUserId,
+    )
   }
 
   /**
@@ -510,6 +631,7 @@ export class CompanyEmailService implements ICompanyEmailService {
    */
   private async fetchAttachments(
     attachments: { key: string; filename: string }[],
+    mergedIntoLetter: boolean,
   ): Promise<Buffer[]> {
     const buffers: Buffer[] = []
     let total = 0
@@ -558,16 +680,20 @@ export class CompanyEmailService implements ICompanyEmailService {
         )
       }
 
-      // And through the merge itself, once, here: an encrypted or corrupt PDF
-      // passes the magic bytes but fails `mergePdfs`, which runs after
-      // CreateCase, and would leave a case in One for every company in the
-      // batch with no letter in it.
-      try {
-        await mergePdfs([buffer])
-      } catch {
-        throw new BadRequestException(
-          companyEmailMessages.attachmentNotPdf(attachment.filename),
-        )
+      // And through the merge itself, once, here, when a letter will merge it:
+      // an encrypted or corrupt PDF passes the magic bytes but fails
+      // `mergePdfs`, which runs after CreateCase, and would leave a case in One
+      // for every company in the batch with no letter in it. Not for an
+      // email-only send, which attaches the file as it is: a PDF with only an
+      // owner password opens fine, and pdf-lib refuses it.
+      if (mergedIntoLetter) {
+        try {
+          await mergePdfs([buffer])
+        } catch {
+          throw new BadRequestException(
+            companyEmailMessages.attachmentNotMergeable(attachment.filename),
+          )
+        }
       }
 
       total += buffer.length
@@ -595,8 +721,7 @@ export class CompanyEmailService implements ICompanyEmailService {
     companyEmailId: string,
     subject: string,
     bodyHtml: string,
-    attachments: { key: string; filename: string }[],
-    buffers: Buffer[],
+    mailAttachments: MailAttachment[],
     actorUserId: string,
   ): Promise<void> {
     try {
@@ -610,15 +735,9 @@ export class CompanyEmailService implements ICompanyEmailService {
       const isFirstRun = existing?.status !== CompanyEmailStatusEnum.SENDING
 
       await this.companyEmailModel.update(
-        { status: CompanyEmailStatusEnum.SENDING },
+        { status: CompanyEmailStatusEnum.SENDING, heartbeatAt: new Date() },
         { where: { id: companyEmailId } },
       )
-
-      const mailAttachments = attachments.map((attachment, index) => ({
-        filename: attachment.filename,
-        content: buffers[index],
-        label: attachment.filename,
-      }))
 
       // The register status is joined once for the batch: `emitOutcome` records the
       // status the event happened under, and a filter without a `status` constraint
@@ -656,6 +775,12 @@ export class CompanyEmailService implements ICompanyEmailService {
           mailAttachments,
           actorUserId,
           isFirstRun,
+        )
+
+        // After every row, so the resume task can tell this batch is alive.
+        await this.companyEmailModel.update(
+          { heartbeatAt: new Date() },
+          { where: { id: companyEmailId } },
         )
       }
 
@@ -861,7 +986,8 @@ export class CompanyEmailService implements ICompanyEmailService {
    * Email is a fallback only when the mailbox answered before any call to One
    * reached it (DISABLED, UNCONFIGURED, UNAVAILABLE without `skipped`). Any
    * other answer may mean One holds or has sent the letter, so emailing on top
-   * could send the message twice; the row is FAILED with One's outcome on it.
+   * could send the message twice: the row is MAILBOX_UNCONFIRMED, or FAILED
+   * when the delivery's own record shows nothing reached One.
    */
   private async deliverToMailbox(
     row: CompanyEmailRecipientModel,
@@ -908,19 +1034,17 @@ export class CompanyEmailService implements ICompanyEmailService {
       const message = mailboxError(
         error instanceof Error ? error.message : String(error),
       )
-      const state = await this.mailboxDeliveryService
-        .findDelivery(idempotencyKey)
-        .catch(() => null)
-      const unconfirmed =
-        !state ||
-        state.status === MailboxDeliveryStatusEnum.UNCERTAIN ||
-        state.documentFiled ||
-        state.interrupted
+      let state: MailboxDeliveryState | null | undefined
+      try {
+        state = await this.mailboxDeliveryService.findDelivery(idempotencyKey)
+      } catch {
+        state = undefined
+      }
 
       return outcome(
-        unconfirmed
-          ? CompanyEmailRecipientStatusEnum.MAILBOX_UNCONFIRMED
-          : CompanyEmailRecipientStatusEnum.FAILED,
+        isCleanFailure(state)
+          ? CompanyEmailRecipientStatusEnum.FAILED
+          : CompanyEmailRecipientStatusEnum.MAILBOX_UNCONFIRMED,
         message,
       )
     }
@@ -946,11 +1070,17 @@ export class CompanyEmailService implements ICompanyEmailService {
             : result.status
 
         if (!row.email) {
-          // Skipped, not failed: nothing reached One, and there is no address
-          // to try instead (plan: "otherwise skip").
+          // UNAVAILABLE is One down, or the 60-second backoff after a failed
+          // Login, which answers every row at once without calling One. A
+          // company without an address is then FAILED, which is safe to
+          // resend, not SKIPPED_NO_EMAIL, which would read as "no address on
+          // file" for the companies this channel exists to reach. DISABLED and
+          // UNCONFIGURED are settings, not outages, so those rows are skipped.
           return outcome(
-            CompanyEmailRecipientStatusEnum.SKIPPED_NO_EMAIL,
-            mailboxError(`${reason}, and no email address to fall back to`),
+            result.status === 'UNAVAILABLE'
+              ? CompanyEmailRecipientStatusEnum.FAILED
+              : CompanyEmailRecipientStatusEnum.SKIPPED_NO_EMAIL,
+            mailboxError(`${reason}, ${NO_FALLBACK_SUFFIX}`),
           )
         }
 
@@ -1194,7 +1324,10 @@ const timelineDetail = (
     case CompanyEmailRecipientStatusEnum.SENT:
       return mailbox ? MAILBOX_SENT_DETAIL : EMAIL_SENT_DETAIL
     case CompanyEmailRecipientStatusEnum.FAILED:
-      return mailbox ? MAILBOX_FAILURE_DETAIL : failureDetail(error)
+      if (!mailbox) return failureDetail(error)
+      return error?.endsWith(NO_FALLBACK_SUFFIX)
+        ? MAILBOX_NO_FALLBACK_DETAIL
+        : MAILBOX_FAILURE_DETAIL
     case CompanyEmailRecipientStatusEnum.MAILBOX_UNCONFIRMED:
       return MAILBOX_UNCONFIRMED_DETAIL
     case CompanyEmailRecipientStatusEnum.SKIPPED_NO_EMAIL:
@@ -1316,3 +1449,26 @@ const classify = (
     channel: CompanyEmailChannelEnum.EMAIL,
   }
 }
+
+/** Whether any of these recipients gets a mailbox letter. */
+const hasMailbox = (
+  recipients: { channel: CompanyEmailChannelEnum }[],
+): boolean =>
+  recipients.some((r) => r.channel === CompanyEmailChannelEnum.MAILBOX)
+
+/**
+ * Whether a mailbox delivery that threw is known to have reached nothing, so
+ * the message is safe to send again. An allow-list: FAILED with no document,
+ * no interrupted call and no live worker, or no delivery row at all (it threw
+ * before writing one). A delivery that could not be read back (`undefined`)
+ * is not known to be clean.
+ */
+const isCleanFailure = (
+  state: MailboxDeliveryState | null | undefined,
+): boolean =>
+  state === null ||
+  (state !== undefined &&
+    state.status === MailboxDeliveryStatusEnum.FAILED &&
+    !state.documentFiled &&
+    !state.interrupted &&
+    !state.inProgress)

@@ -8681,12 +8681,16 @@
             "type": "number",
             "description": "Messages queued. One per company as a rule — but a single-company send may name several addresses, and each is queued as its own message."
           },
+          "mailboxCount": {
+            "type": "number",
+            "description": "Of `recipientCount`, the messages queued for the island.is mailbox; the rest go by email."
+          },
           "skippedCount": {
             "type": "number",
             "description": "Companies excluded before sending — no address on file, or quarantined."
           }
         },
-        "required": ["id", "recipientCount", "skippedCount"]
+        "required": ["id", "recipientCount", "mailboxCount", "skippedCount"]
       },
       "CompanyEmailStatusEnum": {
         "type": "string",
@@ -8727,7 +8731,11 @@
           },
           "failedCount": {
             "type": "number",
-            "description": "Recipients whose send failed."
+            "description": "Recipients whose send failed. Safe to send to again."
+          },
+          "unconfirmedCount": {
+            "type": "number",
+            "description": "Mailbox letters One did not confirm. It may hold or have sent them, so check One before sending again."
           },
           "skippedCount": {
             "type": "number",
@@ -8767,6 +8775,7 @@
           "status",
           "sentCount",
           "failedCount",
+          "unconfirmedCount",
           "skippedCount",
           "pendingCount",
           "attachments",

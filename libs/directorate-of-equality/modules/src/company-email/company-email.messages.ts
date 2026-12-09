@@ -68,6 +68,11 @@ export const companyEmailMessages = {
    * A mailbox letter is one PDF, and attachments are merged into it, so only
    * PDFs are accepted (Jón, 8 Dec 2026). Checked on the bytes, not the name.
    */
+  attachmentNotMergeable: (filename: string): ErrorMessage => ({
+    message: `Attachment "${filename}" cannot be merged into a mailbox letter (encrypted or damaged PDF)`,
+    translatedMessage: `Ekki er hægt að setja viðhengið „${filename}“ í bréf í stafrænt pósthólf. Skjalið er læst eða skemmt; vistið það aftur sem venjulegt PDF-skjal.`,
+  }),
+
   attachmentNotPdf: (filename: string): ErrorMessage => ({
     message: `Attachment "${filename}" is not a PDF`,
     translatedMessage: `Viðhengið „${filename}“ er ekki PDF-skjal. Aðeins PDF-skjöl eru leyfð.`,

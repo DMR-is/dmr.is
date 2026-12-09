@@ -17,6 +17,12 @@ export class SendCompanyEmailResponseDto {
 
   @ApiNumber({
     description:
+      'Of `recipientCount`, the messages queued for the island.is mailbox; the rest go by email.',
+  })
+  mailboxCount!: number
+
+  @ApiNumber({
+    description:
       'Companies excluded before sending — no address on file, or quarantined.',
   })
   skippedCount!: number

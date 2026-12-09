@@ -15,6 +15,10 @@
  *   the reminders' `_UNCONFIRMED` events.
  * - `company_email_recipient.channel`: how each recipient row is delivered.
  *   Every existing row was an email, hence the default.
+ * - `company_email.heartbeat_at`: bumped while a batch is being sent, so the
+ *   resume task can tell a batch whose process died (a deploy mid-recall) from
+ *   one still running, and finish it under the same delivery keys instead of
+ *   leaving its rows PENDING for good.
  */
 module.exports = {
   up: (queryInterface) => {
@@ -35,6 +39,9 @@ module.exports = {
       ALTER TABLE company_email_recipient
         ADD COLUMN IF NOT EXISTS channel company_email_channel_enum NOT NULL DEFAULT 'EMAIL';
 
+      ALTER TABLE company_email
+        ADD COLUMN IF NOT EXISTS heartbeat_at TIMESTAMPTZ;
+
       COMMIT;
     `)
   },
@@ -46,6 +53,7 @@ module.exports = {
     return queryInterface.sequelize.query(`
       BEGIN;
 
+      ALTER TABLE company_email DROP COLUMN IF EXISTS heartbeat_at;
       ALTER TABLE company_email_recipient DROP COLUMN IF EXISTS channel;
       DROP TYPE IF EXISTS company_email_channel_enum;
 

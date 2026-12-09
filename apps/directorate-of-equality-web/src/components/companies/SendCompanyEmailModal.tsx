@@ -370,11 +370,16 @@ export const SendCompanyEmailModal = ({ isOpen, onClose, target }: Props) => {
         setApproved({ payload, preview: result })
         setStep('preview')
       },
-      onError: () => {
+      onError: (error) => {
         // Same guard: an error toast for a message the admin has walked away
         // from is noise.
         if (session !== previewSessionRef.current) return
-        toast.error(t.previewError)
+        // The API's reason, such as an attachment it refuses, in Icelandic.
+        const translated = error.data?.translatedMessage
+        toast.error(
+          translated ? `${t.previewError} - ${translated}` : t.previewError,
+          { autoClose: 5000 },
+        )
       },
     })
   }
@@ -383,18 +388,22 @@ export const SendCompanyEmailModal = ({ isOpen, onClose, target }: Props) => {
     ...trpc.companyEmail.send.mutationOptions(),
     onSuccess: (result) => {
       // "Sett í sendingu", not "Sent" — the API returns before anything is
-      // delivered.
-      // The split is the approved preview's: the send resolves the same input.
+      // delivered. The counts are what the send queued, not the preview's.
       toast.success(
-        `${t.successToast} — ${
-          approvedSplit
-            ? t.channelSummary(approvedSplit.mailbox, approvedSplit.email)
-            : result.recipientCount
-        }`,
+        `${t.successToast} — ${t.channelSummary(
+          result.mailboxCount,
+          result.recipientCount - result.mailboxCount,
+        )}`,
       )
       handleSent()
     },
-    onError: () => toast.error(t.errorToast),
+    onError: (error) => {
+      const translated = error.data?.translatedMessage
+      toast.error(
+        translated ? `${t.errorToast} - ${translated}` : t.errorToast,
+        { autoClose: 5000 },
+      )
+    },
   })
 
   const reset = () => {
