@@ -205,6 +205,58 @@ function rewriteRootTablesOnly(html: string): string {
 }
 
 // ---------- sanitize-html config ----------
+
+// The frame scrolls, so a wide table can't break the page, but an absurd width
+// still makes it unreadable. Pasted widths are px, pt or %.
+const boundedWidth = {
+  width: [/^\d{1,4}(\.\d+)?(px|pt)?$/i, /^\d{1,3}(\.\d+)?%$/],
+}
+
+// A border, padding or colour value: words, numbers, units, `#hex` and the
+// colour functions, nothing else. No other function, so no `url()`,
+// `expression()` or `var()`, and no quotes, slashes or backslashes, so no
+// escapes or comments. Each step of the group takes one character or one
+// whole colour function, which keeps the match linear.
+const plainValue = [
+  /^(?=[^]{1,200}$)(?:[#\w\s.,%+-]|(?:rgba?|hsla?)\([\d\s.,%]*\))+$/i,
+]
+
+// Tables keep what pasted Word tables use to look the way they do: alignment,
+// bounded sizes, borders, padding and a background colour. Every other
+// property goes.
+const tableStyles: Record<string, RegExp[]> = {
+  'text-align': [/^(left|right|center|justify)$/i],
+  'vertical-align': [/^(top|middle|bottom|baseline)$/i],
+  ...boundedWidth,
+  height: boundedWidth.width,
+  'background-color': plainValue,
+  ...Object.fromEntries(
+    [
+      'border',
+      'border-top',
+      'border-right',
+      'border-bottom',
+      'border-left',
+      'border-width',
+      'border-style',
+      'border-color',
+      'border-collapse',
+      'border-spacing',
+      'padding',
+      'padding-top',
+      'padding-right',
+      'padding-bottom',
+      'padding-left',
+    ].map((property) => [property, plainValue]),
+  ),
+}
+
+// Tags that keep `style`; every other tag loses it in the transform. The set
+// and `allowedStyles` must name the same tags. sanitize-html passes a style
+// through unfiltered when its tag has no `allowedStyles` entry, so a tag here
+// without one keeps any style at all.
+const allowStyleOn = new Set(['p', 'table', 'tr', 'td', 'th', 'ol', 'ul'])
+
 const baseOptions: sanitizeHtml.IOptions = {
   allowedTags: [
     'div',
@@ -272,12 +324,15 @@ const baseOptions: sanitizeHtml.IOptions = {
     ul: {
       'list-style-type': [/^(disc|circle|square)$/i],
     },
+    table: tableStyles,
+    tr: tableStyles,
+    td: tableStyles,
+    th: tableStyles,
   },
   transformTags: {
     '*': (tagName, attribs) => {
       const cls = attribs.class || ''
 
-      const allowStyleOn = new Set(['p', 'table', 'tr', 'td', 'th', 'ol', 'ul'])
       if (!allowStyleOn.has(tagName)) delete attribs.style
 
       if (attribs.style) {
@@ -306,12 +361,6 @@ const removeStyleAttributes = (input: string) => {
 
 export const simpleSanitize = (html: string) => {
   return sanitizeHtml(html, baseOptions)
-}
-
-// The frame scrolls, so a wide table can't break the page, but an absurd width
-// still makes it unreadable. Pasted widths are px, pt or %.
-const boundedWidth = {
-  width: [/^\d{1,4}(\.\d+)?(px|pt)?$/i, /^\d{1,3}(\.\d+)?%$/],
 }
 
 /**
@@ -382,6 +431,7 @@ const displayOptions: sanitizeHtml.IOptions = {
       'vertical-align': [/^(top|middle|bottom|baseline)$/i],
     },
     table: boundedWidth,
+    tr: {},
     td: boundedWidth,
     th: boundedWidth,
   },
