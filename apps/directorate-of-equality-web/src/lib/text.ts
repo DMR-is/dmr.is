@@ -1813,7 +1813,7 @@ export const noticeIssuesText = {
       sentAt: 'Sent',
       document: 'Skjal í One',
     },
-    kindLabels: {
+    deliveryKindLabels: {
       OVERDUE_NOTICE: 'Tilkynning um vanskil',
       FINES_PRECURSOR: 'Viðvörun um dagsektir',
       SALARY_REPORT_SUBMITTED: 'Staðfesting á móttöku, jafnlaunaskýrsla',

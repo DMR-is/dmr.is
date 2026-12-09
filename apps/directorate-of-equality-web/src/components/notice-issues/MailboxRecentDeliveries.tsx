@@ -3,6 +3,7 @@
 import { useQuery } from '@dmr.is/trpc/client/trpc'
 import { AlertMessage } from '@dmr.is/ui/components/island-is/AlertMessage'
 import { Box } from '@dmr.is/ui/components/island-is/Box'
+import { SkeletonLoader } from '@dmr.is/ui/components/island-is/SkeletonLoader'
 import { Stack } from '@dmr.is/ui/components/island-is/Stack'
 import { Text } from '@dmr.is/ui/components/island-is/Text'
 import { Table } from '@dmr.is/ui/components/Tables/Table'
@@ -28,7 +29,8 @@ const COLUMNS: ColumnDef<RecentDeliveryDto>[] = [
     header: t.columns.kind,
     enableSorting: false,
     cell: ({ row }) =>
-      t.kindLabels[row.original.delivery.kind] ?? row.original.delivery.kind,
+      t.deliveryKindLabels[row.original.delivery.kind] ??
+      row.original.delivery.kind,
   },
   {
     accessorKey: 'companyName',
@@ -60,7 +62,9 @@ const COLUMNS: ColumnDef<RecentDeliveryDto>[] = [
  */
 export const MailboxRecentDeliveries = () => {
   const trpc = useTRPC()
-  const { data, isError } = useQuery(trpc.noticeIssues.getRecent.queryOptions())
+  const { data, isPending, isError } = useQuery(
+    trpc.noticeIssues.getRecent.queryOptions(),
+  )
 
   return (
     <Box background="white" borderRadius="large" padding={[3, 3, 4]}>
@@ -68,7 +72,10 @@ export const MailboxRecentDeliveries = () => {
         <Text variant="h4" fontWeight="semiBold">
           {t.heading}
         </Text>
-        {isError ? (
+        {isPending ? (
+          // Not the empty table: "no sends yet" would be a false negative.
+          <SkeletonLoader repeat={3} height={40} space={1} />
+        ) : isError ? (
           // Not "no sends yet": that would be a false negative here.
           <AlertMessage type="error" message={t.loadError} />
         ) : (

@@ -136,10 +136,26 @@ export const NoticeIssuesContainer = () => {
     [],
   )
 
+  // Below the issues whatever state they are in: it has its own query, and
+  // "did it go out?" must stay answerable when the issues fail to load.
+  const recentSends = (
+    <GridRow marginTop={4}>
+      <GridColumn
+        span={['12/12', '12/12', '12/12', '8/12', '9/12']}
+        offset={['0', '0', '0', '4/12', '3/12']}
+      >
+        <Box marginLeft={[0, 0, 0, 2]}>
+          <MailboxRecentDeliveries />
+        </Box>
+      </GridColumn>
+    </GridRow>
+  )
+
   if (isPending) {
     return (
       <GridContainer>
         <SkeletonLoader repeat={3} height={80} space={3} />
+        {recentSends}
       </GridContainer>
     )
   }
@@ -148,6 +164,7 @@ export const NoticeIssuesContainer = () => {
     return (
       <GridContainer>
         <AlertMessage type="error" message={t.loadError} />
+        {recentSends}
       </GridContainer>
     )
   }
@@ -188,16 +205,7 @@ export const NoticeIssuesContainer = () => {
         </GridColumn>
       </GridRow>
 
-      <GridRow marginTop={4}>
-        <GridColumn
-          span={['12/12', '12/12', '12/12', '8/12', '9/12']}
-          offset={['0', '0', '0', '4/12', '3/12']}
-        >
-          <Box marginLeft={[0, 0, 0, 2]}>
-            <MailboxRecentDeliveries />
-          </Box>
-        </GridColumn>
-      </GridRow>
+      {recentSends}
 
       <ResolveNoticeDialog
         row={items.find((i) => i.id === resolvingId) ?? null}
