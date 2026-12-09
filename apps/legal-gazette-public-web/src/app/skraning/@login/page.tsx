@@ -13,10 +13,12 @@ import { GridRow } from '@dmr.is/ui/components/island-is/GridRow'
 import { Stack } from '@dmr.is/ui/components/island-is/Stack'
 import { Text } from '@dmr.is/ui/components/island-is/Text'
 
+import { useSubscriptionFee } from '../../../components/client-components/registration/subscriptionFeeContext'
 import * as styles from '../skraning.css'
 
 export default function Signup() {
   const [loading, setLoading] = useState(false)
+  const fee = useSubscriptionFee()
   return (
     <GridContainer className={styles.contentContainer}>
       <GridRow marginTop={[2, 2, 3]}>
@@ -41,7 +43,7 @@ export default function Signup() {
                 Lögbirtingablaðsins
               </Text>
               <Text>
-                Við skráninguna verður til greiðsluseðill að fjárhæð 4.500 kr.
+                Við skráninguna verður til greiðsluseðill að fjárhæð {fee} kr.
                 sem er ársáskriftargjald sem greitt er fyrirfram. Það opnast
                 fyrir aðgang að kerfinu í eitt ár daginn eftir að sú upphæð
                 hefur verið greidd. Hefjið skráningarferlið með því að skrá inn

@@ -20,12 +20,14 @@ import { Text } from '@dmr.is/ui/components/island-is/Text'
 import { DeactivatedNotice } from '../../../components/client-components/registration/DeactivatedNotice'
 import { RegistrationButton } from '../../../components/client-components/registration/RegistrationButton'
 import { RenewalCard } from '../../../components/client-components/registration/RenewalCard'
+import { useSubscriptionFee } from '../../../components/client-components/registration/subscriptionFeeContext'
 import { SubscriptionUnknownNotice } from '../../../components/client-components/registration/SubscriptionUnknownNotice'
 import { getSubscriptionState } from '../../../lib/subscription-state'
 import * as styles from '../skraning.css'
 
 export default function Signup() {
   const { data: session } = useSession()
+  const fee = useSubscriptionFee()
 
   // New subscription form state
   const [termsApproved, setTermsApproved] = useState(false)
@@ -49,6 +51,7 @@ export default function Signup() {
         name={session.user.name ?? ''}
         subscribedFrom={session.user.subscribedFrom as string}
         subscribedTo={session.user.subscribedTo}
+        fee={fee}
       />
     )
   }
@@ -75,7 +78,7 @@ export default function Signup() {
                 Lögbirtingablaðsins
               </Text>
               <Text>
-                Við skráninguna verður til greiðsluseðill að fjárhæð 4.500 kr.
+                Við skráninguna verður til greiðsluseðill að fjárhæð {fee} kr.
                 sem er ársáskriftargjald sem greitt er fyrirfram. Það opnast
                 fyrir aðgang að kerfinu í eitt ár daginn sem að þú skráir þig.
               </Text>

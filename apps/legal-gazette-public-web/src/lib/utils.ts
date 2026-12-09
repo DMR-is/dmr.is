@@ -9,6 +9,11 @@ export const formatDate = (date: string | Date): string => {
   })
 }
 
+// Amounts in Icelandic krónur, thousands grouped with a dot as in Icelandic
+const iskFormatter = new Intl.NumberFormat('is-IS')
+
+export const formatIsk = (amount: number): string => iskFormatter.format(amount)
+
 export const isDate = (date: unknown): date is Date => {
   return date instanceof Date && !isNaN(date.getTime())
 }

@@ -32,11 +32,14 @@ export const RenewalCard = ({
   name,
   subscribedFrom,
   subscribedTo,
+  fee,
   className,
 }: {
   name: string
   subscribedFrom: string
   subscribedTo: string | null
+  // Formatted by formatIsk
+  fee: string
   className?: string
 }) => {
   const [termsApproved, setTermsApproved] = useState(false)
@@ -65,7 +68,7 @@ export const RenewalCard = ({
         ? `${formatDate(today)} – ${formatDate(addDays(today, SUBSCRIPTION_DAYS))}`
         : '',
     },
-    { label: 'Verð', value: '4.500 kr. á ári' },
+    { label: 'Verð', value: `${fee} kr. á ári` },
     { label: 'Greiðsla', value: 'Greiðsluseðill í heimabanka' },
   ]
 
