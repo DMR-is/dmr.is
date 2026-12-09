@@ -165,8 +165,9 @@
     "@types/react-dom": "19.2.3",
     "node-fetch": "2.6.7",
     "tar-fs": "3.1.1",
-    "tar": "7.5.24",
-    "undici": "7.30.1",
+    "@actions/github/undici": "7.30.1",
+    "@actions/http-client/undici": "7.30.1",
+    "@module-federation/dts-plugin/undici": "7.30.1",
     "koa": "2.16.4",
     "lodash": "4.18.1",
     "multer": "2.5.0",
@@ -212,7 +213,8 @@
     "@vanilla-extract/integration": "https://pkg.pr.new/RJWadley/vanilla-extract/@vanilla-extract/integration@edaedbb",
     "@vanilla-extract/next-plugin": "https://pkg.pr.new/RJWadley/vanilla-extract/@vanilla-extract/next-plugin@edaedbb",
     "@vanilla-extract/turbopack-plugin": "https://pkg.pr.new/RJWadley/vanilla-extract/@vanilla-extract/turbopack-plugin@edaedbb",
-    "@vanilla-extract/webpack-plugin": "https://pkg.pr.new/RJWadley/vanilla-extract/@vanilla-extract/webpack-plugin@edaedbb"
+    "@vanilla-extract/webpack-plugin": "https://pkg.pr.new/RJWadley/vanilla-extract/@vanilla-extract/webpack-plugin@edaedbb",
+    "websocket-driver": "0.8.3"
   },
   "dependencies": {
     "@tanstack/react-table": "8.21.3",
