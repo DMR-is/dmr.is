@@ -205,6 +205,22 @@ function rewriteRootTablesOnly(html: string): string {
 }
 
 // ---------- sanitize-html config ----------
+const textAlign = [/^(left|right|center|justify)$/i]
+
+// Tags whose `style` reaches `allowedStyles`; every other tag loses it here.
+// A tag with a style entry there must be in this set, or the entry never runs.
+const allowStyleOn = new Set([
+  'p',
+  'div',
+  'table',
+  'tr',
+  'td',
+  'th',
+  'ol',
+  'ul',
+  'li',
+])
+
 const baseOptions: sanitizeHtml.IOptions = {
   allowedTags: [
     'div',
@@ -258,26 +274,29 @@ const baseOptions: sanitizeHtml.IOptions = {
     th: ['style', 'align', 'id', 'class', 'title', 'rowspan', 'colspan'],
     ul: ['style', 'id', 'class', 'title'],
     ol: ['start', 'type', 'style', 'id', 'class', 'title'],
+    li: ['style', 'id', 'class', 'title'],
     '*': ['id', 'class', 'title'],
   },
   allowedSchemes: ['http', 'https', 'mailto', 'tel', 'data'],
   allowedStyles: {
-    p: { 'text-align': [/^(left|right|center|justify)$/i] },
-    div: { 'text-align': [/^(left|right|center|justify)$/i] },
+    p: { 'text-align': textAlign },
+    div: { 'text-align': textAlign },
     ol: {
+      'text-align': textAlign,
       'list-style-type': [
         /^(decimal|lower-alpha|upper-alpha|lower-roman|upper-roman)$/i,
       ],
     },
     ul: {
+      'text-align': textAlign,
       'list-style-type': [/^(disc|circle|square)$/i],
     },
+    li: { 'text-align': textAlign },
   },
   transformTags: {
     '*': (tagName, attribs) => {
       const cls = attribs.class || ''
 
-      const allowStyleOn = new Set(['p', 'table', 'tr', 'td', 'th', 'ol', 'ul'])
       if (!allowStyleOn.has(tagName)) delete attribs.style
 
       if (attribs.style) {

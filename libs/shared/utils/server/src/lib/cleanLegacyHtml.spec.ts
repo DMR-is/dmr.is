@@ -23,6 +23,45 @@ describe('simpleSanitize', () => {
     expect(simpleSanitize(fragment)).toBe(fragment)
   })
 
+  it('keeps the alignment of a centered list and its wrapper', () => {
+    expect(
+      simpleSanitize(
+        '<div style="text-align: center;">' +
+          '<ol style="display: table; margin: 0 auto; text-align: center;">' +
+          '<li style="text-align: center;">a</li></ol></div>',
+      ),
+    ).toBe(
+      '<div style="text-align:center"><ol style="text-align:center">' +
+        '<li style="text-align:center">a</li></ol></div>',
+    )
+  })
+
+  it('keeps alignment and list type on a bulleted list', () => {
+    expect(
+      simpleSanitize(
+        '<ul style="list-style-type: square; text-align: right"><li>a</li></ul>',
+      ),
+    ).toBe(
+      '<ul style="list-style-type:square;text-align:right"><li>a</li></ul>',
+    )
+  })
+
+  it('drops everything but alignment from div, list and item styles', () => {
+    expect(
+      simpleSanitize(
+        '<div style="position: fixed; mso-line-height-rule: exactly; text-align: justify">' +
+          '<ol style="margin: 0 auto; background: url(https://example.com/x.png)">' +
+          '<li style="color: red; font-family: Calibri">a</li></ol></div>',
+      ),
+    ).toBe('<div style="text-align:justify"><ol><li>a</li></ol></div>')
+  })
+
+  it('still drops style on tags outside the allow-list', () => {
+    expect(
+      simpleSanitize('<p><span style="text-align: center">a</span></p>'),
+    ).toBe('<p><span>a</span></p>')
+  })
+
   it('preserves authored link attributes for ingestion', () => {
     const html =
       '<a href="https://example.com" name="section" target="namedWindow" rel="opener">a</a>'
