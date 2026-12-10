@@ -42,6 +42,12 @@ export interface SalaryReportPdfData {
    * fetches it separately for the same reason.
    */
   payComponents?: BenefitsBreakdownDto | null
+  /**
+   * Ábendingar to print when they differ from `report.result.payDispersion` —
+   * on a calculation-v5 report they are recomputed without kynsegin. See
+   * `ReportPdfService.buildSalaryReportPdf`.
+   */
+  payDispersion?: PayDispersionDto | null
 }
 
 const COMPANY_SIZE_LABELS: Record<CompanySizeEnum, string> = {
@@ -84,13 +90,17 @@ function companySection(report: ReportDetailDto): string {
   )
 }
 
+/**
+ * ⚠️ No gender. The forstjóri is one named person, and this document is the one
+ * a company may publish (calculation v5).
+ * Reviewers see it on the admin screen.
+ */
 function topManagerSection(report: ReportDetailDto): string {
   return section(
     'Æðsti stjórnandi',
     `<div class="field-grid">
       ${field('Nafn', orDash(report.companyAdminName))}
       ${field('Starfsheiti', orDash(report.companyAdminTitle))}
-      ${field('Kyn æðsta stjórnanda', genderLabel(report.companyAdminGender))}
       ${field('Netfang', orDash(report.companyAdminEmail))}
     </div>`,
   )
@@ -108,13 +118,16 @@ function contactSection(report: ReportDetailDto): string {
   )
 }
 
+/**
+ * ⚠️ No kynsegin headcount — it would identify the one or two people it usually
+ * counts, on the document a company may publish. Shown on the admin screen.
+ */
 function averageEmployeesSection(report: ReportDetailDto): string {
   return section(
     'Meðalfjöldi starfsmanna á ársgrundvelli',
     `<div class="field-grid">
       ${field('Konur', formatNumber(report.averageEmployeeFemaleCount))}
       ${field('Karlar', formatNumber(report.averageEmployeeMaleCount))}
-      ${field('Hlutlaus skráning kyns', formatNumber(report.averageEmployeeNeutralCount))}
     </div>`,
   )
 }
@@ -168,7 +181,7 @@ const WAGE_GAP_BLOCKER_TEXT: Record<WageGapBlockerEnum, string> = {
   [WageGapBlockerEnum.EMPTY_MALE_COHORT]:
     'Engir karlar í skýrslunni, því er ekki unnt að reikna launamun milli kynja.',
   [WageGapBlockerEnum.EMPTY_FEMALE_COHORT]:
-    'Engar konur í skýrslunni, því er ekki unnt að reikna launamun milli kynja.',
+    'Engar konur í skýrslunni, því er ekki unnt að reikna launamun karla og kvenna.',
 }
 
 const WAGE_GAP_WARNING_TEXT: Record<WageGapWarningEnum, string> = {
@@ -178,6 +191,9 @@ const WAGE_GAP_WARNING_TEXT: Record<WageGapWarningEnum, string> = {
     'Starfsmatsstig kynjanna skarast ekki. Það er raunveruleg niðurstaða — algjör kynjaskipting starfa — en leiðrétta talan byggir þá á framreikningi utan gagnasviðs.',
   [WageGapWarningEnum.NO_SCORE_VARIATION]:
     'Öll starfsmatsstig eru eins, því er ekki unnt að greina hvað stig skýra.',
+  // Never printed — see the filter in `adjustedGapBlock`. Present only because
+  // this map covers every code.
+  [WageGapWarningEnum.NEUTRAL_EXCLUDED_FROM_GAP]: '',
 }
 
 /** What period the submitted figures describe, qualifying every rate above it. */
@@ -247,7 +263,11 @@ function adjustedGapBlock(decomposition: WageGapDecompositionDto): string {
 
   const exceeded = decomposition.oskyrtWithinBenchmark !== true
 
+  // ⚠️ The kynsegin warning is dropped. This PDF is computed as if kynsegin did
+  // not exist, so a note that they were left out would itself disclose that the
+  // company has some.
   const warnings = (decomposition.warnings ?? [])
+    .filter((code) => code !== WageGapWarningEnum.NEUTRAL_EXCLUDED_FROM_GAP)
     .map(
       (code) =>
         `<p class="advisory-note">${escapeHtml(WAGE_GAP_WARNING_TEXT[code] ?? code)}</p>`,
@@ -730,8 +750,16 @@ function deadlineSection(report: ReportDetailDto): string {
 }
 
 /**
- * Builds the full salary-report PDF document HTML. Pure — accepts the already
+ * Builds the salary-report PDF document HTML. Pure — accepts the already
  * fetched report detail, salary statistics and outlier rows.
+ *
+ * ⚠️ **Never mentions kynsegin** (calculation v5). This is the one
+ * PDF — emailed at approval, downloaded from My Pages — and a company may
+ * publish it, so the caller hands in figures computed as if kynsegin did not
+ * exist, and nothing here names them, counts them or notes their absence:
+ * kynsegin are usually one or two people, and any of those would identify
+ * them. The full figures live on My Pages and the admin screen. The binding
+ * men vs women gap is the same either way.
  */
 export function buildSalaryReportHtml(data: SalaryReportPdfData): string {
   const { report, statistics, outliers, payComponents } = data
@@ -754,7 +782,11 @@ export function buildSalaryReportHtml(data: SalaryReportPdfData): string {
     ${salaryAnalysisSection(report, statistics, report.result?.wageGapDecomposition)}
     ${payComponentsSection(payComponents)}
     ${improvementPlanSection(outliers, report.result?.wageGapDecomposition)}
-    ${payDispersionSection(report.result?.payDispersion)}
+    ${payDispersionSection(
+      data.payDispersion !== undefined
+        ? data.payDispersion
+        : report.result?.payDispersion,
+    )}
     ${deadlineSection(report)}
   </body>
 </html>`

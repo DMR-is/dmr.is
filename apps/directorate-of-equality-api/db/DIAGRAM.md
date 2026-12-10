@@ -118,9 +118,11 @@ erDiagram
         uuid id PK
         uuid report_id FK
         decimal salary_difference_threshold_percent
-        text calculation_version "v2 = reglulegt tímakaup"
+        text calculation_version "v5 = three genders"
         jsonb salary_snapshot
-        jsonb wage_gap_decomposition_snapshot
+        jsonb wage_gap_decomposition_snapshot "men vs women, binding"
+        jsonb neutral_comparison_snapshot "men vs kynsegin, nullable"
+        jsonb pay_dispersion_basis_snapshot "abendingar fit, nullable"
     }
     public_report {
         uuid id PK

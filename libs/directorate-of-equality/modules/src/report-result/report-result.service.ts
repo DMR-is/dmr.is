@@ -16,16 +16,14 @@ import {
   getRegularHourlyWage,
   roundSalaryResultSnapshot,
 } from '../report/lib/compensation-aggregates'
-import {
-  computeWageGapDecomposition,
-  roundWageGapDecompositionSnapshot,
-} from '../report/lib/wage-gap-decomposition'
+import { computeSalaryAnalysisCore } from '../report/lib/salary-analysis-core'
 import { ReportModel, ReportTypeEnum } from '../report/models/report.model'
 import {
   ReportEmployeeModel,
   requireComputedScore,
 } from '../report-employee/models/report-employee.model'
 import { ReportResultDto } from './dto/report-result.dto'
+import { REPORT_RESULT_CALCULATION_VERSION } from './lib/calculation-version'
 import {
   type ReportResultCreateAttributes,
   ReportResultModel,
@@ -34,6 +32,22 @@ import { IReportResultService } from './report-result.service.interface'
 
 const LOGGING_CONTEXT = 'ReportResultService'
 /**
+ * Calculation version history (`REPORT_RESULT_CALCULATION_VERSION`, in
+ * `lib/calculation-version.ts`).
+ *
+ * `v5` = kynsegin as a third gender. Until now NEUTRAL was counted with women
+ * everywhere (M vs F+N). From `v5`:
+ * - the binding decomposition is men vs women only — kynsegin are removed
+ *   before the fit, so they can never be in the lágmarksmengi;
+ * - `salarySnapshot` keeps `female` and `neutral` apart;
+ * - two new snapshots: `neutralComparisonSnapshot` (men vs kynsegin, for
+ *   information) and `payDispersionBasisSnapshot` (the gender-blind fit
+ *   ábendingar are measured against).
+ * No backfill: `v4` rows keep their bundled figures, and readers
+ * tell them apart by this marker and the NULL snapshots. With no kynsegin in a
+ * report every figure is the same under both versions.
+ * See `apps/directorate-of-equality-api/docs/launagreining.md` §11.
+ *
  * `v4` = launaliðir 2.0. Regluleg laun narrowed from
  * `grunnlaun + viðbótarlaun + aukagreiðslur` to `grunnlaun + viðbótarlaun`,
  * with `greiddar stundir` narrowed to match (fixed overtime in, incidental
@@ -55,7 +69,6 @@ const LOGGING_CONTEXT = 'ReportResultService'
  * are not comparable, and no v1 row survived the migration that introduced
  * `paid_hours`.
  */
-const REPORT_RESULT_CALCULATION_VERSION = 'v4'
 
 @Injectable()
 export class ReportResultService implements IReportResultService {
@@ -144,7 +157,9 @@ export class ReportResultService implements IReportResultService {
     })
     // The decomposition runs on the same employee rows as the aggregates, so
     // the two figures a reviewer sees can never disagree about who was counted.
-    const wageGapDecomposition = computeWageGapDecomposition({
+    // One entry point for the binding gap, the kynsegin comparison and the
+    // ábendingar basis — the same one the previews call.
+    const core = computeSalaryAnalysisCore({
       employees: employees.map((employee) => ({
         ordinal: employee.ordinal,
         gender: employee.gender,
@@ -159,8 +174,9 @@ export class ReportResultService implements IReportResultService {
       salaryDifferenceThresholdPercent: threshold,
       calculationVersion: REPORT_RESULT_CALCULATION_VERSION,
       salarySnapshot: roundSalaryResultSnapshot(aggregates.report.snapshot, 2),
-      wageGapDecompositionSnapshot:
-        roundWageGapDecompositionSnapshot(wageGapDecomposition),
+      wageGapDecompositionSnapshot: core.decomposition,
+      neutralComparisonSnapshot: core.neutralComparison,
+      payDispersionBasisSnapshot: core.payDispersionBasis,
     } satisfies ReportResultCreateAttributes
 
     await this.reportResultModel.create(resultValues)

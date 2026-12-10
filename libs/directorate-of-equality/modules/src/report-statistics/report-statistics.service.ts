@@ -6,9 +6,7 @@ import { InjectModel } from '@nestjs/sequelize'
 import { Logger, LOGGER_PROVIDER } from '@dmr.is/logging'
 
 import {
-  bundleNeutralIntoFemale,
   computeSalaryAggregateSnapshot,
-  computeWageGapPercent,
   getRegularHourlyWage,
   roundNullable,
 } from '../report/lib/compensation-aggregates'
@@ -26,15 +24,19 @@ import {
 import { ReportEmployeePersonalCriterionStepModel } from '../report-employee/models/report-employee-personal-criterion-step.model'
 import { ReportEmployeeRoleCriterionStepModel } from '../report-employee/models/report-employee-role-criterion-step.model'
 import {
-  BenefitsBreakdownDto,
-  GenderBenefitsDto,
-} from './dto/benefits-breakdown.dto'
+  bundlesNeutralWithFemale,
+  legacyGender,
+} from '../report-result/lib/calculation-version'
+import { ReportResultModel } from '../report-result/models/report-result.model'
+import { BenefitsBreakdownDto } from './dto/benefits-breakdown.dto'
 import { GenderWageGapDto } from './dto/gender-wage-gap.dto'
 import { SalaryByGenderAndScoreDto } from './dto/salary-by-gender-and-score.dto'
+import { computeBenefitsBreakdown } from './lib/benefits-breakdown'
 import {
   buildChartFromEmployeePoints,
   type EmployeeDataPoint,
 } from './lib/build-chart'
+import { type StatisticsOptions } from './report-statistics.service.interface'
 import { IReportStatisticsService } from './report-statistics.service.interface'
 
 const LOGGING_CONTEXT = 'ReportStatisticsService'
@@ -55,22 +57,25 @@ export class ReportStatisticsService implements IReportStatisticsService {
     private readonly roleStepModel: typeof ReportEmployeeRoleCriterionStepModel,
     @InjectModel(ReportEmployeePersonalCriterionStepModel)
     private readonly personalStepModel: typeof ReportEmployeePersonalCriterionStepModel,
+    @InjectModel(ReportResultModel)
+    private readonly reportResultModel: typeof ReportResultModel,
   ) {}
 
   async getRegularHourlyWageByScoreAll(
     reportId: string,
+    options: StatisticsOptions = {},
   ): Promise<SalaryByGenderAndScoreDto> {
     this.logger.debug('Computing base salary by gender and total score', {
       context: LOGGING_CONTEXT,
       reportId,
     })
 
-    const employees = await this.fetchEmployees(reportId)
+    const { employees, genderOf } = await this.fetchEmployees(reportId, options)
 
     const points: EmployeeDataPoint[] = employees.map((e) => ({
       score: requireComputedScore(e),
       regularHourlyWage: getRegularHourlyWage(e),
-      gender: e.gender,
+      gender: genderOf(e.gender),
     }))
 
     // No tolerance overlay: the ±band it used to shade was the old outlier rule,
@@ -86,7 +91,7 @@ export class ReportStatisticsService implements IReportStatisticsService {
       { context: LOGGING_CONTEXT, reportId },
     )
 
-    const employees = await this.fetchEmployees(reportId)
+    const { employees, genderOf } = await this.fetchEmployees(reportId)
     const workStepScores = await this.getWorkStepScores(reportId)
 
     const roleIds = [...new Set(employees.map((e) => e.reportEmployeeRoleId))]
@@ -107,7 +112,7 @@ export class ReportStatisticsService implements IReportStatisticsService {
       return {
         score: workScore,
         regularHourlyWage: getRegularHourlyWage(e),
-        gender: e.gender,
+        gender: genderOf(e.gender),
       }
     })
 
@@ -122,12 +127,12 @@ export class ReportStatisticsService implements IReportStatisticsService {
       reportId,
     })
 
-    const employees = await this.fetchEmployees(reportId)
+    const { employees, genderOf } = await this.fetchEmployees(reportId)
 
     const points: EmployeeDataPoint[] = employees.map((e) => ({
       score: 0,
       regularHourlyWage: getRegularHourlyWage(e),
-      gender: e.gender,
+      gender: genderOf(e.gender),
     }))
 
     return buildWageGapResponse(points)
@@ -150,86 +155,72 @@ export class ReportStatisticsService implements IReportStatisticsService {
    * answer a different question (decompose the tímakaup into its parts), which
    * has its own appeal but is not this.
    */
-  async getBenefitsBreakdown(reportId: string): Promise<BenefitsBreakdownDto> {
+  async getBenefitsBreakdown(
+    reportId: string,
+    options: StatisticsOptions = {},
+  ): Promise<BenefitsBreakdownDto> {
     this.logger.debug(
       'Computing benefits breakdown (additional + bonus) by gender',
       { context: LOGGING_CONTEXT, reportId },
     )
 
-    const employees = await this.fetchEmployees(reportId)
+    const { employees, genderOf } = await this.fetchEmployees(reportId, options)
 
     const rows = employees.map((e) => ({
       bonus: e.bonusSalary ?? 0,
       additional: e.additionalSalary,
-      gender: e.gender,
+      gender: genderOf(e.gender),
     }))
 
-    const males = rows.filter(
-      (r) => bundleNeutralIntoFemale(r.gender) === GenderEnum.MALE,
-    )
-    // NEUTRAL is bundled with FEMALE (M vs F+N).
-    const females = rows.filter(
-      (r) => bundleNeutralIntoFemale(r.gender) === GenderEnum.FEMALE,
-    )
-
-    const build = (group: typeof rows): GenderBenefitsDto => {
-      const bonuses = group.map((r) => r.bonus)
-      const additionals = group.map((r) => r.additional)
-      const totals = group.map((r) => r.bonus + r.additional)
-
-      return {
-        averageBonusSalary: Math.round(avg(bonuses)),
-        averageAdditionalSalary: Math.round(avg(additionals)),
-        averageTotal: Math.round(avg(totals)),
-        medianBonusSalary: Math.round(med(bonuses)),
-        medianAdditionalSalary: Math.round(med(additionals)),
-        medianTotal: Math.round(med(totals)),
-        count: group.length,
-      }
-    }
-
-    const maleData = build(males)
-    const femaleData = build(females)
-    const overallData = build(rows)
-
-    return {
-      male: maleData,
-      female: femaleData,
-      overall: overallData,
-      bonusWageGapPercent: computeWageGap(
-        males.length > 0 ? maleData.averageBonusSalary : null,
-        females.length > 0 ? femaleData.averageBonusSalary : null,
-      ),
-      additionalWageGapPercent: computeWageGap(
-        males.length > 0 ? maleData.averageAdditionalSalary : null,
-        females.length > 0 ? femaleData.averageAdditionalSalary : null,
-      ),
-      totalWageGapPercent: computeWageGap(
-        males.length > 0 ? maleData.averageTotal : null,
-        females.length > 0 ? femaleData.averageTotal : null,
-      ),
-    }
+    return computeBenefitsBreakdown(rows)
   }
 
   // ── Private helpers ─────────────────────────────────────────────
 
+  /**
+   * The report's employees, and how to group each one by gender.
+   *
+   * ⚠️ **Version-aware, because these figures are computed live** while the gap
+   * beside them is frozen. A report frozen before `v5` counted kynsegin as
+   * women, so its live statistics do too — otherwise a regenerated PDF or the
+   * admin screen would put women-only averages next to a gap that included
+   * kynsegin. See `bundlesNeutralWithFemale`.
+   *
+   * `excludeNeutral` drops kynsegin rows entirely, for the salary PDF:
+   * every figure — totals, counts, buckets, pay components — is then computed
+   * as if they did not exist, so none can be worked back by subtraction.
+   */
   private async fetchEmployees(
     reportId: string,
-  ): Promise<ReportEmployeeModel[]> {
-    const employees = await this.reportEmployeeModel.findAll({
-      where: {
-        reportId,
-        gender: {
-          [Op.in]: [GenderEnum.MALE, GenderEnum.FEMALE, GenderEnum.NEUTRAL],
-        },
-      },
-    })
+    options: StatisticsOptions = {},
+  ): Promise<{
+    employees: ReportEmployeeModel[]
+    genderOf: (gender: GenderEnum) => GenderEnum
+  }> {
+    const genders = options.excludeNeutral
+      ? [GenderEnum.MALE, GenderEnum.FEMALE]
+      : [GenderEnum.MALE, GenderEnum.FEMALE, GenderEnum.NEUTRAL]
+
+    const [employees, result] = await Promise.all([
+      this.reportEmployeeModel.findAll({
+        where: { reportId, gender: { [Op.in]: genders } },
+      }),
+      this.reportResultModel.findOne({
+        where: { reportId },
+        attributes: ['calculationVersion'],
+      }),
+    ])
 
     if (employees.length === 0) {
       throw new NotFoundException(`No employees found for report "${reportId}"`)
     }
 
-    return employees
+    return {
+      employees,
+      genderOf: bundlesNeutralWithFemale(result?.calculationVersion)
+        ? legacyGender
+        : (gender) => gender,
+    }
   }
 
   /**
@@ -335,19 +326,15 @@ export class ReportStatisticsService implements IReportStatisticsService {
 // ── Pure computation helpers ────────────────────────────────────────
 
 function buildWageGapResponse(points: EmployeeDataPoint[]): GenderWageGapDto {
-  const males = points.filter(
-    (point) => bundleNeutralIntoFemale(point.gender) === GenderEnum.MALE,
-  )
-  // NEUTRAL is bundled with FEMALE (M vs F+N).
-  const females = points.filter(
-    (point) => bundleNeutralIntoFemale(point.gender) === GenderEnum.FEMALE,
-  )
+  const count = (gender: GenderEnum) =>
+    points.filter((point) => point.gender === gender).length
   const snapshot = computeSalaryAggregateSnapshot(
     points.map((point) => ({
       gender: point.gender,
       salary: point.regularHourlyWage,
     })),
   )
+  const neutralCount = count(GenderEnum.NEUTRAL)
 
   return {
     maleAverageSalary: Math.round(snapshot.male.average ?? 0),
@@ -356,31 +343,21 @@ function buildWageGapResponse(points: EmployeeDataPoint[]): GenderWageGapDto {
     maleMedianSalary: Math.round(snapshot.male.median ?? 0),
     femaleMedianSalary: Math.round(snapshot.female.median ?? 0),
     overallMedianSalary: Math.round(snapshot.overall.median ?? 0),
+    // Men vs women — kynsegin are compared with men separately (v5).
     averageWageGapPercent: roundNullable(
       snapshot.salaryDifferences.maleFemale,
       1,
     ),
-    maleCount: males.length,
-    femaleCount: females.length,
+    maleCount: count(GenderEnum.MALE),
+    femaleCount: count(GenderEnum.FEMALE),
+    neutralAverageSalary:
+      neutralCount > 0 && snapshot.neutral.average !== null
+        ? Math.round(snapshot.neutral.average)
+        : null,
+    neutralMedianSalary:
+      neutralCount > 0 && snapshot.neutral.median !== null
+        ? Math.round(snapshot.neutral.median)
+        : null,
+    neutralCount,
   }
-}
-
-/** Average/median for raw number arrays (used by benefits breakdown). */
-function avg(values: number[]): number {
-  return values.reduce((sum, v) => sum + v, 0) / values.length
-}
-
-function med(values: number[]): number {
-  const sorted = [...values].sort((a, b) => a - b)
-  const mid = Math.floor(sorted.length / 2)
-  return sorted.length % 2 === 0
-    ? (sorted[mid - 1] + sorted[mid]) / 2
-    : sorted[mid]
-}
-
-function computeWageGap(
-  maleAvg: number | null,
-  femaleAvg: number | null,
-): number | null {
-  return roundNullable(computeWageGapPercent(maleAvg, femaleAvg), 1)
 }

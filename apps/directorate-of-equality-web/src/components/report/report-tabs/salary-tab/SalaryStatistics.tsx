@@ -3,11 +3,13 @@ import { Stack } from '@dmr.is/ui/components/island-is/Stack'
 import { Text } from '@dmr.is/ui/components/island-is/Text'
 
 import {
+  type NeutralComparisonDto,
+  NeutralGapDirectionEnum,
   SalaryDataBasisEnum,
   type WageGapDecompositionDto,
 } from '../../../../gen/fetch'
 import { reportText } from '../../../../lib/text'
-import { formatPercent } from '../../../../lib/utils'
+import { formatPercent, formatSalary } from '../../../../lib/utils'
 import { StatisticCard } from '../../../StatisticCard'
 import { SalaryDataBasis } from './SalaryDataBasis'
 
@@ -22,6 +24,13 @@ interface SalaryStatisticsProps {
    * all, which is honest: there is no figure, not a figure of zero.
    */
   decomposition?: WageGapDecompositionDto | null
+  /**
+   * Karlar og kynsegin, off `report_result` (calculation v5). THE single gate
+   * for every kynsegin element here — the kynsegin card and the informational
+   * comparison render only when it is non-null. Null on a v1–v4 report, whose
+   * kynsegin are counted with women, and on a report without kynsegin.
+   */
+  neutralComparison?: NeutralComparisonDto | null
   salaryDataBasis?: SalaryDataBasisEnum | null
   salaryDataPeriod?: string | null
 }
@@ -43,10 +52,35 @@ const disfavourLabel = (
   return t.disfavourNone
 }
 
+/**
+ * Direction for the men vs kynsegin comparison. Its own mapping rather than an
+ * extension of the one above: the enum is a different one (`NEUTRAL`, not
+ * `FEMALE`), and folding the two would let a kynsegin figure read "í óhag
+ * kvenna".
+ */
+const neutralDisfavourLabel = (
+  direction: NeutralComparisonDto['rawGapDirection'],
+): string => {
+  if (direction === NeutralGapDirectionEnum.NEUTRAL)
+    return t.neutralComparison.disfavourNeutral
+  if (direction === NeutralGapDirectionEnum.MALE)
+    return t.neutralComparison.disfavourMale
+  return t.neutralComparison.disfavourNone
+}
+
+/**
+ * The full kynsegin headcount behind the comparison: those with a usable wage
+ * plus those excluded for a non-positive one. Shown in the comparison block;
+ * the mean card shows `counts.neutral`, the rows its mean is over.
+ */
+const neutralHeadcount = (comparison: NeutralComparisonDto): number =>
+  comparison.counts.neutral + comparison.counts.excluded
+
 export const SalaryStatistics = ({
   maleAverageSalary,
   femaleAverageSalary,
   decomposition,
+  neutralComparison,
   salaryDataBasis,
   salaryDataPeriod,
 }: SalaryStatisticsProps) => {
@@ -74,6 +108,27 @@ export const SalaryStatistics = ({
               title={t.avgSalaryFemale}
               content={femaleAverageSalary}
             />
+            {/*
+              Calculation v5 only, behind the single gate ("Með kynsegin";
+              the PDF never shows it). Read off the frozen comparison rather
+              than the live totals, with the number of rows the mean is over in
+              the label: a mean resting on one person reads very differently
+              from one resting on thirty.
+
+              ⚠️ The raw gap card that follows is still men vs women only —
+              kynsegin are not in it, which the warning under the leiðréttur
+              block says in words.
+            */}
+            {neutralComparison && (
+              <StatisticCard
+                title={`${t.avgSalaryNeutral} (${neutralComparison.counts.neutral})`}
+                content={
+                  neutralComparison.meanHourlyWageNeutral == null
+                    ? '—'
+                    : formatSalary(neutralComparison.meanHourlyWageNeutral)
+                }
+              />
+            )}
             {/*
               Sits with the two averages on purpose: it is
               `(hærri − lægri) / hærri` on ARITHMETIC means, so a reader can
@@ -113,11 +168,106 @@ export const SalaryStatistics = ({
           <Stack space={2}>
             <Text variant="h4">{t.adjustedGroupHeading}</Text>
             <Text variant="default">{t.adjustedDescription}</Text>
-            <AdjustedGapContent decomposition={decomposition} />
+            <AdjustedGapContent
+              decomposition={decomposition}
+              // Non-null only in the "Með kynsegin" view (see SalaryReportTab).
+              showNeutral={neutralComparison != null}
+            />
           </Stack>
         </Box>
       )}
+
+      {/* ── Group 3: men vs kynsegin, for information only ────────────────── */}
+      {neutralComparison && (
+        <NeutralComparisonContent comparison={neutralComparison} />
+      )}
     </Stack>
+  )
+}
+
+/**
+ * **Launamunur karla og kynsegin** — calculation v5, FOR INFORMATION ONLY.
+ *
+ * Same method as the binding figures above, over a men + kynsegin fit, and it
+ * decides nothing: no benchmark, no verdict, no úrbótaáætlun.
+ *
+ * ⚠️ So it never borrows the binding block's dress. No purple card, no Viðmið
+ * card and no *Yfir/Undir viðmiði* — any of those would read as a second
+ * compliance test, which this is not. The description
+ * says "til upplýsinga" before any figure for the same reason.
+ *
+ * Splits on `available`, like the leiðréttur block: unavailable is a state with
+ * reasons, not a figure of zero.
+ */
+const NeutralComparisonContent = ({
+  comparison: c,
+}: {
+  comparison: NeutralComparisonDto
+}) => {
+  const tn = t.neutralComparison
+  const figure = (
+    percent: number | null | undefined,
+    direction: NeutralComparisonDto['rawGapDirection'],
+  ) =>
+    percent == null
+      ? '—'
+      : `${formatPercent(percent)} ${neutralDisfavourLabel(direction)}`
+
+  // The note that kynsegin are outside the binding gap belongs to the binding
+  // block, where it is already shown; repeating it under the block that IS
+  // about kynsegin would say the opposite of what this block shows.
+  const warnings = c.warnings.filter(
+    (code) => code !== 'NEUTRAL_EXCLUDED_FROM_GAP',
+  )
+
+  return (
+    <Box>
+      <Stack space={2}>
+        <Text variant="h4">{tn.heading}</Text>
+        <Text variant="default">{tn.description}</Text>
+        <Text variant="small">
+          {`${tn.headcountLabel}: ${neutralHeadcount(c)}`}
+        </Text>
+        {c.available ? (
+          <Box
+            display="flex"
+            columnGap={[0, 0, 0, 4]}
+            rowGap={[2, 2, 2, 0]}
+            marginTop={1}
+            flexDirection={['column', 'column', 'column', 'row']}
+          >
+            <StatisticCard
+              title={tn.rawLabel}
+              content={figure(c.rawGapPercent, c.rawGapDirection)}
+            />
+            <StatisticCard
+              title={tn.adjustedLabel}
+              content={figure(c.oskyrtPercent, c.oskyrtDirection)}
+            />
+          </Box>
+        ) : (
+          <Box marginTop={1}>
+            <Stack space={1}>
+              <Text variant="h5">{t.cannotCompute}</Text>
+              {c.blockers.map((code) => (
+                <Text key={code} variant="small">
+                  {tn.blockers[code] ?? code}
+                </Text>
+              ))}
+            </Stack>
+          </Box>
+        )}
+        {c.available && warnings.length > 0 && (
+          <Stack space={1}>
+            {warnings.map((code) => (
+              <Text key={code} variant="small">
+                {t.warnings[code as keyof typeof t.warnings] ?? code}
+              </Text>
+            ))}
+          </Stack>
+        )}
+      </Stack>
+    </Box>
   )
 }
 
@@ -129,9 +279,21 @@ export const SalaryStatistics = ({
  */
 const AdjustedGapContent = ({
   decomposition: d,
+  showNeutral,
 }: {
   decomposition: WageGapDecompositionDto
+  /**
+   * The "Með kynsegin" view. In "Karlar og konur" the line naming the
+   * kynsegin left out and the `NEUTRAL_EXCLUDED_FROM_GAP` warning are hidden:
+   * that view reads as if kynsegin did not exist, as the PDF does, and the
+   * switch's hint already says they are left out.
+   */
+  showNeutral: boolean
 }) => {
+  const warnings = d.warnings.filter(
+    (code) => showNeutral || code !== 'NEUTRAL_EXCLUDED_FROM_GAP',
+  )
+
   if (!d.oskyrtAvailable) {
     return (
       <Box marginTop={1}>
@@ -147,8 +309,17 @@ const AdjustedGapContent = ({
             actionable half of the message: "you have 0 women, we need at least
             one". Own text keys rather than string-surgery on the card labels.
           */}
+          {/*
+            Calculation v5: kynsegin are outside this men vs women figure, so
+            the ones left out are named — otherwise the counts silently stop
+            adding up to the workforce. `counts.neutral` is absent on a v1–v4
+            snapshot, where kynsegin were counted in `female`.
+          */}
           <Text variant="small">
-            {`${t.cohortCountsLabel}: ${d.counts.male} ${t.cohortMale}, ${d.counts.female} ${t.cohortFemale}`}
+            {`${t.cohortCountsLabel}: ${d.counts.male} ${t.cohortMale}, ${d.counts.female} ${t.cohortFemale}.`}
+            {showNeutral &&
+              (d.counts.neutral ?? 0) > 0 &&
+              ` ${t.cohortNeutralExcludedPrefix} (${d.counts.neutral}) ${t.cohortNeutralExcludedSuffix}`}
           </Text>
         </Stack>
       </Box>
@@ -225,9 +396,9 @@ const AdjustedGapContent = ({
       </Box>
 
       {/* Soft caveats: the figures ARE computed, but must be shown qualified. */}
-      {d.warnings.length > 0 && (
+      {warnings.length > 0 && (
         <Stack space={1}>
-          {d.warnings.map((code) => (
+          {warnings.map((code) => (
             <Text key={code} variant="small">
               {t.warnings[code as keyof typeof t.warnings] ?? code}
             </Text>

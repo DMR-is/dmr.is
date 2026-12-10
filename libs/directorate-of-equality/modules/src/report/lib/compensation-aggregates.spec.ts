@@ -100,8 +100,8 @@ describe('compensation-aggregates', () => {
       const snapshot = computeSalaryAggregateSnapshot(
         employees.map((e) => ({ gender: e.gender, salary: e.hourlyWage })),
       )
-      // NEUTRAL is bundled into FEMALE on both sides, so male + female is the
-      // whole counted population.
+      // No kynsegin in this fixture, so male + female is the whole counted
+      // population on both sides.
       const decompositionCounted =
         decomposition.counts.male + decomposition.counts.female
       const snapshotCounted = computeSalaryScoreBucketSnapshots(
@@ -120,7 +120,7 @@ describe('compensation-aggregates', () => {
     })
   })
 
-  it('bundles NEUTRAL into FEMALE for cohort metrics and wage gaps', () => {
+  it('keeps NEUTRAL in its own cohort (v5), apart from FEMALE', () => {
     const snapshot = computeSalaryAggregateSnapshot([
       { gender: GenderEnum.MALE, salary: 100 },
       { gender: GenderEnum.MALE, salary: 300 },
@@ -141,27 +141,23 @@ describe('compensation-aggregates', () => {
       minimum: 100,
       maximum: 300,
     })
-    // FEMALE absorbs the NEUTRAL salary (50): avg of 150/250/50 = 150.
+    // Women only — the kynsegin salary (50) is not in it.
     expect(snapshot.female).toEqual({
-      average: 150,
-      median: 150,
-      minimum: 50,
+      average: 200,
+      median: 200,
+      minimum: 150,
       maximum: 250,
     })
-    // Standalone NEUTRAL cohort is empty once bundled.
     expect(snapshot.neutral).toEqual({
-      average: null,
-      median: null,
-      minimum: null,
-      maximum: null,
+      average: 50,
+      median: 50,
+      minimum: 50,
+      maximum: 50,
     })
 
-    expect(snapshot.salaryDifferences.maleFemale).toBe(25)
-    expect(snapshot.salaryDifferences.femaleMale).toBeCloseTo(-33.3333, 3)
-    expect(snapshot.salaryDifferences.maleNeutral).toBeNull()
-    expect(snapshot.salaryDifferences.femaleNeutral).toBeNull()
-    expect(snapshot.salaryDifferences.neutralMale).toBeNull()
-    expect(snapshot.salaryDifferences.neutralFemale).toBeNull()
+    // Men vs women is untouched by the kynsegin row.
+    expect(snapshot.salaryDifferences.maleFemale).toBe(0)
+    expect(snapshot.salaryDifferences.maleNeutral).toBe(75)
   })
 
   it('returns null for missing cohort metrics and wage gaps', () => {

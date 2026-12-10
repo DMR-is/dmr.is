@@ -533,8 +533,24 @@ so a dry run is the filing minus the filing. Returns:
   the employer is being asked about a row.
 - `wageGapDecomposition` — the same decomposition frozen onto the report at
   submit, computed over the same rows at the same precision. The leiðréttur
-  launamunur previewed here is the figure that gets filed.
-- `regularHourlyWageByScoreAll` — the chart series.
+  launamunur previewed here is the figure that gets filed. It is **men vs
+  women only**: kynsegin (`NEUTRAL`) employees are not part of it and can never
+  be in the lágmarksmengi; `counts.neutral` says how many were left out.
+  When it has any, `warnings[]` carries `NEUTRAL_EXCLUDED_FROM_GAP`: it says
+  kynsegin are outside this figure, for information. It is not a caveat on the
+  figure. **New `warnings[]` codes can be added at any time; ignore any code you
+  do not recognise** rather than failing on it.
+- `neutralComparison` — **men vs kynsegin, for information only**: the same two
+  figures computed the same way, with no benchmark verdict and no list. `null`
+  when the payload has no kynsegin; non-null whenever it has any, even when the
+  comparison is blocked (`blockers` says why).
+- `regularHourlyWageByScoreAll` — the chart series, with separate `neutral*`
+  figures beside the men's and women's. `chartPoints` lists every employee with
+  a usable wage, with gender — one source for a chart.
+- `benefitsBreakdown` — aukagreiðslur and viðbótarlaun by gender, as monthly
+  amounts over all rows. `neutral` is null when `neutralComparison` is.
+  `overallWithoutNeutral` is the overall row for men and women only, also null
+  without kynsegin.
 - **`payDispersion` — ábendingar. Informational only.** A second instrument
   over the same data answering a different question ("whose pay is far from
   what their starfsmatsstig imply"). It asks nothing: no group, no reason, no
@@ -542,6 +558,59 @@ so a dry run is the filing minus the filing. Returns:
   úrbótaáætlun inputs, do not require it to be filled in. Render rows only for
   `population: ALL_EMPLOYEES`; when `available` is false, show the `blockers`
   reason whatever the population.
+- `payDispersionWithoutNeutral` — the same ábendingar computed as if kynsegin
+  did not exist (men and women only), as printed in the salary PDF. `null` when
+  `neutralComparison` is.
+
+**From calculation `v5`, `female*` means women only.** The score-bucket
+`female*` figures and `femaleCount`, `totals.female*` and
+`wageGapDecomposition.counts.female` no longer include kynsegin, with the same
+response shape. Add the `neutral*` figures for the full headcount. The preview
+is always computed under the current rules.
+
+**What is safe to publish.** Kynsegin are usually one or two people in a
+company, so any kynsegin figure identifies individuals, and a total printed
+beside the men's and women's gives theirs away by subtraction. The salary PDF
+is computed as if kynsegin did not exist; this API returns the full figures.
+So for anything a company prints or publishes from a `v5` report that has
+kynsegin (`neutralComparison` is not `null`), follow one rule: **publish the
+men's and women's figures only.**
+
+- Use the `male*` and `female*` figures, `maleCount` and `femaleCount`,
+  `wageGapPercent`, and the `wageGapDecomposition` figures.
+- Leave out every `overall*` figure and count — `totals` and every score
+  bucket in `regularHourlyWageByScoreAll`, and `result.salary.totals.overall`,
+  `scoreBuckets[].totals.overall` and `scoreBuckets[].counts.overall` (B7).
+  They include kynsegin.
+- Leave out every `neutral*` figure, `counts.neutral` (in
+  `wageGapDecomposition` and `scoreBuckets[].counts`), and the `maleNeutral`,
+  `femaleNeutral`, `neutralMale` and `neutralFemale` differences in
+  `salaryDifferences`.
+- Leave out any score bucket with no men and no women: in
+  `regularHourlyWageByScoreAll.scoreBuckets`, where `maleCount` and
+  `femaleCount` are both 0; in `result.salary.scoreBuckets`, where
+  `counts.male` and `counts.female` are both 0. Buckets exist only for
+  occupied score ranges, so such a row shows that kynsegin are there.
+- Leave the `NEUTRAL` rows out of every list: `chartPoints` and
+  `regularHourlyWageByScoreAll.dataPoints`. Do not draw
+  `regularHourlyWageByScoreAll.regressionLine`, which is fitted over everyone;
+  draw `wageGapDecomposition.pooledFit`, as the PDF does.
+- Ábendingar: `payDispersionWithoutNeutral`, not `payDispersion`.
+- Aukagreiðslur and viðbótarlaun: `benefitsBreakdown.male`, `female` and
+  `overallWithoutNeutral`, not `overall` or `neutral`.
+- Never `neutralComparison`, the `NEUTRAL_EXCLUDED_FROM_GAP` warning, or a
+  sentence saying kynsegin were left out: that itself discloses them.
+
+On a `v5` report with no kynsegin, `neutralComparison` is `null` and every
+figure is already men and women only.
+
+**Before `v5`** (`result.calculationVersion` `v1`–`v4`, B7) kynsegin were
+counted with women in every figure, so the figures can be published as they
+are. These lists still keep each employee's recorded gender:
+`payDispersion.employees[]` and `wageGapDecomposition.employees[]` in the
+result, and the outlier rows (B8). Show a `NEUTRAL` row there as a woman, as
+the PDF does. `neutralComparison` and `payDispersionWithoutNeutral` are always
+`null` before `v5`, so they say nothing about whether the report has kynsegin.
 
 **It answers with the submission's rules, not a copy of them.** The payload is
 expanded and validated through the identical calls the submission makes, so a
@@ -684,7 +753,13 @@ history: it is true only while the report is `POSTPONED`, and reads `false` once
 B9 moves it to `SUBMITTED` — do not poll it to confirm your PUT applied, read
 `status`), `includesImprovementPlan` (true when
 the report has at least one outlier), and `result` — the frozen `ReportResultDto` snapshot the
-decision rests on.
+decision rests on. Reports filed since calculation `v5` (December 2026) also carry
+`result.neutralComparison`, `result.chartPoints` and `result.payDispersionWithoutNeutral`; on
+older reports these are `null`, and
+their figures count kynsegin employees as women — read `result.calculationVersion` before
+comparing reports across the change. It is the only version marker: `neutralComparison` and
+`payDispersionWithoutNeutral` are also `null` on a `v5` report with no kynsegin. What is safe to
+publish, for `v5` and for older reports, is under "What is safe to publish" in B4.
 
 ### B8. `GET /partner/reports/:providerId/outliers` — the filed outlier list
 
@@ -697,6 +772,10 @@ rows.
 Use it to show the employer what was actually filed and how each row was
 explained. If all you need is "are there any", read `includesImprovementPlan`
 from B7 instead of paginating.
+
+On a `v5` report no row is kynsegin: they are outside the men vs women gap. On
+an older report a row can be `NEUTRAL`, counted with women when it was filed;
+show it as a woman in anything published (B4, "What is safe to publish").
 
 ### B9. `PUT /partner/reports/:providerId/outliers` — explain them
 

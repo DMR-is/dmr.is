@@ -7,12 +7,17 @@ import {
   ApiNumber,
   ApiOptionalBoolean,
   ApiOptionalDto,
+  ApiOptionalDtoArray,
   ApiOptionalEnum,
   ApiOptionalNumber,
   ApiString,
   ApiUUId,
 } from '@dmr.is/decorators'
 
+import {
+  NeutralComparisonBlockerEnum,
+  NeutralGapDirectionEnum,
+} from '../../report/lib/neutral-comparison'
 import {
   PayStatusEnum,
   PooledReferenceModeEnum,
@@ -23,6 +28,9 @@ import {
 } from '../../report/lib/wage-gap-decomposition'
 import { GenderEnum } from '../../report/models/report.model'
 import { PayDispersionDto } from '../../report-statistics/dto/pay-dispersion.dto'
+
+export const PAY_DISPERSION_WITHOUT_NEUTRAL_DESCRIPTION =
+  'Ábendingar as if kynsegin did not exist — the "Karlar og konur" view, and exactly what the salary PDF prints. Same shape and the same rendering rules as `payDispersion`; it never contains a kynsegin row. On a v5 report it is null when `neutralComparison` is null, and `payDispersion` then has no kynsegin row either. It is always null before v5 (`calculationVersion` v1–v4), where `payDispersion` can hold `NEUTRAL` rows: kynsegin were counted with women then, so show such a row as a woman, as the PDF does.'
 
 export class SalaryAggregateMetricsDto {
   @ApiOptionalNumber({ nullable: true })
@@ -190,10 +198,22 @@ export class WageGapCountsDto {
   @ApiNumber()
   male!: number
 
-  @ApiNumber()
+  @ApiNumber({
+    description:
+      'Women only from calculation v5; kynsegin are outside this gap and counted in `neutral`. A pre-v5 result counts kynsegin here.',
+  })
   female!: number
 
-  @ApiNumber({ description: 'Rows excluded for a non-positive hourly wage.' })
+  @ApiOptionalNumber({
+    description:
+      'Full kynsegin headcount (calculation v5), non-positive wages included. None of them are in this men vs women calculation — use it for the "N kynsegin not part of this figure" line. Absent on v4 reports, where kynsegin were counted in `female`.',
+  })
+  neutral?: number
+
+  @ApiNumber({
+    description:
+      'Men and women excluded for a non-positive hourly wage. (Before v5 this also counted kynsegin rows.)',
+  })
   excluded!: number
 }
 
@@ -228,6 +248,127 @@ export class WageGapPooledFitDto {
   @ApiOptionalNumber({ nullable: true })
   xRangeTo!: number | null
 }
+
+export class NeutralComparisonCountsDto {
+  @ApiNumber({ description: 'Men with a usable hourly wage.' })
+  male!: number
+
+  @ApiNumber({
+    description:
+      'Kynsegin with a usable hourly wage. The full kynsegin headcount is `wageGapDecomposition.counts.neutral`.',
+  })
+  neutral!: number
+
+  @ApiNumber({
+    description: 'Kynsegin rows excluded for a non-positive hourly wage.',
+  })
+  excluded!: number
+}
+
+/**
+ * Men vs kynsegin, for information only. See `neutral-comparison.ts`.
+ */
+export class NeutralComparisonDto {
+  @ApiBoolean({
+    description:
+      'False when the comparison cannot be computed; `blockers` says why and the percent fields are null.',
+  })
+  available!: boolean
+
+  @ApiArray({
+    enum: NeutralComparisonBlockerEnum,
+    enumName: 'NeutralComparisonBlockerEnum',
+    isArray: true,
+  })
+  blockers!: NeutralComparisonBlockerEnum[]
+
+  @ApiArray({
+    enum: WageGapWarningEnum,
+    isArray: true,
+    description:
+      'ROWS_EXCLUDED_NON_POSITIVE_WAGE (kynsegin rows only), NO_SCORE_VARIATION, NO_SCORE_OVERLAP.',
+  })
+  warnings!: WageGapWarningEnum[]
+
+  @ApiDto(NeutralComparisonCountsDto)
+  counts!: NeutralComparisonCountsDto
+
+  @ApiOptionalDto(WageGapPooledFitDto, {
+    nullable: true,
+    description:
+      'The pairwise men + kynsegin pooled fit on log(tímakaup). Stored for reproducibility; not the chart curve.',
+  })
+  pooledFit!: WageGapPooledFitDto | null
+
+  @ApiOptionalNumber({ nullable: true })
+  rawGapLog!: number | null
+
+  @ApiOptionalNumber({ nullable: true })
+  explainedLog!: number | null
+
+  @ApiOptionalNumber({ nullable: true })
+  oskyrtLog!: number | null
+
+  @ApiOptionalNumber({
+    nullable: true,
+    description:
+      'Meðaltímakaup karla. Same men as the binding decomposition, so it equals `wageGapDecomposition.meanHourlyWageMale`.',
+  })
+  meanHourlyWageMale!: number | null
+
+  @ApiOptionalNumber({
+    nullable: true,
+    description:
+      'Meðaltímakaup kynsegin. Filled whenever a kynsegin row has a usable wage, even when the comparison is blocked.',
+  })
+  meanHourlyWageNeutral!: number | null
+
+  @ApiOptionalNumber({
+    nullable: true,
+    description:
+      'Óleiðréttur launamunur karla og kynsegin: arithmetic means, higher-paid denominator.',
+  })
+  rawGapPercent!: number | null
+
+  @ApiOptionalEnum(NeutralGapDirectionEnum, {
+    nullable: true,
+    enumName: 'NeutralGapDirectionEnum',
+  })
+  rawGapDirection!: NeutralGapDirectionEnum | null
+
+  @ApiOptionalNumber({
+    nullable: true,
+    description:
+      'Leiðréttur launamunur karla og kynsegin (óskýrt). For information only — never tested against the benchmark.',
+  })
+  oskyrtPercent!: number | null
+
+  @ApiOptionalEnum(NeutralGapDirectionEnum, {
+    nullable: true,
+    enumName: 'NeutralGapDirectionEnum',
+  })
+  oskyrtDirection!: NeutralGapDirectionEnum | null
+}
+
+export class SalaryChartPointDto {
+  @ApiNumber()
+  ordinal!: number
+
+  @ApiEnum(GenderEnum)
+  gender!: GenderEnum
+
+  @ApiNumber()
+  score!: number
+
+  @ApiNumber({ description: 'Reglulegt tímakaup (kr./klst.).' })
+  hourlyWage!: number
+}
+
+export const NEUTRAL_COMPARISON_DESCRIPTION =
+  'Karlar og kynsegin — FOR INFORMATION ONLY (calculation v5). Same method as the binding decomposition, over a pairwise men + kynsegin fit; no benchmark verdict, no lágmarksmengi. ⚠️ THE SINGLE GATE for every kynsegin element on a surface (card, chart series, comparison block, pay-component group): null for a v4 report and when the data has no kynsegin; non-null whenever any kynsegin row exists, including when the comparison is blocked (blockers say why).'
+
+export const CHART_POINTS_DESCRIPTION =
+  'Every employee with a usable hourly wage, with raw gender — the ONLY chart source on a v5 report (men, women and kynsegin). Mark the lágmarksmengi by matching `ordinal` against `wageGapDecomposition.employees`, ábendingar against `payDispersion.employees[].employeeOrdinal`. Null on a v4 report: keep the old chart path there.'
 
 /**
  * Kynbundinn launamunur, decomposed.
@@ -431,6 +572,18 @@ export class ReportResultDto {
   @ApiDto(WageGapDecompositionDto)
   wageGapDecomposition!: WageGapDecompositionDto
 
+  @ApiOptionalDto(NeutralComparisonDto, {
+    nullable: true,
+    description: NEUTRAL_COMPARISON_DESCRIPTION,
+  })
+  neutralComparison!: NeutralComparisonDto | null
+
+  @ApiOptionalDtoArray(SalaryChartPointDto, {
+    nullable: true,
+    description: CHART_POINTS_DESCRIPTION,
+  })
+  chartPoints!: SalaryChartPointDto[] | null
+
   /**
    * **Ábendingar** — the informational counterpart to the úrbótaáætlun.
    *
@@ -450,4 +603,10 @@ export class ReportResultDto {
       'ÁBENDINGAR um launadreifingu — the informational counterpart to the lágmarksmengi, asking whose pay is far from what their starfsmatsstig imply rather than who carries the gender gap. Carries NO obligation: no reason, no action, no signature, no reviewer step, never a basis for rejection, and invisible to auto-review. ⚠️ DERIVED ON READ from wageGapDecomposition, not part of the frozen snapshot — an advisory rule must stay tunable without rewriting published history, which is also why it is a sibling of wageGapDecomposition rather than a field inside it. ⚠️ Gate the LIST, not the section: render rows only for population = ALL_EMPLOYEES (EXCLUDING_MINIMUM_SET is shipped so the contract is ready but has not been requested yet), but when `available` is false there are no rows to withhold, so render the `blockers` reason whatever the population says — otherwise a company over the benchmark and under the 12-employee floor is shown nothing at all. See docs/launagreining.md §10.',
   })
   payDispersion!: PayDispersionDto
+
+  @ApiOptionalDto(PayDispersionDto, {
+    nullable: true,
+    description: PAY_DISPERSION_WITHOUT_NEUTRAL_DESCRIPTION,
+  })
+  payDispersionWithoutNeutral!: PayDispersionDto | null
 }

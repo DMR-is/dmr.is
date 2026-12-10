@@ -11,8 +11,12 @@ const CURVE_SAMPLES = 48
 
 /**
  * Colors mirror the admin `SalaryDistributionChart` (island-ui theme):
- * blue400 male points, purple400 female points (NEUTRAL is bundled into the
- * female series, M vs F+N) and the roseTinted400 regression line.
+ * blue400 male points, purple400 female points and the roseTinted400
+ * regression line.
+ *
+ * Two series, deliberately. The PDF never receives a kynsegin point: on a v5
+ * report they are excluded from every figure it prints, and on an older report
+ * the statistics group them with women, as they were filed.
  */
 const COLORS = {
   male: '#0061ff',
@@ -37,7 +41,7 @@ function formatSalary(value: number): string {
 }
 
 function pointColor(gender: GenderEnum): string {
-  // NEUTRAL is bundled into the female series (M vs F+N).
+  // No NEUTRAL point reaches the PDF — see COLORS.
   return gender === GenderEnum.MALE ? COLORS.male : COLORS.female
 }
 
