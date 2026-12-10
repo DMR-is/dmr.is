@@ -213,22 +213,24 @@ const boundedWidth = {
 }
 
 // A border, padding or colour value: words, numbers, units, `#hex` and the
-// colour functions, nothing else. No other function, so no `url()`,
-// `expression()` or `var()`, and no quotes, slashes or backslashes, so no
-// escapes or comments. Each step of the group takes one character or one
-// whole colour function, which keeps the match linear.
+// colour functions `rgb()`, `rgba()`, `hsl()` and `hsla()`, nothing else. A
+// function name must start the word, so no other function gets through, and
+// there are no quotes, slashes or backslashes, so no escapes or comments.
+// Each step of the group takes one character or one whole colour function,
+// which keeps the match linear.
 const plainValue = [
-  /^(?=[^]{1,200}$)(?:[#\w\s.,%+-]|(?:rgba?|hsla?)\([\d\s.,%]*\))+$/i,
+  /^(?=[^]{1,200}$)(?:[#\w\s.,%+-]|(?<![\w-])(?:rgba?|hsla?)\([\d\s.,%]*\))+$/i,
 ]
 
 // Tables keep what pasted Word tables use to look the way they do: alignment,
-// bounded sizes, borders, padding and a background colour. Every other
-// property goes.
+// bounded sizes, borders, padding and a background colour, which Word writes
+// as the `background` shorthand. Every other property goes.
 const tableStyles: Record<string, RegExp[]> = {
   'text-align': [/^(left|right|center|justify)$/i],
   'vertical-align': [/^(top|middle|bottom|baseline)$/i],
   ...boundedWidth,
   height: boundedWidth.width,
+  background: plainValue,
   'background-color': plainValue,
   ...Object.fromEntries(
     [
@@ -251,10 +253,10 @@ const tableStyles: Record<string, RegExp[]> = {
   ),
 }
 
-// Tags that keep `style`; every other tag loses it in the transform. The set
-// and `allowedStyles` must name the same tags. sanitize-html passes a style
-// through unfiltered when its tag has no `allowedStyles` entry, so a tag here
-// without one keeps any style at all.
+// Tags that keep `style`; every other tag loses it in the transform. Every tag
+// here needs an `allowedStyles` entry: sanitize-html passes a style through
+// unfiltered when its tag has none, so a tag here without one keeps any style
+// at all. An entry for a tag outside the set never runs (`div` today).
 const allowStyleOn = new Set(['p', 'table', 'tr', 'td', 'th', 'ol', 'ul'])
 
 const baseOptions: sanitizeHtml.IOptions = {

@@ -35,7 +35,7 @@ describe('simpleSanitize', () => {
     ).toBe('<table><tbody><tr><td>a</td><th>b</th></tr></tbody></table>')
   })
 
-  it('keeps the styles pasted Word tables use', () => {
+  it('keeps the allowed table styles as written', () => {
     const html =
       '<table style="border-collapse:collapse;width:100%;border:none"><tbody>' +
       '<tr style="height:15pt">' +
@@ -45,9 +45,25 @@ describe('simpleSanitize', () => {
     expect(simpleSanitize(html)).toBe(html)
   })
 
+  it("keeps a Word cell's shading and drops its Office-only styles", () => {
+    expect(
+      simpleSanitize(
+        '<table><tbody><tr>' +
+          '<td style="width:230.3pt;border:solid windowtext 1.0pt;mso-border-alt:solid windowtext .5pt;background:#D9D9D9;mso-shading:white;padding:0cm 5.4pt 0cm 5.4pt">a</td>' +
+          '</tr></tbody></table>',
+      ),
+    ).toBe(
+      '<table><tbody><tr>' +
+        '<td style="width:230.3pt;border:solid windowtext 1.0pt;background:#D9D9D9;padding:0cm 5.4pt 0cm 5.4pt">a</td>' +
+        '</tr></tbody></table>',
+    )
+  })
+
   it.each([
     'background-color:u\\72l(https://example.com/x.png)',
     'background-color:var(--x)',
+    'background-color:xrgb(1, 2, 3)',
+    'background:linear-gradient(red, blue)',
     'background-color:expression(alert(1))',
     'border:1px solid url(https://example.com/x.png)',
     "border:1px solid 'red'",
