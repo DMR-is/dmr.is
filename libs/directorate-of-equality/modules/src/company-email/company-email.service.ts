@@ -479,6 +479,69 @@ export class CompanyEmailService implements ICompanyEmailService {
     }
   }
 
+  async settleReconciledMailbox(
+    companyEmailId: string,
+    companyId: string,
+    outcome: 'SENT' | 'NOT_SENT',
+    actorUserId: string,
+  ): Promise<void> {
+    const row = await this.recipientModel.findOne({
+      where: {
+        companyEmailId,
+        companyId,
+        status: CompanyEmailRecipientStatusEnum.MAILBOX_UNCONFIRMED,
+      },
+      include: [
+        {
+          model: CompanyModel,
+          as: 'company',
+          attributes: ['id', 'status'],
+          required: false,
+        },
+      ],
+      transaction: null,
+    })
+    // Only an unconfirmed row: one the batch settled itself already has its
+    // entry on the timeline.
+    if (!row) return
+
+    const status =
+      outcome === 'SENT'
+        ? CompanyEmailRecipientStatusEnum.SENT
+        : CompanyEmailRecipientStatusEnum.FAILED
+    const [affected] = await this.recipientModel.update(
+      {
+        status,
+        sentAt: outcome === 'SENT' ? new Date() : null,
+        error: outcome === 'SENT' ? null : 'not sent, confirmed in One',
+      },
+      {
+        where: {
+          id: row.id,
+          status: CompanyEmailRecipientStatusEnum.MAILBOX_UNCONFIRMED,
+        },
+        transaction: null,
+      },
+    )
+    if (affected === 0) return
+
+    const batch = await this.companyEmailModel.findByPk(companyEmailId, {
+      attributes: ['id', 'subject'],
+      transaction: null,
+    })
+
+    // The person who confirmed it, not the batch's sender: the entry records
+    // what they settled.
+    await this.emitOutcome(
+      row,
+      companyEmailId,
+      batch?.subject ?? '',
+      status,
+      null,
+      actorUserId,
+    )
+  }
+
   async claimStaleBatch(): Promise<string | null> {
     const stale = await this.companyEmailModel.findAll({
       where: staleBatchWhere(new Date()),

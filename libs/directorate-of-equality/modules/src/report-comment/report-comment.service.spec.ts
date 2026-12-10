@@ -4,6 +4,9 @@ import {
   NotFoundException,
 } from '@nestjs/common'
 
+import { CompanyEventTypeEnum } from '../company/models/company-event.model'
+import { ReportMailOutcome } from '../mail/doe-mail.service.interface'
+import { NoticeOutboxChannelEnum } from '../notice-outbox/models/notice-outbox.enums'
 import {
   CommunicationStatusEnum,
   ReportProviderEnum,
@@ -43,6 +46,10 @@ describe('ReportCommentService', () => {
     notifyEdited: jest.fn(),
   }
 
+  const companyEventService = {
+    emitReportSend: jest.fn(),
+  }
+
   // A loaded report record the service can read `communicationStatus` off and
   // call `.update()` on to move the directional sub-state. Sourced from
   // island.is by default so the outbound edit notification is in play.
@@ -74,6 +81,10 @@ describe('ReportCommentService', () => {
       reportModel as never,
       mailService as never,
       applicationSystemService as never,
+      companyEventService as never,
+    )
+    mailService.sendExternalCommentNotification.mockResolvedValue(
+      ReportMailOutcome.SENT,
     )
     reviewerContext = {
       reportId: 'report-1',
@@ -246,6 +257,72 @@ describe('ReportCommentService', () => {
       report,
       commentRecord,
     )
+  })
+
+  describe('company timeline', () => {
+    const postExternal = async () => {
+      reportModel.findByPk.mockResolvedValue(makeReport())
+      reportCommentModel.create.mockResolvedValue(makeComment('comment-t'))
+      await service.create(reviewerContext, {
+        visibility: CommentVisibilityEnum.EXTERNAL,
+        body: 'Please update the report',
+      })
+    }
+
+    it('logs the notification email as sent, by the reviewer', async () => {
+      await postExternal()
+
+      expect(companyEventService.emitReportSend).toHaveBeenCalledWith({
+        reportId: 'report-1',
+        eventType: CompanyEventTypeEnum.COMMENT_NOTIFICATION_SENT,
+        channel: NoticeOutboxChannelEnum.EMAIL,
+        actorUserId: 'reviewer-1',
+      })
+    })
+
+    it('logs a failed send as failed', async () => {
+      mailService.sendExternalCommentNotification.mockResolvedValue(
+        ReportMailOutcome.FAILED,
+      )
+
+      await postExternal()
+
+      expect(companyEventService.emitReportSend).toHaveBeenCalledWith(
+        expect.objectContaining({
+          eventType: CompanyEventTypeEnum.COMMENT_NOTIFICATION_FAILED,
+          channel: null,
+        }),
+      )
+    })
+
+    // The reviewer expects the company to hear about it: a report with no
+    // usable address is the case they most need to see.
+    it('logs a report with no usable address as skipped', async () => {
+      mailService.sendExternalCommentNotification.mockResolvedValue(
+        ReportMailOutcome.NO_RECIPIENT,
+      )
+
+      await postExternal()
+
+      expect(companyEventService.emitReportSend).toHaveBeenCalledWith(
+        expect.objectContaining({
+          eventType: CompanyEventTypeEnum.COMMENT_NOTIFICATION_SKIPPED,
+          channel: null,
+        }),
+      )
+    })
+
+    it('logs nothing for an internal comment, which is not sent', async () => {
+      reportModel.findByPk.mockResolvedValue(makeReport())
+      reportCommentModel.create.mockResolvedValue(makeComment('comment-i'))
+
+      await service.create(reviewerContext, {
+        visibility: CommentVisibilityEnum.INTERNAL,
+        body: 'Note to self',
+      })
+
+      expect(companyEventService.emitReportSend).not.toHaveBeenCalled()
+    })
   })
 
   // A reviewer's external comment IS the change request: no separate open

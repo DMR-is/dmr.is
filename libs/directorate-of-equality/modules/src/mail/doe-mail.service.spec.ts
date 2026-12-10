@@ -663,7 +663,7 @@ describe('DoeMailService', () => {
 
     await expect(
       service.sendExternalCommentNotification(makeReport(), makeComment()),
-    ).resolves.toBeUndefined()
+    ).resolves.toBe(ReportMailOutcome.FAILED)
 
     expect(logger.error).toHaveBeenCalled()
   })

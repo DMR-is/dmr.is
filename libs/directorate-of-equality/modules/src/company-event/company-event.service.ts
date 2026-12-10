@@ -8,6 +8,7 @@ import {
   CompanySectorEnum,
   CompanyStatusEnum,
 } from '../company/models/company.enums'
+import { CompanyModel } from '../company/models/company.model'
 import {
   CompanyCustomEmailEventType,
   CompanyDeadlineReminderEventType,
@@ -16,8 +17,12 @@ import {
   CompanyEventTypeEnum,
   CompanyReminderTierEnum,
 } from '../company/models/company-event.model'
+import { CompanyReportModel } from '../company/models/company-report.model'
 import { UserModel } from '../user/models/user.model'
-import { ICompanyEventService } from './company-event.service.interface'
+import {
+  ICompanyEventService,
+  ReportSendEvent,
+} from './company-event.service.interface'
 
 const LOGGING_CONTEXT = 'CompanyEventService'
 
@@ -27,6 +32,10 @@ export class CompanyEventService implements ICompanyEventService {
     @Inject(LOGGER_PROVIDER) private readonly logger: Logger,
     @InjectModel(CompanyEventModel)
     private readonly companyEventModel: typeof CompanyEventModel,
+    @InjectModel(CompanyReportModel)
+    private readonly companyReportModel: typeof CompanyReportModel,
+    @InjectModel(CompanyModel)
+    private readonly companyModel: typeof CompanyModel,
   ) {}
 
   async emitCreated(
@@ -311,6 +320,78 @@ export class CompanyEventService implements ICompanyEventService {
       reason: detail ? `${subject} — ${detail}` : subject,
       companyEmailId,
     })
+  }
+
+  async emitReportSend(event: ReportSendEvent): Promise<void> {
+    const { reportId, eventType } = event
+
+    try {
+      // The filing company: the one the report's letters are addressed to.
+      // A group report's subsidiaries (parentCompanyId set) are not written
+      // to; nothing is sent to them.
+      const filing = await this.companyReportModel.findOne({
+        where: { reportId, parentCompanyId: null },
+        attributes: ['companyId'],
+        transaction: null,
+      })
+      if (!filing) {
+        this.logger.warn(
+          `No filing company for report ${reportId} — ${eventType} not recorded`,
+          { context: LOGGING_CONTEXT, reportId, eventType },
+        )
+        return
+      }
+
+      const company = await this.companyModel.findByPk(filing.companyId, {
+        attributes: ['id', 'status'],
+        transaction: null,
+      })
+      if (!company) {
+        return
+      }
+
+      this.logger.info(
+        `Emitting ${eventType} event for company ${company.id} (report ${reportId})`,
+        {
+          context: LOGGING_CONTEXT,
+          companyId: company.id,
+          reportId,
+          eventType,
+          noticeKind: event.noticeKind ?? null,
+          channel: event.channel ?? null,
+        },
+      )
+
+      // Autocommitted, outside any caller transaction: the send it records
+      // has happened, or definitively not, whatever the caller does next.
+      // The notice dispatcher holds an advisory-lock transaction for its whole
+      // run, and a comment request commits only after its response.
+      await this.companyEventModel.create(
+        {
+          companyId: company.id,
+          eventType,
+          actorUserId: event.actorUserId ?? null,
+          status: company.status,
+          reason: event.reason ?? null,
+          reportId,
+          noticeKind: event.noticeKind ?? null,
+          channel: event.channel ?? null,
+        },
+        { transaction: null },
+      )
+    } catch (error) {
+      // The timeline entry is a record of a send, not part of it: losing one
+      // must never fail or retry the send it describes.
+      this.logger.error(
+        `Could not record ${eventType} for report ${reportId}`,
+        {
+          context: LOGGING_CONTEXT,
+          reportId,
+          eventType,
+          errorMessage: error instanceof Error ? error.message : String(error),
+        },
+      )
+    }
   }
 
   async getByCompanyId(companyId: string): Promise<CompanyEventDto[]> {

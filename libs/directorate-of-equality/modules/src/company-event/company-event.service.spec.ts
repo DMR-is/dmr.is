@@ -7,11 +7,17 @@ import {
   CompanySectorEnum,
   CompanyStatusEnum,
 } from '../company/models/company.enums'
+import { CompanyModel } from '../company/models/company.model'
 import {
   CompanyEventModel,
   CompanyEventTypeEnum,
   CompanyReminderTierEnum,
 } from '../company/models/company-event.model'
+import { CompanyReportModel } from '../company/models/company-report.model'
+import {
+  NoticeOutboxChannelEnum,
+  NoticeOutboxKindEnum,
+} from '../notice-outbox/models/notice-outbox.enums'
 import { UserModel } from '../user/models/user.model'
 import { CompanyEventService } from './company-event.service'
 
@@ -27,11 +33,18 @@ describe('CompanyEventService', () => {
   let create: jest.Mock
   let findAll: jest.Mock
   let findOne: jest.Mock
+  let findFiling: jest.Mock
+  let findCompany: jest.Mock
 
   beforeEach(async () => {
+    jest.clearAllMocks()
     create = jest.fn().mockResolvedValue({})
     findAll = jest.fn().mockResolvedValue([])
     findOne = jest.fn().mockResolvedValue(null)
+    findFiling = jest.fn().mockResolvedValue({ companyId: 'company-1' })
+    findCompany = jest
+      .fn()
+      .mockResolvedValue({ id: 'company-1', status: CompanyStatusEnum.ACTIVE })
 
     const module = await Test.createTestingModule({
       providers: [
@@ -40,6 +53,14 @@ describe('CompanyEventService', () => {
         {
           provide: getModelToken(CompanyEventModel),
           useValue: { create, findAll, findOne },
+        },
+        {
+          provide: getModelToken(CompanyReportModel),
+          useValue: { findOne: findFiling },
+        },
+        {
+          provide: getModelToken(CompanyModel),
+          useValue: { findByPk: findCompany },
         },
       ],
     }).compile()
@@ -199,5 +220,60 @@ describe('CompanyEventService', () => {
 
     expect(create).toHaveBeenCalledTimes(1)
     expect(create.mock.calls[0][1]).toEqual({ transaction: null })
+  })
+
+  describe('emitReportSend', () => {
+    it('records a sent notice on the filing company, outside any transaction', async () => {
+      await service.emitReportSend({
+        reportId: 'report-1',
+        eventType: CompanyEventTypeEnum.REPORT_NOTICE_SENT,
+        noticeKind: NoticeOutboxKindEnum.REPORT_DENIED,
+        channel: NoticeOutboxChannelEnum.MAILBOX,
+      })
+
+      expect(findFiling).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { reportId: 'report-1', parentCompanyId: null },
+        }),
+      )
+      expect(create).toHaveBeenCalledWith(
+        {
+          companyId: 'company-1',
+          eventType: CompanyEventTypeEnum.REPORT_NOTICE_SENT,
+          actorUserId: null,
+          status: CompanyStatusEnum.ACTIVE,
+          reason: null,
+          reportId: 'report-1',
+          noticeKind: NoticeOutboxKindEnum.REPORT_DENIED,
+          channel: NoticeOutboxChannelEnum.MAILBOX,
+        },
+        { transaction: null },
+      )
+    })
+
+    it('records nothing when the report has no filing company', async () => {
+      findFiling.mockResolvedValue(null)
+
+      await service.emitReportSend({
+        reportId: 'report-1',
+        eventType: CompanyEventTypeEnum.REPORT_NOTICE_FAILED,
+      })
+
+      expect(create).not.toHaveBeenCalled()
+      expect(mockLogger.warn).toHaveBeenCalled()
+    })
+
+    // The entry records a send; it is never a reason to fail or retry one.
+    it('swallows a failed insert and logs it', async () => {
+      create.mockRejectedValue(new Error('pool exhausted'))
+
+      await expect(
+        service.emitReportSend({
+          reportId: 'report-1',
+          eventType: CompanyEventTypeEnum.COMMENT_NOTIFICATION_SENT,
+        }),
+      ).resolves.toBeUndefined()
+      expect(mockLogger.error).toHaveBeenCalled()
+    })
   })
 })

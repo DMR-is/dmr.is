@@ -8,7 +8,26 @@ import {
   CompanyDeadlineReminderEventType,
   CompanyDueDateChangedEventType,
   CompanyReminderTierEnum,
+  CompanyReportSendEventType,
 } from '../company/models/company-event.model'
+import {
+  NoticeOutboxChannelEnum,
+  NoticeOutboxKindEnum,
+} from '../notice-outbox/models/notice-outbox.enums'
+
+/** One send to a company about one of its reports. */
+export type ReportSendEvent = {
+  reportId: string
+  eventType: CompanyReportSendEventType
+  /** On REPORT_NOTICE_* events: which notice. */
+  noticeKind?: NoticeOutboxKindEnum | null
+  /** How it went out, on a *_SENT event. */
+  channel?: NoticeOutboxChannelEnum | null
+  /** Why it failed or was skipped. */
+  reason?: string | null
+  /** The reviewer behind a comment notification. */
+  actorUserId?: string | null
+}
 
 export interface ICompanyEventService {
   /** Origin event for a freshly registered company. */
@@ -180,6 +199,13 @@ export interface ICompanyEventService {
     tier: CompanyReminderTierEnum,
     dueDateIso: string,
   ): Promise<void>
+
+  /**
+   * Records a send about one report on its filing company's timeline.
+   * Resolves the company from the report. Autocommitted, and never throws: a
+   * lost entry must not fail the send it records.
+   */
+  emitReportSend(event: ReportSendEvent): Promise<void>
 }
 
 export const ICompanyEventService = Symbol('ICompanyEventService')

@@ -3,6 +3,7 @@ import { SequelizeModule } from '@nestjs/sequelize'
 
 import { CompanyModel } from '../company/models/company.model'
 import { CompanyReportModel } from '../company/models/company-report.model'
+import { CompanyEmailCoreModule } from '../company-email/company-email.core.module'
 import { MailboxDeliveryCoreModule } from '../mailbox-delivery/mailbox-delivery.core.module'
 import { MailboxDeliveryModel } from '../mailbox-delivery/models/mailbox-delivery.model'
 import { NoticeDispatchCoreModule } from '../notice-dispatch/notice-dispatch.core.module'
@@ -23,6 +24,7 @@ import { INoticeIssuesService } from './notice-issues.service.interface'
     ]),
     NoticeDispatchCoreModule,
     MailboxDeliveryCoreModule,
+    CompanyEmailCoreModule,
   ],
   providers: [{ provide: INoticeIssuesService, useClass: NoticeIssuesService }],
   exports: [INoticeIssuesService],

@@ -63,8 +63,8 @@ export class DoeMailService implements IDoeMailService {
   async sendExternalCommentNotification(
     report: ReportModel,
     comment: ReportCommentModel,
-  ): Promise<void> {
-    await this.sendReportMail(
+  ): Promise<ReportMailOutcome> {
+    return this.sendReportMail(
       report,
       {
         subject: buildExternalCommentSubject(report),

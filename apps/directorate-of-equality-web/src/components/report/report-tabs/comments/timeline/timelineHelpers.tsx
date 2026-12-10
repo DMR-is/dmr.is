@@ -4,6 +4,8 @@ import {
   AutoReviewDecisionEnum,
   CommentVisibilityEnum,
   CompanySectorEnum,
+  NoticeOutboxChannelEnum,
+  NoticeOutboxKindEnum,
   ReportEventTypeEnum,
   ReportRoleEnum,
   ReportTimelineItemDto,
@@ -153,6 +155,10 @@ export type TimelineItem = Omit<ReportTimelineItemDto, 'comment' | 'event'> & {
         /** Old and new sector on SECTOR_CHANGED company events only. */
         fromSector?: CompanySectorEnum | null
         toSector?: CompanySectorEnum | null
+        /** Which notice, on REPORT_NOTICE_* company events only. */
+        noticeKind?: NoticeOutboxKindEnum | null
+        /** How a sent notice went out, on REPORT_NOTICE_SENT only. */
+        channel?: NoticeOutboxChannelEnum | null
       })
     | null
 }
@@ -410,6 +416,24 @@ export function timelineEntryText(
       fill(reportText.timeline.sectorChangedNoActor),
     )
   }
+  if (
+    eventTypeStr === 'REPORT_NOTICE_SENT' ||
+    eventTypeStr === 'REPORT_NOTICE_FAILED'
+  ) {
+    const t = reportText.timeline
+    const { noticeKind, channel } = item.event
+    const template =
+      eventTypeStr === 'REPORT_NOTICE_FAILED'
+        ? t.reportNoticeFailed
+        : channel === NoticeOutboxChannelEnum.MAILBOX
+          ? t.reportNoticeSentMailbox
+          : t.reportNoticeSentEmail
+    const notice = noticeKind
+      ? t.reportNoticeKind[noticeKind]
+      : t.reportNoticeUnknownKind
+    return <>{template.replace('{notice}', notice)}</>
+  }
+
   // Events whose wording works with or without a name in front of it: the
   // fines and quarantine switches are always admin-driven, and the reminder
   // events are always the system's. Anything that can arrive both ways belongs
@@ -474,6 +498,20 @@ export function timelineEntryText(
     CUSTOM_EMAIL_UNCONFIRMED: [
       reportText.timeline.customEmailUnconfirmed,
       reportText.timeline.customEmailUnconfirmedNoActor,
+    ],
+    // The reviewer who wrote the comment; the no-actor wording covers a
+    // reviewer whose user row has gone.
+    COMMENT_NOTIFICATION_SENT: [
+      reportText.timeline.commentNotificationSent,
+      reportText.timeline.commentNotificationSentNoActor,
+    ],
+    COMMENT_NOTIFICATION_FAILED: [
+      reportText.timeline.commentNotificationFailed,
+      reportText.timeline.commentNotificationFailedNoActor,
+    ],
+    COMMENT_NOTIFICATION_SKIPPED: [
+      reportText.timeline.commentNotificationSkipped,
+      reportText.timeline.commentNotificationSkippedNoActor,
     ],
   }
   if (eventTypeStr in COMPANY_EVENT_ACTOR_LABELS) {

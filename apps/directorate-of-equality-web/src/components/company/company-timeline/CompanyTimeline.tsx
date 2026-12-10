@@ -13,12 +13,13 @@ import {
   CommentVisibilityEnum,
   CompanyReminderTierEnum,
   CompanyTimelineItemDto,
+  NoticeReasonEnum,
   ReportRoleEnum,
   ReportStatusEnum,
   ReportTimelineItemKindEnum,
 } from '../../../gen/fetch'
 import { formatDateIS } from '../../../lib/constants'
-import { companiesText, reportText } from '../../../lib/text'
+import { companiesText, noticeIssuesText, reportText } from '../../../lib/text'
 import { useTRPC } from '../../../lib/trpc/client/trpc'
 import { TimelineFeed } from '../../report/report-tabs/comments/timeline/TimelineFeed'
 import { TimelineItem } from '../../report/report-tabs/comments/timeline/timelineHelpers'
@@ -102,6 +103,13 @@ function eventBody(
     return apiKeyEventBody(event, keysByKeyId)
   }
 
+  // A notice given up on carries its reason as a code; Tilkynningar's
+  // wording says what it means.
+  if ((event.eventType as unknown as string) === 'REPORT_NOTICE_FAILED') {
+    const code = event.reason as NoticeReasonEnum | null
+    return code ? (noticeIssuesText.reasonLabels[code] ?? null) : null
+  }
+
   const tierLabel = event.reminderTier
     ? REMINDER_TIER_LABELS[event.reminderTier]
     : null
@@ -155,6 +163,9 @@ function adaptTimeline(
           // Set on SECTOR_CHANGED only; rendered into the headline.
           fromSector: item.event.fromSector ?? null,
           toSector: item.event.toSector ?? null,
+          // Set on REPORT_NOTICE_* only; rendered into the headline.
+          noticeKind: item.event.noticeKind ?? null,
+          channel: item.event.channel ?? null,
           createdAt: item.event.createdAt,
         }
       : null,

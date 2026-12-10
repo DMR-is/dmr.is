@@ -911,6 +911,30 @@ export const reportText = {
     // for a message that never arrived is worse than no entry at all. The
     // channel (pósthólf or tölvupóstur) is in each entry's detail, after the
     // subject, since one message reaches some companies each way.
+    // A report's notices, logged by the notice outbox. The headline names the
+    // notice and the channel; a failure's reason is the entry's body. No actor:
+    // the system sends them.
+    reportNoticeKind: {
+      REPORT_SUBMITTED: 'Staðfesting á móttöku skýrslu',
+      REPORT_APPROVED: 'Tilkynning um samþykkt skýrslu',
+      REPORT_DENIED: 'Tilkynning um synjun skýrslu',
+    },
+    reportNoticeUnknownKind: 'Tilkynning um skýrslu',
+    reportNoticeSentMailbox: '{notice} send í pósthólf á island.is',
+    reportNoticeSentEmail: '{notice} send í tölvupósti',
+    reportNoticeFailed: '{notice} komst ekki til skila',
+    // The email that tells a report's contact about a reviewer's comment.
+    commentNotificationSent: 'sendi athugasemd og tilkynningu í tölvupósti',
+    commentNotificationSentNoActor:
+      'Tilkynning um athugasemd send í tölvupósti',
+    commentNotificationFailed:
+      'sendi athugasemd en tilkynning í tölvupósti komst ekki til skila',
+    commentNotificationFailedNoActor:
+      'Tilkynning um athugasemd komst ekki til skila',
+    commentNotificationSkipped:
+      'sendi athugasemd en engin tilkynning fór út: ekkert netfang á skýrslunni',
+    commentNotificationSkippedNoActor:
+      'Tilkynning um athugasemd ekki send: ekkert netfang á skýrslunni',
     customEmailSent: 'sendi skilaboð',
     customEmailSentNoActor: 'Skilaboð send á fyrirtæki {company}',
     customEmailFailed: 'sendi skilaboð sem komust ekki til skila',

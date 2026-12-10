@@ -7984,12 +7984,27 @@
           "CUSTOM_EMAIL_UNCONFIRMED",
           "EQUALITY_REPORT_DUE_DATE_CHANGED",
           "SALARY_REPORT_DUE_DATE_CHANGED",
-          "SECTOR_CHANGED"
+          "SECTOR_CHANGED",
+          "REPORT_NOTICE_SENT",
+          "REPORT_NOTICE_FAILED",
+          "COMMENT_NOTIFICATION_SENT",
+          "COMMENT_NOTIFICATION_FAILED",
+          "COMMENT_NOTIFICATION_SKIPPED"
         ]
       },
       "CompanyReminderTierEnum": {
         "type": "string",
         "enum": ["SIX_MONTHS", "TWO_MONTHS", "TWO_WEEKS", "DUE"]
+      },
+      "NoticeOutboxKindEnum": {
+        "type": "string",
+        "enum": ["REPORT_SUBMITTED", "REPORT_APPROVED", "REPORT_DENIED"],
+        "description": "Which notice a REPORT_NOTICE_* event records (receipt, approval, denial); null otherwise."
+      },
+      "NoticeOutboxChannelEnum": {
+        "type": "string",
+        "enum": ["EMAIL", "MAILBOX"],
+        "description": "How a *_SENT send went out: by email or to the island.is mailbox; null when nothing was sent."
       },
       "CompanyEventDto": {
         "type": "object",
@@ -8052,6 +8067,24 @@
             "nullable": true,
             "description": "The sector after the change, on SECTOR_CHANGED events only; null otherwise.",
             "allOf": [{ "$ref": "#/components/schemas/CompanySectorEnum" }]
+          },
+          "reportId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The report a REPORT_NOTICE_* or COMMENT_NOTIFICATION_* event is about; null otherwise."
+          },
+          "noticeKind": {
+            "nullable": true,
+            "description": "Which notice a REPORT_NOTICE_* event records (receipt, approval, denial); null otherwise.",
+            "allOf": [{ "$ref": "#/components/schemas/NoticeOutboxKindEnum" }]
+          },
+          "channel": {
+            "nullable": true,
+            "description": "How a *_SENT send went out: by email or to the island.is mailbox; null when nothing was sent.",
+            "allOf": [
+              { "$ref": "#/components/schemas/NoticeOutboxChannelEnum" }
+            ]
           },
           "createdAt": {
             "type": "string",

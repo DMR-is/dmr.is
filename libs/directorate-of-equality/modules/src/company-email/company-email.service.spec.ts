@@ -66,8 +66,14 @@ describe('CompanyEmailService', () => {
     findOne: jest.fn(),
     findAll: jest.fn(),
     findOneOrThrow: jest.fn(),
+    findByPk: jest.fn(),
   }
-  const recipientModel = { bulkCreate: jest.fn(), findAll: jest.fn() }
+  const recipientModel = {
+    bulkCreate: jest.fn(),
+    findAll: jest.fn(),
+    findOne: jest.fn(),
+    update: jest.fn(),
+  }
   const attachmentModel = { bulkCreate: jest.fn(), findAll: jest.fn() }
 
   let service: CompanyEmailService
@@ -1622,6 +1628,107 @@ describe('CompanyEmailService', () => {
           ],
         }),
       ).rejects.toBeInstanceOf(BadRequestException)
+    })
+  })
+
+  describe('settling a reconciled mailbox letter', () => {
+    const unconfirmed = () => ({
+      id: 'recipient-1',
+      companyId: 'company-1',
+      channel: CompanyEmailChannelEnum.MAILBOX,
+      status: CompanyEmailRecipientStatusEnum.MAILBOX_UNCONFIRMED,
+      company: { status: CompanyStatusEnum.ACTIVE },
+    })
+
+    beforeEach(() => {
+      recipientModel.findOne.mockResolvedValue(unconfirmed())
+      recipientModel.update.mockResolvedValue([1])
+      companyEmailModel.findByPk.mockResolvedValue({
+        id: 'email-1',
+        subject: 'Innköllun jafnréttisáætlana',
+      })
+    })
+
+    it('marks the recipient SENT and logs it under the person who checked', async () => {
+      await service.settleReconciledMailbox(
+        'email-1',
+        'company-1',
+        'SENT',
+        'admin-1',
+      )
+
+      const [values, options] = recipientModel.update.mock.calls[0]
+      expect(values).toEqual(
+        expect.objectContaining({
+          status: CompanyEmailRecipientStatusEnum.SENT,
+          error: null,
+        }),
+      )
+      expect(options.where).toEqual({
+        id: 'recipient-1',
+        status: CompanyEmailRecipientStatusEnum.MAILBOX_UNCONFIRMED,
+      })
+      expect(companyEventService.emitCustomEmailOutcome).toHaveBeenCalledWith(
+        'company-1',
+        CompanyStatusEnum.ACTIVE,
+        CompanyEventTypeEnum.CUSTOM_EMAIL_SENT,
+        'email-1',
+        'Innköllun jafnréttisáætlana',
+        'admin-1',
+        'sent í stafrænt pósthólf á island.is',
+      )
+    })
+
+    it('marks a letter One never sent FAILED', async () => {
+      await service.settleReconciledMailbox(
+        'email-1',
+        'company-1',
+        'NOT_SENT',
+        'admin-1',
+      )
+
+      expect(recipientModel.update.mock.calls[0][0]).toEqual(
+        expect.objectContaining({
+          status: CompanyEmailRecipientStatusEnum.FAILED,
+          sentAt: null,
+        }),
+      )
+      expect(companyEventService.emitCustomEmailOutcome).toHaveBeenCalledWith(
+        'company-1',
+        CompanyStatusEnum.ACTIVE,
+        CompanyEventTypeEnum.CUSTOM_EMAIL_FAILED,
+        'email-1',
+        'Innköllun jafnréttisáætlana',
+        'admin-1',
+        expect.any(String),
+      )
+    })
+
+    it('leaves a recipient that is no longer unconfirmed alone', async () => {
+      recipientModel.findOne.mockResolvedValue(null)
+
+      await service.settleReconciledMailbox(
+        'email-1',
+        'company-1',
+        'SENT',
+        'admin-1',
+      )
+
+      expect(recipientModel.update).not.toHaveBeenCalled()
+      expect(companyEventService.emitCustomEmailOutcome).not.toHaveBeenCalled()
+    })
+
+    it('logs nothing when another path settled the row first', async () => {
+      recipientModel.update.mockResolvedValue([0])
+
+      await service.settleReconciledMailbox(
+        'email-1',
+        'company-1',
+        'SENT',
+        'admin-1',
+      )
+
+      expect(companyEventService.emitCustomEmailOutcome).not.toHaveBeenCalled()
     })
   })
 
