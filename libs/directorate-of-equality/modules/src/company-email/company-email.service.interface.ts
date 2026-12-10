@@ -1,4 +1,5 @@
 import { PresignUploadResponseDto } from '../import-upload/dto/presign-upload-response.dto'
+import type { ReconcileOutcome } from '../notice-issues/dto/notice-issues.dto'
 import { CompanyEmailDto } from './dto/company-email.dto'
 import { CompanyEmailPreviewDto } from './dto/company-email-preview.dto'
 import { DiscardCompanyEmailAttachmentDto } from './dto/discard-company-email-attachment.dto'
@@ -67,6 +68,19 @@ export interface ICompanyEmailService {
    * when the batch has been settled since it was claimed.
    */
   resumeBatch(companyEmailId: string): Promise<void>
+
+  /**
+   * Settles a recipient whose mailbox letter One did not confirm, once a
+   * person has checked One and reconciled the delivery: SENT or FAILED, with
+   * its timeline entry under that person's name. A recipient no longer
+   * unconfirmed is left alone.
+   */
+  settleReconciledMailbox(
+    companyEmailId: string,
+    companyId: string,
+    outcome: ReconcileOutcome,
+    actorUserId: string,
+  ): Promise<void>
 }
 
 export const ICompanyEmailService = Symbol('ICompanyEmailService')

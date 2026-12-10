@@ -33,10 +33,11 @@ export enum ReportMailOutcome {
 }
 
 export interface IDoeMailService {
+  /** Best-effort; never throws. The outcome is for the company timeline. */
   sendExternalCommentNotification(
     report: ReportModel,
     comment: ReportCommentModel,
-  ): Promise<void>
+  ): Promise<ReportMailOutcome>
 
   /**
    * Notifies the company that its report was denied, with the reviewer's

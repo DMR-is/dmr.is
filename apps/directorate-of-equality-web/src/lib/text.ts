@@ -981,6 +981,35 @@ export const reportText = {
       'Ekki tókst við sendingu að staðfesta að áminning um skil jafnréttisáætlunar hefði borist í pósthólf á island.is',
     reminderUnconfirmedSalary:
       'Ekki tókst við sendingu að staðfesta að áminning um skil jafnlaunaskýrslu hefði borist í pósthólf á island.is',
+    // A report's notices, logged by the notice outbox. The headline names the
+    // notice with Tilkynningar's own labels (noticeIssuesText.noticeKindLabels,
+    // per report type) and then the channel; a failure's reason is the
+    // entry's body. No actor: the system sends them.
+    //
+    // The labels below are only for an entry whose report has been deleted,
+    // so its type is unknown. Same noun-phrase shape as Tilkynningar's.
+    reportNoticeKindNoType: {
+      REPORT_SUBMITTED: 'Móttaka skýrslu',
+      REPORT_APPROVED: 'Samþykki skýrslu',
+      REPORT_DENIED: 'Synjun skýrslu',
+    },
+    reportNoticeSentMailbox: '{notice}: tilkynning send í pósthólf á island.is',
+    reportNoticeSentEmail: '{notice}: tilkynning send í tölvupósti',
+    reportNoticeFailed: '{notice}: tilkynning komst ekki til skila',
+    // The email that tells a report's contact about a reviewer's comment.
+    // The report's type is the entry's body, in sharedText.typeLabels' words
+    // so the timeline names it as the Skýrslur tab on the same page does.
+    commentNotificationSent: 'sendi athugasemd og tilkynningu í tölvupósti',
+    commentNotificationSentNoActor:
+      'Tilkynning um athugasemd send í tölvupósti',
+    commentNotificationFailed:
+      'sendi athugasemd en tilkynning í tölvupósti komst ekki til skila',
+    commentNotificationFailedNoActor:
+      'Tilkynning um athugasemd komst ekki til skila',
+    commentNotificationSkipped:
+      'sendi athugasemd en engin tilkynning fór út: ekkert netfang á skýrslunni',
+    commentNotificationSkippedNoActor:
+      'Tilkynning um athugasemd ekki send: ekkert netfang á skýrslunni',
     // Admin-authored messages. Every outcome is recorded, and the
     // non-deliveries are worded as such: an entry that read "sendi skilaboð"
     // for a message that never arrived is worse than no entry at all. The

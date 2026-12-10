@@ -7,8 +7,10 @@ import { InjectConnection, InjectModel } from '@nestjs/sequelize'
 import { Logger, LOGGER_PROVIDER } from '@dmr.is/logging'
 
 import { CompanyModel } from '../company/models/company.model'
+import { CompanyEventTypeEnum } from '../company/models/company-event.model'
 import { CompanyReportModel } from '../company/models/company-report.model'
 import { owesSalaryReport } from '../company/utils/report-status'
+import { ICompanyEventService } from '../company-event/company-event.service.interface'
 import { ICompanyFileService } from '../company-file/company-file.service.interface'
 import {
   IDoeMailService,
@@ -50,7 +52,7 @@ import {
   IReportPdfService,
   ReportPdfResult,
 } from '../report-pdf/report-pdf.service.interface'
-import { NOTICE_REASON } from './notice-dispatch.reasons'
+import { classifyNoticeReason, NOTICE_REASON } from './notice-dispatch.reasons'
 import {
   FailedNotice,
   INoticeDispatchService,
@@ -324,6 +326,8 @@ export class NoticeDispatchService implements INoticeDispatchService {
     private readonly mailboxDeliveryService: IMailboxDeliveryService,
     @Inject(IPdfRenderService)
     private readonly pdfRenderService: IPdfRenderService,
+    @Inject(ICompanyEventService)
+    private readonly companyEventService: ICompanyEventService,
     @InjectModel(NoticeOutboxModel)
     private readonly noticeOutboxModel: typeof NoticeOutboxModel,
     @InjectModel(ReportModel)
@@ -1217,6 +1221,27 @@ export class NoticeDispatchService implements INoticeDispatchService {
         { context: LOGGING_CONTEXT, noticeId: row.id },
       )
       return false
+    }
+
+    // Only on the transition this call made, so a notice is logged once
+    // however many dispatchers race for it. SKIPPED is left off: nothing was
+    // sent and nothing went wrong, the notice was simply no longer owed.
+    if (status === NoticeOutboxStatusEnum.DONE) {
+      await this.companyEventService.emitReportSend({
+        reportId: row.reportId,
+        eventType: CompanyEventTypeEnum.REPORT_NOTICE_SENT,
+        noticeKind: row.kind,
+        channel: fields.channel,
+      })
+    } else if (status === NoticeOutboxStatusEnum.FAILED) {
+      await this.companyEventService.emitReportSend({
+        reportId: row.reportId,
+        eventType: CompanyEventTypeEnum.REPORT_NOTICE_FAILED,
+        noticeKind: row.kind,
+        // The reason code, not the English text: the timeline translates it
+        // with the same labels Tilkynningar uses.
+        reason: classifyNoticeReason(fields.lastError),
+      })
     }
 
     return true

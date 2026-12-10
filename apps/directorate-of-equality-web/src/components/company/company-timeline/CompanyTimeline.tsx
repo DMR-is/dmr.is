@@ -11,14 +11,21 @@ import { Text } from '@dmr.is/ui/components/island-is/Text'
 import {
   ApiKeyDto,
   CommentVisibilityEnum,
+  CompanyEventTypeEnum,
   CompanyReminderTierEnum,
   CompanyTimelineItemDto,
+  NoticeReasonEnum,
   ReportRoleEnum,
   ReportStatusEnum,
   ReportTimelineItemKindEnum,
 } from '../../../gen/fetch'
 import { formatDateIS } from '../../../lib/constants'
-import { companiesText, reportText } from '../../../lib/text'
+import {
+  companiesText,
+  noticeIssuesText,
+  reportText,
+  sharedText,
+} from '../../../lib/text'
 import { useTRPC } from '../../../lib/trpc/client/trpc'
 import { TimelineFeed } from '../../report/report-tabs/comments/timeline/TimelineFeed'
 import { TimelineItem } from '../../report/report-tabs/comments/timeline/timelineHelpers'
@@ -46,8 +53,16 @@ const REMINDER_TIER_LABELS: Record<CompanyReminderTierEnum, string> = {
 //                nothing they can act on. It is used to look the key up in the
 //                list the aðgangslyklar tab already loads, and what gets shown
 //                is the key's label and lifetime.
+//   comment notifications → the type of the report the comment was on.
+//   a notice given up on → its reason code, in Tilkynningar's wording.
 //   everything else → the reason as given (a status change's explanation).
 const API_KEY_EVENT_TYPES = new Set(['API_KEY_ISSUED', 'API_KEY_REVOKED'])
+
+const COMMENT_NOTIFICATION_EVENT_TYPES = new Set<CompanyEventTypeEnum>([
+  CompanyEventTypeEnum.COMMENT_NOTIFICATION_SENT,
+  CompanyEventTypeEnum.COMMENT_NOTIFICATION_FAILED,
+  CompanyEventTypeEnum.COMMENT_NOTIFICATION_SKIPPED,
+])
 
 /** `keyId`, or `keyId — reason` on a revocation. */
 const parseApiKeyReason = (reason: string): [string, string | null] => {
@@ -100,6 +115,19 @@ function eventBody(
 
   if (API_KEY_EVENT_TYPES.has(event.eventType as unknown as string)) {
     return apiKeyEventBody(event, keysByKeyId)
+  }
+
+  // Which report a comment was on: a company files both kinds, and the
+  // headline is about the comment, not the report.
+  if (COMMENT_NOTIFICATION_EVENT_TYPES.has(event.eventType)) {
+    return event.reportType ? sharedText.typeLabels[event.reportType] : null
+  }
+
+  // A notice given up on carries its reason as a code; Tilkynningar's
+  // wording says what it means.
+  if (event.eventType === CompanyEventTypeEnum.REPORT_NOTICE_FAILED) {
+    const code = event.reason as NoticeReasonEnum | null
+    return code ? (noticeIssuesText.reasonLabels[code] ?? null) : null
   }
 
   const tierLabel = event.reminderTier
@@ -155,6 +183,10 @@ function adaptTimeline(
           // Set on SECTOR_CHANGED only; rendered into the headline.
           fromSector: item.event.fromSector ?? null,
           toSector: item.event.toSector ?? null,
+          // Set on REPORT_NOTICE_* only; rendered into the headline.
+          noticeKind: item.event.noticeKind ?? null,
+          channel: item.event.channel ?? null,
+          reportType: item.event.reportType ?? null,
           createdAt: item.event.createdAt,
         }
       : null,

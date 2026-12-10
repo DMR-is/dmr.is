@@ -221,6 +221,9 @@ erDiagram
         CompanyStatusEnum to_status "nullable, on STATUS_CHANGED"
         text reason "nullable; ISO due date on reminder events"
         CompanyReminderTierEnum reminder_tier "nullable, on reminder events"
+        uuid report_id FK "nullable, on report notice and comment mail events"
+        NoticeOutboxKindEnum notice_kind "nullable; required on REPORT_NOTICE_* (CHECK)"
+        NoticeOutboxChannelEnum channel "nullable, how a send went out"
     }
     company_comment {
         uuid id PK
@@ -297,6 +300,7 @@ erDiagram
 
     company ||--o{ company_report : "company_id"
     report ||--o{ company_report : "report_id"
+    report |o--o{ company_event : "report_id"
     company |o--o{ company_report : "parent_company_id"
 
     doe_user |o--o{ report : "reviewer_user_id"

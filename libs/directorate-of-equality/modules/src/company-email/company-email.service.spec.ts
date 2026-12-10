@@ -66,8 +66,14 @@ describe('CompanyEmailService', () => {
     findOne: jest.fn(),
     findAll: jest.fn(),
     findOneOrThrow: jest.fn(),
+    findByPk: jest.fn(),
   }
-  const recipientModel = { bulkCreate: jest.fn(), findAll: jest.fn() }
+  const recipientModel = {
+    bulkCreate: jest.fn(),
+    findAll: jest.fn(),
+    findOne: jest.fn(),
+    update: jest.fn(),
+  }
   const attachmentModel = { bulkCreate: jest.fn(), findAll: jest.fn() }
 
   let service: CompanyEmailService
@@ -1622,6 +1628,147 @@ describe('CompanyEmailService', () => {
           ],
         }),
       ).rejects.toBeInstanceOf(BadRequestException)
+    })
+  })
+
+  describe('settling a reconciled mailbox letter', () => {
+    const unconfirmed = () => ({
+      id: 'recipient-1',
+      companyId: 'company-1',
+      channel: CompanyEmailChannelEnum.MAILBOX,
+      status: CompanyEmailRecipientStatusEnum.MAILBOX_UNCONFIRMED,
+      company: { status: CompanyStatusEnum.ACTIVE },
+    })
+
+    beforeEach(() => {
+      recipientModel.findOne.mockResolvedValue(unconfirmed())
+      recipientModel.update.mockResolvedValue([1])
+      companyEmailModel.findByPk.mockResolvedValue({
+        id: 'email-1',
+        subject: 'Innköllun jafnréttisáætlana',
+      })
+    })
+
+    it('marks the recipient SENT and logs it under the person who checked', async () => {
+      await service.settleReconciledMailbox(
+        'email-1',
+        'company-1',
+        'SENT',
+        'admin-1',
+      )
+
+      const [values, options] = recipientModel.update.mock.calls[0]
+      expect(values).toEqual(
+        expect.objectContaining({
+          status: CompanyEmailRecipientStatusEnum.SENT,
+          error: null,
+        }),
+      )
+      expect(options.where).toEqual({
+        id: 'recipient-1',
+        status: CompanyEmailRecipientStatusEnum.MAILBOX_UNCONFIRMED,
+      })
+      // The delivery is already committed and nothing reconciles this row
+      // again: a settle that rolled back with the request would leave it
+      // MAILBOX_UNCONFIRMED for good.
+      expect(options.transaction).toBeNull()
+      expect(companyEmailModel.findByPk.mock.calls[0][1].transaction).toBeNull()
+      expect(companyEventService.emitCustomEmailOutcome).toHaveBeenCalledWith(
+        'company-1',
+        CompanyStatusEnum.ACTIVE,
+        CompanyEventTypeEnum.CUSTOM_EMAIL_SENT,
+        'email-1',
+        'Innköllun jafnréttisáætlana',
+        'admin-1',
+        'sent í stafrænt pósthólf á island.is',
+      )
+    })
+
+    // Both filters matter: the company scopes the batch's row to this
+    // delivery, and the status is what stops a settled row being rewritten.
+    it('looks up only this company’s unconfirmed row, outside the request transaction', async () => {
+      await service.settleReconciledMailbox(
+        'email-1',
+        'company-1',
+        'SENT',
+        'admin-1',
+      )
+
+      const [query] = recipientModel.findOne.mock.calls[0]
+      expect(query.where).toEqual({
+        companyEmailId: 'email-1',
+        companyId: 'company-1',
+        status: CompanyEmailRecipientStatusEnum.MAILBOX_UNCONFIRMED,
+      })
+      expect(query.transaction).toBeNull()
+    })
+
+    it('settles the row but writes no subjectless entry when the batch is gone', async () => {
+      companyEmailModel.findByPk.mockResolvedValue(null)
+
+      await service.settleReconciledMailbox(
+        'email-1',
+        'company-1',
+        'SENT',
+        'admin-1',
+      )
+
+      expect(recipientModel.update).toHaveBeenCalled()
+      expect(companyEventService.emitCustomEmailOutcome).not.toHaveBeenCalled()
+      expect(logger.warn).toHaveBeenCalled()
+    })
+
+    it('marks a letter One never sent FAILED', async () => {
+      await service.settleReconciledMailbox(
+        'email-1',
+        'company-1',
+        'NOT_SENT',
+        'admin-1',
+      )
+
+      expect(recipientModel.update.mock.calls[0][0]).toEqual(
+        expect.objectContaining({
+          status: CompanyEmailRecipientStatusEnum.FAILED,
+          sentAt: null,
+          error: 'mailbox: not sent, confirmed in One',
+        }),
+      )
+      expect(companyEventService.emitCustomEmailOutcome).toHaveBeenCalledWith(
+        'company-1',
+        CompanyStatusEnum.ACTIVE,
+        CompanyEventTypeEnum.CUSTOM_EMAIL_FAILED,
+        'email-1',
+        'Innköllun jafnréttisáætlana',
+        'admin-1',
+        'ekki tókst að senda í stafrænt pósthólf',
+      )
+    })
+
+    it('leaves a recipient that is no longer unconfirmed alone', async () => {
+      recipientModel.findOne.mockResolvedValue(null)
+
+      await service.settleReconciledMailbox(
+        'email-1',
+        'company-1',
+        'SENT',
+        'admin-1',
+      )
+
+      expect(recipientModel.update).not.toHaveBeenCalled()
+      expect(companyEventService.emitCustomEmailOutcome).not.toHaveBeenCalled()
+    })
+
+    it('logs nothing when another path settled the row first', async () => {
+      recipientModel.update.mockResolvedValue([0])
+
+      await service.settleReconciledMailbox(
+        'email-1',
+        'company-1',
+        'SENT',
+        'admin-1',
+      )
+
+      expect(companyEventService.emitCustomEmailOutcome).not.toHaveBeenCalled()
     })
   })
 

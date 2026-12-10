@@ -11,6 +11,7 @@ import { type Logger, LOGGER_PROVIDER } from '@dmr.is/logging'
 
 import { CompanyModel } from '../company/models/company.model'
 import { CompanyReportModel } from '../company/models/company-report.model'
+import { ICompanyEmailService } from '../company-email/company-email.service.interface'
 import { buildMailboxDeliveryIdempotencyKey } from '../mailbox-delivery/mailbox-delivery.idempotency-key'
 import { classifyDelivery } from '../mailbox-delivery/mailbox-delivery.service'
 import {
@@ -88,6 +89,8 @@ export class NoticeIssuesService implements INoticeIssuesService {
     private readonly noticeDispatchService: INoticeDispatchService,
     @Inject(IMailboxDeliveryService)
     private readonly mailboxDeliveryService: IMailboxDeliveryService,
+    @Inject(ICompanyEmailService)
+    private readonly companyEmailService: ICompanyEmailService,
   ) {}
 
   async getIssues(): Promise<NoticeIssuesDto> {
@@ -357,6 +360,35 @@ export class NoticeIssuesService implements INoticeIssuesService {
       )
     }
 
+    // A company message has no later step that reads the delivery again, so
+    // its recipient is settled here, with its timeline entry under the
+    // person who checked One. Its key's discriminator is the batch id.
+    //
+    // The delivery is settled already and cannot be reconciled again, so a
+    // failure here must not turn the request into an error that invites a
+    // retry the route would refuse: it is logged for a person to fix by hand.
+    if (delivery.kind === MailboxDeliveryKindEnum.COMPANY_MESSAGE) {
+      try {
+        await this.companyEmailService.settleReconciledMailbox(
+          discriminatorFromKey(delivery.idempotencyKey),
+          delivery.companyId,
+          dto.outcome,
+          actor.id,
+        )
+      } catch (error) {
+        this.logger.error(
+          `Mailbox delivery ${deliveryId} reconciled, but its company message recipient was not settled`,
+          {
+            context: LOGGING_CONTEXT,
+            deliveryId,
+            companyId: delivery.companyId,
+            errorMessage:
+              error instanceof Error ? error.message : String(error),
+          },
+        )
+      }
+    }
+
     // Its notice resumes the delivery by its key: a SENT one is recorded DONE
     // without a second letter, a NOT_SENT one goes again. A reminder has no
     // notice; the reminder task calls its key on its next run.
@@ -364,7 +396,7 @@ export class NoticeIssuesService implements INoticeIssuesService {
     if (noticeKind) {
       const notice = await this.noticeModel.findOne({
         where: {
-          reportId: reportIdFromKey(delivery.idempotencyKey),
+          reportId: discriminatorFromKey(delivery.idempotencyKey),
           kind: noticeKind,
           status: NoticeOutboxStatusEnum.FAILED,
         },
@@ -721,8 +753,12 @@ function toDeliveryDto(row: MailboxDeliveryModel): NoticeIssueDeliveryDto {
   }
 }
 
-/** A notice's key ends in its report id, upper-cased (`buildMailboxDeliveryIdempotencyKey`). */
-function reportIdFromKey(key: string): string {
+/**
+ * A key ends in its discriminator, upper-cased
+ * (`buildMailboxDeliveryIdempotencyKey`): a notice's report id, a company
+ * message's batch id.
+ */
+function discriminatorFromKey(key: string): string {
   return key.slice(key.lastIndexOf(':') + 1).toLowerCase()
 }
 

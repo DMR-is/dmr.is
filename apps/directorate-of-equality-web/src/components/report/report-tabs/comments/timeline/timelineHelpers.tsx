@@ -4,6 +4,8 @@ import {
   AutoReviewDecisionEnum,
   CommentVisibilityEnum,
   CompanySectorEnum,
+  NoticeOutboxChannelEnum,
+  NoticeOutboxKindEnum,
   ReportEventTypeEnum,
   ReportRoleEnum,
   ReportTimelineItemDto,
@@ -14,7 +16,7 @@ import {
   formatDateIS,
   ReportStatusTranslatedEnum,
 } from '../../../../../lib/constants'
-import { reportText } from '../../../../../lib/text'
+import { noticeIssuesText, reportText } from '../../../../../lib/text'
 import { formatTimestampDate } from '../../../../../lib/utils'
 import { SECTOR_LABEL } from '../../../../companies/companyStatus'
 
@@ -153,6 +155,16 @@ export type TimelineItem = Omit<ReportTimelineItemDto, 'comment' | 'event'> & {
         /** Old and new sector on SECTOR_CHANGED company events only. */
         fromSector?: CompanySectorEnum | null
         toSector?: CompanySectorEnum | null
+        /** Which notice, on REPORT_NOTICE_* company events only. */
+        noticeKind?: NoticeOutboxKindEnum | null
+        /** How a sent notice went out, on REPORT_NOTICE_SENT only. */
+        channel?: NoticeOutboxChannelEnum | null
+        /**
+         * The type of the report a REPORT_NOTICE_* or COMMENT_NOTIFICATION_*
+         * entry is about. `reportId` cannot carry it: on company scope it
+         * holds the company id, which the feed's shared shape requires.
+         */
+        reportType?: ReportTypeEnum | null
       })
     | null
 }
@@ -410,6 +422,29 @@ export function timelineEntryText(
       fill(reportText.timeline.sectorChangedNoActor),
     )
   }
+  if (
+    eventTypeStr === 'REPORT_NOTICE_SENT' ||
+    eventTypeStr === 'REPORT_NOTICE_FAILED'
+  ) {
+    const t = reportText.timeline
+    const { noticeKind, channel, reportType: noticeReportType } = item.event
+    // Unreachable for a real row: company_event_report_notice_kind_chk
+    // requires the kind on these events. Printed raw, like any unknown type.
+    if (!noticeKind) return eventTypeStr
+    const template =
+      eventTypeStr === 'REPORT_NOTICE_FAILED'
+        ? t.reportNoticeFailed
+        : channel === NoticeOutboxChannelEnum.MAILBOX
+          ? t.reportNoticeSentMailbox
+          : t.reportNoticeSentEmail
+    // Which report: a company files both kinds and each gets the same three
+    // notices. Tilkynningar's labels, so the two screens name a notice alike.
+    const notice = noticeReportType
+      ? noticeIssuesText.noticeKindLabels[noticeKind][noticeReportType]
+      : t.reportNoticeKindNoType[noticeKind]
+    return <>{template.replace('{notice}', notice)}</>
+  }
+
   // Events whose wording works with or without a name in front of it: the
   // fines and quarantine switches are always admin-driven, and the reminder
   // events are always the system's. Anything that can arrive both ways belongs
@@ -474,6 +509,20 @@ export function timelineEntryText(
     CUSTOM_EMAIL_UNCONFIRMED: [
       reportText.timeline.customEmailUnconfirmed,
       reportText.timeline.customEmailUnconfirmedNoActor,
+    ],
+    // The reviewer who wrote the comment; the no-actor wording covers a
+    // reviewer whose user row has gone.
+    COMMENT_NOTIFICATION_SENT: [
+      reportText.timeline.commentNotificationSent,
+      reportText.timeline.commentNotificationSentNoActor,
+    ],
+    COMMENT_NOTIFICATION_FAILED: [
+      reportText.timeline.commentNotificationFailed,
+      reportText.timeline.commentNotificationFailedNoActor,
+    ],
+    COMMENT_NOTIFICATION_SKIPPED: [
+      reportText.timeline.commentNotificationSkipped,
+      reportText.timeline.commentNotificationSkippedNoActor,
     ],
   }
   if (eventTypeStr in COMPANY_EVENT_ACTOR_LABELS) {

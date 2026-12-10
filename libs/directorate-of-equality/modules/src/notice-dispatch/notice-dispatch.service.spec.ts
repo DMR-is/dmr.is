@@ -1,5 +1,6 @@
 import { Op } from 'sequelize'
 
+import { CompanyEventTypeEnum } from '../company/models/company-event.model'
 import { ReportMailOutcome } from '../mail/doe-mail.service.interface'
 import { buildMailboxDeliveryIdempotencyKey } from '../mailbox-delivery/mailbox-delivery.idempotency-key'
 import {
@@ -79,6 +80,10 @@ describe('NoticeDispatchService', () => {
 
   const pdfRenderService = {
     renderHtml: jest.fn(),
+  }
+
+  const companyEventService = {
+    emitReportSend: jest.fn(),
   }
 
   const lockTransaction = { id: 'lock-tx' } as never
@@ -232,6 +237,7 @@ describe('NoticeDispatchService', () => {
       companyFileService as never,
       mailboxDeliveryService as never,
       pdfRenderService as never,
+      companyEventService as never,
       noticeOutboxModel as never,
       reportModel as never,
       reportEventModel as never,
@@ -520,6 +526,116 @@ describe('NoticeDispatchService', () => {
       await service.dispatchPending(lockTransaction)
 
       expect(order).toEqual(['send', 'record', 'send', 'record'])
+    })
+  })
+
+  describe('company timeline', () => {
+    it('logs a notice sent by email on the filing company', async () => {
+      noticeOutboxModel.findAll.mockResolvedValue([
+        outboxRow(NoticeOutboxKindEnum.REPORT_APPROVED),
+      ])
+
+      await service.dispatchPending(lockTransaction)
+
+      expect(companyEventService.emitReportSend).toHaveBeenCalledTimes(1)
+      expect(companyEventService.emitReportSend).toHaveBeenCalledWith({
+        reportId: 'report-1',
+        eventType: CompanyEventTypeEnum.REPORT_NOTICE_SENT,
+        noticeKind: NoticeOutboxKindEnum.REPORT_APPROVED,
+        channel: NoticeOutboxChannelEnum.EMAIL,
+      })
+    })
+
+    it('logs a notice given up on with its reason code', async () => {
+      noticeOutboxModel.findAll.mockResolvedValue([
+        outboxRow(NoticeOutboxKindEnum.REPORT_DENIED, {
+          attempts: NOTICE_DISPATCH_MAX_ATTEMPTS - 1,
+        }),
+      ])
+      mailService.sendReportDenied.mockResolvedValue(ReportMailOutcome.FAILED)
+
+      await service.dispatchPending(lockTransaction)
+
+      expect(companyEventService.emitReportSend).toHaveBeenCalledWith({
+        reportId: 'report-1',
+        eventType: CompanyEventTypeEnum.REPORT_NOTICE_FAILED,
+        noticeKind: NoticeOutboxKindEnum.REPORT_DENIED,
+        reason: 'SEND_FAILED',
+      })
+    })
+
+    it('logs nothing for an attempt that leaves the row PENDING', async () => {
+      noticeOutboxModel.findAll.mockResolvedValue([
+        outboxRow(NoticeOutboxKindEnum.REPORT_APPROVED),
+      ])
+      mailService.sendReportApproved.mockResolvedValue(ReportMailOutcome.FAILED)
+
+      await service.dispatchPending(lockTransaction)
+
+      expect(companyEventService.emitReportSend).not.toHaveBeenCalled()
+    })
+
+    // Another path settled the row first; that path's send is the one that
+    // happened, and logging here too would show the company two letters.
+    it('logs nothing when the row was already settled', async () => {
+      noticeOutboxModel.findAll.mockResolvedValue([
+        outboxRow(NoticeOutboxKindEnum.REPORT_APPROVED),
+      ])
+      noticeOutboxModel.update.mockResolvedValue([0])
+
+      await service.dispatchPending(lockTransaction)
+
+      expect(companyEventService.emitReportSend).not.toHaveBeenCalled()
+    })
+
+    it('logs nothing for a give-up another path settled first', async () => {
+      noticeOutboxModel.findAll.mockResolvedValue([
+        outboxRow(NoticeOutboxKindEnum.REPORT_DENIED, {
+          attempts: NOTICE_DISPATCH_MAX_ATTEMPTS - 1,
+        }),
+      ])
+      mailService.sendReportDenied.mockResolvedValue(ReportMailOutcome.FAILED)
+      noticeOutboxModel.update.mockResolvedValue([0])
+
+      await service.dispatchPending(lockTransaction)
+
+      expect(companyEventService.emitReportSend).not.toHaveBeenCalled()
+    })
+
+    // The code is what the web translates with Tilkynningar's wording.
+    it('logs a report with no address as NO_RECIPIENT', async () => {
+      noticeOutboxModel.findAll.mockResolvedValue([
+        outboxRow(NoticeOutboxKindEnum.REPORT_DENIED),
+      ])
+      mailService.sendReportDenied.mockResolvedValue(
+        ReportMailOutcome.NO_RECIPIENT,
+      )
+
+      await service.dispatchPending(lockTransaction)
+
+      expect(companyEventService.emitReportSend).toHaveBeenCalledWith(
+        expect.objectContaining({
+          eventType: CompanyEventTypeEnum.REPORT_NOTICE_FAILED,
+          reason: 'NO_RECIPIENT',
+        }),
+      )
+    })
+
+    // Nothing went to the company, so there is nothing to put on its timeline.
+    it('logs nothing for a notice no longer owed (SKIPPED)', async () => {
+      noticeOutboxModel.findAll.mockResolvedValue([
+        outboxRow(NoticeOutboxKindEnum.REPORT_APPROVED),
+      ])
+      reportModel.findOne.mockResolvedValue(
+        approvedReport({ status: ReportStatusEnum.SUPERSEDED }),
+      )
+
+      await service.dispatchPending(lockTransaction)
+
+      expect(lastOutboxUpdate()[0]).toEqual(
+        expect.objectContaining({ status: NoticeOutboxStatusEnum.SKIPPED }),
+      )
+      expect(companyEventService.emitReportSend).not.toHaveBeenCalled()
     })
   })
 
@@ -1571,6 +1687,12 @@ describe('NoticeDispatchService', () => {
       expect(lastOutboxUpdate()[0]).toEqual(
         expect.objectContaining({
           status: NoticeOutboxStatusEnum.DONE,
+          channel: NoticeOutboxChannelEnum.MAILBOX,
+        }),
+      )
+      expect(companyEventService.emitReportSend).toHaveBeenCalledWith(
+        expect.objectContaining({
+          eventType: CompanyEventTypeEnum.REPORT_NOTICE_SENT,
           channel: NoticeOutboxChannelEnum.MAILBOX,
         }),
       )

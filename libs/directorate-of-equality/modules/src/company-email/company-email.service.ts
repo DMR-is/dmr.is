@@ -45,6 +45,7 @@ import {
   MailboxDeliveryKindEnum,
   MailboxDeliveryStatusEnum,
 } from '../mailbox-delivery/models/mailbox-delivery.enums'
+import type { ReconcileOutcome } from '../notice-issues/dto/notice-issues.dto'
 import {
   buildCompanyMessageLetter,
   noticeLetterStyles,
@@ -477,6 +478,84 @@ export class CompanyEmailService implements ICompanyEmailService {
       createdAt: batch.createdAt,
       completedAt: batch.completedAt,
     }
+  }
+
+  async settleReconciledMailbox(
+    companyEmailId: string,
+    companyId: string,
+    outcome: ReconcileOutcome,
+    actorUserId: string,
+  ): Promise<void> {
+    const row = await this.recipientModel.findOne({
+      where: {
+        companyEmailId,
+        companyId,
+        status: CompanyEmailRecipientStatusEnum.MAILBOX_UNCONFIRMED,
+      },
+      include: [
+        {
+          model: CompanyModel,
+          as: 'company',
+          attributes: ['id', 'status'],
+          required: false,
+        },
+      ],
+      transaction: null,
+    })
+    // Only an unconfirmed row: one the batch settled itself already has its
+    // entry on the timeline.
+    if (!row) return
+
+    const status =
+      outcome === 'SENT'
+        ? CompanyEmailRecipientStatusEnum.SENT
+        : CompanyEmailRecipientStatusEnum.FAILED
+    const error =
+      outcome === 'SENT' ? null : mailboxError('not sent, confirmed in One')
+    // Autocommitted, like the entry below: `settleUncertain` has already
+    // committed the delivery, so nothing reconciles this recipient again. If
+    // this write fails, the recipient stays MAILBOX_UNCONFIRMED and the
+    // reconcile's error log is the only trace — it is fixed by hand.
+    const [affected] = await this.recipientModel.update(
+      {
+        status,
+        sentAt: outcome === 'SENT' ? new Date() : null,
+        error,
+      },
+      {
+        where: {
+          id: row.id,
+          status: CompanyEmailRecipientStatusEnum.MAILBOX_UNCONFIRMED,
+        },
+        transaction: null,
+      },
+    )
+    if (affected === 0) return
+
+    const batch = await this.companyEmailModel.findByPk(companyEmailId, {
+      attributes: ['id', 'subject'],
+      transaction: null,
+    })
+    if (!batch) {
+      // Unreachable while the recipient's foreign key holds; logged rather
+      // than written as an entry with an empty subject.
+      this.logger.warn(
+        `Company message ${companyEmailId} not found — reconcile not recorded on the timeline`,
+        { context: LOGGING_CONTEXT, companyEmailId, companyId },
+      )
+      return
+    }
+
+    // The person who confirmed it, not the batch's sender: the entry records
+    // what they settled. The entry is autocommitted by the event service.
+    await this.emitOutcome(
+      row,
+      companyEmailId,
+      batch.subject,
+      status,
+      error,
+      actorUserId,
+    )
   }
 
   async claimStaleBatch(): Promise<string | null> {

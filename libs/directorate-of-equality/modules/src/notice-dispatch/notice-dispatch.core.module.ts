@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common'
 import { SequelizeModule } from '@nestjs/sequelize'
 
 import { CompanyReportModel } from '../company/models/company-report.model'
+import { CompanyEventCoreModule } from '../company-event/company-event.core.module'
 import { CompanyFileCoreModule } from '../company-file/company-file.core.module'
 import { DoeMailModule } from '../mail/doe-mail.module'
 import { MailboxDeliveryCoreModule } from '../mailbox-delivery/mailbox-delivery.core.module'
@@ -30,6 +31,7 @@ import { INoticeDispatchService } from './notice-dispatch.service.interface'
     ReportPdfCoreModule,
     PdfRenderCoreModule,
     CompanyFileCoreModule,
+    CompanyEventCoreModule,
     MailboxDeliveryCoreModule,
   ],
   providers: [

@@ -1371,26 +1371,30 @@ next due dates; admins act on them via the derived `equalityReportOverdue` /
 
 ### `company_event`
 
-Immutable, append-only timeline of company-lifecycle events. Mirrors `report_event` but scoped to the company. Insert-only (`created_at` only). Carries `CREATED` (registration), `STATUS_CHANGED` (`ACTIVE`/`INACTIVE` move, with `from_status`/`to_status`), the fines/quarantine toggles (`FINES_STARTED`/`FINES_STOPPED`/`QUARANTINED`/`UNQUARANTINED`, each with an optional `reason` and no status move), the eight deadline-reminder outcomes emitted by the report-deadline-reminder task (`…_SENT`, `…_NO_EMAIL` when no usable email is on file, `…_UNDELIVERED` when a mailbox delivery ran out of attempts without being sent, added in `m-20261015-company-event-reminder-undelivered`, and `…_UNCONFIRMED` when whether One sent it is unknown — UNCERTAIN or interrupted mid-call — added in `m-20261015-company-event-reminder-unconfirmed`), `API_KEY_ISSUED`/`API_KEY_REVOKED` for the third-party integration credentials, and `PARTNER_DELEGATION_GRANTED`/`PARTNER_DELEGATION_REVOKED` when the company allows a vendor client to act for it or withdraws that (the firm named in `reason`), and `EQUALITY_REPORT_DUE_DATE_CHANGED`/`SALARY_REPORT_DUE_DATE_CHANGED` when an admin moves a next-due date by hand (old and new date in `from_due_at`/`to_due_at`; `from_due_at` is null when there was none), and `SECTOR_CHANGED` when an admin reclassifies the sector by hand (old and new value in `from_sector`/`to_sector`). For reminder events, `reason` holds the ISO due date being reminded about and `reminder_tier` records which milestone fired — together they form the idempotency key (one row per company per report-kind per tier per due date).
+Immutable, append-only timeline of company-lifecycle events. Mirrors `report_event` but scoped to the company. Insert-only (`created_at` only). Carries `CREATED` (registration), `STATUS_CHANGED` (`ACTIVE`/`INACTIVE` move, with `from_status`/`to_status`), the fines/quarantine toggles (`FINES_STARTED`/`FINES_STOPPED`/`QUARANTINED`/`UNQUARANTINED`, each with an optional `reason` and no status move), the eight deadline-reminder outcomes emitted by the report-deadline-reminder task (`…_SENT`, `…_NO_EMAIL` when no usable email is on file, `…_UNDELIVERED` when a mailbox delivery ran out of attempts without being sent, added in `m-20261015-company-event-reminder-undelivered`, and `…_UNCONFIRMED` when whether One sent it is unknown — UNCERTAIN or interrupted mid-call — added in `m-20261015-company-event-reminder-unconfirmed`), `API_KEY_ISSUED`/`API_KEY_REVOKED` for the third-party integration credentials, and `PARTNER_DELEGATION_GRANTED`/`PARTNER_DELEGATION_REVOKED` when the company allows a vendor client to act for it or withdraws that (the firm named in `reason`), and `EQUALITY_REPORT_DUE_DATE_CHANGED`/`SALARY_REPORT_DUE_DATE_CHANGED` when an admin moves a next-due date by hand (old and new date in `from_due_at`/`to_due_at`; `from_due_at` is null when there was none), and `SECTOR_CHANGED` when an admin reclassifies the sector by hand (old and new value in `from_sector`/`to_sector`), and every other letter or email the company is sent, added in `m-20261210-company-event-report-sends`: `REPORT_NOTICE_SENT`/`REPORT_NOTICE_FAILED` when the notice outbox settles a receipt, approval or denial (`notice_kind`, `report_id`, and `channel` on a send; the failure's `NoticeReasonEnum` code in `reason`), and `COMMENT_NOTIFICATION_SENT`/`_FAILED`/`_SKIPPED` for the email telling a report's contact about a reviewer's comment (`_SKIPPED` when the report has no usable address). These are written autocommitted, outside the caller's transaction, because the send they record cannot be rolled back. For reminder events, `reason` holds the ISO due date being reminded about and `reminder_tier` records which milestone fired — together they form the idempotency key (one row per company per report-kind per tier per due date).
 
-| Column          | Type                                                                                                      |
-| --------------- | --------------------------------------------------------------------------------------------------------- |
-| `id`            | `uuid` PK                                                                                                 |
-| `company_id`    | `fk → company`                                                                                            |
-| `event_type`    | `CompanyEventTypeEnum`                                                                                    |
-| `actor_user_id` | `fk → doe_user` (nullable — null for cron/system; set for admin actions)                                  |
-| `status`        | `company_status_enum` (snapshot of the company status at insert)                                          |
-| `from_status`   | `company_status_enum` (nullable — set on `STATUS_CHANGED`)                                                |
-| `to_status`     | `company_status_enum` (nullable — set on `STATUS_CHANGED`)                                                |
-| `reason`        | `text` (nullable — optional reason; for reminder events holds the ISO due date)                           |
-| `reminder_tier` | `company_reminder_tier_enum` (`CompanyReminderTierEnum`; nullable — set only on deadline-reminder events) |
-| `from_sector`   | `company_sector_enum` (nullable — set on `SECTOR_CHANGED`)                                                |
-| `to_sector`     | `company_sector_enum` (nullable — set on `SECTOR_CHANGED`)                                                |
+| Column          | Type                                                                                                                 |
+| --------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `id`            | `uuid` PK                                                                                                            |
+| `company_id`    | `fk → company`                                                                                                       |
+| `event_type`    | `CompanyEventTypeEnum`                                                                                               |
+| `actor_user_id` | `fk → doe_user` (nullable — null for cron/system; set for admin actions)                                             |
+| `status`        | `company_status_enum` (snapshot of the company status at insert)                                                     |
+| `from_status`   | `company_status_enum` (nullable — set on `STATUS_CHANGED`)                                                           |
+| `to_status`     | `company_status_enum` (nullable — set on `STATUS_CHANGED`)                                                           |
+| `reason`        | `text` (nullable — optional reason; for reminder events holds the ISO due date)                                      |
+| `reminder_tier` | `company_reminder_tier_enum` (`CompanyReminderTierEnum`; nullable — set only on deadline-reminder events)            |
+| `from_sector`   | `company_sector_enum` (nullable — set on `SECTOR_CHANGED`)                                                           |
+| `to_sector`     | `company_sector_enum` (nullable — set on `SECTOR_CHANGED`)                                                           |
+| `report_id`     | `fk → report` (nullable, `ON DELETE SET NULL` — set on `REPORT_NOTICE_*` and `COMMENT_NOTIFICATION_*`)               |
+| `notice_kind`   | `notice_outbox_kind_enum` (nullable — set on `REPORT_NOTICE_*`)                                                      |
+| `channel`       | `notice_outbox_channel_enum` (nullable — `EMAIL` or `MAILBOX` on `REPORT_NOTICE_SENT` / `COMMENT_NOTIFICATION_SENT`) |
 
 Invariant (enforced via CHECK):
 
 - `event_type = 'STATUS_CHANGED'` ⇒ `from_status IS NOT NULL AND to_status IS NOT NULL AND status = to_status`.
 - `event_type = 'SECTOR_CHANGED'` ⇒ `from_sector IS NOT NULL AND to_sector IS NOT NULL`.
+- `event_type IN ('REPORT_NOTICE_SENT', 'REPORT_NOTICE_FAILED')` ⇒ `notice_kind IS NOT NULL` (`company_event_report_notice_kind_chk`). `report_id` has no such rule: it is nulled when the report is deleted, and the entry outlives it.
 
 ### `company_comment`
 

@@ -97,6 +97,7 @@ describe('NoticeIssuesService', () => {
     mailboxOpenTest: jest.Mock
     isMailboxOpenFor: jest.Mock
   }
+  let companyEmail: { settleReconciledMailbox: jest.Mock }
   let service: NoticeIssuesService
 
   beforeEach(() => {
@@ -138,6 +139,9 @@ describe('NoticeIssuesService', () => {
         .fn()
         .mockResolvedValue({ total: 0, notices: [] }),
     }
+    companyEmail = {
+      settleReconciledMailbox: jest.fn().mockResolvedValue(undefined),
+    }
     mailbox = {
       findStuckDeliveries: jest.fn().mockResolvedValue([]),
       countStuckDeliveries: jest.fn().mockResolvedValue({
@@ -164,6 +168,7 @@ describe('NoticeIssuesService', () => {
       companies as never,
       dispatch as never,
       mailbox as never,
+      companyEmail as never,
     )
   })
 
@@ -1091,6 +1096,78 @@ describe('NoticeIssuesService', () => {
       await expect(
         service.reconcileDelivery(DELIVERY_ID, { outcome: 'SENT' }, ACTOR),
       ).rejects.toThrow(NotFoundException)
+    })
+
+    // A company message has no notice and no task that reads the delivery
+    // again: without this, its recipient stays unconfirmed on the timeline.
+    it.each(['SENT', 'NOT_SENT'] as const)(
+      'settles a company message recipient as %s, under the person who checked One',
+      async (outcome) => {
+        const batchId = '7f1c2a3b-0000-4000-8000-000000000001'
+        deliveries.findByPk.mockResolvedValueOnce(
+          uncertain({
+            kind: MailboxDeliveryKindEnum.COMPANY_MESSAGE,
+            idempotencyKey: buildMailboxDeliveryIdempotencyKey({
+              kind: MailboxDeliveryKindEnum.COMPANY_MESSAGE,
+              companyId: COMPANY_ID,
+              discriminator: batchId,
+            }),
+          }),
+        )
+
+        await service.reconcileDelivery(
+          DELIVERY_ID,
+          { outcome, documentItemId: 'doc-9' },
+          ACTOR,
+        )
+
+        expect(companyEmail.settleReconciledMailbox).toHaveBeenCalledWith(
+          batchId,
+          COMPANY_ID,
+          outcome,
+          ACTOR.id,
+        )
+        expect(notices.findOne).not.toHaveBeenCalled()
+      },
+    )
+
+    // The delivery is settled by then and the route would refuse a retry, so
+    // a failure on the recipient is logged rather than returned as an error.
+    it('still answers when settling the company message recipient fails', async () => {
+      deliveries.findByPk.mockResolvedValueOnce(
+        uncertain({
+          kind: MailboxDeliveryKindEnum.COMPANY_MESSAGE,
+          idempotencyKey: buildMailboxDeliveryIdempotencyKey({
+            kind: MailboxDeliveryKindEnum.COMPANY_MESSAGE,
+            companyId: COMPANY_ID,
+            discriminator: '7f1c2a3b-0000-4000-8000-000000000001',
+          }),
+        }),
+      )
+      companyEmail.settleReconciledMailbox.mockRejectedValueOnce(
+        new Error('connection reset'),
+      )
+
+      await expect(
+        service.reconcileDelivery(
+          DELIVERY_ID,
+          { outcome: 'SENT', documentItemId: 'doc-9' },
+          ACTOR,
+        ),
+      ).resolves.not.toThrow()
+      expect(logger.error).toHaveBeenCalled()
+    })
+
+    it('leaves company messages alone when reconciling a notice', async () => {
+      deliveries.findByPk.mockResolvedValueOnce(uncertain())
+
+      await service.reconcileDelivery(
+        DELIVERY_ID,
+        { outcome: 'SENT', documentItemId: 'doc-9' },
+        ACTOR,
+      )
+
+      expect(companyEmail.settleReconciledMailbox).not.toHaveBeenCalled()
     })
 
     it('refuses a delivery that needs no reconciling', async () => {

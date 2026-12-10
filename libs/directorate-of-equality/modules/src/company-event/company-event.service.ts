@@ -8,6 +8,7 @@ import {
   CompanySectorEnum,
   CompanyStatusEnum,
 } from '../company/models/company.enums'
+import { CompanyModel } from '../company/models/company.model'
 import {
   CompanyCustomEmailEventType,
   CompanyDeadlineReminderEventType,
@@ -16,8 +17,13 @@ import {
   CompanyEventTypeEnum,
   CompanyReminderTierEnum,
 } from '../company/models/company-event.model'
+import { CompanyReportModel } from '../company/models/company-report.model'
+import { ReportModel } from '../report/models/report.model'
 import { UserModel } from '../user/models/user.model'
-import { ICompanyEventService } from './company-event.service.interface'
+import {
+  ICompanyEventService,
+  ReportSendEvent,
+} from './company-event.service.interface'
 
 const LOGGING_CONTEXT = 'CompanyEventService'
 
@@ -27,6 +33,12 @@ export class CompanyEventService implements ICompanyEventService {
     @Inject(LOGGER_PROVIDER) private readonly logger: Logger,
     @InjectModel(CompanyEventModel)
     private readonly companyEventModel: typeof CompanyEventModel,
+    @InjectModel(CompanyReportModel)
+    private readonly companyReportModel: typeof CompanyReportModel,
+    @InjectModel(CompanyModel)
+    private readonly companyModel: typeof CompanyModel,
+    @InjectModel(ReportModel)
+    private readonly reportModel: typeof ReportModel,
   ) {}
 
   async emitCreated(
@@ -303,14 +315,97 @@ export class CompanyEventService implements ICompanyEventService {
       { context: LOGGING_CONTEXT, companyId, eventType, companyEmailId },
     )
 
-    await this.companyEventModel.create({
-      companyId,
-      eventType,
-      actorUserId: actorUserId ?? null,
-      status,
-      reason: detail ? `${subject} — ${detail}` : subject,
-      companyEmailId,
-    })
+    await this.companyEventModel.create(
+      {
+        companyId,
+        eventType,
+        actorUserId: actorUserId ?? null,
+        status,
+        reason: detail ? `${subject} — ${detail}` : subject,
+        companyEmailId,
+      },
+      // Autocommitted, like `emitReportSend` and the reminder emits. The
+      // batch runs after its request committed, with no CLS transaction; the
+      // reconcile runs inside one, which must neither be poisoned by a failed
+      // insert nor discard the entry for a recipient already committed.
+      { transaction: null },
+    )
+  }
+
+  async emitReportSend(event: ReportSendEvent): Promise<void> {
+    const { reportId, eventType } = event
+
+    try {
+      // The filing company: the one the report's letters are addressed to.
+      // A group report's subsidiaries (parentCompanyId set) are not written
+      // to; nothing is sent to them.
+      const filing = await this.companyReportModel.findOne({
+        where: { reportId, parentCompanyId: null },
+        attributes: ['companyId'],
+        transaction: null,
+      })
+      if (!filing) {
+        this.logger.warn(
+          `No filing company for report ${reportId} — ${eventType} not recorded`,
+          { context: LOGGING_CONTEXT, reportId, eventType },
+        )
+        return
+      }
+
+      const company = await this.companyModel.findByPk(filing.companyId, {
+        attributes: ['id', 'status'],
+        transaction: null,
+      })
+      if (!company) {
+        this.logger.warn(
+          `Company ${filing.companyId} for report ${reportId} not found — ${eventType} not recorded`,
+          { context: LOGGING_CONTEXT, reportId, eventType },
+        )
+        return
+      }
+
+      this.logger.info(
+        `Emitting ${eventType} event for company ${company.id} (report ${reportId})`,
+        {
+          context: LOGGING_CONTEXT,
+          companyId: company.id,
+          reportId,
+          eventType,
+          noticeKind: event.noticeKind ?? null,
+          channel: event.channel ?? null,
+        },
+      )
+
+      // Autocommitted, outside any caller transaction: the send it records
+      // has happened, or definitively not, whatever the caller does next.
+      // The notice dispatcher holds an advisory-lock transaction for its whole
+      // run, and a comment request commits only after its response.
+      await this.companyEventModel.create(
+        {
+          companyId: company.id,
+          eventType,
+          actorUserId: event.actorUserId ?? null,
+          status: company.status,
+          reason: event.reason ?? null,
+          reportId,
+          noticeKind: event.noticeKind ?? null,
+          channel: event.channel ?? null,
+        },
+        { transaction: null },
+      )
+    } catch (error) {
+      // The timeline entry is a record of a send, not part of it: losing one
+      // must never fail or retry the send it describes.
+      this.logger.error(
+        `Could not record ${eventType} for report ${reportId}`,
+        {
+          context: LOGGING_CONTEXT,
+          reportId,
+          eventType,
+          errorMessage: error instanceof Error ? error.message : String(error),
+        },
+      )
+    }
   }
 
   async getByCompanyId(companyId: string): Promise<CompanyEventDto[]> {
@@ -320,7 +415,26 @@ export class CompanyEventService implements ICompanyEventService {
       order: [['createdAt', 'ASC']],
     })
 
-    return events.map((event) => event.fromModel())
+    // The report type is what makes a notice entry say which report it was
+    // about: a company files both kinds, and each gets the same three
+    // notices. One lookup for the whole timeline rather than a join, since
+    // `company_event` deliberately has no association to `report`.
+    const reportIds = [
+      ...new Set(events.flatMap((e) => (e.reportId ? [e.reportId] : []))),
+    ]
+    const reports = reportIds.length
+      ? await this.reportModel.findAll({
+          where: { id: reportIds },
+          attributes: ['id', 'type'],
+        })
+      : []
+    const typeById = new Map(reports.map((r) => [r.id, r.type]))
+
+    return events.map((event) =>
+      event.fromModel(
+        event.reportId ? (typeById.get(event.reportId) ?? null) : null,
+      ),
+    )
   }
 
   async hasDeadlineReminderEvent(

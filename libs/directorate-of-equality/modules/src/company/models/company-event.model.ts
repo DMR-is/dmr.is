@@ -4,6 +4,11 @@ import { BelongsTo, Column, DataType, ForeignKey } from 'sequelize-typescript'
 import { ImmutableModel, ImmutableTable } from '@dmr.is/shared-models-base'
 
 import { DoeModels } from '../../constants'
+import {
+  NoticeOutboxChannelEnum,
+  NoticeOutboxKindEnum,
+} from '../../notice-outbox/models/notice-outbox.enums'
+import type { ReportTypeEnum } from '../../report/models/report.enums'
 import { UserModel } from '../../user/models/user.model'
 import type { CompanyEventDto } from '../dto/company-event.dto'
 import { CompanySectorEnum, CompanyStatusEnum } from './company.enums'
@@ -63,6 +68,18 @@ import { CompanyModel } from './company.model'
  *                    Carries an optional reason.
  *                    Approval overwrites the date again without an event of
  *                    this type — the report's own STATUS_CHANGED covers that.
+ *   REPORT_NOTICE_SENT / REPORT_NOTICE_FAILED
+ *                  → the notice outbox settled one of a report's notices
+ *                    (receipt, approval, denial): sent through `channel`, or
+ *                    given up on. `noticeKind` says which notice, `reportId`
+ *                    which report, `reason` why it failed. Logged on the
+ *                    filing company only, once per settle: a re-drive that
+ *                    finds the letter already sent settles DONE again and
+ *                    logs again only if the row had left DONE in between.
+ *   COMMENT_NOTIFICATION_SENT / _FAILED / _SKIPPED
+ *                  → a reviewer's external comment was emailed to the
+ *                    report's contact, the send failed, or the report had no
+ *                    usable address. `actorUserId` is the reviewer.
  *   SECTOR_CHANGED → an admin reclassified the company's sector by hand.
  *                    `fromSector`/`toSector` carry the old and new value.
  *                    Recorded because sector decides what the company owes
@@ -96,6 +113,11 @@ export enum CompanyEventTypeEnum {
   EQUALITY_REPORT_DUE_DATE_CHANGED = 'EQUALITY_REPORT_DUE_DATE_CHANGED',
   SALARY_REPORT_DUE_DATE_CHANGED = 'SALARY_REPORT_DUE_DATE_CHANGED',
   SECTOR_CHANGED = 'SECTOR_CHANGED',
+  REPORT_NOTICE_SENT = 'REPORT_NOTICE_SENT',
+  REPORT_NOTICE_FAILED = 'REPORT_NOTICE_FAILED',
+  COMMENT_NOTIFICATION_SENT = 'COMMENT_NOTIFICATION_SENT',
+  COMMENT_NOTIFICATION_FAILED = 'COMMENT_NOTIFICATION_FAILED',
+  COMMENT_NOTIFICATION_SKIPPED = 'COMMENT_NOTIFICATION_SKIPPED',
 }
 
 /** The two manual due-date moves, one per report kind. */
@@ -109,6 +131,14 @@ export type CompanyCustomEmailEventType =
   | CompanyEventTypeEnum.CUSTOM_EMAIL_FAILED
   | CompanyEventTypeEnum.CUSTOM_EMAIL_SKIPPED
   | CompanyEventTypeEnum.CUSTOM_EMAIL_UNCONFIRMED
+
+/** A send to a company about one report: its notices and comment mail. */
+export type CompanyReportSendEventType =
+  | CompanyEventTypeEnum.REPORT_NOTICE_SENT
+  | CompanyEventTypeEnum.REPORT_NOTICE_FAILED
+  | CompanyEventTypeEnum.COMMENT_NOTIFICATION_SENT
+  | CompanyEventTypeEnum.COMMENT_NOTIFICATION_FAILED
+  | CompanyEventTypeEnum.COMMENT_NOTIFICATION_SKIPPED
 
 /**
  * Deadline-reminder event types the reminder task may emit — the
@@ -161,6 +191,9 @@ type CompanyEventAttributes = {
   toDueAt: Date | null
   fromSector: CompanySectorEnum | null
   toSector: CompanySectorEnum | null
+  reportId: string | null
+  noticeKind: NoticeOutboxKindEnum | null
+  channel: NoticeOutboxChannelEnum | null
 }
 
 type CompanyEventCreateAttributes = {
@@ -177,6 +210,9 @@ type CompanyEventCreateAttributes = {
   toDueAt?: Date | null
   fromSector?: CompanySectorEnum | null
   toSector?: CompanySectorEnum | null
+  reportId?: string | null
+  noticeKind?: NoticeOutboxKindEnum | null
+  channel?: NoticeOutboxChannelEnum | null
 }
 
 @ImmutableTable({ tableName: DoeModels.COMPANY_EVENT })
@@ -261,13 +297,46 @@ export class CompanyEventModel extends ImmutableModel<
   })
   toSector!: CompanySectorEnum | null
 
+  /*
+   * The report a REPORT_NOTICE_* or COMMENT_NOTIFICATION_* event is about,
+   * null on every other type. A plain column for the same reason as
+   * `companyEmailId`; the migration adds the FK, ON DELETE SET NULL so a
+   * deleted report leaves the record of what was sent.
+   */
+  @Column({ type: DataType.UUID, allowNull: true, field: 'report_id' })
+  reportId!: string | null
+
+  // Which notice a REPORT_NOTICE_* event records, null on every other type.
+  @Column({
+    type: DataType.ENUM(...Object.values(NoticeOutboxKindEnum)),
+    allowNull: true,
+    field: 'notice_kind',
+  })
+  noticeKind!: NoticeOutboxKindEnum | null
+
+  // How a REPORT_NOTICE_SENT or COMMENT_NOTIFICATION_SENT went out; null on
+  // every other event.
+  @Column({
+    type: DataType.ENUM(...Object.values(NoticeOutboxChannelEnum)),
+    allowNull: true,
+  })
+  channel!: NoticeOutboxChannelEnum | null
+
   @BelongsTo(() => CompanyModel, { foreignKey: 'companyId', as: 'company' })
   company?: CompanyModelRef
 
   @BelongsTo(() => UserModel, { foreignKey: 'actorUserId', as: 'actor' })
   actor?: UserModel | null
 
-  static fromModel(model: CompanyEventModel): CompanyEventDto {
+  /**
+   * `reportType` is not a column: it comes from the report `report_id`
+   * names, which the caller looks up (see `getByCompanyId`). Passed in
+   * rather than defaulted so a caller cannot forget it silently.
+   */
+  static fromModel(
+    model: CompanyEventModel,
+    reportType: ReportTypeEnum | null,
+  ): CompanyEventDto {
     return {
       id: model.id,
       companyId: model.companyId,
@@ -286,11 +355,15 @@ export class CompanyEventModel extends ImmutableModel<
       toDueAt: model.toDueAt,
       fromSector: model.fromSector,
       toSector: model.toSector,
+      reportId: model.reportId,
+      noticeKind: model.noticeKind,
+      channel: model.channel,
+      reportType,
       createdAt: model.createdAt,
     }
   }
 
-  fromModel(): CompanyEventDto {
-    return CompanyEventModel.fromModel(this)
+  fromModel(reportType: ReportTypeEnum | null): CompanyEventDto {
+    return CompanyEventModel.fromModel(this, reportType)
   }
 }
