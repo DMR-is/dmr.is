@@ -23,6 +23,61 @@ describe('simpleSanitize', () => {
     expect(simpleSanitize(fragment)).toBe(fragment)
   })
 
+  it('drops positioning, stacking and url() from table styles', () => {
+    expect(
+      simpleSanitize(
+        '<table style="position:fixed;inset:0"><tbody>' +
+          '<tr style="position:absolute;top:0">' +
+          '<td style="position:fixed;background:url(https://example.com/x.png)">a</td>' +
+          '<th style="z-index:9999;background-image:url(https://example.com/y.png)">b</th>' +
+          '</tr></tbody></table>',
+      ),
+    ).toBe('<table><tbody><tr><td>a</td><th>b</th></tr></tbody></table>')
+  })
+
+  it('keeps the allowed table styles as written', () => {
+    const html =
+      '<table style="border-collapse:collapse;width:100%;border:none"><tbody>' +
+      '<tr style="height:15pt">' +
+      '<td style="width:120pt;border:1px solid #000000;padding:0cm 5.4pt;vertical-align:top;background-color:#D9D9D9;text-align:center">a</td>' +
+      '<td style="border-top:none;border-left:solid windowtext 1.0pt;background-color:rgb(242, 242, 242)">b</td>' +
+      '</tr></tbody></table>'
+    expect(simpleSanitize(html)).toBe(html)
+  })
+
+  it("keeps a Word cell's shading and drops its Office-only styles", () => {
+    expect(
+      simpleSanitize(
+        '<table><tbody><tr>' +
+          '<td style="width:230.3pt;border:solid windowtext 1.0pt;mso-border-alt:solid windowtext .5pt;background:#D9D9D9;mso-shading:white;padding:0cm 5.4pt 0cm 5.4pt">a</td>' +
+          '</tr></tbody></table>',
+      ),
+    ).toBe(
+      '<table><tbody><tr>' +
+        '<td style="width:230.3pt;border:solid windowtext 1.0pt;background:#D9D9D9;padding:0cm 5.4pt 0cm 5.4pt">a</td>' +
+        '</tr></tbody></table>',
+    )
+  })
+
+  it.each([
+    'background-color:u\\72l(https://example.com/x.png)',
+    'background-color:var(--x)',
+    'background-color:xrgb(1, 2, 3)',
+    'background:linear-gradient(red, blue)',
+    'background-color:expression(alert(1))',
+    'border:1px solid url(https://example.com/x.png)',
+    "border:1px solid 'red'",
+    'padding:1px/**/2px',
+    'width:10000px',
+    'height:1000%',
+  ])('drops the table cell style %s', (style) => {
+    expect(
+      simpleSanitize(
+        `<table><tbody><tr><td style="${style}">a</td></tr></tbody></table>`,
+      ),
+    ).toBe('<table><tbody><tr><td>a</td></tr></tbody></table>')
+  })
+
   it('preserves authored link attributes for ingestion', () => {
     const html =
       '<a href="https://example.com" name="section" target="namedWindow" rel="opener">a</a>'
@@ -40,6 +95,22 @@ describe('sanitizeForDisplay', () => {
       ),
     ).toBe(
       '<table><tbody><tr><td style="width:30%;text-align:right;vertical-align:top">a</td></tr></tbody></table>',
+    )
+  })
+
+  it('does not take on the table styles ingestion keeps', () => {
+    expect(
+      sanitizeForDisplay(
+        '<table style="border:none;width:100%"><tbody>' +
+          '<tr style="height:15pt;text-align:center">' +
+          '<td style="border:1px solid #000;padding:0 5.4pt;background-color:#d9d9d9;width:30%">a</td>' +
+          '<th style="height:20pt;border-bottom:1px solid #000;vertical-align:top">b</th>' +
+          '</tr></tbody></table>',
+      ),
+    ).toBe(
+      '<table style="width:100%"><tbody><tr style="text-align:center">' +
+        '<td style="width:30%">a</td><th style="vertical-align:top">b</th>' +
+        '</tr></tbody></table>',
     )
   })
 
