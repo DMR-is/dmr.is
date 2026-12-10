@@ -48,18 +48,18 @@ const HISTORY_COLUMNS: ColumnDef<ConfigDto>[] = [
   },
 ]
 
-/**
- * What happens to notices on this environment, said once, in an alert whose
- * level matches: every company's mailbox (success), only some or none named
- * (warning), or `ONESYSTEMS_ENABLED` off (error). The flag decides first: off means email for everyone,
- * whatever the setting says. The Breyta action lives in the page's Aðgerðir
- * sidebar while this tab is open.
- */
 type Props = {
   /** The last "Prófa tengingu" result, from the sidebar action. */
   check?: OneSystemsCheckDto | null
 }
 
+/**
+ * What happens to notices on this environment, said once, in an alert whose
+ * level matches: every company's mailbox (success), only some or none named
+ * (warning), or `ONESYSTEMS_ENABLED` off (error). The flag decides first: off
+ * means email for everyone, whatever the setting says. The Breyta action lives
+ * in the page's Aðgerðir sidebar while this tab is open.
+ */
 export const MailboxAllowlistSection = ({ check }: Props) => {
   const { value, parsed, isPending, loaded, history, status, statusFailed } =
     useMailboxAllowlist()
