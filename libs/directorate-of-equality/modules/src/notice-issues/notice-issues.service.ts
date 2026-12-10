@@ -363,13 +363,30 @@ export class NoticeIssuesService implements INoticeIssuesService {
     // A company message has no later step that reads the delivery again, so
     // its recipient is settled here, with its timeline entry under the
     // person who checked One. Its key's discriminator is the batch id.
+    //
+    // The delivery is settled already and cannot be reconciled again, so a
+    // failure here must not turn the request into an error that invites a
+    // retry the route would refuse: it is logged for a person to fix by hand.
     if (delivery.kind === MailboxDeliveryKindEnum.COMPANY_MESSAGE) {
-      await this.companyEmailService.settleReconciledMailbox(
-        discriminatorFromKey(delivery.idempotencyKey),
-        delivery.companyId,
-        dto.outcome,
-        actor.id,
-      )
+      try {
+        await this.companyEmailService.settleReconciledMailbox(
+          discriminatorFromKey(delivery.idempotencyKey),
+          delivery.companyId,
+          dto.outcome,
+          actor.id,
+        )
+      } catch (error) {
+        this.logger.error(
+          `Mailbox delivery ${deliveryId} reconciled, but its company message recipient was not settled`,
+          {
+            context: LOGGING_CONTEXT,
+            deliveryId,
+            companyId: delivery.companyId,
+            errorMessage:
+              error instanceof Error ? error.message : String(error),
+          },
+        )
+      }
     }
 
     // Its notice resumes the delivery by its key: a SENT one is recorded DONE

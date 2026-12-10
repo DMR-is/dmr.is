@@ -1131,6 +1131,33 @@ describe('NoticeIssuesService', () => {
       },
     )
 
+    // The delivery is settled by then and the route would refuse a retry, so
+    // a failure on the recipient is logged rather than returned as an error.
+    it('still answers when settling the company message recipient fails', async () => {
+      deliveries.findByPk.mockResolvedValueOnce(
+        uncertain({
+          kind: MailboxDeliveryKindEnum.COMPANY_MESSAGE,
+          idempotencyKey: buildMailboxDeliveryIdempotencyKey({
+            kind: MailboxDeliveryKindEnum.COMPANY_MESSAGE,
+            companyId: COMPANY_ID,
+            discriminator: '7f1c2a3b-0000-4000-8000-000000000001',
+          }),
+        }),
+      )
+      companyEmail.settleReconciledMailbox.mockRejectedValueOnce(
+        new Error('connection reset'),
+      )
+
+      await expect(
+        service.reconcileDelivery(
+          DELIVERY_ID,
+          { outcome: 'SENT', documentItemId: 'doc-9' },
+          ACTOR,
+        ),
+      ).resolves.not.toThrow()
+      expect(logger.error).toHaveBeenCalled()
+    })
+
     it('leaves company messages alone when reconciling a notice', async () => {
       deliveries.findByPk.mockResolvedValueOnce(uncertain())
 

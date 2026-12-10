@@ -8,11 +8,13 @@ import { CompanyEventService } from './company-event.service'
 import { ICompanyEventService } from './company-event.service.interface'
 
 @Module({
-  imports: [SequelizeModule.forFeature([
+  imports: [
+    SequelizeModule.forFeature([
       CompanyEventModel,
       CompanyReportModel,
       CompanyModel,
-    ])],
+    ]),
+  ],
   providers: [
     {
       provide: ICompanyEventService,

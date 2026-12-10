@@ -1691,6 +1691,7 @@ describe('CompanyEmailService', () => {
         expect.objectContaining({
           status: CompanyEmailRecipientStatusEnum.FAILED,
           sentAt: null,
+          error: 'mailbox: not sent, confirmed in One',
         }),
       )
       expect(companyEventService.emitCustomEmailOutcome).toHaveBeenCalledWith(
@@ -1700,7 +1701,7 @@ describe('CompanyEmailService', () => {
         'email-1',
         'Innköllun jafnréttisáætlana',
         'admin-1',
-        expect.any(String),
+        'ekki tókst að senda í stafrænt pósthólf',
       )
     })
 

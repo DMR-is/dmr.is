@@ -11,6 +11,7 @@ import { Text } from '@dmr.is/ui/components/island-is/Text'
 import {
   ApiKeyDto,
   CommentVisibilityEnum,
+  CompanyEventTypeEnum,
   CompanyReminderTierEnum,
   CompanyTimelineItemDto,
   NoticeReasonEnum,
@@ -105,7 +106,7 @@ function eventBody(
 
   // A notice given up on carries its reason as a code; Tilkynningar's
   // wording says what it means.
-  if ((event.eventType as unknown as string) === 'REPORT_NOTICE_FAILED') {
+  if (event.eventType === CompanyEventTypeEnum.REPORT_NOTICE_FAILED) {
     const code = event.reason as NoticeReasonEnum | null
     return code ? (noticeIssuesText.reasonLabels[code] ?? null) : null
   }

@@ -509,11 +509,16 @@ export class CompanyEmailService implements ICompanyEmailService {
       outcome === 'SENT'
         ? CompanyEmailRecipientStatusEnum.SENT
         : CompanyEmailRecipientStatusEnum.FAILED
+    const error =
+      outcome === 'SENT' ? null : mailboxError('not sent, confirmed in One')
+    // Autocommitted like the batch's own sends. If the reconcile request
+    // rolls back after this, the delivery stays UNCERTAIN and a second
+    // reconcile finds no unconfirmed row here: settling it twice is a no-op.
     const [affected] = await this.recipientModel.update(
       {
         status,
         sentAt: outcome === 'SENT' ? new Date() : null,
-        error: outcome === 'SENT' ? null : 'not sent, confirmed in One',
+        error,
       },
       {
         where: {
@@ -537,7 +542,7 @@ export class CompanyEmailService implements ICompanyEmailService {
       companyEmailId,
       batch?.subject ?? '',
       status,
-      null,
+      error,
       actorUserId,
     )
   }

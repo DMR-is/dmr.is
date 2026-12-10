@@ -906,11 +906,6 @@ export const reportText = {
       'Ekki tókst við sendingu að staðfesta að áminning um skil jafnréttisáætlunar hefði borist í pósthólf á island.is',
     reminderUnconfirmedSalary:
       'Ekki tókst við sendingu að staðfesta að áminning um skil jafnlaunaskýrslu hefði borist í pósthólf á island.is',
-    // Admin-authored messages. Every outcome is recorded, and the
-    // non-deliveries are worded as such: an entry that read "sendi skilaboð"
-    // for a message that never arrived is worse than no entry at all. The
-    // channel (pósthólf or tölvupóstur) is in each entry's detail, after the
-    // subject, since one message reaches some companies each way.
     // A report's notices, logged by the notice outbox. The headline names the
     // notice and the channel; a failure's reason is the entry's body. No actor:
     // the system sends them.
@@ -935,6 +930,11 @@ export const reportText = {
       'sendi athugasemd en engin tilkynning fór út: ekkert netfang á skýrslunni',
     commentNotificationSkippedNoActor:
       'Tilkynning um athugasemd ekki send: ekkert netfang á skýrslunni',
+    // Admin-authored messages. Every outcome is recorded, and the
+    // non-deliveries are worded as such: an entry that read "sendi skilaboð"
+    // for a message that never arrived is worse than no entry at all. The
+    // channel (pósthólf or tölvupóstur) is in each entry's detail, after the
+    // subject, since one message reaches some companies each way.
     customEmailSent: 'sendi skilaboð',
     customEmailSentNoActor: 'Skilaboð send á fyrirtæki {company}',
     customEmailFailed: 'sendi skilaboð sem komust ekki til skila',
