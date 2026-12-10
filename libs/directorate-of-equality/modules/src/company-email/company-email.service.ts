@@ -199,12 +199,6 @@ const PDF_MAGIC = '%PDF-'
 /** A mailbox outcome as stored on the recipient row, told apart from SES's. */
 const mailboxError = (text: string): string => `mailbox: ${text}`
 
-/**
- * `noFallback`: a mailbox failure with no address to email instead.
- * `autocommit`: write the timeline entry outside the request's transaction.
- */
-type EmitOutcomeOptions = { noFallback?: boolean; autocommit?: boolean }
-
 /** What one recipient's send came to. */
 type DeliveryOutcome = {
   status: CompanyEmailRecipientStatusEnum
@@ -553,8 +547,7 @@ export class CompanyEmailService implements ICompanyEmailService {
     }
 
     // The person who confirmed it, not the batch's sender: the entry records
-    // what they settled. Autocommitted: the request's CLS transaction must
-    // neither be poisoned by a failed insert nor discard one on rollback.
+    // what they settled. The entry is autocommitted by the event service.
     await this.emitOutcome(
       row,
       companyEmailId,
@@ -562,7 +555,6 @@ export class CompanyEmailService implements ICompanyEmailService {
       status,
       error,
       actorUserId,
-      { autocommit: true },
     )
   }
 
@@ -1080,7 +1072,7 @@ export class CompanyEmailService implements ICompanyEmailService {
       status,
       error,
       actorUserId,
-      { noFallback },
+      noFallback,
     )
   }
 
@@ -1299,7 +1291,7 @@ export class CompanyEmailService implements ICompanyEmailService {
     status: CompanyEmailRecipientStatusEnum,
     error: string | null,
     actorUserId: string,
-    { noFallback = false, autocommit = false }: EmitOutcomeOptions = {},
+    noFallback = false,
   ): Promise<void> {
     const eventType = EVENT_FOR_STATUS[status]
     if (!eventType) return
@@ -1317,8 +1309,6 @@ export class CompanyEmailService implements ICompanyEmailService {
         // rather than leaving an outbound message with no name against it.
         actorUserId,
         timelineDetail(row.channel, status, error, noFallback),
-        // Only the reconcile passes it; the batch task has no CLS transaction.
-        ...(autocommit ? [{ autocommit: true }] : []),
       )
     } catch (eventError) {
       this.logger.error('Could not record company email outcome on timeline', {

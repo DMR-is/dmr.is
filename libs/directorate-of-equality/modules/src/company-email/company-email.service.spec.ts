@@ -1668,6 +1668,11 @@ describe('CompanyEmailService', () => {
         id: 'recipient-1',
         status: CompanyEmailRecipientStatusEnum.MAILBOX_UNCONFIRMED,
       })
+      // The delivery is already committed and nothing reconciles this row
+      // again: a settle that rolled back with the request would leave it
+      // MAILBOX_UNCONFIRMED for good.
+      expect(options.transaction).toBeNull()
+      expect(companyEmailModel.findByPk.mock.calls[0][1].transaction).toBeNull()
       expect(companyEventService.emitCustomEmailOutcome).toHaveBeenCalledWith(
         'company-1',
         CompanyStatusEnum.ACTIVE,
@@ -1676,8 +1681,6 @@ describe('CompanyEmailService', () => {
         'Innköllun jafnréttisáætlana',
         'admin-1',
         'sent í stafrænt pósthólf á island.is',
-        // Autocommitted, outside the reconcile request's transaction.
-        { autocommit: true },
       )
     })
 
@@ -1738,7 +1741,6 @@ describe('CompanyEmailService', () => {
         'Innköllun jafnréttisáætlana',
         'admin-1',
         'ekki tókst að senda í stafrænt pósthólf',
-        { autocommit: true },
       )
     })
 

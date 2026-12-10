@@ -303,7 +303,6 @@ export class CompanyEventService implements ICompanyEventService {
     subject: string,
     actorUserId?: string | null,
     detail?: string | null,
-    { autocommit = false }: { autocommit?: boolean } = {},
   ): Promise<void> {
     /*
      * `debug`, not `info`, unlike every other emit here. Those fire once per
@@ -325,7 +324,11 @@ export class CompanyEventService implements ICompanyEventService {
         reason: detail ? `${subject} — ${detail}` : subject,
         companyEmailId,
       },
-      autocommit ? { transaction: null } : undefined,
+      // Autocommitted, like `emitReportSend` and the reminder emits. The
+      // batch runs after its request committed, with no CLS transaction; the
+      // reconcile runs inside one, which must neither be poisoned by a failed
+      // insert nor discard the entry for a recipient already committed.
+      { transaction: null },
     )
   }
 

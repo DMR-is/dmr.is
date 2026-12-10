@@ -922,11 +922,8 @@ export const reportText = {
     reportNoticeSentEmail: '{notice}: tilkynning send í tölvupósti',
     reportNoticeFailed: '{notice}: tilkynning komst ekki til skila',
     // The email that tells a report's contact about a reviewer's comment.
-    // The report's type is the entry's body.
-    commentNotificationReportType: {
-      EQUALITY: 'Jafnréttisáætlun',
-      SALARY: 'Jafnlaunaskýrsla',
-    },
+    // The report's type is the entry's body, in sharedText.typeLabels' words
+    // so the timeline names it as the Skýrslur tab on the same page does.
     commentNotificationSent: 'sendi athugasemd og tilkynningu í tölvupósti',
     commentNotificationSentNoActor:
       'Tilkynning um athugasemd send í tölvupósti',

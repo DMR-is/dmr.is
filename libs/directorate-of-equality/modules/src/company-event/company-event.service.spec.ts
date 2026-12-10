@@ -341,21 +341,9 @@ describe('CompanyEventService', () => {
   })
 
   describe('emitCustomEmailOutcome', () => {
-    it('joins the caller’s transaction by default', async () => {
-      await service.emitCustomEmailOutcome(
-        'company-1',
-        CompanyStatusEnum.ACTIVE,
-        CompanyEventTypeEnum.CUSTOM_EMAIL_SENT,
-        'email-1',
-        'Efni',
-      )
-
-      expect(create.mock.calls[0][1]).toBeUndefined()
-    })
-
-    // A reconcile request's CLS transaction: a failed insert must not poison
-    // it, and its rollback must not discard an entry for a committed recipient.
-    it('writes outside any transaction when asked to autocommit', async () => {
+    // The batch runs after its request committed; the reconcile runs inside
+    // one, whose rollback must not discard an entry for a committed recipient.
+    it('records the outcome under its sender, outside any transaction', async () => {
       await service.emitCustomEmailOutcome(
         'company-1',
         CompanyStatusEnum.ACTIVE,
@@ -364,10 +352,33 @@ describe('CompanyEventService', () => {
         'Efni',
         'admin-1',
         'ekki sent',
-        { autocommit: true },
       )
 
-      expect(create.mock.calls[0][1]).toEqual({ transaction: null })
+      expect(create).toHaveBeenCalledWith(
+        {
+          companyId: 'company-1',
+          eventType: CompanyEventTypeEnum.CUSTOM_EMAIL_FAILED,
+          actorUserId: 'admin-1',
+          status: CompanyStatusEnum.ACTIVE,
+          reason: 'Efni — ekki sent',
+          companyEmailId: 'email-1',
+        },
+        { transaction: null },
+      )
+    })
+
+    it('stores the bare subject when there is no detail, and no actor as null', async () => {
+      await service.emitCustomEmailOutcome(
+        'company-1',
+        CompanyStatusEnum.ACTIVE,
+        CompanyEventTypeEnum.CUSTOM_EMAIL_SENT,
+        'email-1',
+        'Efni',
+      )
+
+      expect(create.mock.calls[0][0]).toEqual(
+        expect.objectContaining({ actorUserId: null, reason: 'Efni' }),
+      )
     })
   })
 

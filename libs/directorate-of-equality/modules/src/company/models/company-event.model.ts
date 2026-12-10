@@ -314,7 +314,8 @@ export class CompanyEventModel extends ImmutableModel<
   })
   noticeKind!: NoticeOutboxKindEnum | null
 
-  // How a *_SENT send went out, null when nothing was sent.
+  // How a REPORT_NOTICE_SENT or COMMENT_NOTIFICATION_SENT went out; null on
+  // every other event.
   @Column({
     type: DataType.ENUM(...Object.values(NoticeOutboxChannelEnum)),
     allowNull: true,
