@@ -1689,23 +1689,26 @@ describe('CompanyEmailService', () => {
 
     it('looks for QUEUED or SENDING batches, silent for 40 minutes, from the last day', async () => {
       companyEmailModel.findAll.mockResolvedValue([])
+      // The service reads the clock itself, so bound it from both sides: a
+      // millisecond can pass between these reads and the service's own.
       const before = Date.now()
-
       await service.claimStaleBatch()
+      const after = Date.now()
+      const expectAgo = (value: Date, ms: number) => {
+        expect(value.getTime()).toBeGreaterThanOrEqual(before - ms)
+        expect(value.getTime()).toBeLessThanOrEqual(after - ms)
+      }
 
       const [{ where }] = companyEmailModel.findAll.mock.calls[0]
       expect(where.status).toEqual([
         CompanyEmailStatusEnum.QUEUED,
         CompanyEmailStatusEnum.SENDING,
       ])
-      const oldest = where.createdAt[Op.gte] as Date
-      expect(before - oldest.getTime()).toBeGreaterThanOrEqual(24 * 60 * MINUTE)
-      expect(before - oldest.getTime()).toBeLessThan(24 * 60 * MINUTE + MINUTE)
+      expectAgo(where.createdAt[Op.gte] as Date, 24 * 60 * MINUTE)
 
       const [silent, neverStarted] = where[Op.or]
       const cutoff = silent.heartbeatAt[Op.lt] as Date
-      expect(before - cutoff.getTime()).toBeGreaterThanOrEqual(40 * MINUTE)
-      expect(before - cutoff.getTime()).toBeLessThan(41 * MINUTE)
+      expectAgo(cutoff, 40 * MINUTE)
       expect(neverStarted).toEqual({
         heartbeatAt: null,
         createdAt: { [Op.lt]: cutoff },

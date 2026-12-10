@@ -451,8 +451,13 @@ export const ResolveNoticeDialog = ({ row, onClose }: Props) => {
   const isOpen = (id: string) =>
     open.current?.noticeId === id || open.current?.delivery?.id === id
 
+  // Both lists on the page: a row confirmed as sent leaves the issues and
+  // belongs in the recent sends below them.
   const refresh = () =>
-    queryClient.invalidateQueries(trpc.noticeIssues.getIssues.queryFilter())
+    Promise.all([
+      queryClient.invalidateQueries(trpc.noticeIssues.getIssues.queryFilter()),
+      queryClient.invalidateQueries(trpc.noticeIssues.getRecent.queryFilter()),
+    ])
 
   const done = (message: string, id: string) => {
     refresh()

@@ -1,6 +1,7 @@
 'use client'
 
 import { AlertMessage } from '@dmr.is/ui/components/island-is/AlertMessage'
+import { LinkV2 } from '@dmr.is/ui/components/island-is/LinkV2'
 import { SkeletonLoader } from '@dmr.is/ui/components/island-is/SkeletonLoader'
 import { Stack } from '@dmr.is/ui/components/island-is/Stack'
 import { Text } from '@dmr.is/ui/components/island-is/Text'
@@ -10,12 +11,11 @@ import {
   type ConfigDto,
   type OneSystemsCheckDto,
 } from '../../gen/fetch/types.gen'
-import { formatDateIS } from '../../lib/constants'
+import { formatDateIS, formatTimeIS, NAV_PATHS } from '../../lib/constants'
 import { systemSettingsText } from '../../lib/text'
 import { formatNationalId } from '../../lib/utils'
 import { parseMailboxAllowlist } from './mailboxAllowlist'
 import { MailboxCompanyList } from './MailboxCompanyList'
-import { MailboxRecentDeliveries } from './MailboxRecentDeliveries'
 import { useMailboxAllowlist } from './useMailboxAllowlist'
 
 import { type ColumnDef } from '@tanstack/react-table'
@@ -48,24 +48,18 @@ const HISTORY_COLUMNS: ColumnDef<ConfigDto>[] = [
   },
 ]
 
-/**
- * What happens to notices on this environment, said once, in an alert whose
- * level matches: every company's mailbox (success), only some or none named
- * (warning), or `ONESYSTEMS_ENABLED` off (error). The flag decides first: off means email for everyone,
- * whatever the setting says. The Breyta action lives in the page's Aðgerðir
- * sidebar while this tab is open.
- */
-const checkTime = (iso: string) =>
-  new Date(iso).toLocaleTimeString('is-IS', {
-    hour: '2-digit',
-    minute: '2-digit',
-  })
-
 type Props = {
   /** The last "Prófa tengingu" result, from the sidebar action. */
   check?: OneSystemsCheckDto | null
 }
 
+/**
+ * What happens to notices on this environment, said once, in an alert whose
+ * level matches: every company's mailbox (success), only some or none named
+ * (warning), or `ONESYSTEMS_ENABLED` off (error). The flag decides first: off
+ * means email for everyone, whatever the setting says. The Breyta action lives
+ * in the page's Aðgerðir sidebar while this tab is open.
+ */
 export const MailboxAllowlistSection = ({ check }: Props) => {
   const { value, parsed, isPending, loaded, history, status, statusFailed } =
     useMailboxAllowlist()
@@ -124,10 +118,10 @@ export const MailboxAllowlistSection = ({ check }: Props) => {
           title={check.ok ? t.checkOkTitle : t.checkFailedTitle}
           message={
             check.ok
-              ? t.checkedAt(checkTime(check.checkedAt))
+              ? t.checkedAt(formatTimeIS(check.checkedAt))
               : t.checkFailedMessage(
                   check.reason ?? '',
-                  checkTime(check.checkedAt),
+                  formatTimeIS(check.checkedAt),
                 )
           }
         />
@@ -140,7 +134,12 @@ export const MailboxAllowlistSection = ({ check }: Props) => {
         />
       )}
 
-      <MailboxRecentDeliveries />
+      <Text>
+        {`${t.recentMovedText} `}
+        <LinkV2 href={NAV_PATHS.tilkynningar.href} underline="normal">
+          {t.recentMovedLink}
+        </LinkV2>
+      </Text>
 
       {pastValues.length > 0 && (
         <Stack space={2}>
