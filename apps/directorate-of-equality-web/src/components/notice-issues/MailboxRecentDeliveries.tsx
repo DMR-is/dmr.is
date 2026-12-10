@@ -9,19 +9,13 @@ import { Text } from '@dmr.is/ui/components/island-is/Text'
 import { Table } from '@dmr.is/ui/components/Tables/Table'
 
 import { type RecentDeliveryDto } from '../../gen/fetch/types.gen'
-import { formatDateIS } from '../../lib/constants'
+import { formatDateIS, formatTimeIS } from '../../lib/constants'
 import { noticeIssuesText } from '../../lib/text'
 import { useTRPC } from '../../lib/trpc/client/trpc'
 
 import { type ColumnDef } from '@tanstack/react-table'
 
 const t = noticeIssuesText.recent
-
-const time = (iso: string) =>
-  new Date(iso).toLocaleTimeString('is-IS', {
-    hour: '2-digit',
-    minute: '2-digit',
-  })
 
 const COLUMNS: ColumnDef<RecentDeliveryDto>[] = [
   {
@@ -44,7 +38,9 @@ const COLUMNS: ColumnDef<RecentDeliveryDto>[] = [
     enableSorting: false,
     cell: ({ row }) => {
       const sentAt = row.original.delivery.sentAt
-      return sentAt ? `${formatDateIS(sentAt)} kl. ${time(sentAt)}` : ''
+      return sentAt
+        ? t.sentAtValue(formatDateIS(sentAt), formatTimeIS(sentAt))
+        : ''
     },
   },
   {

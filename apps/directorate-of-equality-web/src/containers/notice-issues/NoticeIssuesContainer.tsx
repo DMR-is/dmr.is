@@ -138,24 +138,31 @@ export const NoticeIssuesContainer = () => {
 
   // Below the issues whatever state they are in: it has its own query, and
   // "did it go out?" must stay answerable when the issues fail to load.
-  const recentSends = (
-    <GridRow marginTop={4}>
-      <GridColumn
-        span={['12/12', '12/12', '12/12', '8/12', '9/12']}
-        offset={['0', '0', '0', '4/12', '3/12']}
-      >
-        <Box marginLeft={[0, 0, 0, 2]}>
-          <MailboxRecentDeliveries />
-        </Box>
-      </GridColumn>
-    </GridRow>
-  )
+  // Under the table's column beside the filter; full width when the skeleton
+  // or alert above it is.
+  const recentSends = (besideFilter: boolean) =>
+    besideFilter ? (
+      <GridRow marginTop={4}>
+        <GridColumn
+          span={['12/12', '12/12', '12/12', '8/12', '9/12']}
+          offset={['0', '0', '0', '4/12', '3/12']}
+        >
+          <Box marginLeft={[0, 0, 0, 2]}>
+            <MailboxRecentDeliveries />
+          </Box>
+        </GridColumn>
+      </GridRow>
+    ) : (
+      <Box marginTop={4}>
+        <MailboxRecentDeliveries />
+      </Box>
+    )
 
   if (isPending) {
     return (
       <GridContainer>
         <SkeletonLoader repeat={3} height={80} space={3} />
-        {recentSends}
+        {recentSends(false)}
       </GridContainer>
     )
   }
@@ -164,7 +171,7 @@ export const NoticeIssuesContainer = () => {
     return (
       <GridContainer>
         <AlertMessage type="error" message={t.loadError} />
-        {recentSends}
+        {recentSends(false)}
       </GridContainer>
     )
   }
@@ -205,7 +212,7 @@ export const NoticeIssuesContainer = () => {
         </GridColumn>
       </GridRow>
 
-      {recentSends}
+      {recentSends(true)}
 
       <ResolveNoticeDialog
         row={items.find((i) => i.id === resolvingId) ?? null}

@@ -1806,6 +1806,7 @@ export const noticeIssuesText = {
   recent: {
     heading: 'Nýlegar sendingar í pósthólf',
     noData: 'Engar sendingar í pósthólf enn',
+    sentAtValue: (date: string, time: string) => `${date} kl. ${time}`,
     loadError: 'Ekki tókst að sækja nýlegar sendingar',
     columns: {
       kind: 'Tegund',
