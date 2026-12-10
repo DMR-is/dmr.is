@@ -220,7 +220,7 @@ erDiagram
         text reason "nullable; ISO due date on reminder events"
         CompanyReminderTierEnum reminder_tier "nullable, on reminder events"
         uuid report_id FK "nullable, on report notice and comment mail events"
-        NoticeOutboxKindEnum notice_kind "nullable, on REPORT_NOTICE_*"
+        NoticeOutboxKindEnum notice_kind "nullable; required on REPORT_NOTICE_* (CHECK)"
         NoticeOutboxChannelEnum channel "nullable, how a send went out"
     }
     company_comment {

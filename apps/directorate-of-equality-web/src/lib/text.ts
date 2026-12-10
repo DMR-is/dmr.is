@@ -918,11 +918,15 @@ export const reportText = {
       REPORT_APPROVED: 'Samþykki skýrslu',
       REPORT_DENIED: 'Synjun skýrslu',
     },
-    reportNoticeUnknownKind: 'Skýrsla',
     reportNoticeSentMailbox: '{notice}: tilkynning send í pósthólf á island.is',
     reportNoticeSentEmail: '{notice}: tilkynning send í tölvupósti',
     reportNoticeFailed: '{notice}: tilkynning komst ekki til skila',
     // The email that tells a report's contact about a reviewer's comment.
+    // The report's type is the entry's body.
+    commentNotificationReportType: {
+      EQUALITY: 'Jafnréttisáætlun',
+      SALARY: 'Jafnlaunaskýrsla',
+    },
     commentNotificationSent: 'sendi athugasemd og tilkynningu í tölvupósti',
     commentNotificationSentNoActor:
       'Tilkynning um athugasemd send í tölvupósti',

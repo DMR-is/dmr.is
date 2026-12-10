@@ -153,8 +153,8 @@ describe('CompanyEventService', () => {
 
   it('getByCompanyId returns mapped DTOs ordered oldest first', async () => {
     findAll.mockResolvedValue([
-      { fromModel: () => ({ id: 'e1' }) },
-      { fromModel: () => ({ id: 'e2' }) },
+      { fromModel: (reportType: unknown) => ({ id: 'e1', reportType }) },
+      { fromModel: (reportType: unknown) => ({ id: 'e2', reportType }) },
     ])
 
     const result = await service.getByCompanyId('company-1')
@@ -262,21 +262,41 @@ describe('CompanyEventService', () => {
       )
     })
 
-    it('records a failure’s reason code and a comment’s reviewer', async () => {
+    it('records a failed notice’s reason code, with no actor', async () => {
       await service.emitReportSend({
         reportId: 'report-1',
         eventType: CompanyEventTypeEnum.REPORT_NOTICE_FAILED,
         noticeKind: NoticeOutboxKindEnum.REPORT_APPROVED,
         reason: 'SEND_FAILED',
-        actorUserId: 'reviewer-1',
       })
 
       expect(create).toHaveBeenCalledWith(
         expect.objectContaining({
           eventType: CompanyEventTypeEnum.REPORT_NOTICE_FAILED,
+          noticeKind: NoticeOutboxKindEnum.REPORT_APPROVED,
           reason: 'SEND_FAILED',
-          actorUserId: 'reviewer-1',
+          actorUserId: null,
           channel: null,
+        }),
+        { transaction: null },
+      )
+    })
+
+    it('records a comment notification under the reviewer who wrote it', async () => {
+      await service.emitReportSend({
+        reportId: 'report-1',
+        eventType: CompanyEventTypeEnum.COMMENT_NOTIFICATION_SENT,
+        channel: NoticeOutboxChannelEnum.EMAIL,
+        actorUserId: 'reviewer-1',
+      })
+
+      expect(create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          eventType: CompanyEventTypeEnum.COMMENT_NOTIFICATION_SENT,
+          actorUserId: 'reviewer-1',
+          channel: NoticeOutboxChannelEnum.EMAIL,
+          noticeKind: null,
+          reason: null,
         }),
         { transaction: null },
       )
@@ -344,7 +364,7 @@ describe('CompanyEventService', () => {
         'Efni',
         'admin-1',
         'ekki sent',
-        true,
+        { autocommit: true },
       )
 
       expect(create.mock.calls[0][1]).toEqual({ transaction: null })
@@ -354,7 +374,7 @@ describe('CompanyEventService', () => {
   describe('getByCompanyId', () => {
     const event = (id: string, reportId: string | null) => ({
       reportId,
-      fromModel: () => ({ id, reportId }),
+      fromModel: (reportType: unknown) => ({ id, reportId, reportType }),
     })
 
     it('names the type of the report each send was about, in one lookup', async () => {

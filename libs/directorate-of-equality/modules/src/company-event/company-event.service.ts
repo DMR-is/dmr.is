@@ -303,7 +303,7 @@ export class CompanyEventService implements ICompanyEventService {
     subject: string,
     actorUserId?: string | null,
     detail?: string | null,
-    autocommit = false,
+    { autocommit = false }: { autocommit?: boolean } = {},
   ): Promise<void> {
     /*
      * `debug`, not `info`, unlike every other emit here. Those fire once per
@@ -427,12 +427,11 @@ export class CompanyEventService implements ICompanyEventService {
       : []
     const typeById = new Map(reports.map((r) => [r.id, r.type]))
 
-    return events.map((event) => ({
-      ...event.fromModel(),
-      reportType: event.reportId
-        ? (typeById.get(event.reportId) ?? null)
-        : null,
-    }))
+    return events.map((event) =>
+      event.fromModel(
+        event.reportId ? (typeById.get(event.reportId) ?? null) : null,
+      ),
+    )
   }
 
   async hasDeadlineReminderEvent(

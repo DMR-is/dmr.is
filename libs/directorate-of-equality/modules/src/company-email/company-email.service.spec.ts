@@ -1677,7 +1677,7 @@ describe('CompanyEmailService', () => {
         'admin-1',
         'sent í stafrænt pósthólf á island.is',
         // Autocommitted, outside the reconcile request's transaction.
-        true,
+        { autocommit: true },
       )
     })
 
@@ -1738,7 +1738,7 @@ describe('CompanyEmailService', () => {
         'Innköllun jafnréttisáætlana',
         'admin-1',
         'ekki tókst að senda í stafrænt pósthólf',
-        true,
+        { autocommit: true },
       )
     })
 

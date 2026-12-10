@@ -156,7 +156,7 @@ export interface ICompanyEventService {
    * `companyEmailId` is what lets the timeline fetch the message body. `detail`
    * is appended after an em dash on the two non-delivery outcomes only.
    *
-   * `autocommit` writes the entry outside any CLS transaction. The batch task
+   * `options.autocommit` writes the entry outside any CLS transaction. The batch task
    * runs outside a request and needs none; a reconcile request does, because
    * the recipient it records is already committed.
    */
@@ -168,7 +168,7 @@ export interface ICompanyEventService {
     subject: string,
     actorUserId?: string | null,
     detail?: string | null,
-    autocommit?: boolean,
+    options?: { autocommit?: boolean },
   ): Promise<void>
 
   /** All events for a company, oldest first — used to build the timeline. */

@@ -8,6 +8,7 @@ import {
   NoticeOutboxChannelEnum,
   NoticeOutboxKindEnum,
 } from '../../notice-outbox/models/notice-outbox.enums'
+import type { ReportTypeEnum } from '../../report/models/report.enums'
 import { UserModel } from '../../user/models/user.model'
 import type { CompanyEventDto } from '../dto/company-event.dto'
 import { CompanySectorEnum, CompanyStatusEnum } from './company.enums'
@@ -326,7 +327,15 @@ export class CompanyEventModel extends ImmutableModel<
   @BelongsTo(() => UserModel, { foreignKey: 'actorUserId', as: 'actor' })
   actor?: UserModel | null
 
-  static fromModel(model: CompanyEventModel): CompanyEventDto {
+  /**
+   * `reportType` is not a column: it comes from the report `report_id`
+   * names, which the caller looks up (see `getByCompanyId`). Passed in
+   * rather than defaulted so a caller cannot forget it silently.
+   */
+  static fromModel(
+    model: CompanyEventModel,
+    reportType: ReportTypeEnum | null,
+  ): CompanyEventDto {
     return {
       id: model.id,
       companyId: model.companyId,
@@ -348,13 +357,12 @@ export class CompanyEventModel extends ImmutableModel<
       reportId: model.reportId,
       noticeKind: model.noticeKind,
       channel: model.channel,
-      // Not a column: `getByCompanyId` fills it from the report.
-      reportType: null,
+      reportType,
       createdAt: model.createdAt,
     }
   }
 
-  fromModel(): CompanyEventDto {
-    return CompanyEventModel.fromModel(this)
+  fromModel(reportType: ReportTypeEnum | null): CompanyEventDto {
+    return CompanyEventModel.fromModel(this, reportType)
   }
 }

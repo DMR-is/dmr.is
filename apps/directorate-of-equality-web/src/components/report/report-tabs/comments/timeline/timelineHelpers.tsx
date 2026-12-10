@@ -160,10 +160,11 @@ export type TimelineItem = Omit<ReportTimelineItemDto, 'comment' | 'event'> & {
         /** How a sent notice went out, on REPORT_NOTICE_SENT only. */
         channel?: NoticeOutboxChannelEnum | null
         /**
-         * The type of the report a REPORT_NOTICE_* entry is about. Its own
-         * field: the company adapter reuses `reportId` for the company id.
+         * The type of the report a REPORT_NOTICE_* or COMMENT_NOTIFICATION_*
+         * entry is about. `reportId` cannot carry it: on company scope it
+         * holds the company id, which the feed's shared shape requires.
          */
-        noticeReportType?: ReportTypeEnum | null
+        reportType?: ReportTypeEnum | null
       })
     | null
 }
@@ -426,7 +427,10 @@ export function timelineEntryText(
     eventTypeStr === 'REPORT_NOTICE_FAILED'
   ) {
     const t = reportText.timeline
-    const { noticeKind, channel, noticeReportType } = item.event
+    const { noticeKind, channel, reportType: noticeReportType } = item.event
+    // Unreachable for a real row: company_event_report_notice_kind_chk
+    // requires the kind on these events. Printed raw, like any unknown type.
+    if (!noticeKind) return eventTypeStr
     const template =
       eventTypeStr === 'REPORT_NOTICE_FAILED'
         ? t.reportNoticeFailed
@@ -435,11 +439,9 @@ export function timelineEntryText(
           : t.reportNoticeSentEmail
     // Which report: a company files both kinds and each gets the same three
     // notices. Tilkynningar's labels, so the two screens name a notice alike.
-    const notice = !noticeKind
-      ? t.reportNoticeUnknownKind
-      : noticeReportType
-        ? noticeIssuesText.noticeKindLabels[noticeKind][noticeReportType]
-        : t.reportNoticeKindNoType[noticeKind]
+    const notice = noticeReportType
+      ? noticeIssuesText.noticeKindLabels[noticeKind][noticeReportType]
+      : t.reportNoticeKindNoType[noticeKind]
     return <>{template.replace('{notice}', notice)}</>
   }
 

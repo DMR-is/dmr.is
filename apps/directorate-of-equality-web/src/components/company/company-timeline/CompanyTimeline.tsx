@@ -51,6 +51,12 @@ const REMINDER_TIER_LABELS: Record<CompanyReminderTierEnum, string> = {
 //   everything else → the reason as given (a status change's explanation).
 const API_KEY_EVENT_TYPES = new Set(['API_KEY_ISSUED', 'API_KEY_REVOKED'])
 
+const COMMENT_NOTIFICATION_EVENT_TYPES = new Set<CompanyEventTypeEnum>([
+  CompanyEventTypeEnum.COMMENT_NOTIFICATION_SENT,
+  CompanyEventTypeEnum.COMMENT_NOTIFICATION_FAILED,
+  CompanyEventTypeEnum.COMMENT_NOTIFICATION_SKIPPED,
+])
+
 /** `keyId`, or `keyId — reason` on a revocation. */
 const parseApiKeyReason = (reason: string): [string, string | null] => {
   const [keyId, ...rest] = reason.split(' — ')
@@ -102,6 +108,14 @@ function eventBody(
 
   if (API_KEY_EVENT_TYPES.has(event.eventType as unknown as string)) {
     return apiKeyEventBody(event, keysByKeyId)
+  }
+
+  // Which report a comment was on: a company files both kinds, and the
+  // headline is about the comment, not the report.
+  if (COMMENT_NOTIFICATION_EVENT_TYPES.has(event.eventType)) {
+    return event.reportType
+      ? reportText.timeline.commentNotificationReportType[event.reportType]
+      : null
   }
 
   // A notice given up on carries its reason as a code; Tilkynningar's
@@ -167,7 +181,7 @@ function adaptTimeline(
           // Set on REPORT_NOTICE_* only; rendered into the headline.
           noticeKind: item.event.noticeKind ?? null,
           channel: item.event.channel ?? null,
-          noticeReportType: item.event.reportType ?? null,
+          reportType: item.event.reportType ?? null,
           createdAt: item.event.createdAt,
         }
       : null,
