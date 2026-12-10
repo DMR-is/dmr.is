@@ -348,6 +348,8 @@ export class CompanyEventModel extends ImmutableModel<
       reportId: model.reportId,
       noticeKind: model.noticeKind,
       channel: model.channel,
+      // Not a column: `getByCompanyId` fills it from the report.
+      reportType: null,
       createdAt: model.createdAt,
     }
   }

@@ -907,17 +907,21 @@ export const reportText = {
     reminderUnconfirmedSalary:
       'Ekki tókst við sendingu að staðfesta að áminning um skil jafnlaunaskýrslu hefði borist í pósthólf á island.is',
     // A report's notices, logged by the notice outbox. The headline names the
-    // notice and the channel; a failure's reason is the entry's body. No actor:
-    // the system sends them.
-    reportNoticeKind: {
-      REPORT_SUBMITTED: 'Staðfesting á móttöku skýrslu',
-      REPORT_APPROVED: 'Tilkynning um samþykkt skýrslu',
-      REPORT_DENIED: 'Tilkynning um synjun skýrslu',
+    // notice with Tilkynningar's own labels (noticeIssuesText.noticeKindLabels,
+    // per report type) and then the channel; a failure's reason is the
+    // entry's body. No actor: the system sends them.
+    //
+    // The labels below are only for an entry whose report has been deleted,
+    // so its type is unknown. Same noun-phrase shape as Tilkynningar's.
+    reportNoticeKindNoType: {
+      REPORT_SUBMITTED: 'Móttaka skýrslu',
+      REPORT_APPROVED: 'Samþykki skýrslu',
+      REPORT_DENIED: 'Synjun skýrslu',
     },
-    reportNoticeUnknownKind: 'Tilkynning um skýrslu',
-    reportNoticeSentMailbox: '{notice} send í pósthólf á island.is',
-    reportNoticeSentEmail: '{notice} send í tölvupósti',
-    reportNoticeFailed: '{notice} komst ekki til skila',
+    reportNoticeUnknownKind: 'Skýrsla',
+    reportNoticeSentMailbox: '{notice}: tilkynning send í pósthólf á island.is',
+    reportNoticeSentEmail: '{notice}: tilkynning send í tölvupósti',
+    reportNoticeFailed: '{notice}: tilkynning komst ekki til skila',
     // The email that tells a report's contact about a reviewer's comment.
     commentNotificationSent: 'sendi athugasemd og tilkynningu í tölvupósti',
     commentNotificationSentNoActor:

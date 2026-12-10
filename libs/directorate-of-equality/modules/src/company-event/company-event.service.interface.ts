@@ -23,7 +23,7 @@ export type ReportSendEvent = {
   noticeKind?: NoticeOutboxKindEnum | null
   /** How it went out, on a *_SENT event. */
   channel?: NoticeOutboxChannelEnum | null
-  /** Why it failed or was skipped. */
+  /** On REPORT_NOTICE_FAILED only: the `NoticeReasonEnum` code. */
   reason?: string | null
   /** The reviewer behind a comment notification. */
   actorUserId?: string | null
@@ -155,6 +155,10 @@ export interface ICompanyEventService {
    * `subject` goes into `reason`, the way reminder events carry their due date.
    * `companyEmailId` is what lets the timeline fetch the message body. `detail`
    * is appended after an em dash on the two non-delivery outcomes only.
+   *
+   * `autocommit` writes the entry outside any CLS transaction. The batch task
+   * runs outside a request and needs none; a reconcile request does, because
+   * the recipient it records is already committed.
    */
   emitCustomEmailOutcome(
     companyId: string,
@@ -164,6 +168,7 @@ export interface ICompanyEventService {
     subject: string,
     actorUserId?: string | null,
     detail?: string | null,
+    autocommit?: boolean,
   ): Promise<void>
 
   /** All events for a company, oldest first — used to build the timeline. */

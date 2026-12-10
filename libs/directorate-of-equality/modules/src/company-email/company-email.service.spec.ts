@@ -1676,7 +1676,43 @@ describe('CompanyEmailService', () => {
         'Innköllun jafnréttisáætlana',
         'admin-1',
         'sent í stafrænt pósthólf á island.is',
+        // Autocommitted, outside the reconcile request's transaction.
+        true,
       )
+    })
+
+    // Both filters matter: the company scopes the batch's row to this
+    // delivery, and the status is what stops a settled row being rewritten.
+    it('looks up only this company’s unconfirmed row, outside the request transaction', async () => {
+      await service.settleReconciledMailbox(
+        'email-1',
+        'company-1',
+        'SENT',
+        'admin-1',
+      )
+
+      const [query] = recipientModel.findOne.mock.calls[0]
+      expect(query.where).toEqual({
+        companyEmailId: 'email-1',
+        companyId: 'company-1',
+        status: CompanyEmailRecipientStatusEnum.MAILBOX_UNCONFIRMED,
+      })
+      expect(query.transaction).toBeNull()
+    })
+
+    it('settles the row but writes no subjectless entry when the batch is gone', async () => {
+      companyEmailModel.findByPk.mockResolvedValue(null)
+
+      await service.settleReconciledMailbox(
+        'email-1',
+        'company-1',
+        'SENT',
+        'admin-1',
+      )
+
+      expect(recipientModel.update).toHaveBeenCalled()
+      expect(companyEventService.emitCustomEmailOutcome).not.toHaveBeenCalled()
+      expect(logger.warn).toHaveBeenCalled()
     })
 
     it('marks a letter One never sent FAILED', async () => {
@@ -1702,6 +1738,7 @@ describe('CompanyEmailService', () => {
         'Innköllun jafnréttisáætlana',
         'admin-1',
         'ekki tókst að senda í stafrænt pósthólf',
+        true,
       )
     })
 

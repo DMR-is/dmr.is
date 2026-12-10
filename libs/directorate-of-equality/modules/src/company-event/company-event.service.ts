@@ -18,6 +18,7 @@ import {
   CompanyReminderTierEnum,
 } from '../company/models/company-event.model'
 import { CompanyReportModel } from '../company/models/company-report.model'
+import { ReportModel } from '../report/models/report.model'
 import { UserModel } from '../user/models/user.model'
 import {
   ICompanyEventService,
@@ -36,6 +37,8 @@ export class CompanyEventService implements ICompanyEventService {
     private readonly companyReportModel: typeof CompanyReportModel,
     @InjectModel(CompanyModel)
     private readonly companyModel: typeof CompanyModel,
+    @InjectModel(ReportModel)
+    private readonly reportModel: typeof ReportModel,
   ) {}
 
   async emitCreated(
@@ -300,6 +303,7 @@ export class CompanyEventService implements ICompanyEventService {
     subject: string,
     actorUserId?: string | null,
     detail?: string | null,
+    autocommit = false,
   ): Promise<void> {
     /*
      * `debug`, not `info`, unlike every other emit here. Those fire once per
@@ -312,14 +316,17 @@ export class CompanyEventService implements ICompanyEventService {
       { context: LOGGING_CONTEXT, companyId, eventType, companyEmailId },
     )
 
-    await this.companyEventModel.create({
-      companyId,
-      eventType,
-      actorUserId: actorUserId ?? null,
-      status,
-      reason: detail ? `${subject} — ${detail}` : subject,
-      companyEmailId,
-    })
+    await this.companyEventModel.create(
+      {
+        companyId,
+        eventType,
+        actorUserId: actorUserId ?? null,
+        status,
+        reason: detail ? `${subject} — ${detail}` : subject,
+        companyEmailId,
+      },
+      autocommit ? { transaction: null } : undefined,
+    )
   }
 
   async emitReportSend(event: ReportSendEvent): Promise<void> {
@@ -347,6 +354,10 @@ export class CompanyEventService implements ICompanyEventService {
         transaction: null,
       })
       if (!company) {
+        this.logger.warn(
+          `Company ${filing.companyId} for report ${reportId} not found — ${eventType} not recorded`,
+          { context: LOGGING_CONTEXT, reportId, eventType },
+        )
         return
       }
 
@@ -401,7 +412,27 @@ export class CompanyEventService implements ICompanyEventService {
       order: [['createdAt', 'ASC']],
     })
 
-    return events.map((event) => event.fromModel())
+    // The report type is what makes a notice entry say which report it was
+    // about: a company files both kinds, and each gets the same three
+    // notices. One lookup for the whole timeline rather than a join, since
+    // `company_event` deliberately has no association to `report`.
+    const reportIds = [
+      ...new Set(events.flatMap((e) => (e.reportId ? [e.reportId] : []))),
+    ]
+    const reports = reportIds.length
+      ? await this.reportModel.findAll({
+          where: { id: reportIds },
+          attributes: ['id', 'type'],
+        })
+      : []
+    const typeById = new Map(reports.map((r) => [r.id, r.type]))
+
+    return events.map((event) => ({
+      ...event.fromModel(),
+      reportType: event.reportId
+        ? (typeById.get(event.reportId) ?? null)
+        : null,
+    }))
   }
 
   async hasDeadlineReminderEvent(

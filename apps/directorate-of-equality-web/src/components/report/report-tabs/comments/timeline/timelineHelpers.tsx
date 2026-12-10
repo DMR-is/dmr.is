@@ -16,7 +16,7 @@ import {
   formatDateIS,
   ReportStatusTranslatedEnum,
 } from '../../../../../lib/constants'
-import { reportText } from '../../../../../lib/text'
+import { noticeIssuesText, reportText } from '../../../../../lib/text'
 import { formatTimestampDate } from '../../../../../lib/utils'
 import { SECTOR_LABEL } from '../../../../companies/companyStatus'
 
@@ -159,6 +159,11 @@ export type TimelineItem = Omit<ReportTimelineItemDto, 'comment' | 'event'> & {
         noticeKind?: NoticeOutboxKindEnum | null
         /** How a sent notice went out, on REPORT_NOTICE_SENT only. */
         channel?: NoticeOutboxChannelEnum | null
+        /**
+         * The type of the report a REPORT_NOTICE_* entry is about. Its own
+         * field: the company adapter reuses `reportId` for the company id.
+         */
+        noticeReportType?: ReportTypeEnum | null
       })
     | null
 }
@@ -421,16 +426,20 @@ export function timelineEntryText(
     eventTypeStr === 'REPORT_NOTICE_FAILED'
   ) {
     const t = reportText.timeline
-    const { noticeKind, channel } = item.event
+    const { noticeKind, channel, noticeReportType } = item.event
     const template =
       eventTypeStr === 'REPORT_NOTICE_FAILED'
         ? t.reportNoticeFailed
         : channel === NoticeOutboxChannelEnum.MAILBOX
           ? t.reportNoticeSentMailbox
           : t.reportNoticeSentEmail
-    const notice = noticeKind
-      ? t.reportNoticeKind[noticeKind]
-      : t.reportNoticeUnknownKind
+    // Which report: a company files both kinds and each gets the same three
+    // notices. Tilkynningar's labels, so the two screens name a notice alike.
+    const notice = !noticeKind
+      ? t.reportNoticeUnknownKind
+      : noticeReportType
+        ? noticeIssuesText.noticeKindLabels[noticeKind][noticeReportType]
+        : t.reportNoticeKindNoType[noticeKind]
     return <>{template.replace('{notice}', notice)}</>
   }
 

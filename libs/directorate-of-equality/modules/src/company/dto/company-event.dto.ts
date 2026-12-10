@@ -12,6 +12,7 @@ import {
   NoticeOutboxChannelEnum,
   NoticeOutboxKindEnum,
 } from '../../notice-outbox/models/notice-outbox.enums'
+import { ReportTypeEnum } from '../../report/models/report.enums'
 import { CompanySectorEnum, CompanyStatusEnum } from '../models/company.enums'
 import {
   CompanyEventTypeEnum,
@@ -114,9 +115,17 @@ export class CompanyEventDto {
     enumName: 'NoticeOutboxChannelEnum',
     nullable: true,
     description:
-      'How a *_SENT send went out: by email or to the island.is mailbox; null when nothing was sent.',
+      'How a REPORT_NOTICE_SENT or COMMENT_NOTIFICATION_SENT went out: by email or to the island.is mailbox; null on every other event.',
   })
   channel!: NoticeOutboxChannelEnum | null
+
+  @ApiOptionalEnum(ReportTypeEnum, {
+    enumName: 'ReportTypeEnum',
+    nullable: true,
+    description:
+      'The type of the report a REPORT_NOTICE_* or COMMENT_NOTIFICATION_* event is about, so it reads as e.g. a denied equality report. Null on other events, and once the report is gone.',
+  })
+  reportType!: ReportTypeEnum | null
 
   @ApiDateTime()
   createdAt!: Date

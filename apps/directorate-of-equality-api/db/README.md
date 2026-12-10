@@ -1388,12 +1388,13 @@ Immutable, append-only timeline of company-lifecycle events. Mirrors `report_eve
 | `to_sector`     | `company_sector_enum` (nullable — set on `SECTOR_CHANGED`)                                                |
 | `report_id`     | `fk → report` (nullable, `ON DELETE SET NULL` — set on `REPORT_NOTICE_*` and `COMMENT_NOTIFICATION_*`)    |
 | `notice_kind`   | `notice_outbox_kind_enum` (nullable — set on `REPORT_NOTICE_*`)                                           |
-| `channel`       | `notice_outbox_channel_enum` (nullable — `EMAIL` or `MAILBOX` on a send that went out)                    |
+| `channel`       | `notice_outbox_channel_enum` (nullable — `EMAIL` or `MAILBOX` on `REPORT_NOTICE_SENT` / `COMMENT_NOTIFICATION_SENT`) |
 
 Invariant (enforced via CHECK):
 
 - `event_type = 'STATUS_CHANGED'` ⇒ `from_status IS NOT NULL AND to_status IS NOT NULL AND status = to_status`.
 - `event_type = 'SECTOR_CHANGED'` ⇒ `from_sector IS NOT NULL AND to_sector IS NOT NULL`.
+- `event_type IN ('REPORT_NOTICE_SENT', 'REPORT_NOTICE_FAILED')` ⇒ `notice_kind IS NOT NULL` (`company_event_report_notice_kind_chk`). `report_id` has no such rule: it is nulled when the report is deleted, and the entry outlives it.
 
 ### `company_comment`
 

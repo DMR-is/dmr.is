@@ -8004,7 +8004,7 @@
       "NoticeOutboxChannelEnum": {
         "type": "string",
         "enum": ["EMAIL", "MAILBOX"],
-        "description": "How a *_SENT send went out: by email or to the island.is mailbox; null when nothing was sent."
+        "description": "How a REPORT_NOTICE_SENT or COMMENT_NOTIFICATION_SENT went out: by email or to the island.is mailbox; null on every other event."
       },
       "CompanyEventDto": {
         "type": "object",
@@ -8081,10 +8081,15 @@
           },
           "channel": {
             "nullable": true,
-            "description": "How a *_SENT send went out: by email or to the island.is mailbox; null when nothing was sent.",
+            "description": "How a REPORT_NOTICE_SENT or COMMENT_NOTIFICATION_SENT went out: by email or to the island.is mailbox; null on every other event.",
             "allOf": [
               { "$ref": "#/components/schemas/NoticeOutboxChannelEnum" }
             ]
+          },
+          "reportType": {
+            "nullable": true,
+            "description": "The type of the report a REPORT_NOTICE_* or COMMENT_NOTIFICATION_* event is about, so it reads as e.g. a denied equality report. Null on other events, and once the report is gone.",
+            "allOf": [{ "$ref": "#/components/schemas/ReportTypeEnum" }]
           },
           "createdAt": {
             "type": "string",

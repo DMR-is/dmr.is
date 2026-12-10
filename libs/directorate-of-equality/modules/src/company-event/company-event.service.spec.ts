@@ -18,6 +18,8 @@ import {
   NoticeOutboxChannelEnum,
   NoticeOutboxKindEnum,
 } from '../notice-outbox/models/notice-outbox.enums'
+import { ReportTypeEnum } from '../report/models/report.enums'
+import { ReportModel } from '../report/models/report.model'
 import { UserModel } from '../user/models/user.model'
 import { CompanyEventService } from './company-event.service'
 
@@ -35,6 +37,7 @@ describe('CompanyEventService', () => {
   let findOne: jest.Mock
   let findFiling: jest.Mock
   let findCompany: jest.Mock
+  let findReports: jest.Mock
 
   beforeEach(async () => {
     jest.clearAllMocks()
@@ -45,6 +48,7 @@ describe('CompanyEventService', () => {
     findCompany = jest
       .fn()
       .mockResolvedValue({ id: 'company-1', status: CompanyStatusEnum.ACTIVE })
+    findReports = jest.fn().mockResolvedValue([])
 
     const module = await Test.createTestingModule({
       providers: [
@@ -61,6 +65,10 @@ describe('CompanyEventService', () => {
         {
           provide: getModelToken(CompanyModel),
           useValue: { findByPk: findCompany },
+        },
+        {
+          provide: getModelToken(ReportModel),
+          useValue: { findAll: findReports },
         },
       ],
     }).compile()
@@ -156,7 +164,10 @@ describe('CompanyEventService', () => {
       include: [{ model: UserModel, as: 'actor', required: false }],
       order: [['createdAt', 'ASC']],
     })
-    expect(result).toEqual([{ id: 'e1' }, { id: 'e2' }])
+    expect(result).toEqual([
+      { id: 'e1', reportType: null },
+      { id: 'e2', reportType: null },
+    ])
   })
 
   it('hasDeadlineReminderEvent keys the lookup on tier and due date', async () => {
@@ -251,6 +262,38 @@ describe('CompanyEventService', () => {
       )
     })
 
+    it('records a failure’s reason code and a comment’s reviewer', async () => {
+      await service.emitReportSend({
+        reportId: 'report-1',
+        eventType: CompanyEventTypeEnum.REPORT_NOTICE_FAILED,
+        noticeKind: NoticeOutboxKindEnum.REPORT_APPROVED,
+        reason: 'SEND_FAILED',
+        actorUserId: 'reviewer-1',
+      })
+
+      expect(create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          eventType: CompanyEventTypeEnum.REPORT_NOTICE_FAILED,
+          reason: 'SEND_FAILED',
+          actorUserId: 'reviewer-1',
+          channel: null,
+        }),
+        { transaction: null },
+      )
+    })
+
+    it('records nothing, and says so, when the company is gone', async () => {
+      findCompany.mockResolvedValue(null)
+
+      await service.emitReportSend({
+        reportId: 'report-1',
+        eventType: CompanyEventTypeEnum.REPORT_NOTICE_SENT,
+      })
+
+      expect(create).not.toHaveBeenCalled()
+      expect(mockLogger.warn).toHaveBeenCalled()
+    })
+
     it('records nothing when the report has no filing company', async () => {
       findFiling.mockResolvedValue(null)
 
@@ -274,6 +317,77 @@ describe('CompanyEventService', () => {
         }),
       ).resolves.toBeUndefined()
       expect(mockLogger.error).toHaveBeenCalled()
+    })
+  })
+
+  describe('emitCustomEmailOutcome', () => {
+    it('joins the caller’s transaction by default', async () => {
+      await service.emitCustomEmailOutcome(
+        'company-1',
+        CompanyStatusEnum.ACTIVE,
+        CompanyEventTypeEnum.CUSTOM_EMAIL_SENT,
+        'email-1',
+        'Efni',
+      )
+
+      expect(create.mock.calls[0][1]).toBeUndefined()
+    })
+
+    // A reconcile request's CLS transaction: a failed insert must not poison
+    // it, and its rollback must not discard an entry for a committed recipient.
+    it('writes outside any transaction when asked to autocommit', async () => {
+      await service.emitCustomEmailOutcome(
+        'company-1',
+        CompanyStatusEnum.ACTIVE,
+        CompanyEventTypeEnum.CUSTOM_EMAIL_FAILED,
+        'email-1',
+        'Efni',
+        'admin-1',
+        'ekki sent',
+        true,
+      )
+
+      expect(create.mock.calls[0][1]).toEqual({ transaction: null })
+    })
+  })
+
+  describe('getByCompanyId', () => {
+    const event = (id: string, reportId: string | null) => ({
+      reportId,
+      fromModel: () => ({ id, reportId }),
+    })
+
+    it('names the type of the report each send was about, in one lookup', async () => {
+      findAll.mockResolvedValue([
+        event('e1', 'report-1'),
+        event('e2', 'report-1'),
+        event('e3', 'report-gone'),
+        event('e4', null),
+      ])
+      findReports.mockResolvedValue([
+        { id: 'report-1', type: ReportTypeEnum.EQUALITY },
+      ])
+
+      const result = await service.getByCompanyId('company-1')
+
+      expect(findReports).toHaveBeenCalledTimes(1)
+      expect(findReports.mock.calls[0][0].where).toEqual({
+        id: ['report-1', 'report-gone'],
+      })
+      expect(result.map((e) => e.reportType)).toEqual([
+        ReportTypeEnum.EQUALITY,
+        ReportTypeEnum.EQUALITY,
+        null,
+        null,
+      ])
+    })
+
+    it('skips the lookup when no event names a report', async () => {
+      findAll.mockResolvedValue([event('e1', null)])
+
+      await service.getByCompanyId('company-1')
+
+      expect(findReports).not.toHaveBeenCalled()
     })
   })
 })

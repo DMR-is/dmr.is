@@ -167,6 +167,7 @@ function adaptTimeline(
           // Set on REPORT_NOTICE_* only; rendered into the headline.
           noticeKind: item.event.noticeKind ?? null,
           channel: item.event.channel ?? null,
+          noticeReportType: item.event.reportType ?? null,
           createdAt: item.event.createdAt,
         }
       : null,

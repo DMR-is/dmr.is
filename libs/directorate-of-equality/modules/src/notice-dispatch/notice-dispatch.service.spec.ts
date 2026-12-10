@@ -587,6 +587,56 @@ describe('NoticeDispatchService', () => {
 
       expect(companyEventService.emitReportSend).not.toHaveBeenCalled()
     })
+
+    it('logs nothing for a give-up another path settled first', async () => {
+      noticeOutboxModel.findAll.mockResolvedValue([
+        outboxRow(NoticeOutboxKindEnum.REPORT_DENIED, {
+          attempts: NOTICE_DISPATCH_MAX_ATTEMPTS - 1,
+        }),
+      ])
+      mailService.sendReportDenied.mockResolvedValue(ReportMailOutcome.FAILED)
+      noticeOutboxModel.update.mockResolvedValue([0])
+
+      await service.dispatchPending(lockTransaction)
+
+      expect(companyEventService.emitReportSend).not.toHaveBeenCalled()
+    })
+
+    // The code is what the web translates with Tilkynningar's wording.
+    it('logs a report with no address as NO_RECIPIENT', async () => {
+      noticeOutboxModel.findAll.mockResolvedValue([
+        outboxRow(NoticeOutboxKindEnum.REPORT_DENIED),
+      ])
+      mailService.sendReportDenied.mockResolvedValue(
+        ReportMailOutcome.NO_RECIPIENT,
+      )
+
+      await service.dispatchPending(lockTransaction)
+
+      expect(companyEventService.emitReportSend).toHaveBeenCalledWith(
+        expect.objectContaining({
+          eventType: CompanyEventTypeEnum.REPORT_NOTICE_FAILED,
+          reason: 'NO_RECIPIENT',
+        }),
+      )
+    })
+
+    // Nothing went to the company, so there is nothing to put on its timeline.
+    it('logs nothing for a notice no longer owed (SKIPPED)', async () => {
+      noticeOutboxModel.findAll.mockResolvedValue([
+        outboxRow(NoticeOutboxKindEnum.REPORT_APPROVED),
+      ])
+      reportModel.findOne.mockResolvedValue(
+        approvedReport({ status: ReportStatusEnum.SUPERSEDED }),
+      )
+
+      await service.dispatchPending(lockTransaction)
+
+      expect(lastOutboxUpdate()[0]).toEqual(
+        expect.objectContaining({ status: NoticeOutboxStatusEnum.SKIPPED }),
+      )
+      expect(companyEventService.emitReportSend).not.toHaveBeenCalled()
+    })
   })
 
   describe('recording outcomes', () => {

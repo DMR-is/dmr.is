@@ -45,6 +45,7 @@ import {
   MailboxDeliveryKindEnum,
   MailboxDeliveryStatusEnum,
 } from '../mailbox-delivery/models/mailbox-delivery.enums'
+import type { ReconcileOutcome } from '../notice-issues/dto/notice-issues.dto'
 import {
   buildCompanyMessageLetter,
   noticeLetterStyles,
@@ -482,7 +483,7 @@ export class CompanyEmailService implements ICompanyEmailService {
   async settleReconciledMailbox(
     companyEmailId: string,
     companyId: string,
-    outcome: 'SENT' | 'NOT_SENT',
+    outcome: ReconcileOutcome,
     actorUserId: string,
   ): Promise<void> {
     const row = await this.recipientModel.findOne({
@@ -511,9 +512,10 @@ export class CompanyEmailService implements ICompanyEmailService {
         : CompanyEmailRecipientStatusEnum.FAILED
     const error =
       outcome === 'SENT' ? null : mailboxError('not sent, confirmed in One')
-    // Autocommitted like the batch's own sends. If the reconcile request
-    // rolls back after this, the delivery stays UNCERTAIN and a second
-    // reconcile finds no unconfirmed row here: settling it twice is a no-op.
+    // Autocommitted, like the entry below: `settleUncertain` has already
+    // committed the delivery, so nothing reconciles this recipient again. If
+    // this write fails, the recipient stays MAILBOX_UNCONFIRMED and the
+    // reconcile's error log is the only trace — it is fixed by hand.
     const [affected] = await this.recipientModel.update(
       {
         status,
@@ -534,16 +536,28 @@ export class CompanyEmailService implements ICompanyEmailService {
       attributes: ['id', 'subject'],
       transaction: null,
     })
+    if (!batch) {
+      // Unreachable while the recipient's foreign key holds; logged rather
+      // than written as an entry with an empty subject.
+      this.logger.warn(
+        `Company message ${companyEmailId} not found — reconcile not recorded on the timeline`,
+        { context: LOGGING_CONTEXT, companyEmailId, companyId },
+      )
+      return
+    }
 
     // The person who confirmed it, not the batch's sender: the entry records
-    // what they settled.
+    // what they settled. Autocommitted: the request's CLS transaction must
+    // neither be poisoned by a failed insert nor discard one on rollback.
     await this.emitOutcome(
       row,
       companyEmailId,
-      batch?.subject ?? '',
+      batch.subject,
       status,
       error,
       actorUserId,
+      false,
+      true,
     )
   }
 
@@ -1281,6 +1295,7 @@ export class CompanyEmailService implements ICompanyEmailService {
     error: string | null,
     actorUserId: string,
     noFallback = false,
+    autocommit = false,
   ): Promise<void> {
     const eventType = EVENT_FOR_STATUS[status]
     if (!eventType) return
@@ -1298,6 +1313,8 @@ export class CompanyEmailService implements ICompanyEmailService {
         // rather than leaving an outbound message with no name against it.
         actorUserId,
         timelineDetail(row.channel, status, error, noFallback),
+        // Only the reconcile passes it; the batch task has no CLS transaction.
+        ...(autocommit ? [true] : []),
       )
     } catch (eventError) {
       this.logger.error('Could not record company email outcome on timeline', {
