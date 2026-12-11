@@ -8,8 +8,9 @@ import { PriceCalculator } from './calculator'
 
 jest.mock('@dmr.is/trpc/client/trpc', () => ({ useQuery: jest.fn() }))
 jest.mock('next-auth/react', () => ({ useSession: () => ({ data: {} }) }))
+const mockMutate = jest.fn()
 jest.mock('@tanstack/react-query', () => ({
-  useMutation: () => ({ mutate: jest.fn() }),
+  useMutation: () => ({ mutate: mockMutate }),
   useQueryClient: () => ({ invalidateQueries: jest.fn() }),
 }))
 jest.mock('../../lib/trpc/client/trpc', () => ({
@@ -22,7 +23,7 @@ const mockCaseContext = {
   currentCase: {
     id: 'case-id',
     advertDepartment: { slug: 'c-deild' },
-    transaction: { price: 100 },
+    transaction: { price: 100 } as { price: number } | undefined,
   },
   canEdit: true,
   feeCodeOptions: [],
@@ -64,9 +65,21 @@ jest.mock('@dmr.is/ui/components/island-is/Button', () => ({
   ),
 }))
 jest.mock('@dmr.is/ui/components/island-is/Checkbox', () => ({
-  Checkbox: () => null,
+  Checkbox: ({ disabled }: { disabled?: boolean }) => (
+    <input type="checkbox" disabled={disabled} />
+  ),
 }))
-jest.mock('../select/OJOIInput', () => ({ OJOIInput: () => null }))
+jest.mock('../select/OJOIInput', () => ({
+  OJOIInput: ({
+    name,
+    disabled,
+    readOnly,
+  }: {
+    name: string
+    disabled?: boolean
+    readOnly?: boolean
+  }) => <input name={name} disabled={disabled} readOnly={readOnly} />,
+}))
 jest.mock('../select/OJOISelect', () => ({ OJOISelect: () => null }))
 jest.mock('./StatusBox', () => ({
   PriceCalculatorStatusBox: ({ text }: { text: string }) => <span>{text}</span>,
@@ -81,6 +94,7 @@ describe('payment status display', () => {
     root = createRoot(container)
     mockCaseContext.isPublishedOrRejected = true
     mockCaseContext.isPriceLocked = true
+    mockCaseContext.currentCase.transaction = { price: 100 }
   })
   afterEach(() => {
     act(() => root.unmount())
@@ -197,5 +211,38 @@ describe('payment status display', () => {
         expect(button('Reyna aftur')).toBeUndefined()
       },
     )
+  })
+
+  // Tilbúið: the claim has gone to TBR, but the case is not yet published.
+  describe('once the claim is sent but the case is not yet published', () => {
+    const inputs = () => Array.from(container.querySelectorAll('input'))
+    const isEditable = (input: HTMLInputElement) =>
+      !input.disabled && !input.readOnly
+
+    beforeEach(() => {
+      setQuery({ data: { paid: false, created: true } })
+      mockCaseContext.isPublishedOrRejected = false
+      mockCaseContext.currentCase.transaction = undefined
+    })
+
+    it('makes every price input read-only', () => {
+      mockCaseContext.isPriceLocked = true
+      render()
+      expect(inputs().length).toBeGreaterThan(0)
+      expect(inputs().filter(isEditable)).toEqual([])
+    })
+
+    it('does not price an unpriced case on mount', () => {
+      mockCaseContext.isPriceLocked = true
+      render()
+      expect(mockMutate).not.toHaveBeenCalled()
+    })
+
+    it('prices an unpriced case on mount while the price is open', () => {
+      mockCaseContext.isPriceLocked = false
+      render()
+      expect(mockMutate).toHaveBeenCalledTimes(1)
+      expect(inputs().filter(isEditable).length).toBeGreaterThan(0)
+    })
   })
 })
