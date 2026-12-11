@@ -132,6 +132,15 @@ import { casesDetailedIncludes, casesIncludes } from './relations'
 const LOGGING_CATEGORY = 'case-service'
 const LOGGING_QUERY = 'CaseServiceQueryRunner'
 
+// Matches the web, which offers "Hafna máli" only on cases that are not yet
+// published or closed. Rejecting later would pull a published advert.
+const REJECTABLE_CASE_STATUSES: ReadonlyArray<CaseStatusEnum> = [
+  CaseStatusEnum.Submitted,
+  CaseStatusEnum.InProgress,
+  CaseStatusEnum.InReview,
+  CaseStatusEnum.ReadyForPublishing,
+]
+
 @Injectable()
 export class CaseService implements ICaseService {
   constructor(
@@ -1933,12 +1942,21 @@ export class CaseService implements ICaseService {
       await this.utilityService.caseStatusLookup(CaseStatusEnum.Rejected)
     ).unwrap()
 
-    const caseModel = await this.caseModel.findByPk(caseId)
+    const caseModel = await this.caseModel.findByPk(caseId, {
+      include: [CaseStatusModel],
+    })
 
     if (!caseModel) {
       return ResultWrapper.err({
         code: 404,
         message: 'Case not found',
+      })
+    }
+
+    if (!REJECTABLE_CASE_STATUSES.includes(caseModel.status.title)) {
+      return ResultWrapper.err({
+        code: 400,
+        message: `Case cannot be rejected in status ${caseModel.status.title}`,
       })
     }
 
