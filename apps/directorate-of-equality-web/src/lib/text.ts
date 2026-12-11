@@ -1250,8 +1250,6 @@ export const companiesText = {
       'Fyrirtækin fá bréf í pósthólfið sitt á island.is eftir kennitölu, líka þau sem eru ekki með netfang. Ef sending tekst ekki er hún ekki send í tölvupósti í staðinn.',
     channelEmailHint:
       'Skilaboðin eru send á skráð netfang hvers fyrirtækis. Fyrirtæki án netfangs fá þau ekki.',
-    mailboxUnavailable:
-      'Stafrænt pósthólf er ekki opið fyrir neitt af völdu fyrirtækjunum.',
 
     // Recipients — pre-selected from the register's filter, editable here.
     recipientsLabel: 'Viðtakendur',
@@ -1266,15 +1264,16 @@ export const companiesText = {
     flagNoEmail: 'Ekkert netfang',
     flagMailboxClosed: 'Pósthólf ekki opið',
     flagQuarantined: 'Í vari',
-    // Shown before she continues, so nobody finds out from the confirmation step.
-    unreachableTitle: (count: number) =>
-      count === 1
-        ? '1 fyrirtæki fær ekki skilaboðin'
-        : `${count} fyrirtæki fá ekki skilaboðin`,
-    unreachableEmail:
-      'Merktu fyrirtækin eru ekki með skráð netfang eða eru í vari. Fjarlægðu þau, skráðu netfang á fyrirtækið eða sendu í stafrænt pósthólf.',
-    unreachableMailbox:
-      'Stafrænt pósthólf er ekki opið fyrir merktu fyrirtækin eða þau eru í vari. Fjarlægðu þau eða sendu í tölvupósti.',
+    // Shown before she continues, so nobody finds out from the confirmation
+    // step. Leads with who gets the message; the rest is the exception.
+    reachableTitle: (reachable: number) =>
+      reachable === 1
+        ? '1 fyrirtæki fær skilaboðin'
+        : `${reachable} fyrirtæki fá skilaboðin`,
+    unreachableEmail: (count: number) =>
+      `${count} merkt fyrirtæki fá þau ekki: þau eru ekki með skráð netfang eða eru í vari. Fjarlægðu þau, skráðu netfang á fyrirtækið eða sendu í stafrænt pósthólf.`,
+    unreachableMailbox: (count: number) =>
+      `${count} merkt fyrirtæki fá þau ekki: stafrænt pósthólf er ekki opið fyrir þau eða þau eru í vari. Fjarlægðu þau eða sendu í tölvupósti.`,
 
     // Step 1 — compose
     stepComposeHeading: 'Efni',

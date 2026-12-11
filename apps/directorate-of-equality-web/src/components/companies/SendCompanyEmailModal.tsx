@@ -436,7 +436,7 @@ export const SendCompanyEmailModal = ({ isOpen, onClose, target }: Props) => {
   const unreachable = selected.filter(
     (c) => unreachableReason(c, channel) !== null,
   )
-  const mailboxOpenForAny = selected.some((c) => c.mailboxOpen)
+  const reachableCount = selected.length - unreachable.length
 
   /**
    * Delete staged objects the admin has decided against.
@@ -784,24 +784,19 @@ export const SendCompanyEmailModal = ({ isOpen, onClose, target }: Props) => {
             Before "Halda áfram", not only in the confirmation step's skipped
             list: she should not find out after writing the message.
           */}
-          {!candidatesMutation.isPending &&
-            selected.length > 0 &&
-            (channel === CompanyEmailChannelEnum.MAILBOX &&
-            !mailboxOpenForAny ? (
-              <AlertMessage type="warning" message={t.mailboxUnavailable} />
-            ) : (
-              unreachable.length > 0 && (
-                <AlertMessage
-                  type="warning"
-                  title={t.unreachableTitle(unreachable.length)}
-                  message={
-                    channel === CompanyEmailChannelEnum.MAILBOX
-                      ? t.unreachableMailbox
-                      : t.unreachableEmail
-                  }
-                />
-              )
-            ))}
+          {!candidatesMutation.isPending && selected.length > 0 && (
+            <AlertMessage
+              type={reachableCount === 0 ? 'warning' : 'info'}
+              title={t.reachableTitle(reachableCount)}
+              message={
+                unreachable.length === 0
+                  ? undefined
+                  : channel === CompanyEmailChannelEnum.MAILBOX
+                    ? t.unreachableMailbox(unreachable.length)
+                    : t.unreachableEmail(unreachable.length)
+              }
+            />
+          )}
 
           {isSingle && (
             <RecipientEmailsInput
