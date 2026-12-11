@@ -539,6 +539,7 @@ describe('CaseService', () => {
       findByPk.mockResolvedValue({
         id: caseId,
         applicationId,
+        statusId: `status-${status}`,
         status: { title: status },
       })
 
@@ -608,8 +609,24 @@ describe('CaseService', () => {
       expect(result.result.ok).toBe(true)
       expect(updateCase).toHaveBeenCalledWith(
         { statusId: 'status-rejected' },
-        expect.objectContaining({ where: { id: caseId } }),
+        expect.objectContaining({
+          where: { id: caseId, statusId: `status-${status}` },
+        }),
       )
+    })
+
+    it('refuses when the status changed after the case was read', async () => {
+      givenCaseIn(CaseStatusEnum.ReadyForPublishing)
+      updateCase.mockResolvedValue([0])
+
+      const result = await caseService.rejectCase(caseId)
+
+      expect((result.result as { error: { code: number } }).error.code).toBe(
+        409,
+      )
+      expect(findPublishedAdvert).not.toHaveBeenCalled()
+      expect(updateAdvert).not.toHaveBeenCalled()
+      expect(rejectApplication).not.toHaveBeenCalled()
     })
 
     it('loads the case with its status', async () => {

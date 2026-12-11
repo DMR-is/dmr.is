@@ -1960,27 +1960,32 @@ export class CaseService implements ICaseService {
       })
     }
 
-    const hasAdvertPromise = await this.casePublishedAdvertsModel.findOne({
-      where: {
-        caseId: caseId,
-      },
-    })
-
-    const updateCasePromise = this.caseModel.update(
+    // Only update if the status is still the one checked above, so a publish
+    // that commits in between makes this a no-op instead of being overwritten.
+    const [updatedCount] = await this.caseModel.update(
       {
         statusId: caseStatus.id,
       },
       {
         where: {
           id: caseId,
+          statusId: caseModel.statusId,
         },
       },
     )
 
-    const [_, hasAdvert] = await Promise.all([
-      updateCasePromise,
-      hasAdvertPromise,
-    ])
+    if (updatedCount === 0) {
+      return ResultWrapper.err({
+        code: 409,
+        message: 'Case status changed while rejecting, reload and try again',
+      })
+    }
+
+    const hasAdvert = await this.casePublishedAdvertsModel.findOne({
+      where: {
+        caseId: caseId,
+      },
+    })
 
     if (!hasAdvert) {
       return ResultWrapper.ok()
