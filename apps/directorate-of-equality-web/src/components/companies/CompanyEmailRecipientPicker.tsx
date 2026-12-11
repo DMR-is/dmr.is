@@ -67,7 +67,14 @@ type Props = {
   selected: CompanyEmailCandidateDto[]
   channel: CompanyEmailChannelEnum
   /** Where the list itself stands: loading on open, or adding one company. */
-  state: { isLoading: boolean; isError: boolean; isAdding: boolean }
+  state: {
+    isLoading: boolean
+    /** The API's reason when the list could not be loaded, or null. */
+    error: string | null
+    isAdding: boolean
+  }
+  /** Ask for the list again after a failed load. */
+  onReload: () => void
   /** The company whose typed addresses count, on the company page's send. */
   typedAddressFor?: string | null
   onRemove: (companyId: string) => void
@@ -86,6 +93,7 @@ export const CompanyEmailRecipientPicker = ({
   channel,
   state,
   typedAddressFor = null,
+  onReload,
   onRemove,
   onAdd,
 }: Props) => {
@@ -120,10 +128,17 @@ export const CompanyEmailRecipientPicker = ({
 
       {state.isLoading ? (
         <SkeletonLoader repeat={3} height={24} space={1} />
-      ) : state.isError ? (
-        <Text variant="small" color="red600">
-          {t.recipientsError}
-        </Text>
+      ) : state.error !== null ? (
+        <Box display="flex" alignItems="center" columnGap={2}>
+          <Text variant="small" color="red600">
+            {state.error
+              ? `${t.recipientsError} - ${state.error}`
+              : t.recipientsError}
+          </Text>
+          <Button variant="text" size="small" onClick={onReload}>
+            {t.recipientsReload}
+          </Button>
+        </Box>
       ) : (
         <>
           {selected.length > 0 && (
@@ -203,22 +218,33 @@ export const CompanyEmailRecipientPicker = ({
               })}
             </Box>
           )}
-
-          <Box marginTop={2}>
-            <Select
-              name="add-company"
-              label={t.addCompany}
-              placeholder={t.addCompanyPlaceholder}
-              options={addOptions}
-              value={null}
-              onChange={(opt) => opt && onAdd(opt.value)}
-              isLoading={isLoadingCompanies || state.isAdding}
-              isDisabled={state.isAdding}
-              size="xs"
-              backgroundColor="blue"
-            />
-          </Box>
         </>
+      )}
+
+      {/*
+        Also after a failed load, so the admin can build the list by hand; not
+        while loading, where the arriving list would replace her additions.
+      */}
+      {!state.isLoading && (
+        <Box marginTop={2}>
+          <Select
+            name="add-company"
+            label={t.addCompany}
+            placeholder={t.addCompanyPlaceholder}
+            options={addOptions}
+            value={null}
+            onChange={(opt) => opt && onAdd(opt.value)}
+            isLoading={isLoadingCompanies || state.isAdding}
+            isDisabled={state.isAdding}
+            size="xs"
+            backgroundColor="blue"
+            // Name, or kennitala with or without the dash.
+            filterConfig={{
+              stringify: (option: { label: string }) =>
+                `${option.label} ${option.label.replace(/\D/g, '')}`,
+            }}
+          />
+        </Box>
       )}
     </Box>
   )

@@ -84,9 +84,9 @@ export const companyEmailMessages = {
 
   /** Only a FAILED recipient can be retried: anything else went out, or may have. */
   notRetryable: (): ErrorMessage => ({
-    message: 'Only a failed recipient of a company message can be retried',
+    message: 'This company has no failed delivery of the message to retry',
     translatedMessage:
-      'Aðeins er hægt að reyna aftur ef sending til fyrirtækisins mistókst. Hún hefur þegar verið reynd aftur eða tókst.',
+      'Engin misheppnuð sending til fyrirtækisins er eftir. Hún hefur þegar verið reynd aftur eða tókst.',
   }),
 
   /** The batch is still running, so a retry would race its loop. */
@@ -101,6 +101,24 @@ export const companyEmailMessages = {
     message: 'The island.is mailbox is not open for this company',
     translatedMessage:
       'Stafrænt pósthólf er ekki opið fyrir fyrirtækið. Sendu ný skilaboð í tölvupósti.',
+  }),
+
+  /**
+   * The batch's mailbox delivery for this company may have reached One (a
+   * document filed, or a call cut off). Resending could file a second letter.
+   */
+  retryNotSafe: (): ErrorMessage => ({
+    message:
+      'The mailbox delivery may have reached One; check One before sending again',
+    translatedMessage:
+      'Ekki er víst að sendingin hafi mistekist í One. Athugaðu í One áður en skilaboðin eru send aftur.',
+  }),
+
+  recipientEmailsOnMailbox: (): ErrorMessage => ({
+    message:
+      'recipientEmails apply to an EMAIL send only; a MAILBOX send goes by kennitala',
+    translatedMessage:
+      'Netföng eiga ekki við þegar sent er í stafrænt pósthólf. Fjarlægðu þau eða sendu í tölvupósti.',
   }),
 
   retryQuarantined: (): ErrorMessage => ({

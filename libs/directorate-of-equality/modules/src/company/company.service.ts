@@ -167,12 +167,9 @@ export class CompanyService implements ICompanyService {
   async getAll(query: GetCompaniesQueryDto): Promise<GetCompaniesResponseDto> {
     const { limit, offset } = getLimitAndOffset(query)
 
-    // Shared with `findMailRecipientsByFilter` on purpose: the count this
-    // list shows is the count the "send to everyone matching this filter"
-    // button promises, so both sides have to resolve the identical query.
-    // The one exception is a search, which lifts the default hides here but
-    // not on the mail path (`searchLiftsHides`); the email preview shows the
-    // count that will actually be sent.
+    // Shared with `findMailCandidatesByFilter` on purpose: the count this
+    // list shows is the count the "Senda skilaboð" button promises and the
+    // list the message modal pre-selects, so both resolve the identical query.
     const { where, includes } = buildCompanyListQuery(query)
 
     const sortDir = (
@@ -215,41 +212,24 @@ export class CompanyService implements ICompanyService {
     return { companies, paging }
   }
 
-  async findMailRecipientsByFilter(
-    filter: GetCompaniesQueryDto,
-  ): Promise<CompanyMailRecipient[]> {
-    // A search narrows the recipients and never lifts the register's default
-    // hides here, so a search cannot mail inactive, not-obliged or
-    // quarantined companies the filter would otherwise leave out.
-    return this.findMailCompanies(filter, { searchLiftsHides: false })
-  }
-
   async findMailCandidatesByFilter(
     filter: GetCompaniesQueryDto,
   ): Promise<CompanyMailRecipient[]> {
-    // The list's own query, default options included: a search lifts the
-    // hides here as it does on screen, which is the whole point.
-    return this.findMailCompanies(filter)
-  }
+    // The list's own query: a search lifts the hides here as it does on
+    // screen. The send resolves a filter through this too, so a message goes
+    // to exactly the companies the list showed.
+    const { where, includes } = buildCompanyListQuery(filter)
 
-  /**
-   * Every company the list query matches, projected down to recipients.
-   *
-   * No `limit`/`offset`: `filter` arrives carrying the list's paging params,
-   * and honouring them would mail page one while telling the admin it had
-   * mailed everyone matching the filter.
-   *
-   * Read through `withReportStatus` with the scope's own `attributes` left
-   * alone — `companyStatus`, `overdue` and `expiresWithin` are `literal()` SQL
-   * bound to the alias that scope sets up. Both possible includes are
-   * `BelongsTo`, so no de-duplication is needed.
-   */
-  private async findMailCompanies(
-    filter: GetCompaniesQueryDto,
-    options?: Parameters<typeof buildCompanyListQuery>[1],
-  ): Promise<CompanyMailRecipient[]> {
-    const { where, includes } = buildCompanyListQuery(filter, options)
-
+    /*
+     * No `limit`/`offset`: `filter` arrives carrying the list's paging params,
+     * and honouring them would mail page one while telling the admin it had
+     * mailed everyone matching the filter.
+     *
+     * Read through `withReportStatus` with the scope's own `attributes` left
+     * alone — `companyStatus`, `overdue` and `expiresWithin` are `literal()` SQL
+     * bound to the alias that scope sets up. Both possible includes are
+     * `BelongsTo`, so no de-duplication is needed.
+     */
     const rows = await this.companyWithReportStatus.findAll({
       where,
       order: [['name', 'ASC']],
@@ -262,7 +242,7 @@ export class CompanyService implements ICompanyService {
   async findAllByFilter(filter: GetCompaniesQueryDto): Promise<CompanyDto[]> {
     const { where, includes } = buildCompanyListQuery(filter)
 
-    // Deliberately the same read as `findMailRecipientsByFilter`, minus the
+    // Deliberately the same read as `findMailCandidatesByFilter`, minus the
     // projection down to recipients: no `limit`/`offset`, and the
     // `withReportStatus` scope's own `attributes` left alone so the derived
     // status columns the export carries resolve against the alias it sets up.

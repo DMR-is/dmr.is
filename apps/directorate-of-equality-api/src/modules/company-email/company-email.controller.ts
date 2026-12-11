@@ -132,9 +132,11 @@ export class CompanyEmailController {
   @DoeResponse({
     operationId: 'retryCompanyEmailRecipient',
     status: HttpStatus.ACCEPTED,
+    successDescription:
+      'Accepted: the send runs after the commit; the outcome lands on the company timeline.',
     include404: true,
     description:
-      "Send a message again to one company whose delivery FAILED: same batch, same channel, same text and attachments. A mailbox retry reuses the batch's delivery key, so One files the letter at most once. 400 when the company's row is not FAILED (sent, retried, or possibly delivered), the batch is still sending, the company is quarantined, or the mailbox is no longer open for it. 202: the send runs after the commit and its outcome lands on the company timeline.",
+      "Send a message again to one company, to every address of it whose delivery FAILED: same channel, same text and attachments. The batch keeps its status and the sender's copy is not sent again. A mailbox retry reuses the batch's delivery key, so One files the letter at most once; a key that spent its attempts with nothing reaching One is re-armed. 400 when the company has no FAILED row (sent, retried, or possibly delivered), the batch is still sending, the company is quarantined, the mailbox is no longer open for it, or One may already hold the letter.",
   })
   async retryRecipient(
     @Param('id', new ParseUUIDPipe()) id: string,

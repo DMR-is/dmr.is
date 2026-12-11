@@ -2383,7 +2383,7 @@
     },
     "/api/v1/company-emails/{id}/companies/{companyId}/retry": {
       "post": {
-        "description": "Send a message again to one company whose delivery FAILED: same batch, same channel, same text and attachments. A mailbox retry reuses the batch's delivery key, so One files the letter at most once. 400 when the company's row is not FAILED (sent, retried, or possibly delivered), the batch is still sending, the company is quarantined, or the mailbox is no longer open for it. 202: the send runs after the commit and its outcome lands on the company timeline.",
+        "description": "Send a message again to one company, to every address of it whose delivery FAILED: same channel, same text and attachments. The batch keeps its status and the sender's copy is not sent again. A mailbox retry reuses the batch's delivery key, so One files the letter at most once; a key that spent its attempts with nothing reaching One is re-armed. 400 when the company has no FAILED row (sent, retried, or possibly delivered), the batch is still sending, the company is quarantined, the mailbox is no longer open for it, or One may already hold the letter.",
         "operationId": "retryCompanyEmailRecipient",
         "parameters": [
           {
@@ -2400,7 +2400,9 @@
           }
         ],
         "responses": {
-          "204": { "description": "" },
+          "202": {
+            "description": "Accepted: the send runs after the commit; the outcome lands on the company timeline."
+          },
           "400": {
             "description": "",
             "content": {
@@ -9044,7 +9046,7 @@
             "allOf": [{ "$ref": "#/components/schemas/GetCompaniesQueryDto" }]
           },
           "recipientEmails": {
-            "description": "EMAIL only. Addresses for a single-company send, replacing the company's stored contact email. Each one gets its own message — they are not a joint To line and no recipient sees the others — and each gets its own recipient row and timeline entry, so `recipientCount` counts addresses here rather than companies. Ignored when more than one company is addressed: there is no one company whose address these could be. An entry that is not a single address is a 400, not a silent skip.",
+            "description": "EMAIL only: a 400 on a MAILBOX send, which goes by kennitala. Addresses for a single-company send, replacing the company's stored contact email. Each one gets its own message — they are not a joint To line and no recipient sees the others — and each gets its own recipient row and timeline entry, so `recipientCount` counts addresses here rather than companies. Ignored when more than one company is addressed: there is no one company whose address these could be. An entry that is not a single address is a 400, not a silent skip.",
             "type": "array",
             "items": { "type": "string" }
           },

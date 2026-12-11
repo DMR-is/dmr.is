@@ -1265,8 +1265,11 @@ export const companiesText = {
     recipientsSearch: 'Leita í viðtakendum',
     recipientsSearchEmpty: 'Ekkert fyrirtæki passar við leitina',
     recipientsNone: 'Engin fyrirtæki valin. Bættu við fyrirtæki hér að neðan.',
-    recipientsLoading: 'Sæki fyrirtæki…',
     recipientsError: 'Ekki tókst að sækja fyrirtækin',
+    recipientsReload: 'Reyna aftur',
+    // Mirrors MAX_COMPANY_IDS on the API, so the admin hears it before a 400.
+    recipientsTooMany: (max: number) =>
+      `Hámark ${max.toLocaleString('is')} fyrirtæki geta fengið sömu skilaboðin. Þrengdu síuna eða fjarlægðu fyrirtæki.`,
     removeCompany: 'Fjarlægja',
     addCompany: 'Bæta við fyrirtæki',
     addCompanyPlaceholder: 'Leitaðu eftir nafni eða kennitölu',

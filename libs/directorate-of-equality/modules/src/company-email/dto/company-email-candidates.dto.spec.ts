@@ -15,12 +15,16 @@ const flatten = (errors: ValidationError[]): string[] =>
     ...flatten(e.children ?? []),
   ])
 
+// The options `main.ts` gives the global ValidationPipe: unknown fields are
+// stripped, not rejected.
+const PIPE_OPTIONS = { whitelist: true }
+
 const errorsFor = (payload: Record<string, unknown>): string[] =>
   flatten(
-    validateSync(plainToInstance(CompanyEmailCandidatesQueryDto, payload), {
-      whitelist: true,
-      forbidNonWhitelisted: true,
-    }),
+    validateSync(
+      plainToInstance(CompanyEmailCandidatesQueryDto, payload),
+      PIPE_OPTIONS,
+    ),
   )
 
 const uuid = (n: number) =>
@@ -49,9 +53,14 @@ describe('CompanyEmailCandidatesQueryDto', () => {
     expect(errorsFor({ companyIds: ['not-a-uuid'] })).not.toEqual([])
   })
 
-  it('accepts a register filter and validates it as the list does', () => {
+  it('accepts a register filter and strips fields the list does not know', () => {
     expect(errorsFor({ filter: { q: 'jafnréttiss' } })).toEqual([])
-    expect(errorsFor({ filter: { unknownField: 1 } })).not.toEqual([])
+
+    const dto = plainToInstance(CompanyEmailCandidatesQueryDto, {
+      filter: { q: 'a', unknownField: 1 },
+    })
+    expect(validateSync(dto, PIPE_OPTIONS)).toEqual([])
+    expect(dto.filter).not.toHaveProperty('unknownField')
   })
 
   it("accepts an empty body: the either/or rule is the service's", () => {
