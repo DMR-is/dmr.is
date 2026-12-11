@@ -129,6 +129,16 @@ export const PriceCalculator = () => {
     [feeCodeOptions, currentCase.advertDepartment.slug],
   )
 
+  // Read from the fee table, so the label follows the rate the API charges
+  const fastTrackPercent = useMemo(() => {
+    const fastTrackFee = feeCodeOptions.find(
+      (feeCode) =>
+        feeCode.feeType === 'FAST_TRACK' &&
+        feeCode.department === currentCase.advertDepartment.slug,
+    )
+    return fastTrackFee ? Math.round((fastTrackFee.value - 1) * 100) : 0
+  }, [feeCodeOptions, currentCase.advertDepartment.slug])
+
   useEffect(() => {
     if (!currentCase.transaction?.price) {
       updatePriceMutation.mutate({
@@ -205,7 +215,8 @@ export const PriceCalculator = () => {
               Einingarverð: {amountFormat(unitPrice)}
             </Text>
             <Text variant="small" color="blue600">
-              Álag vegna hraðbirtingar: {currentCase.fastTrack ? '80%' : '0%'}
+              Álag vegna hraðbirtingar:{' '}
+              {currentCase.fastTrack ? fastTrackPercent : 0}%
             </Text>
           </Box>
           {currentCase.advertDepartment.slug === 'b-deild' ||

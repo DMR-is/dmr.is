@@ -54,6 +54,18 @@ type PriceByDepartmentResponse = Partial<Omit<CaseTransaction, 'id'>> & {
 }
 
 /**
+ * The editor-set pricing values of a case: what the price calculator sends
+ * when an editor saves, and what is stored on the case transaction afterwards.
+ */
+type CasePricingInputs = {
+  customBodyLengthCount?: number | null
+  imageTier?: string | null
+  customBaseDocumentCount?: number | null
+  customAdditionalDocCount?: number | null
+  extraWorkCount?: number | null
+}
+
+/**
  * Service class for getting and calculating prices for applications and cases.
  * @implements IPriceService
  */
@@ -124,10 +136,11 @@ export class PriceService implements IPriceService {
   }
 
   /**
-   * Deliberately not `@Transactional()`: everything this does against the
-   * database is a read, and opening a transaction here would hold a connection
-   * for the duration of the external fee service call. Callers that are already
-   * inside a transaction (the publishing flow) still pass theirs in.
+   * Deliberately not `@Transactional()`: opening a transaction here would hold
+   * a connection for the duration of the external fee service call. The only
+   * write, storing the price that was claimed, happens after the call returns.
+   * Callers that are already inside a transaction (the publishing flow) still
+   * pass theirs in.
    */
   @LogAndHandle()
   async postExternalPaymentByCaseId(
@@ -172,37 +185,22 @@ export class PriceService implements IPriceService {
       })
     }
 
-    const additionsHtmlContentCount =
-      caseLookup.additions && caseLookup.additions.length > 0
-        ? caseLookup.additions
-            .map((item) => getHtmlTextLength(item?.content ?? ''))
-            .reduce((acc, curr) => acc + curr, 0)
-        : 0
-
-    const characterLength =
-      caseLookup.transaction.customAdditionalCharacterCount ||
-      getBodyHTMLlength(
-        getHtmlTextLength(caseLookup.html),
-        additionsHtmlContentCount,
-        caseLookup.transaction.customAdditionalDocCount,
-      )
-
     const caseFeeCalculation = await this.getPriceByDepartmentSlug(
-      {
-        slug: caseLookup.department.slug,
-        isFastTrack: caseLookup.fastTrack,
-        imageTier: caseLookup.transaction.imageTier ?? undefined,
-        baseDocumentCount: caseLookup.transaction.customBaseCount ?? 0,
-        bodyLengthCount: characterLength,
-        additionalDocCount:
-          caseLookup.transaction.customAdditionalDocCount ?? 0,
-      },
+      this.feeCalculationBodyForCase(caseLookup, {
+        customBodyLengthCount:
+          caseLookup.transaction.customAdditionalCharacterCount,
+        imageTier: caseLookup.transaction.imageTier,
+        customBaseDocumentCount: caseLookup.transaction.customBaseCount,
+        customAdditionalDocCount:
+          caseLookup.transaction.customAdditionalDocCount,
+        extraWorkCount: caseLookup.transaction.extraWorkCount,
+      }),
       transaction,
     )
 
     const feeCalculation = caseFeeCalculation.unwrap()
 
-    return await this.postExternalPayment(caseId, {
+    const claim = await this.postExternalPayment(caseId, {
       id: caseLookup.transaction.id,
       chargeBase: caseLookup.caseNumber,
       Expenses: feeCalculation.expenses,
@@ -216,6 +214,20 @@ export class PriceService implements IPriceService {
           ]
         : undefined,
     })
+
+    if (!claim.result.ok) {
+      return claim
+    }
+
+    // The claim is recalculated above, so store the price TBR now holds: a
+    // case priced before a fee rule changed would otherwise show the editor
+    // one amount while TBR has another.
+    await this.caseTransactionModel.update(
+      { price: feeCalculation.price, feeCodes: feeCalculation.feeCodes },
+      { where: { id: caseLookup.transaction.id }, transaction },
+    )
+
+    return claim
   }
 
   @LogAndHandle()
@@ -254,31 +266,11 @@ export class PriceService implements IPriceService {
       })
     }
 
-    const additionsHtmlContentCount =
-      caseLookup.additions && caseLookup.additions.length > 0
-        ? caseLookup.additions
-            .map((item) => getHtmlTextLength(item?.content ?? ''))
-            .reduce((acc, curr) => acc + curr, 0)
-        : 0
-
-    const characterLength =
-      body.customBodyLengthCount ||
-      getBodyHTMLlength(
-        getHtmlTextLength(caseLookup.html),
-        additionsHtmlContentCount,
-        body.customAdditionalDocCount,
-      )
+    const feeCalculationBody = this.feeCalculationBodyForCase(caseLookup, body)
+    const characterLength = feeCalculationBody.bodyLengthCount
 
     const caseFeeCalculation = await this.getPriceByDepartmentSlug(
-      {
-        slug: caseLookup.department.slug,
-        bodyLengthCount: characterLength,
-        isFastTrack: caseLookup.fastTrack,
-        imageTier: body.imageTier,
-        baseDocumentCount: body.customBaseDocumentCount,
-        additionalDocCount: body.customAdditionalDocCount,
-        extraWorkCount: body.extraWorkCount,
-      },
+      feeCalculationBody,
       transaction,
     )
 
@@ -305,6 +297,38 @@ export class PriceService implements IPriceService {
       { where: { id: caseId }, transaction },
     )
     return ResultWrapper.ok()
+  }
+
+  /**
+   * The one place a case and its pricing inputs become fee-calculation input.
+   * Saving the price and posting the TBR claim both go through here, so the
+   * claim cannot be built from different inputs than the stored price.
+   */
+  private feeCalculationBodyForCase(
+    caseLookup: CaseModel,
+    inputs: CasePricingInputs,
+  ): CaseFeeCalculationBody {
+    const additionsHtmlContentCount = (caseLookup.additions ?? [])
+      .map((item) => getHtmlTextLength(item?.content ?? ''))
+      .reduce((acc, curr) => acc + curr, 0)
+
+    const bodyLengthCount =
+      inputs.customBodyLengthCount ||
+      getBodyHTMLlength(
+        getHtmlTextLength(caseLookup.html),
+        additionsHtmlContentCount,
+        inputs.customAdditionalDocCount,
+      )
+
+    return {
+      slug: caseLookup.department.slug,
+      isFastTrack: caseLookup.fastTrack,
+      bodyLengthCount,
+      imageTier: inputs.imageTier ?? undefined,
+      baseDocumentCount: inputs.customBaseDocumentCount ?? undefined,
+      additionalDocCount: inputs.customAdditionalDocCount ?? undefined,
+      extraWorkCount: inputs.extraWorkCount ?? undefined,
+    }
   }
 
   @LogAndHandle()
@@ -355,8 +379,6 @@ export class PriceService implements IPriceService {
     let characterFee = 0
     let additionalDocPrice = 0
     let imageTierPrice = 0
-    let fastTrackMultiplier = 1
-    let customMultiplier = 1
     let baseTransactionFee = baseFee.value
     let charactersOverBaseMax = 0
     let baseCount = 0
@@ -448,16 +470,20 @@ export class PriceService implements IPriceService {
       })
     }
 
+    // Both surcharges are charged on everything before them: base fee +
+    // character fee + additional documents + image fee. They sit side by side
+    // rather than compounding (confirmed with the client, 2026-12-11).
+    const surchargeBase =
+      baseTransactionFee + additionalDocPrice + imageTierPrice
+
     if (fastTrackModifier?.value && body.isFastTrack) {
       usedFeeCodes.push(fastTrackModifier.feeCode)
-      fastTrackMultiplier = fastTrackModifier.value
-
       const fastTrackPrice = Math.round(
-        baseTransactionFee * fastTrackMultiplier - baseTransactionFee,
+        surchargeBase * (fastTrackModifier.value - 1),
       )
       expenses.push({
         FeeCode: fastTrackModifier.feeCode,
-        Reference: fastTrackModifier.feeCode,
+        Reference: fastTrackModifier.description,
         Quantity: 1,
         UnitPrice: fastTrackPrice,
         Sum: fastTrackPrice,
@@ -466,27 +492,24 @@ export class PriceService implements IPriceService {
 
     if (customMultiplierFee?.feeCode && body.extraWorkCount) {
       usedFeeCodes.push(customMultiplierFee.feeCode)
-      customMultiplier = body.extraWorkCount / 100 + 1 // Extra work is in percentage
-      const customMultiplierValue = Math.round(
-        baseTransactionFee * customMultiplier - baseTransactionFee,
+      // Extra work is a percentage
+      const extraWorkPrice = Math.round(
+        (surchargeBase * body.extraWorkCount) / 100,
       )
       expenses.push({
         FeeCode: customMultiplierFee.feeCode,
         Reference: customMultiplierFee.description,
         Quantity: 1,
-        UnitPrice: customMultiplierValue,
-        Sum: customMultiplierValue,
+        UnitPrice: extraWorkPrice,
+        Sum: extraWorkPrice,
       })
     }
 
-    const price =
-      baseTransactionFee * fastTrackMultiplier * customMultiplier +
-      additionalDocPrice +
-      imageTierPrice
+    // The price is the sum of the lines sent to TBR, so the two cannot differ
+    const price = expenses.reduce((total, expense) => total + expense.Sum, 0)
 
-    // Return fee codes as well!
     return ResultWrapper.ok({
-      price: Math.round(price),
+      price,
       customBaseCount: baseCount ?? null,
       customDocCount: body.additionalDocCount ?? null,
       feeCodes: usedFeeCodes,
