@@ -34,6 +34,7 @@ export const PriceCalculator = () => {
     canEdit,
     feeCodeOptions,
     isPublishedOrRejected,
+    isPriceLocked,
   } = useCaseContext()
   const trpc = useTRPC()
   const queryClient = useQueryClient()
@@ -63,6 +64,7 @@ export const PriceCalculator = () => {
   const isPaymentStale = isPaymentError && !isPaymentUnknown
   // A claim must not be created twice, so only offer it on a confirmed status.
   const canSendToTbr = canEdit && !isPaymentError
+  const canEditPrice = canEdit && !isPriceLocked
 
   const retryPaymentButton = (
     <Button
@@ -102,6 +104,9 @@ export const PriceCalculator = () => {
   )
 
   const updateAllPrices = () => {
+    if (isPriceLocked) {
+      return
+    }
     setPrevPrice(currentCase.transaction?.price)
     if ('selectedItem' in state) {
       updatePriceMutation.mutate({
@@ -129,8 +134,18 @@ export const PriceCalculator = () => {
     [feeCodeOptions, currentCase.advertDepartment.slug],
   )
 
+  // Read from the fee table, so the label follows the rate the API charges
+  const fastTrackPercent = useMemo(() => {
+    const fastTrackFee = feeCodeOptions.find(
+      (feeCode) =>
+        feeCode.feeType === 'FAST_TRACK' &&
+        feeCode.department === currentCase.advertDepartment.slug,
+    )
+    return fastTrackFee ? Math.round((fastTrackFee.value - 1) * 100) : 0
+  }, [feeCodeOptions, currentCase.advertDepartment.slug])
+
   useEffect(() => {
-    if (!currentCase.transaction?.price) {
+    if (!currentCase.transaction?.price && !isPriceLocked) {
       updatePriceMutation.mutate({
         id: currentCase.id,
         imageTier: state.selectedItem?.value,
@@ -162,7 +177,7 @@ export const PriceCalculator = () => {
             name="price"
             label="Einingafjöldi"
             type="number"
-            disabled={!state.useCustomInputBase}
+            disabled={!canEditPrice || !state.useCustomInputBase}
             placeholder="0"
             value={
               currentCase.advertDepartment.slug === 'b-deild'
@@ -184,6 +199,7 @@ export const PriceCalculator = () => {
         <Inline alignY="center" space={[2, 4]}>
           <Checkbox
             checked={state.useCustomInputBase}
+            disabled={!canEditPrice}
             onChange={() => {
               dispatch({ type: 'TOGGLE_CUSTOM_INPUT_BASE' })
               if (state.useCustomInputBase) {
@@ -205,7 +221,8 @@ export const PriceCalculator = () => {
               Einingarverð: {amountFormat(unitPrice)}
             </Text>
             <Text variant="small" color="blue600">
-              Álag vegna hraðbirtingar: {currentCase.fastTrack ? '80%' : '0%'}
+              Álag vegna hraðbirtingar:{' '}
+              {currentCase.fastTrack ? fastTrackPercent : 0}%
             </Text>
           </Box>
           {currentCase.advertDepartment.slug === 'b-deild' ||
@@ -218,7 +235,7 @@ export const PriceCalculator = () => {
                   placeholder="0"
                   type="number"
                   value={state.additionalDocuments || ''}
-                  disabled={!canEdit}
+                  disabled={!canEditPrice}
                   onChange={(e) =>
                     dispatch({
                       type: 'SET_ADDITIONAL_DOCUMENTS',
@@ -248,7 +265,7 @@ export const PriceCalculator = () => {
                   label="Álag"
                   placeholder="0"
                   type="number"
-                  disabled={!canEdit}
+                  disabled={!canEditPrice}
                   value={state.extraWorkCount || ''}
                   onChange={(e) =>
                     dispatch({
@@ -267,7 +284,7 @@ export const PriceCalculator = () => {
           {currentCase.advertDepartment.slug === 'b-deild' && (
             <Box>
               <OJOISelect
-                isDisabled={!canEdit}
+                isDisabled={!canEditPrice}
                 label="Myndir"
                 placeholder="Veldu myndafjölda"
                 options={imageTiers}
@@ -320,7 +337,7 @@ export const PriceCalculator = () => {
               })
             }
             onBlur={updateAllPrices}
-            disabled={!canEdit}
+            disabled={!canEditPrice}
           />
           <Text variant="small" color="blue600">
             Tilvísun á reikningi
@@ -389,6 +406,8 @@ export const PriceCalculator = () => {
                         })
                         .then(() => {
                           setLocalPaymentLoading(true)
+                          // Posting the claim also stores the claimed price
+                          refetch()
                         })
                         .finally(() => {
                           setTimeout(() => {

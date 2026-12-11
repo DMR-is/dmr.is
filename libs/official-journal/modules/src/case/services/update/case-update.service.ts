@@ -586,7 +586,14 @@ export class CaseUpdateService implements ICaseUpdateService {
     transaction?: Transaction,
   ): Promise<ResultWrapper> {
     try {
-      await this.priceService.updateCasePriceByCaseId(caseId, body, transaction)
+      const result = await this.priceService.updateCasePriceByCaseId(
+        caseId,
+        body,
+        transaction,
+      )
+      if (!result.result.ok) {
+        return result
+      }
     } catch (error) {
       return ResultWrapper.err({
         code: 500,
