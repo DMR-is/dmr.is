@@ -40,11 +40,14 @@ export interface ICompanyEmailService {
   ): Promise<CompanyEmailCandidatesDto>
 
   /**
-   * Send a message again to one company whose delivery FAILED.
+   * Send a message again to one company whose delivery FAILED, once its
+   * batch has ended.
    *
-   * Same batch, same channel, same text and attachments. A mailbox retry
-   * reuses the batch's delivery key, so One files the letter at most once.
-   * Runs after the commit; the outcome lands on the company timeline.
+   * Every failed address of the company, by the same channel, text and
+   * attachments, outside the batch loop: the batch keeps its status and the
+   * sender's copy is not sent again. A mailbox retry reuses the batch's
+   * delivery key, so One files the letter at most once. Runs after the
+   * commit; the outcome lands on the company timeline.
    */
   retryRecipient(
     companyEmailId: string,

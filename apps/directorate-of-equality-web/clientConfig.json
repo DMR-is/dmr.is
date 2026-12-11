@@ -9042,7 +9042,7 @@
             "items": { "type": "string" }
           },
           "filter": {
-            "description": "Send to every company matching this company-list filter, deliberately unpaged — `page`/`pageSize` are ignored. Unlike the register list, a search (`q`) does not lift the default hides here. The admin web sends `companyIds` instead, resolved through the candidates endpoint, so what is shown is what is sent. Mutually exclusive with `companyIds`.",
+            "description": "Send to every company matching this company-list filter, deliberately unpaged — `page`/`pageSize` are ignored. Resolved by the register list query, so a search (`q`) lifts the default hides here too. The admin web sends `companyIds` instead, resolved through the candidates endpoint, so what is shown is what is sent. Mutually exclusive with `companyIds`.",
             "allOf": [{ "$ref": "#/components/schemas/GetCompaniesQueryDto" }]
           },
           "recipientEmails": {

@@ -552,10 +552,16 @@ runbook live in `libs/directorate-of-equality/modules/src/mailbox-delivery/` (it
 `COMPANY_MESSAGE` keyed on the message's id, or email. `company_email_recipient.channel`
 (`EMAIL`/`MAILBOX`) records it on every row. A mailbox send is never emailed instead: a
 company whose mailbox is not open is `SKIPPED_MAILBOX_CLOSED`, and a send One cannot take
-is `FAILED`. A `FAILED` row can be retried from the company timeline: the row goes back to
-`PENDING` and the batch to `SENDING` with a fresh heartbeat, and the batch loop delivers it
-again by the same channel (a mailbox retry under the same `COMPANY_MESSAGE` key, so One
-files the letter once). Rows written before 11 Dec 2026 may differ, when the server still
+is `FAILED`, except that while One is unavailable a batch still inside the resume window
+leaves its mailbox rows `PENDING` for the resume task. A failed company can be retried from
+the company timeline once its batch has ended: every `FAILED` row of that company (all of its
+addresses) goes back to `PENDING` and is delivered again by the same channel, outside the
+batch loop, so the batch keeps its status and no second sender's copy goes out. A mailbox
+retry runs under the same `COMPANY_MESSAGE` key, so One files the letter once: an exhausted
+key is re-armed first, and a delivery whose call was cut off or is `UNCERTAIN` is refused. A
+retry stamps `updated_at` on the rows it claims; a row still `PENDING` 40 minutes later (the
+retry's process died) can be claimed again. A batch that aborts to `FAILED` fails its leftover
+`PENDING` rows, so each gets a timeline entry and can be retried. Rows written before 11 Dec 2026 may differ, when the server still
 chose per company and fell back to email. `MAILBOX_UNCONFIRMED` is the recipient status for a letter One
 may hold or have sent but did not confirm; it is not `FAILED`, so nobody resends a letter
 that may already be in the mailbox, and its timeline entry is `CUSTOM_EMAIL_UNCONFIRMED`.

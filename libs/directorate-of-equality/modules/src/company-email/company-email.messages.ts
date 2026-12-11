@@ -97,6 +97,13 @@ export const companyEmailMessages = {
       'Skilaboðin eru enn í sendingu. Reyndu aftur þegar sendingu er lokið.',
   }),
 
+  retryInProgress: (): ErrorMessage => ({
+    message:
+      'A retry of this company is still under way; try again once it has finished',
+    translatedMessage:
+      'Verið er að reyna sendingu til fyrirtækisins aftur. Reyndu aftur eftir smá stund.',
+  }),
+
   retryMailboxClosed: (): ErrorMessage => ({
     message: 'The island.is mailbox is not open for this company',
     translatedMessage:

@@ -1268,8 +1268,10 @@ export const companiesText = {
     recipientsError: 'Ekki tókst að sækja fyrirtækin',
     recipientsReload: 'Reyna aftur',
     // Mirrors MAX_COMPANY_IDS on the API, so the admin hears it before a 400.
+    // Grouped by hand (5.000): without Icelandic locale data toLocaleString
+    // falls back to en-US, as `formatEmployeeCount` explains.
     recipientsTooMany: (max: number) =>
-      `Hámark ${max.toLocaleString('is')} fyrirtæki geta fengið sömu skilaboðin. Þrengdu síuna eða fjarlægðu fyrirtæki.`,
+      `Hámark ${String(max).replace(/\B(?=(\d{3})+(?!\d))/g, '.')} fyrirtæki geta fengið sömu skilaboðin. Þrengdu síuna eða fjarlægðu fyrirtæki.`,
     removeCompany: 'Fjarlægja',
     addCompany: 'Bæta við fyrirtæki',
     addCompanyPlaceholder: 'Leitaðu eftir nafni eða kennitölu',

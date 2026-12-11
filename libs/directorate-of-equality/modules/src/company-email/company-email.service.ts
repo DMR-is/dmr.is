@@ -216,13 +216,19 @@ type DeliveryOutcome = {
   transient?: boolean
 }
 
+/** How often `CompanyEmailResumeTask` runs (`EVERY_5_MINUTES`). */
+const COMPANY_EMAIL_RESUME_TICK_MS = 5 * 60 * 1000
+
 /**
- * How long a batch may keep waiting out a One outage. Past this the resume
- * task no longer picks the batch up, so its mailbox rows are failed instead
- * and the admin retries them per company.
+ * Whether a batch may still leave a row for the resume task, decided at the
+ * moment of deferring. The batch is picked up once its heartbeat is stale and
+ * on the next tick after that, and only while it is inside the resume window;
+ * two ticks of headroom cover the tick and the run that takes it. Past this
+ * the row is failed instead, and the admin retries it per company.
  */
-const MAILBOX_DEFER_MAX_AGE_MS =
-  COMPANY_EMAIL_RESUME_MAX_AGE_MS - COMPANY_EMAIL_STALE_MS
+const canStillDefer = (createdAt: Date, now: number): boolean =>
+  now + COMPANY_EMAIL_STALE_MS + 2 * COMPANY_EMAIL_RESUME_TICK_MS <
+  createdAt.getTime() + COMPANY_EMAIL_RESUME_MAX_AGE_MS
 
 /** A mail attachment as `IDoeMailService.sendCustomEmail` takes it. */
 type MailAttachment = { filename: string; content: Buffer; label: string }
@@ -555,25 +561,17 @@ export class CompanyEmailService implements ICompanyEmailService {
       companyEmailMessages.notFound(companyEmailId),
     )
 
-    // A live batch loop may be walking these rows; leave them to it. A batch
-    // that ended, however (COMPLETED, or FAILED by an abort), has nothing
-    // walking it, so rows it left PENDING do not stand in the way.
-    if (
-      batch.status === CompanyEmailStatusEnum.QUEUED ||
-      batch.status === CompanyEmailStatusEnum.SENDING
-    ) {
+    // A batch the loop is still walking, or that the resume task will pick
+    // up, is left to it: a resume run reads PENDING rows, so a row this retry
+    // had claimed would be delivered twice. A batch that ended (COMPLETED,
+    // FAILED, or stranded past the resume window) has nothing walking it.
+    const now = Date.now()
+    if (isBatchLive(batch, now)) {
       throw new BadRequestException(companyEmailMessages.retryWhileSending())
     }
 
-    // Every failed address of the company, not one: a single-company send
-    // has a row per address, and the timeline entry the admin clicked does
-    // not say which. A second click finds none and says so.
     const rows = await this.recipientModel.findAll({
-      where: {
-        companyEmailId,
-        companyId,
-        status: CompanyEmailRecipientStatusEnum.FAILED,
-      },
+      where: { companyEmailId, companyId, ...retryableWhere(now) },
       attributes: ['id', 'channel'],
       include: [
         {
@@ -585,7 +583,20 @@ export class CompanyEmailService implements ICompanyEmailService {
       ],
     })
     if (!rows.length) {
-      throw new BadRequestException(companyEmailMessages.notRetryable())
+      // A retry that is still under way (or died within the last
+      // `COMPANY_EMAIL_STALE_MS`) holds the company's rows PENDING.
+      const inFlight = await this.recipientModel.count({
+        where: {
+          companyEmailId,
+          companyId,
+          status: CompanyEmailRecipientStatusEnum.PENDING,
+        },
+      })
+      throw new BadRequestException(
+        inFlight > 0
+          ? companyEmailMessages.retryInProgress()
+          : companyEmailMessages.notRetryable(),
+      )
     }
 
     // Checked here as well as in the delivery: the email path has no
@@ -595,34 +606,62 @@ export class CompanyEmailService implements ICompanyEmailService {
     if (company?.quarantined) {
       throw new BadRequestException(companyEmailMessages.retryQuarantined())
     }
-    if (rows.some((r) => r.channel === CompanyEmailChannelEnum.MAILBOX)) {
-      if (!(company && (await this.mailboxGate()).isOpen(company))) {
-        throw new BadRequestException(companyEmailMessages.retryMailboxClosed())
-      }
-      await this.prepareMailboxRetry(companyEmailId, companyId, actorUserId)
+    const hasMailboxRow = rows.some(
+      (r) => r.channel === CompanyEmailChannelEnum.MAILBOX,
+    )
+    if (
+      hasMailboxRow &&
+      !(company && (await this.mailboxGate()).isOpen(company))
+    ) {
+      throw new BadRequestException(companyEmailMessages.retryMailboxClosed())
     }
+    // Every refusal comes before the claim, so a refused retry writes nothing.
+    const toRearm = hasMailboxRow
+      ? await this.checkMailboxRetry(companyEmailId, companyId)
+      : null
 
     const mailAttachments = toMailAttachments(
       await this.readBatchAttachments(batch.attachments ?? []),
     )
 
-    // Claimed by a conditional update, so two clicks retry once.
-    const ids = rows.map((r) => r.id)
-    const [claimed] = await this.recipientModel.update(
+    // Every failed address of the company, not one: a single-company send
+    // has a row per address, and the timeline entry the admin clicked does
+    // not say which. Claimed by a conditional update that also stamps
+    // `updatedAt`, so two clicks retry once and a PENDING row is taken over
+    // only once it has gone stale.
+    const [, claimedRows] = await this.recipientModel.update(
       { status: CompanyEmailRecipientStatusEnum.PENDING, error: null },
       {
-        where: { id: ids, status: CompanyEmailRecipientStatusEnum.FAILED },
+        where: {
+          id: rows.map((r) => r.id),
+          companyEmailId,
+          ...retryableWhere(now),
+        },
+        returning: true,
       },
     )
-    if (claimed === 0) {
+    if (!claimedRows?.length) {
       throw new BadRequestException(companyEmailMessages.notRetryable())
+    }
+
+    // Only after a claim that held, so a lost race re-arms nothing. A re-arm
+    // that loses its own race throws, rolling the claim back with the request.
+    if (toRearm) {
+      const rearmed = await this.mailboxDeliveryService.rearmExhausted(
+        toRearm.deliveryId,
+        toRearm.status,
+        `Re-armed by a company message retry (user ${actorUserId})`,
+      )
+      if (!rearmed) {
+        throw new BadRequestException(companyEmailMessages.notRetryable())
+      }
     }
 
     this.logger.info('Retrying a company message for one company', {
       context: LOGGING_CONTEXT,
       companyEmailId,
       companyId,
-      rowCount: claimed,
+      rowCount: claimedRows.length,
     })
 
     // After the commit, outside the batch loop: the batch keeps its status
@@ -630,7 +669,7 @@ export class CompanyEmailService implements ICompanyEmailService {
     await this.runAfterCommit(`company email retry ${companyEmailId}`, () =>
       this.deliverRetry(
         companyEmailId,
-        ids,
+        claimedRows.map((r) => r.id),
         batch.subject,
         batch.bodyHtml,
         mailAttachments,
@@ -640,17 +679,17 @@ export class CompanyEmailService implements ICompanyEmailService {
   }
 
   /**
-   * Make the batch's delivery for this company usable again, or refuse.
+   * Whether the batch's delivery for this company may be called again, and
+   * the delivery to re-arm first if it spent its attempts.
    *
-   * The retry reuses the batch's key, so One files the letter at most once.
-   * That key may have spent its attempts: re-armed when nothing reached One,
-   * refused when One may hold the letter.
+   * The retry reuses the batch's key, so One files the letter at most once:
+   * a delivery with a filed document goes straight to the send step. Refused
+   * only where a call may be under way or its outcome is unknown.
    */
-  private async prepareMailboxRetry(
+  private async checkMailboxRetry(
     companyEmailId: string,
     companyId: string,
-    actorUserId: string,
-  ): Promise<void> {
+  ): Promise<{ deliveryId: string; status: MailboxDeliveryStatusEnum } | null> {
     const state = await this.mailboxDeliveryService.findDelivery(
       buildMailboxDeliveryIdempotencyKey({
         kind: MailboxDeliveryKindEnum.COMPANY_MESSAGE,
@@ -658,29 +697,26 @@ export class CompanyEmailService implements ICompanyEmailService {
         discriminator: companyEmailId,
       }),
     )
-    if (!state) return
+    if (!state) return null
 
     if (state.inProgress) {
       throw new BadRequestException(companyEmailMessages.retryWhileSending())
     }
-    if (state.documentFiled || state.interrupted) {
+    if (
+      state.interrupted ||
+      state.status === MailboxDeliveryStatusEnum.UNCERTAIN
+    ) {
       throw new BadRequestException(companyEmailMessages.retryNotSafe())
     }
-    if (state.exhausted) {
-      const rearmed = await this.mailboxDeliveryService.rearmExhausted(
-        state.deliveryId,
-        state.status,
-        `Re-armed by a company message retry (user ${actorUserId})`,
-      )
-      if (!rearmed) {
-        throw new BadRequestException(companyEmailMessages.notRetryable())
-      }
-    }
+    return state.exhausted
+      ? { deliveryId: state.deliveryId, status: state.status }
+      : null
   }
 
   /**
    * Deliver the rows a retry claimed. A row whose delivery throws goes back
-   * to FAILED, so it can be retried again rather than stranded PENDING.
+   * to FAILED, so it can be retried again rather than stranded PENDING; one
+   * left PENDING by a restart is taken over by a later retry once stale.
    */
   private async deliverRetry(
     companyEmailId: string,
@@ -690,17 +726,27 @@ export class CompanyEmailService implements ICompanyEmailService {
     mailAttachments: MailAttachment[],
     actorUserId: string,
   ): Promise<void> {
-    const rows = await this.recipientModel.findAll({
-      where: { id: ids, status: CompanyEmailRecipientStatusEnum.PENDING },
-      include: [
-        {
-          model: CompanyModel,
-          as: 'company',
-          attributes: ['id', 'status'],
-          required: false,
-        },
-      ],
-    })
+    let rows: CompanyEmailRecipientModel[]
+    try {
+      rows = await this.recipientModel.findAll({
+        where: { id: ids, status: CompanyEmailRecipientStatusEnum.PENDING },
+        include: [
+          {
+            model: CompanyModel,
+            as: 'company',
+            attributes: ['id', 'status'],
+            required: false,
+          },
+        ],
+      })
+    } catch (error) {
+      this.logger.error('Company message retry could not read its rows', {
+        context: LOGGING_CONTEXT,
+        companyEmailId,
+        errorMessage: error instanceof Error ? error.message : String(error),
+      })
+      return
+    }
 
     for (const row of rows) {
       try {
@@ -734,7 +780,21 @@ export class CompanyEmailService implements ICompanyEmailService {
               },
             },
           )
-          .catch(() => undefined)
+          .catch((putBackError) => {
+            // Left PENDING: a later retry takes it over once stale.
+            this.logger.error(
+              'Could not put a failed company message retry back to FAILED',
+              {
+                context: LOGGING_CONTEXT,
+                companyEmailId,
+                companyId: row.companyId,
+                errorMessage:
+                  putBackError instanceof Error
+                    ? putBackError.message
+                    : String(putBackError),
+              },
+            )
+          })
       }
     }
   }
@@ -908,10 +968,10 @@ export class CompanyEmailService implements ICompanyEmailService {
       status: batch.status,
     })
 
-    // Usually still staged: they are archived once a batch ends, and only a
-    // retry (`retryRecipient`) resumes an ended batch. A file that cannot be
-    // read means the batch cannot go out as written, so it fails, and its
-    // PENDING rows name who never got it.
+    // Usually still staged: they are archived once a batch ends, and a resume
+    // only ever runs a batch that has not ended. A file that cannot be read
+    // means the batch cannot go out as written, so it fails, and its PENDING
+    // rows name who never got it.
     let files: { filename: string; content: Buffer }[]
     try {
       files = await this.readBatchAttachments(batch.attachments ?? [])
@@ -1234,11 +1294,11 @@ export class CompanyEmailService implements ICompanyEmailService {
        * A One outage leaves the mailbox rows PENDING rather than failing all
        * of them inside the 60-second Login backoff. The email rows go on; the
        * batch stays SENDING, and once its heartbeat goes stale the resume task
-       * runs it again. Only while that task would still pick it up: an older
-       * batch fails the rows, which the admin then retries per company.
+       * runs it again. Only while that task would still pick it up, judged at
+       * each deferral: an older batch fails the rows, which the admin then
+       * retries per company.
        */
-      const createdAt = existing?.createdAt?.getTime() ?? Date.now()
-      const canDefer = Date.now() - createdAt < MAILBOX_DEFER_MAX_AGE_MS
+      const createdAt = existing?.createdAt ?? new Date()
       let mailboxDeferred = false
 
       for (const row of rows) {
@@ -1261,7 +1321,7 @@ export class CompanyEmailService implements ICompanyEmailService {
           bodyHtml,
           mailAttachments,
           actorUserId,
-          { deferTransient: canDefer },
+          { deferTransient: canStillDefer(createdAt, Date.now()) },
         )
         if (result === 'deferred') mailboxDeferred = true
       }
@@ -1308,17 +1368,75 @@ export class CompanyEmailService implements ICompanyEmailService {
 
       // Best-effort. If the database is what failed the batch is left in SENDING,
       // with its PENDING rows naming exactly what never went out.
-      await this.companyEmailModel
+      const [ended] = await this.companyEmailModel
         .update(
           { status: CompanyEmailStatusEnum.FAILED, completedAt: new Date() },
           { where: { id: companyEmailId, heartbeatAt: heartbeat } },
         )
-        .catch(() => undefined)
+        .catch(() => [0])
+
+      // An ended batch is walked by nobody, so its PENDING rows (some may be
+      // waiting out a One outage) become FAILED, each with its timeline
+      // entry and so its "Reyna aftur". Only when this run ended the batch.
+      if (ended === 1) {
+        await this.failLeftoverRows(companyEmailId, subject, actorUserId)
+      }
 
       // Also attempted here: an aborted batch has still sent to some recipients, so
       // its attachments belong in the audit record. Best-effort, and after the
       // status update, so it cannot replace the error logged above.
       await this.archiveAttachments(companyEmailId).catch(() => undefined)
+    }
+  }
+
+  /**
+   * Record the PENDING rows of a batch that ended without them as FAILED.
+   * Best-effort, row by row: the batch ended on a fault, which may still be
+   * there. A row this does not reach stays PENDING, and a later retry takes
+   * it over once stale.
+   */
+  private async failLeftoverRows(
+    companyEmailId: string,
+    subject: string,
+    actorUserId: string,
+  ): Promise<void> {
+    const error = 'batch aborted before this recipient was sent'
+    try {
+      const leftover = await this.recipientModel.findAll({
+        where: {
+          companyEmailId,
+          status: CompanyEmailRecipientStatusEnum.PENDING,
+        },
+        include: [
+          {
+            model: CompanyModel,
+            as: 'company',
+            attributes: ['id', 'status'],
+            required: false,
+          },
+        ],
+      })
+      for (const row of leftover) {
+        await row.update({
+          status: CompanyEmailRecipientStatusEnum.FAILED,
+          error,
+        })
+        await this.emitOutcome(
+          row,
+          companyEmailId,
+          subject,
+          CompanyEmailRecipientStatusEnum.FAILED,
+          error,
+          actorUserId,
+        )
+      }
+    } catch (failure) {
+      this.logger.error('Could not fail the rows an aborted batch left', {
+        context: LOGGING_CONTEXT,
+        companyEmailId,
+        errorMessage:
+          failure instanceof Error ? failure.message : String(failure),
+      })
     }
   }
 
@@ -1954,6 +2072,49 @@ const isCleanFailure = (
     !state.documentFiled &&
     !state.interrupted &&
     !state.inProgress)
+
+/**
+ * Whether a batch has, or will have, a loop walking its PENDING rows: it is
+ * QUEUED or SENDING and either its heartbeat is fresh or the resume task will
+ * still pick it up. A SENDING batch past the resume window with a stale
+ * heartbeat is stranded, and counts as ended.
+ */
+const isBatchLive = (
+  batch: {
+    status: CompanyEmailStatusEnum
+    createdAt: Date
+    heartbeatAt: Date | null
+  },
+  now: number,
+): boolean => {
+  if (
+    batch.status !== CompanyEmailStatusEnum.QUEUED &&
+    batch.status !== CompanyEmailStatusEnum.SENDING
+  ) {
+    return false
+  }
+  const heartbeatFresh =
+    !!batch.heartbeatAt &&
+    now - batch.heartbeatAt.getTime() < COMPANY_EMAIL_STALE_MS
+  const resumable =
+    now - batch.createdAt.getTime() < COMPANY_EMAIL_RESUME_MAX_AGE_MS
+  return heartbeatFresh || resumable
+}
+
+/**
+ * The rows of an ended batch a retry may claim: FAILED, or PENDING and not
+ * touched for `COMPANY_EMAIL_STALE_MS` (a retry or a batch run that died
+ * before recording its outcome). Only applied once `isBatchLive` is false.
+ */
+const retryableWhere = (now: number) => ({
+  [Op.or]: [
+    { status: CompanyEmailRecipientStatusEnum.FAILED },
+    {
+      status: CompanyEmailRecipientStatusEnum.PENDING,
+      updatedAt: { [Op.lt]: new Date(now - COMPANY_EMAIL_STALE_MS) },
+    },
+  ],
+})
 
 /**
  * A QUEUED or SENDING batch with no heartbeat for `COMPANY_EMAIL_STALE_MS`,

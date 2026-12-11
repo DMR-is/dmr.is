@@ -415,11 +415,18 @@ export const SendCompanyEmailModal = ({ isOpen, onClose, target }: Props) => {
    */
   const candidatesSessionRef = useRef(0)
 
-  const loadCandidates = () => {
+  /**
+   * Resolve the list from the target. `keepAdded` is the reload after a
+   * failed load: companies the admin added meanwhile stay, merged with the
+   * loaded ones, rather than being wiped.
+   */
+  const loadCandidates = ({ keepAdded = false } = {}) => {
     candidatesSessionRef.current += 1
     const session = candidatesSessionRef.current
-    setSelected([])
-    selectionTouched.current = false
+    if (!keepAdded) {
+      setSelected([])
+      selectionTouched.current = false
+    }
     selectionKey.current = targetKey(target)
 
     candidatesMutation.mutate(
@@ -429,17 +436,22 @@ export const SendCompanyEmailModal = ({ isOpen, onClose, target }: Props) => {
       {
         onSuccess: ({ candidates, mailboxAvailable: available }) => {
           if (session !== candidatesSessionRef.current) return
-          setSelected(candidates)
+          setSelected((prev) =>
+            keepAdded ? mergeCandidates(prev, candidates) : candidates,
+          )
           setMailboxAvailable(available)
           if (!available) {
             setChannel(CompanyEmailChannelEnum.EMAIL)
           } else if (!channelTouched.current) {
-            // The channel that reaches more of them; the mailbox on a tie. One
-            // open mailbox among hundreds must not make it the default.
+            // The channel that reaches more of them; the mailbox on a tie
+            // unless neither reaches anyone, where email, the old default,
+            // stays. One open mailbox among hundreds must not make it the
+            // default.
             const reach = (key: 'mailboxSkipReason' | 'emailSkipReason') =>
               candidates.filter((c) => c[key] === null).length
+            const byMailbox = reach('mailboxSkipReason')
             setChannel(
-              reach('mailboxSkipReason') >= reach('emailSkipReason')
+              byMailbox > 0 && byMailbox >= reach('emailSkipReason')
                 ? CompanyEmailChannelEnum.MAILBOX
                 : CompanyEmailChannelEnum.EMAIL,
             )
@@ -856,7 +868,7 @@ export const SendCompanyEmailModal = ({ isOpen, onClose, target }: Props) => {
                 : null,
               isAdding: addMutation.isPending,
             }}
-            onReload={loadCandidates}
+            onReload={() => loadCandidates({ keepAdded: true })}
             typedAddressFor={
               isSingle && committedRecipients.emails.length > 0
                 ? target.companyId

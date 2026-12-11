@@ -128,19 +128,27 @@ export const CompanyEmailRecipientPicker = ({
 
       {state.isLoading ? (
         <SkeletonLoader repeat={3} height={24} space={1} />
-      ) : state.error !== null ? (
-        <Box display="flex" alignItems="center" columnGap={2}>
-          <Text variant="small" color="red600">
-            {state.error
-              ? `${t.recipientsError} - ${state.error}`
-              : t.recipientsError}
-          </Text>
-          <Button variant="text" size="small" onClick={onReload}>
-            {t.recipientsReload}
-          </Button>
-        </Box>
       ) : (
         <>
+          {/*
+            Beside the list, not instead of it: companies added by hand after
+            a failed load are counted, so they must be shown and removable.
+          */}
+          {state.error !== null && (
+            <Box marginBottom={1}>
+              <Text variant="small" color="red600">
+                {t.recipientsError}
+              </Text>
+              {state.error && (
+                <Text variant="small" color="red600">
+                  {state.error}
+                </Text>
+              )}
+              <Button variant="text" size="small" onClick={onReload}>
+                {t.recipientsReload}
+              </Button>
+            </Box>
+          )}
           {selected.length > 0 && (
             <Box marginBottom={1}>
               <Input
