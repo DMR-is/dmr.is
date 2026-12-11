@@ -57,6 +57,10 @@ import {
   CompanyEmailAttachmentDto,
   CompanyEmailDto,
 } from './dto/company-email.dto'
+import {
+  CompanyEmailCandidatesDto,
+  CompanyEmailCandidatesQueryDto,
+} from './dto/company-email-candidates.dto'
 import { CompanyEmailPreviewDto } from './dto/company-email-preview.dto'
 import { DiscardCompanyEmailAttachmentDto } from './dto/discard-company-email-attachment.dto'
 import { PresignCompanyEmailAttachmentDto } from './dto/presign-company-email-attachment.dto'
@@ -125,6 +129,8 @@ const EVENT_FOR_STATUS: Record<
     CompanyEventTypeEnum.CUSTOM_EMAIL_SKIPPED,
   [CompanyEmailRecipientStatusEnum.SKIPPED_QUARANTINED]:
     CompanyEventTypeEnum.CUSTOM_EMAIL_SKIPPED,
+  [CompanyEmailRecipientStatusEnum.SKIPPED_MAILBOX_CLOSED]:
+    CompanyEventTypeEnum.CUSTOM_EMAIL_SKIPPED,
   // Its own entry, not a failure: One may have filed and sent the letter, and
   // a "did not arrive" title would invite a resend that duplicates it.
   [CompanyEmailRecipientStatusEnum.MAILBOX_UNCONFIRMED]:
@@ -133,10 +139,12 @@ const EVENT_FOR_STATUS: Record<
   [CompanyEmailRecipientStatusEnum.PENDING]: null,
 }
 
-/** Detail appended to the timeline entry for the two skip outcomes. */
+/** Detail appended to the timeline entry for the skip outcomes. */
 const SKIP_DETAIL: Partial<Record<CompanyEmailRecipientStatusEnum, string>> = {
   [CompanyEmailRecipientStatusEnum.SKIPPED_NO_EMAIL]: 'ekkert netfang skráð',
   [CompanyEmailRecipientStatusEnum.SKIPPED_QUARANTINED]: 'fyrirtæki í sóttkví',
+  [CompanyEmailRecipientStatusEnum.SKIPPED_MAILBOX_CLOSED]:
+    'stafrænt pósthólf ekki opið fyrir fyrirtækið',
 }
 
 const UNKNOWN_FAILURE_DETAIL = 'óþekkt villa hjá póstþjónustu'
@@ -189,10 +197,6 @@ const EMAIL_SENT_DETAIL = 'sent í tölvupósti'
 const MAILBOX_UNCONFIRMED_DETAIL =
   'óvíst hvort skilaboðin bárust í stafrænt pósthólf — athugið í One áður en þau eru send aftur'
 
-/** Timeline detail when the mailbox was closed and there was no address. */
-const MAILBOX_NO_FALLBACK_DETAIL =
-  'ekki náðist í stafrænt pósthólf og ekkert netfang skráð'
-
 /** Every PDF starts with this, whatever its name says. */
 const PDF_MAGIC = '%PDF-'
 
@@ -204,8 +208,6 @@ type DeliveryOutcome = {
   status: CompanyEmailRecipientStatusEnum
   channel: CompanyEmailChannelEnum
   error: string | null
-  /** The mailbox was unreachable and there was no address to email instead. */
-  noFallback?: boolean
 }
 
 /** A mail attachment as `IDoeMailService.sendCustomEmail` takes it. */
@@ -266,6 +268,36 @@ export class CompanyEmailService implements ICompanyEmailService {
       dto.key,
       ImportUploadBoundary.MAIL_ATTACHMENT,
     )
+  }
+
+  async candidates(
+    dto: CompanyEmailCandidatesQueryDto,
+  ): Promise<CompanyEmailCandidatesDto> {
+    const companyIds = dto.companyIds?.length ? dto.companyIds : undefined
+
+    if (!!companyIds === !!dto.filter) {
+      throw new BadRequestException(
+        companyEmailMessages.recipientsNotSpecified(),
+      )
+    }
+
+    const companies = companyIds
+      ? await this.companyService.findMailRecipientsByIds(companyIds)
+      : await this.companyService.findMailCandidatesByFilter(
+          dto.filter as GetCompaniesQueryDto,
+        )
+
+    const mailboxOpen = await this.mailboxOpenTest()
+
+    return {
+      candidates: companies.map((company) => ({
+        companyId: company.id,
+        companyName: company.name,
+        email: company.email,
+        quarantined: company.quarantined,
+        mailboxOpen: mailboxOpen(company),
+      })),
+    }
   }
 
   async preview(dto: SendCompanyEmailDto): Promise<CompanyEmailPreviewDto> {
@@ -471,7 +503,8 @@ export class CompanyEmailService implements ICompanyEmailService {
         counts[CompanyEmailRecipientStatusEnum.MAILBOX_UNCONFIRMED],
       skippedCount:
         counts[CompanyEmailRecipientStatusEnum.SKIPPED_NO_EMAIL] +
-        counts[CompanyEmailRecipientStatusEnum.SKIPPED_QUARANTINED],
+        counts[CompanyEmailRecipientStatusEnum.SKIPPED_QUARANTINED] +
+        counts[CompanyEmailRecipientStatusEnum.SKIPPED_MAILBOX_CLOSED],
       pendingCount: counts[CompanyEmailRecipientStatusEnum.PENDING],
       copyToEmail: batch.copyToEmail,
       attachments,
@@ -654,12 +687,11 @@ export class CompanyEmailService implements ICompanyEmailService {
   /**
    * Resolve "who should get this" into a classified list.
    *
-   * Matched companies that cannot receive mail are kept in the result, so the
-   * preview can explain the difference between matched and recipient counts.
-   * Filter targets use the register's default hides, which a search (`q`)
-   * does not lift here (unlike the register list): quarantined companies
-   * appear as skipped when the filter or the company IDs include them, and
-   * are never sent to.
+   * Matched companies that cannot receive the message on the chosen channel
+   * are kept in the result, so the preview can say why. Filter targets use the
+   * register's default hides, which a search (`q`) does not lift here (unlike
+   * the register list); explicit `companyIds` apply none. Quarantined companies
+   * appear as skipped either way and are never sent to.
    */
   private async resolveRecipients(
     dto: SendCompanyEmailDto,
@@ -681,10 +713,12 @@ export class CompanyEmailService implements ICompanyEmailService {
           filter as GetCompaniesQueryDto,
         )
 
-    // Read once for the batch: the register can be ~1700 companies.
-    const mailboxOpenTest = await this.mailboxDeliveryService.mailboxOpenTest()
-    const mailboxOpen = (company: CompanyMailRecipient): boolean =>
-      mailboxOpenTest.everyone ?? mailboxOpenTest.allows(company.nationalId)
+    if (dto.channel === CompanyEmailChannelEnum.MAILBOX) {
+      const mailboxOpen = await this.mailboxOpenTest()
+      return companies.map((company) =>
+        classifyForMailbox(company, mailboxOpen(company)),
+      )
+    }
 
     // Admin-typed addresses apply only when exactly one company is addressed —
     // there is otherwise no one company they could be the addresses of.
@@ -694,9 +728,7 @@ export class CompanyEmailService implements ICompanyEmailService {
         : []
 
     if (!addresses.length) {
-      return companies.map((company) =>
-        classify(company, null, mailboxOpen(company)),
-      )
+      return companies.map((company) => classifyForEmail(company, null))
     }
 
     const [company] = companies
@@ -704,13 +736,23 @@ export class CompanyEmailService implements ICompanyEmailService {
     // One skipped row for the company, not one per address: quarantine is a fact
     // about the company, and N identical rows would inflate the skipped count.
     if (company.quarantined) {
-      return [classify(company, addresses[0], false)]
+      return [classifyForEmail(company, addresses[0])]
     }
 
     // One message per address, never a shared To line — that would tell each
-    // recipient who else the Directorate writes to at their employer. Typed
-    // addresses are always emailed: the admin named who should read it.
-    return addresses.map((address) => classify(company, address, false))
+    // recipient who else the Directorate writes to at their employer.
+    return addresses.map((address) => classifyForEmail(company, address))
+  }
+
+  /**
+   * Whether the island.is mailbox is open for a company. Read once per call:
+   * the register can be ~1 700 companies.
+   */
+  private async mailboxOpenTest(): Promise<
+    (company: CompanyMailRecipient) => boolean
+  > {
+    const test = await this.mailboxDeliveryService.mailboxOpenTest()
+    return (company) => test.everyone ?? test.allows(company.nationalId)
   }
 
   /**
@@ -1041,7 +1083,7 @@ export class CompanyEmailService implements ICompanyEmailService {
     mailAttachments: MailAttachment[],
     actorUserId: string,
   ): Promise<void> {
-    const { status, channel, error, noFallback } =
+    const { status, channel, error } =
       row.channel === CompanyEmailChannelEnum.MAILBOX
         ? await this.deliverToMailbox(
             row,
@@ -1072,7 +1114,6 @@ export class CompanyEmailService implements ICompanyEmailService {
       status,
       error,
       actorUserId,
-      noFallback,
     )
   }
 
@@ -1133,12 +1174,10 @@ export class CompanyEmailService implements ICompanyEmailService {
     const outcome = (
       status: CompanyEmailRecipientStatusEnum,
       error: string | null = null,
-      noFallback = false,
     ): DeliveryOutcome => ({
       status,
       channel: CompanyEmailChannelEnum.MAILBOX,
       error,
-      noFallback,
     })
 
     const idempotencyKey = buildMailboxDeliveryIdempotencyKey({
@@ -1206,39 +1245,26 @@ export class CompanyEmailService implements ICompanyEmailService {
       case 'DISABLED':
       case 'UNCONFIGURED':
       case 'UNAVAILABLE': {
+        // Never emailed instead: the admin chose the mailbox. UNAVAILABLE is
+        // One down, or the 60-second backoff after a failed Login; DISABLED
+        // and UNCONFIGURED are the integration switched off after the batch
+        // was resolved. None of them reached One, so FAILED is safe to send
+        // again as a new message.
         const reason =
           result.status === 'UNAVAILABLE'
             ? `${result.status}: ${result.reason}`
             : result.status
 
-        if (!row.email) {
-          // UNAVAILABLE is One down, or the 60-second backoff after a failed
-          // Login, which answers every row at once without calling One. A
-          // company without an address is then FAILED, which is safe to
-          // resend, not SKIPPED_NO_EMAIL, which would read as "no address on
-          // file" for the companies this channel exists to reach. DISABLED and
-          // UNCONFIGURED are settings, not outages, so those rows are skipped.
-          return outcome(
-            result.status === 'UNAVAILABLE'
-              ? CompanyEmailRecipientStatusEnum.FAILED
-              : CompanyEmailRecipientStatusEnum.SKIPPED_NO_EMAIL,
-            mailboxError(`${reason}, and no email address to fall back to`),
-            result.status === 'UNAVAILABLE',
-          )
-        }
-
-        this.logger.warn('Mailbox not reachable, emailing company message', {
+        this.logger.warn('Mailbox not reachable, company message not sent', {
           context: LOGGING_CONTEXT,
           companyEmailId,
           companyId: row.companyId,
           mailboxStatus: result.status,
         })
 
-        return this.deliverByEmail(
-          row.email,
-          subject,
-          bodyHtml,
-          mailAttachments,
+        return outcome(
+          CompanyEmailRecipientStatusEnum.FAILED,
+          mailboxError(reason),
         )
       }
       case 'UNCERTAIN':
@@ -1291,7 +1317,6 @@ export class CompanyEmailService implements ICompanyEmailService {
     status: CompanyEmailRecipientStatusEnum,
     error: string | null,
     actorUserId: string,
-    noFallback = false,
   ): Promise<void> {
     const eventType = EVENT_FOR_STATUS[status]
     if (!eventType) return
@@ -1308,7 +1333,7 @@ export class CompanyEmailService implements ICompanyEmailService {
         // The reviewer who sent it, so the timeline reads "Jóna sendi tölvupóst"
         // rather than leaving an outbound message with no name against it.
         actorUserId,
-        timelineDetail(row.channel, status, error, noFallback),
+        timelineDetail(row.channel, status, error),
       )
     } catch (eventError) {
       this.logger.error('Could not record company email outcome on timeline', {
@@ -1461,7 +1486,6 @@ const timelineDetail = (
   channel: CompanyEmailChannelEnum,
   status: CompanyEmailRecipientStatusEnum,
   error: string | null,
-  noFallback: boolean,
 ): string | null => {
   const mailbox = channel === CompanyEmailChannelEnum.MAILBOX
 
@@ -1469,14 +1493,9 @@ const timelineDetail = (
     case CompanyEmailRecipientStatusEnum.SENT:
       return mailbox ? MAILBOX_SENT_DETAIL : EMAIL_SENT_DETAIL
     case CompanyEmailRecipientStatusEnum.FAILED:
-      if (!mailbox) return failureDetail(error)
-      return noFallback ? MAILBOX_NO_FALLBACK_DETAIL : MAILBOX_FAILURE_DETAIL
+      return mailbox ? MAILBOX_FAILURE_DETAIL : failureDetail(error)
     case CompanyEmailRecipientStatusEnum.MAILBOX_UNCONFIRMED:
       return MAILBOX_UNCONFIRMED_DETAIL
-    case CompanyEmailRecipientStatusEnum.SKIPPED_NO_EMAIL:
-      return mailbox
-        ? MAILBOX_NO_FALLBACK_DETAIL
-        : (SKIP_DETAIL[status] ?? null)
     default:
       return SKIP_DETAIL[status] ?? null
   }
@@ -1535,29 +1554,58 @@ const normaliseCopyToEmail = (
 }
 
 /**
- * Decide, up front, what will happen to one company.
+ * Decide, up front, what will happen to one company sent to the mailbox.
+ *
+ * Quarantine is checked first, as for email. A closed mailbox is a skip, not
+ * a reason to email: the admin chose the channel.
+ */
+const classifyForMailbox = (
+  company: CompanyMailRecipient,
+  mailboxOpen: boolean,
+): ResolvedRecipient => {
+  const base = {
+    companyId: company.id,
+    companyName: company.name,
+    email: null,
+    channel: CompanyEmailChannelEnum.MAILBOX,
+  }
+
+  if (company.quarantined) {
+    return {
+      ...base,
+      status: CompanyEmailRecipientStatusEnum.SKIPPED_QUARANTINED,
+    }
+  }
+
+  return {
+    ...base,
+    status: mailboxOpen
+      ? CompanyEmailRecipientStatusEnum.PENDING
+      : CompanyEmailRecipientStatusEnum.SKIPPED_MAILBOX_CLOSED,
+  }
+}
+
+/**
+ * Decide, up front, what will happen to one company sent an email.
  *
  * Quarantine is checked before the address: a halted company should read as
  * quarantined rather than send the admin off to fill in an address.
- *
- * The mailbox comes first wherever it is open for the company, as for the
- * report notices: the message goes there by kennitala, and the company's
- * address is kept only as the fallback if One cannot be reached. `mailboxOpen`
- * is false for typed addresses.
  */
-const classify = (
+const classifyForEmail = (
   company: CompanyMailRecipient,
   overrideEmail: string | null,
-  mailboxOpen: boolean,
 ): ResolvedRecipient => {
-  const base = { companyId: company.id, companyName: company.name }
+  const base = {
+    companyId: company.id,
+    companyName: company.name,
+    channel: CompanyEmailChannelEnum.EMAIL,
+  }
 
   if (company.quarantined) {
     return {
       ...base,
       email: overrideEmail ?? company.email,
       status: CompanyEmailRecipientStatusEnum.SKIPPED_QUARANTINED,
-      channel: CompanyEmailChannelEnum.EMAIL,
     }
   }
 
@@ -1567,30 +1615,13 @@ const classify = (
   // nodemailer would otherwise split into several deliveries.
   const email = candidate && looksLikeOneAddress(candidate) ? candidate : null
 
-  if (mailboxOpen) {
-    return {
-      ...base,
-      email,
-      status: CompanyEmailRecipientStatusEnum.PENDING,
-      channel: CompanyEmailChannelEnum.MAILBOX,
-    }
-  }
-
-  if (!email) {
-    return {
-      ...base,
-      email: null,
-      status: CompanyEmailRecipientStatusEnum.SKIPPED_NO_EMAIL,
-      channel: CompanyEmailChannelEnum.EMAIL,
-    }
-  }
-
-  return {
-    ...base,
-    email,
-    status: CompanyEmailRecipientStatusEnum.PENDING,
-    channel: CompanyEmailChannelEnum.EMAIL,
-  }
+  return email
+    ? { ...base, email, status: CompanyEmailRecipientStatusEnum.PENDING }
+    : {
+        ...base,
+        email: null,
+        status: CompanyEmailRecipientStatusEnum.SKIPPED_NO_EMAIL,
+      }
 }
 
 /** Whether any of these recipients gets a mailbox letter. */

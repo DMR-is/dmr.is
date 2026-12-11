@@ -244,6 +244,24 @@ export class CompanyService implements ICompanyService {
     return rows.map(toMailRecipient)
   }
 
+  async findMailCandidatesByFilter(
+    filter: GetCompaniesQueryDto,
+  ): Promise<CompanyMailRecipient[]> {
+    // The list's own query, default options included: a search lifts the
+    // hides here as it does on screen, which is the whole point.
+    const { where, includes } = buildCompanyListQuery(filter)
+
+    // Unpaged, like `findMailRecipientsByFilter`: the modal pre-selects every
+    // match, not the page on screen.
+    const rows = await this.companyWithReportStatus.findAll({
+      where,
+      order: [['name', 'ASC']],
+      ...(includes.length ? { include: includes } : {}),
+    })
+
+    return rows.map(toMailRecipient)
+  }
+
   async findAllByFilter(filter: GetCompaniesQueryDto): Promise<CompanyDto[]> {
     const { where, includes } = buildCompanyListQuery(filter)
 

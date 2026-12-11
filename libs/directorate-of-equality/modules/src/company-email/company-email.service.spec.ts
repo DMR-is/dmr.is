@@ -41,6 +41,7 @@ describe('CompanyEmailService', () => {
   const companyService = {
     findMailRecipientsByIds: jest.fn(),
     findMailRecipientsByFilter: jest.fn(),
+    findMailCandidatesByFilter: jest.fn(),
   }
 
   const companyEventService = { emitCustomEmailOutcome: jest.fn() }
@@ -92,6 +93,7 @@ describe('CompanyEmailService', () => {
   const validDto = {
     subject: 'Áminning',
     bodyHtml: '<p>Halló</p>',
+    channel: CompanyEmailChannelEnum.EMAIL,
     companyIds: ['company-1'],
   }
 
@@ -292,7 +294,11 @@ describe('CompanyEmailService', () => {
   describe('recipient selection', () => {
     it('rejects a request naming neither companies nor a filter', async () => {
       await expect(
-        service.preview({ subject: 'a', bodyHtml: '<p>b</p>' }),
+        service.preview({
+          subject: 'a',
+          bodyHtml: '<p>b</p>',
+          channel: CompanyEmailChannelEnum.EMAIL,
+        }),
       ).rejects.toBeInstanceOf(BadRequestException)
     })
 
@@ -301,6 +307,7 @@ describe('CompanyEmailService', () => {
         service.preview({
           subject: 'a',
           bodyHtml: '<p>b</p>',
+          channel: CompanyEmailChannelEnum.EMAIL,
           companyIds: ['company-1'],
           filter: {} as never,
         }),
@@ -315,6 +322,7 @@ describe('CompanyEmailService', () => {
       await service.preview({
         subject: 'a',
         bodyHtml: '<p>b</p>',
+        channel: CompanyEmailChannelEnum.EMAIL,
         filter: { quarantined: false } as never,
       })
 
@@ -323,6 +331,68 @@ describe('CompanyEmailService', () => {
       expect(companyService.findMailRecipientsByFilter).toHaveBeenCalledWith({
         quarantined: false,
       })
+    })
+  })
+
+  describe('candidates', () => {
+    it('lists every company the register shows for the filter, search hides lifted', async () => {
+      companyService.findMailCandidatesByFilter.mockResolvedValue([
+        makeCompany({ id: 'a', name: 'Jafnréttisstofa', email: null }),
+      ])
+
+      const result = await service.candidates({
+        filter: { q: 'jafnréttiss' } as never,
+      })
+
+      // The register's own query, not the mail path's: a company the search
+      // revealed must be listed, or the modal would show fewer than the list.
+      expect(companyService.findMailCandidatesByFilter).toHaveBeenCalledWith({
+        q: 'jafnréttiss',
+      })
+      expect(companyService.findMailRecipientsByFilter).not.toHaveBeenCalled()
+      expect(result.candidates).toEqual([
+        {
+          companyId: 'a',
+          companyName: 'Jafnréttisstofa',
+          email: null,
+          quarantined: false,
+          mailboxOpen: false,
+        },
+      ])
+    })
+
+    it('says per company whether the mailbox is open', async () => {
+      mailboxOpen.everyone = null
+      mailboxOpen.allows.mockImplementation((kt: string) => kt === '1')
+      companyService.findMailRecipientsByIds.mockResolvedValue([
+        makeCompany({ id: 'a', nationalId: '1' }),
+        makeCompany({ id: 'b', nationalId: '2', quarantined: true }),
+      ])
+
+      const result = await service.candidates({ companyIds: ['a', 'b'] })
+
+      expect(
+        result.candidates.map(({ companyId, mailboxOpen, quarantined }) => ({
+          companyId,
+          mailboxOpen,
+          quarantined,
+        })),
+      ).toEqual([
+        { companyId: 'a', mailboxOpen: true, quarantined: false },
+        { companyId: 'b', mailboxOpen: false, quarantined: true },
+      ])
+    })
+
+    it('rejects a request naming neither companies nor a filter', async () => {
+      await expect(service.candidates({})).rejects.toBeInstanceOf(
+        BadRequestException,
+      )
+    })
+
+    it('rejects a request naming both', async () => {
+      await expect(
+        service.candidates({ companyIds: ['a'], filter: {} as never }),
+      ).rejects.toBeInstanceOf(BadRequestException)
     })
   })
 
@@ -1020,6 +1090,11 @@ describe('CompanyEmailService', () => {
   })
 
   describe('island.is mailbox', () => {
+    const mailboxDto = {
+      ...validDto,
+      channel: CompanyEmailChannelEnum.MAILBOX,
+    }
+
     const openMailbox = () => {
       mailboxOpen.everyone = null
       mailboxOpen.allows.mockReturnValue(true)
@@ -1048,6 +1123,8 @@ describe('CompanyEmailService', () => {
 
     beforeEach(() => {
       companyEmailModel.create.mockResolvedValue({ id: batchId })
+      // A mailbox send needs an open mailbox to queue anything at all.
+      openMailbox()
     })
 
     it('routes a company to the mailbox when it is open, even without an address', async () => {
@@ -1056,7 +1133,7 @@ describe('CompanyEmailService', () => {
         makeCompany({ email: null }),
       ])
 
-      const preview = await service.preview(validDto)
+      const preview = await service.preview(mailboxDto)
 
       expect(mailboxOpen.allows).toHaveBeenCalledWith('5501234567')
       expect(preview.recipientCount).toBe(1)
@@ -1066,16 +1143,29 @@ describe('CompanyEmailService', () => {
       )
     })
 
-    it('still skips a company with no address when the mailbox is closed', async () => {
+    it('skips a company whose mailbox is closed, and does not email it instead', async () => {
+      mailboxOpen.allows.mockReturnValue(false)
       companyService.findMailRecipientsByIds.mockResolvedValue([
-        makeCompany({ email: null }),
+        makeCompany({ email: 'skra@fyrirtaeki.is' }),
       ])
+
+      const preview = await service.preview(mailboxDto)
+
+      expect(preview.recipientCount).toBe(0)
+      expect(preview.skipped[0].reason).toBe(
+        CompanyEmailRecipientStatusEnum.SKIPPED_MAILBOX_CLOSED,
+      )
+    })
+
+    it('emails a company on an email send, even with its mailbox open', async () => {
+      openMailbox()
 
       const preview = await service.preview(validDto)
 
-      expect(preview.skipped[0].reason).toBe(
-        CompanyEmailRecipientStatusEnum.SKIPPED_NO_EMAIL,
-      )
+      expect(preview.recipients[0]).toMatchObject({
+        email: 'skra@fyrirtaeki.is',
+        channel: CompanyEmailChannelEnum.EMAIL,
+      })
     })
 
     it('never routes a quarantined company to the mailbox', async () => {
@@ -1084,25 +1174,27 @@ describe('CompanyEmailService', () => {
         makeCompany({ quarantined: true }),
       ])
 
-      const preview = await service.preview(validDto)
+      const preview = await service.preview(mailboxDto)
 
       expect(preview.skipped[0].reason).toBe(
         CompanyEmailRecipientStatusEnum.SKIPPED_QUARANTINED,
       )
     })
 
-    it('emails addresses the admin typed, even with the mailbox open', async () => {
+    it('ignores typed addresses on a mailbox send', async () => {
       openMailbox()
 
       const preview = await service.preview({
-        ...validDto,
-        recipientEmails: ['a@fyrirtaeki.is'],
+        ...mailboxDto,
+        recipientEmails: ['a@fyrirtaeki.is', 'b@fyrirtaeki.is'],
       })
 
-      expect(preview.recipients[0]).toMatchObject({
-        email: 'a@fyrirtaeki.is',
-        channel: CompanyEmailChannelEnum.EMAIL,
-      })
+      expect(preview.recipients).toEqual([
+        expect.objectContaining({
+          email: null,
+          channel: CompanyEmailChannelEnum.MAILBOX,
+        }),
+      ])
     })
 
     it('delivers a MAILBOX row through One with a key built from the batch', async () => {
@@ -1116,13 +1208,13 @@ describe('CompanyEmailService', () => {
         alreadySent: false,
       })
 
-      await service.send(validDto, 'user-1')
+      await service.send(mailboxDto, 'user-1')
 
       expect(mailboxDeliveryService.deliverToMailbox).toHaveBeenCalledWith(
         expect.objectContaining({
           kind: 'COMPANY_MESSAGE',
           companyId: row.companyId,
-          subject: validDto.subject,
+          subject: mailboxDto.subject,
           idempotencyKey: `mailbox-delivery:v1:COMPANY_MESSAGE:${row.companyId}:${batchId.toUpperCase()}`,
         }),
       )
@@ -1134,7 +1226,7 @@ describe('CompanyEmailService', () => {
         CompanyStatusEnum.ACTIVE,
         CompanyEventTypeEnum.CUSTOM_EMAIL_SENT,
         batchId,
-        validDto.subject,
+        mailboxDto.subject,
         'user-1',
         'sent í stafrænt pósthólf á island.is',
       )
@@ -1154,7 +1246,7 @@ describe('CompanyEmailService', () => {
 
       await service.send(
         {
-          ...validDto,
+          ...mailboxDto,
           attachments: [
             {
               key: 'doe-imports/mail-attachment/x.pdf',
@@ -1177,8 +1269,10 @@ describe('CompanyEmailService', () => {
     })
 
     it.each(['DISABLED', 'UNCONFIGURED'])(
-      'falls back to email when the mailbox answers %s',
+      'fails the row, without email, when the mailbox answers %s',
       async (status) => {
+        // Switched off after the batch was resolved: the admin chose the
+        // mailbox, so the stored address is not used instead.
         const row = makeMailboxRow({ email: 'skra@fyrirtaeki.is' })
         recipientModel.findAll.mockResolvedValue([row])
         mailboxDeliveryService.deliverToMailbox.mockResolvedValue({
@@ -1186,21 +1280,16 @@ describe('CompanyEmailService', () => {
           kind: 'COMPANY_MESSAGE',
         })
 
-        await service.send(validDto, 'user-1')
+        await service.send(mailboxDto, 'user-1')
 
-        expect(mailService.sendCustomEmail).toHaveBeenCalledWith(
-          'skra@fyrirtaeki.is',
-          validDto.subject,
-          validDto.bodyHtml,
-          [],
-        )
-        expect(row.status).toBe(CompanyEmailRecipientStatusEnum.SENT)
-        expect(row.channel).toBe(CompanyEmailChannelEnum.EMAIL)
+        expect(mailService.sendCustomEmail).not.toHaveBeenCalled()
+        expect(row.status).toBe(CompanyEmailRecipientStatusEnum.FAILED)
+        expect(row.channel).toBe(CompanyEmailChannelEnum.MAILBOX)
       },
     )
 
-    it('fails, not skips, a row with no address when One cannot be reached', async () => {
-      const row = makeMailboxRow()
+    it('fails a row when One cannot be reached, and does not email it instead', async () => {
+      const row = makeMailboxRow({ email: 'skra@fyrirtaeki.is' })
       recipientModel.findAll.mockResolvedValue([row])
       // Also what every row gets for 60 s after one failed Login.
       mailboxDeliveryService.deliverToMailbox.mockResolvedValue({
@@ -1208,7 +1297,7 @@ describe('CompanyEmailService', () => {
         reason: 'Login 401',
       })
 
-      await service.send(validDto, 'user-1')
+      await service.send(mailboxDto, 'user-1')
 
       expect(row.status).toBe(CompanyEmailRecipientStatusEnum.FAILED)
       expect(row.channel).toBe(CompanyEmailChannelEnum.MAILBOX)
@@ -1220,43 +1309,7 @@ describe('CompanyEmailService', () => {
         expect.anything(),
         expect.anything(),
         expect.anything(),
-        'ekki náðist í stafrænt pósthólf og ekkert netfang skráð',
-      )
-    })
-
-    it('skips a row with no address when the mailbox is switched off', async () => {
-      const row = makeMailboxRow()
-      recipientModel.findAll.mockResolvedValue([row])
-      mailboxDeliveryService.deliverToMailbox.mockResolvedValue({
-        status: 'DISABLED',
-        kind: 'COMPANY_MESSAGE',
-      })
-
-      await service.send(validDto, 'user-1')
-
-      expect(row.status).toBe(CompanyEmailRecipientStatusEnum.SKIPPED_NO_EMAIL)
-    })
-
-    it('emails a row with an address when One cannot be reached, and says so on the timeline', async () => {
-      const row = makeMailboxRow({ email: 'skra@fyrirtaeki.is' })
-      recipientModel.findAll.mockResolvedValue([row])
-      mailboxDeliveryService.deliverToMailbox.mockResolvedValue({
-        status: 'UNAVAILABLE',
-        reason: 'Login 401',
-      })
-
-      await service.send(validDto, 'user-1')
-
-      expect(row.status).toBe(CompanyEmailRecipientStatusEnum.SENT)
-      expect(row.channel).toBe(CompanyEmailChannelEnum.EMAIL)
-      expect(companyEventService.emitCustomEmailOutcome).toHaveBeenCalledWith(
-        expect.anything(),
-        expect.anything(),
-        CompanyEventTypeEnum.CUSTOM_EMAIL_SENT,
-        expect.anything(),
-        expect.anything(),
-        expect.anything(),
-        'sent í tölvupósti',
+        'ekki tókst að senda í stafrænt pósthólf',
       )
     })
 
@@ -1267,7 +1320,7 @@ describe('CompanyEmailService', () => {
         status: 'QUARANTINED',
       })
 
-      await service.send(validDto, 'user-1')
+      await service.send(mailboxDto, 'user-1')
 
       expect(row.status).toBe(
         CompanyEmailRecipientStatusEnum.SKIPPED_QUARANTINED,
@@ -1294,7 +1347,7 @@ describe('CompanyEmailService', () => {
         recipientModel.findAll.mockResolvedValue([row])
         mailboxDeliveryService.deliverToMailbox.mockResolvedValue(result)
 
-        await service.send(validDto, 'user-1')
+        await service.send(mailboxDto, 'user-1')
 
         expect(mailService.sendCustomEmail).not.toHaveBeenCalled()
         expect(row.status).toBe(
@@ -1324,7 +1377,7 @@ describe('CompanyEmailService', () => {
         interrupted: false,
       })
 
-      await service.send(validDto, 'user-1')
+      await service.send(mailboxDto, 'user-1')
 
       expect(row.status).toBe(CompanyEmailRecipientStatusEnum.FAILED)
       expect(row.error).toBe('mailbox: SendDocToIslandIs failed')
@@ -1368,7 +1421,7 @@ describe('CompanyEmailService', () => {
         )
         mailboxDeliveryService.findDelivery.mockResolvedValue(state)
 
-        await service.send(validDto, 'user-1')
+        await service.send(mailboxDto, 'user-1')
 
         expect(row.status).toBe(
           CompanyEmailRecipientStatusEnum.MAILBOX_UNCONFIRMED,
@@ -1386,7 +1439,7 @@ describe('CompanyEmailService', () => {
         new Error('connection lost'),
       )
 
-      await service.send(validDto, 'user-1')
+      await service.send(mailboxDto, 'user-1')
 
       expect(row.status).toBe(
         CompanyEmailRecipientStatusEnum.MAILBOX_UNCONFIRMED,
@@ -1401,7 +1454,7 @@ describe('CompanyEmailService', () => {
       )
       mailboxDeliveryService.findDelivery.mockResolvedValue(null)
 
-      await service.send(validDto, 'user-1')
+      await service.send(mailboxDto, 'user-1')
 
       expect(row.status).toBe(CompanyEmailRecipientStatusEnum.FAILED)
     })
@@ -1412,7 +1465,7 @@ describe('CompanyEmailService', () => {
       await expect(
         service.send(
           {
-            ...validDto,
+            ...mailboxDto,
             attachments: [
               {
                 key: 'doe-imports/mail-attachment/x.pdf',
@@ -1436,7 +1489,7 @@ describe('CompanyEmailService', () => {
       await expect(
         service.send(
           {
-            ...validDto,
+            ...mailboxDto,
             attachments: [
               {
                 key: 'doe-imports/mail-attachment/x.pdf',
@@ -1496,7 +1549,7 @@ describe('CompanyEmailService', () => {
         },
       )
 
-      await service.send(validDto, 'user-1')
+      await service.send(mailboxDto, 'user-1')
 
       // The skip goes out while the batch is still QUEUED, so a run that dies
       // before SENDING has its resume repeat the pass rather than skip it.
@@ -1528,7 +1581,7 @@ describe('CompanyEmailService', () => {
         .mockResolvedValueOnce([1]) // heartbeat before A
         .mockResolvedValueOnce([0]) // heartbeat before B: taken over
 
-      await service.send(validDto, 'user-1')
+      await service.send(mailboxDto, 'user-1')
 
       expect(mailService.sendCustomEmail.mock.calls.map(([to]) => to)).toEqual([
         'a@x.is',
@@ -1569,7 +1622,7 @@ describe('CompanyEmailService', () => {
         return { ok: true }
       })
 
-      await service.send(validDto, 'user-1')
+      await service.send(mailboxDto, 'user-1')
 
       expect(order).toEqual(['beat', 'a@x.is', 'beat', 'b@x.is'])
     })
@@ -1580,7 +1633,7 @@ describe('CompanyEmailService', () => {
         makeCompany({ id: 'a', email: null }),
       ])
 
-      await expect(service.send(validDto, 'user-1')).resolves.toMatchObject({
+      await expect(service.send(mailboxDto, 'user-1')).resolves.toMatchObject({
         recipientCount: 1,
         mailboxCount: 1,
       })
@@ -1619,7 +1672,7 @@ describe('CompanyEmailService', () => {
 
       await expect(
         service.preview({
-          ...validDto,
+          ...mailboxDto,
           attachments: [
             {
               key: 'doe-imports/mail-attachment/x.pdf',

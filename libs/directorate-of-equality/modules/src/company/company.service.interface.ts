@@ -51,10 +51,21 @@ export interface ICompanyService {
   /**
    * Every company matching `filter`, unpaged, as mail recipients.
    *
-   * Runs the identical `where`/`include` the company list runs, so a filter
-   * resolves to exactly the rows the list would have shown.
+   * Runs the `where`/`include` the company list runs, except that a search
+   * (`q`) does not lift the default hides, so a search cannot mail companies
+   * the filter would otherwise leave out.
    */
   findMailRecipientsByFilter(
+    filter: GetCompaniesQueryDto,
+  ): Promise<CompanyMailRecipient[]>
+
+  /**
+   * Every company the register list shows for `filter`, unpaged — a search
+   * lifts the default hides exactly as it does on the list. What the message
+   * modal pre-selects, so the companies the admin sees are the ones she sends
+   * to.
+   */
+  findMailCandidatesByFilter(
     filter: GetCompaniesQueryDto,
   ): Promise<CompanyMailRecipient[]>
 

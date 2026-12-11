@@ -2193,6 +2193,70 @@
         "tags": ["Company Emails"]
       }
     },
+    "/api/v1/company-emails/candidates": {
+      "post": {
+        "description": "The companies the message modal lists: every match of the register filter as the list shows it (a search lifts the default hides), or the named companies. Each carries its stored address, quarantine and whether the island.is mailbox is open, so the modal can warn about the companies the chosen channel cannot reach before anything is sent. A POST because it takes the filter as a body.",
+        "operationId": "getCompanyEmailCandidates",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompanyEmailCandidatesQueryDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompanyEmailCandidatesDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorDto" }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorDto" }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorDto" }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorDto" }
+              }
+            }
+          }
+        },
+        "security": [{ "bearer": [] }],
+        "summary": "",
+        "tags": ["Company Emails"]
+      }
+    },
     "/api/v1/company-emails/preview": {
       "post": {
         "description": "Resolve the recipients without writing or sending anything. Returns both the companies that will receive the message and the ones excluded, with the reason — the excluded list is what explains any gap between the count on the button and the count actually written to.",
@@ -8789,6 +8853,56 @@
           }
         }
       },
+      "CompanyEmailCandidatesQueryDto": {
+        "type": "object",
+        "properties": {
+          "filter": {
+            "description": "Every company the register list shows for this filter, unpaged — a search lifts the default hides exactly as it does on the list. Mutually exclusive with `companyIds`.",
+            "allOf": [{ "$ref": "#/components/schemas/GetCompaniesQueryDto" }]
+          },
+          "companyIds": {
+            "description": "These companies, as the admin adds them to the list by hand. Ids that match nothing are absent from the result. Mutually exclusive with `filter`.",
+            "type": "array",
+            "items": { "type": "string" }
+          }
+        }
+      },
+      "CompanyEmailCandidateDto": {
+        "type": "object",
+        "properties": {
+          "companyId": { "type": "string", "format": "uuid" },
+          "companyName": { "type": "string" },
+          "email": {
+            "type": "string",
+            "nullable": true,
+            "description": "The stored contact address. Null when none is on file — an email send skips the company."
+          },
+          "quarantined": {
+            "type": "boolean",
+            "description": "Quarantined: skipped on either channel."
+          },
+          "mailboxOpen": {
+            "type": "boolean",
+            "description": "Whether the island.is mailbox is open for the company (`ONESYSTEMS_ENABLED` and the allowlist). A mailbox send skips it when false."
+          }
+        },
+        "required": ["companyId", "companyName", "quarantined", "mailboxOpen"]
+      },
+      "CompanyEmailCandidatesDto": {
+        "type": "object",
+        "properties": {
+          "candidates": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/CompanyEmailCandidateDto" }
+          }
+        },
+        "required": ["candidates"]
+      },
+      "CompanyEmailChannelEnum": {
+        "type": "string",
+        "enum": ["EMAIL", "MAILBOX"],
+        "description": "How every recipient is reached, chosen by the admin. MAILBOX: the company's island.is mailbox, by kennitala; a company whose mailbox is not open is skipped (SKIPPED_MAILBOX_CLOSED) and a send One cannot take is FAILED — neither is emailed instead. EMAIL: the company's stored address, or `recipientEmails` for a single-company send; a company with none is skipped (SKIPPED_NO_EMAIL)."
+      },
       "CompanyEmailAttachmentInputDto": {
         "type": "object",
         "properties": {
@@ -8814,17 +8928,23 @@
             "type": "string",
             "description": "Message body as HTML from the admin editor. Sanitised server-side before it is stored, previewed or sent."
           },
+          "channel": {
+            "description": "How every recipient is reached, chosen by the admin. MAILBOX: the company's island.is mailbox, by kennitala; a company whose mailbox is not open is skipped (SKIPPED_MAILBOX_CLOSED) and a send One cannot take is FAILED — neither is emailed instead. EMAIL: the company's stored address, or `recipientEmails` for a single-company send; a company with none is skipped (SKIPPED_NO_EMAIL).",
+            "allOf": [
+              { "$ref": "#/components/schemas/CompanyEmailChannelEnum" }
+            ]
+          },
           "companyIds": {
-            "description": "Send to these companies explicitly. Mutually exclusive with `filter`.",
+            "description": "Send to these companies explicitly, whatever the register would hide by default — the admin chose each one. Quarantined companies are still skipped. Mutually exclusive with `filter`.",
             "type": "array",
             "items": { "type": "string" }
           },
           "filter": {
-            "description": "Send to every company matching this company-list filter. Resolved with the identical query the list itself runs, and deliberately unpaged — `page`/`pageSize` are ignored. Mutually exclusive with `companyIds`.",
+            "description": "Send to every company matching this company-list filter, deliberately unpaged — `page`/`pageSize` are ignored. Unlike the register list, a search (`q`) does not lift the default hides here. The admin web sends `companyIds` instead, resolved through the candidates endpoint, so what is shown is what is sent. Mutually exclusive with `companyIds`.",
             "allOf": [{ "$ref": "#/components/schemas/GetCompaniesQueryDto" }]
           },
           "recipientEmails": {
-            "description": "Addresses for a single-company send, replacing the company's stored contact email. Each one gets its own message — they are not a joint To line and no recipient sees the others — and each gets its own recipient row and timeline entry, so `recipientCount` counts addresses here rather than companies. Ignored when more than one company is addressed: there is no one company whose address these could be. An entry that is not a single address is a 400, not a silent skip.",
+            "description": "EMAIL only. Addresses for a single-company send, replacing the company's stored contact email. Each one gets its own message — they are not a joint To line and no recipient sees the others — and each gets its own recipient row and timeline entry, so `recipientCount` counts addresses here rather than companies. Ignored when more than one company is addressed: there is no one company whose address these could be. An entry that is not a single address is a 400, not a silent skip.",
             "type": "array",
             "items": { "type": "string" }
           },
@@ -8841,12 +8961,7 @@
             }
           }
         },
-        "required": ["subject", "bodyHtml"]
-      },
-      "CompanyEmailChannelEnum": {
-        "type": "string",
-        "enum": ["EMAIL", "MAILBOX"],
-        "description": "MAILBOX: the company's island.is mailbox, by kennitala (`email`, when set, is only the fallback). EMAIL: an email to `email`."
+        "required": ["subject", "bodyHtml", "channel"]
       },
       "CompanyEmailDeliverablePreviewDto": {
         "type": "object",
@@ -8862,7 +8977,7 @@
             "description": "Address the message will go to, revealed when the recipient row is expanded. Null when no address could be resolved — the company has none on file, or was skipped for quarantine and happens to have none either. `reason` says which."
           },
           "channel": {
-            "description": "MAILBOX: the company's island.is mailbox, by kennitala (`email`, when set, is only the fallback). EMAIL: an email to `email`.",
+            "description": "The channel the admin chose. MAILBOX: the company's island.is mailbox, by kennitala (`email` is null). EMAIL: an email to `email`.",
             "allOf": [
               { "$ref": "#/components/schemas/CompanyEmailChannelEnum" }
             ]
@@ -8878,9 +8993,10 @@
           "FAILED",
           "SKIPPED_NO_EMAIL",
           "SKIPPED_QUARANTINED",
+          "SKIPPED_MAILBOX_CLOSED",
           "MAILBOX_UNCONFIRMED"
         ],
-        "description": "Why this company is excluded — SKIPPED_NO_EMAIL or SKIPPED_QUARANTINED."
+        "description": "Why this company is excluded — SKIPPED_NO_EMAIL (email, no address on file), SKIPPED_MAILBOX_CLOSED (mailbox, not open for the company) or SKIPPED_QUARANTINED."
       },
       "CompanyEmailSkippedPreviewDto": {
         "type": "object",
@@ -8896,7 +9012,7 @@
             "description": "Address the message will go to, revealed when the recipient row is expanded. Null when no address could be resolved — the company has none on file, or was skipped for quarantine and happens to have none either. `reason` says which."
           },
           "reason": {
-            "description": "Why this company is excluded — SKIPPED_NO_EMAIL or SKIPPED_QUARANTINED.",
+            "description": "Why this company is excluded — SKIPPED_NO_EMAIL (email, no address on file), SKIPPED_MAILBOX_CLOSED (mailbox, not open for the company) or SKIPPED_QUARANTINED.",
             "allOf": [
               { "$ref": "#/components/schemas/CompanyEmailRecipientStatusEnum" }
             ]

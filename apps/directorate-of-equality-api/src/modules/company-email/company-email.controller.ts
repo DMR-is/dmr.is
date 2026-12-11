@@ -13,6 +13,8 @@ import {
 import { ApiBearerAuth, ApiParam, ApiTags } from '@nestjs/swagger'
 
 import {
+  CompanyEmailCandidatesDto,
+  CompanyEmailCandidatesQueryDto,
   CompanyEmailDto,
   CompanyEmailPreviewDto,
   DiscardCompanyEmailAttachmentDto,
@@ -77,6 +79,20 @@ export class CompanyEmailController {
     @Body() body: DiscardCompanyEmailAttachmentDto,
   ): Promise<void> {
     return this.companyEmailService.discardAttachment(body)
+  }
+
+  @Post('candidates')
+  @HttpCode(HttpStatus.OK)
+  @DoeResponse({
+    operationId: 'getCompanyEmailCandidates',
+    type: CompanyEmailCandidatesDto,
+    description:
+      'The companies the message modal lists: every match of the register filter as the list shows it (a search lifts the default hides), or the named companies. Each carries its stored address, quarantine and whether the island.is mailbox is open, so the modal can warn about the companies the chosen channel cannot reach before anything is sent. A POST because it takes the filter as a body.',
+  })
+  async candidates(
+    @Body() body: CompanyEmailCandidatesQueryDto,
+  ): Promise<CompanyEmailCandidatesDto> {
+    return this.companyEmailService.candidates(body)
   }
 
   @Post('preview')
