@@ -14,6 +14,7 @@ describe('CompanyEmailResumeTask', () => {
   const companyEmailService = {
     claimStaleBatch: jest.fn(),
     resumeBatch: jest.fn(),
+    endStrandedBatches: jest.fn(),
   }
   const runWithDistributedLock = jest.fn()
   let insideLock: boolean
@@ -32,6 +33,7 @@ describe('CompanyEmailResumeTask', () => {
     )
     companyEmailService.claimStaleBatch.mockResolvedValue('a')
     companyEmailService.resumeBatch.mockResolvedValue(undefined)
+    companyEmailService.endStrandedBatches.mockResolvedValue(0)
 
     task = new CompanyEmailResumeTask(
       mockLogger as never,
@@ -81,9 +83,31 @@ describe('CompanyEmailResumeTask', () => {
     expect(companyEmailService.resumeBatch).not.toHaveBeenCalled()
   })
 
+  it('ends stranded batches on every run that holds the lock, outside it', async () => {
+    const endedInsideLock: boolean[] = []
+    companyEmailService.endStrandedBatches.mockImplementation(async () => {
+      endedInsideLock.push(insideLock)
+      return 1
+    })
+    companyEmailService.claimStaleBatch.mockResolvedValue(null)
+
+    await task.run()
+
+    expect(endedInsideLock).toEqual([false])
+  })
+
+  it('ends nothing when the lock run reports it did not run', async () => {
+    runWithDistributedLock.mockResolvedValue({ ran: false, reason: 'cooldown' })
+
+    await task.run()
+
+    expect(companyEmailService.endStrandedBatches).not.toHaveBeenCalled()
+  })
+
   it.each([
     ['claim', 'claimStaleBatch'],
     ['resume', 'resumeBatch'],
+    ['stranded-batch end', 'endStrandedBatches'],
   ] as const)(
     'never lets a failed %s out of the cron callback',
     async (_label, method) => {

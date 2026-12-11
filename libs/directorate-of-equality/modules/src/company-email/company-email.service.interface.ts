@@ -49,6 +49,13 @@ export interface ICompanyEmailService {
    * delivery key, so One files the letter at most once. Runs after the
    * commit; the outcome lands on the company timeline.
    */
+  /**
+   * End the batches the resume task will no longer pick up, failing their
+   * PENDING rows so each company gets a "Reyna aftur". Sends nothing.
+   * Returns how many were ended.
+   */
+  endStrandedBatches(): Promise<number>
+
   retryRecipient(
     companyEmailId: string,
     companyId: string,

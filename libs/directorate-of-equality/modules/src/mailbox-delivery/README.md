@@ -14,8 +14,9 @@ A `COMPANY_MESSAGE` key is called again in two cases. The `CompanyEmailResumeTas
 it, by its `company_email.heartbeat_at`, under the same keys, one batch per run and
 only batches from the last 24 hours; that includes a batch that left its mailbox rows
 PENDING because One was unavailable. And an admin retries a FAILED recipient from the
-company timeline, which calls the same key again (re-arming it first when its
-attempts are spent and nothing reached One). An older stranded batch is left for a
+company timeline, which calls the same key again: a filed letter resumes at the
+send step, and a key whose attempts are spent is re-armed first. The retry is
+refused when a call may be under way, was cut off, or ended UNCERTAIN. An older stranded batch is left for a
 person. Never send an interrupted batch again as a new one: new keys file a second
 letter for every company it reached. An UNCERTAIN
 or exhausted one is recorded on the recipient row as `MAILBOX_UNCONFIRMED`:

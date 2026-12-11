@@ -2383,7 +2383,7 @@
     },
     "/api/v1/company-emails/{id}/companies/{companyId}/retry": {
       "post": {
-        "description": "Send a message again to one company, to every address of it whose delivery FAILED: same channel, same text and attachments. The batch keeps its status and the sender's copy is not sent again. A mailbox retry reuses the batch's delivery key, so One files the letter at most once; a key that spent its attempts with nothing reaching One is re-armed. 400 when the company has no FAILED row (sent, retried, or possibly delivered), the batch is still sending, the company is quarantined, the mailbox is no longer open for it, or One may already hold the letter.",
+        "description": "Send a message again to one company, to every address of it whose delivery FAILED: same channel, same text and attachments. The batch keeps its status and the sender's copy is not sent again. Allowed once the batch has ended. A mailbox retry reuses the batch's delivery key, so One files the letter at most once: a filed letter resumes at the send step, and a key that spent its attempts is re-armed. 400 when the company has no FAILED row (sent, retried, or possibly delivered), a retry of it is still under way, the batch is still sending or waiting for the resume task, the company is quarantined, the mailbox is no longer open for it, or a call to One may be under way, was cut off, or ended uncertain.",
         "operationId": "retryCompanyEmailRecipient",
         "parameters": [
           {
