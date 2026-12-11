@@ -36,6 +36,9 @@ type CaseState = {
   canEdit: boolean
   lastFetched: string
   isPublishedOrRejected: boolean
+  // The claim goes to TBR when the case reaches Tilbúið, so from then on the
+  // price is read-only (the API enforces the same statuses).
+  isPriceLocked: boolean
   corrections: AdvertCorrection[]
   localCorrection: AdvertCorrection | undefined
   setLocalCorrection: (correction: AdvertCorrection | undefined) => void
@@ -65,6 +68,7 @@ export const CaseContext = createContext<CaseState>({
   canEdit: false,
   lastFetched: new Date().toISOString(),
   isPublishedOrRejected: false,
+  isPriceLocked: false,
   corrections: [],
   localCorrection: undefined,
   setLocalCorrection: () => undefined,
@@ -210,6 +214,9 @@ export const CaseProvider = ({
     currentCase.status.title,
   )
 
+  const isPriceLocked =
+    isPublishedOrRejected || currentCase.status.title === CaseStatusEnum.Tilbúið
+
   const isRegulation =
     currentCase.applicationType === 'base_regulation' ||
     currentCase.applicationType === 'amending_regulation'
@@ -233,6 +240,7 @@ export const CaseProvider = ({
         canEdit,
         lastFetched,
         isPublishedOrRejected,
+        isPriceLocked,
         isRegulation,
         corrections,
         localCorrection,

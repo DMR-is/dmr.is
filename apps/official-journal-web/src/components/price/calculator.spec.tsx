@@ -27,6 +27,7 @@ const mockCaseContext = {
   canEdit: true,
   feeCodeOptions: [],
   isPublishedOrRejected: true,
+  isPriceLocked: true,
 }
 jest.mock('../../hooks/useCaseContext', () => ({
   useCaseContext: () => mockCaseContext,
@@ -79,6 +80,7 @@ describe('payment status display', () => {
     container = document.createElement('div')
     root = createRoot(container)
     mockCaseContext.isPublishedOrRejected = true
+    mockCaseContext.isPriceLocked = true
   })
   afterEach(() => {
     act(() => root.unmount())
@@ -174,6 +176,7 @@ describe('payment status display', () => {
   describe('before the case is published or rejected', () => {
     beforeEach(() => {
       mockCaseContext.isPublishedOrRejected = false
+      mockCaseContext.isPriceLocked = false
     })
 
     it.each([

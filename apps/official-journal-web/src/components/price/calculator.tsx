@@ -15,7 +15,6 @@ import { toast } from '@dmr.is/ui/components/island-is/ToastContainer'
 import { useBreakpoint } from '@dmr.is/ui/hooks/useBreakpoint'
 import { amountFormat } from '@dmr.is/utils-shared/format/number'
 
-import { CaseStatusEnum } from '../../gen/fetch'
 import { useCaseContext } from '../../hooks/useCaseContext'
 import { getDmrClient } from '../../lib/api/createClient'
 import { useTRPC } from '../../lib/trpc/client/trpc'
@@ -35,6 +34,7 @@ export const PriceCalculator = () => {
     canEdit,
     feeCodeOptions,
     isPublishedOrRejected,
+    isPriceLocked,
   } = useCaseContext()
   const trpc = useTRPC()
   const queryClient = useQueryClient()
@@ -64,10 +64,6 @@ export const PriceCalculator = () => {
   const isPaymentStale = isPaymentError && !isPaymentUnknown
   // A claim must not be created twice, so only offer it on a confirmed status.
   const canSendToTbr = canEdit && !isPaymentError
-  // The claim goes to TBR when the case reaches Tilbúið, so from then on the
-  // price is read-only here and on the server.
-  const isPriceLocked =
-    isPublishedOrRejected || currentCase.status.title === CaseStatusEnum.Tilbúið
   const canEditPrice = canEdit && !isPriceLocked
 
   const retryPaymentButton = (
