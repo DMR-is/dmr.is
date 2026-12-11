@@ -19,7 +19,10 @@ import { CompanyImportModal } from '../../components/companies/CompanyImportModa
 import { splitStatusFilter } from '../../components/companies/companyStatus'
 import { CompanyTable } from '../../components/companies/CompanyTable'
 import { CreateCompanyModal } from '../../components/companies/CreateCompanyModal'
-import { SendCompanyEmailModal } from '../../components/companies/SendCompanyEmailModal'
+import {
+  SendCompanyEmailModal,
+  type SendCompanyEmailTarget,
+} from '../../components/companies/SendCompanyEmailModal'
 import {
   CompanyExpiryFilterEnum,
   CompanyObligationFilterEnum,
@@ -46,10 +49,9 @@ export const CompaniesContainer = () => {
    * behind it cannot change who the message goes to. The modal cannot capture
    * it on mount, because it is always mounted.
    */
-  const [emailFilter, setEmailFilter] = useState<Record<
-    string,
-    unknown
-  > | null>(null)
+  const [emailFilter, setEmailFilter] = useState<
+    Extract<SendCompanyEmailTarget, { mode: 'filter' }>['filter'] | null
+  >(null)
 
   const { data, isError, filter, setFilter, resetFilter, recipientFilter } =
     useCompanies({ pageSize: 10 })

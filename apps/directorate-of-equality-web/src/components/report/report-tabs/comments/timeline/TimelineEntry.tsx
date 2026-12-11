@@ -103,7 +103,17 @@ export function TimelineEntry({
           the subject; this is how a reader gets to what was actually sent.
         */}
         {item.event?.companyEmailId && (
-          <CompanyEmailDetail companyEmailId={item.event.companyEmailId} />
+          <CompanyEmailDetail
+            companyEmailId={item.event.companyEmailId}
+            // A failed company send can be retried from its own entry. On the
+            // company timeline `reportId` carries the company id.
+            retryCompanyId={
+              item.event.scope === 'company' &&
+              (item.event.eventType as string) === 'CUSTOM_EMAIL_FAILED'
+                ? item.event.reportId
+                : null
+            }
+          />
         )}
 
         {isExternal && (

@@ -40,6 +40,19 @@ export interface ICompanyEmailService {
   ): Promise<CompanyEmailCandidatesDto>
 
   /**
+   * Send a message again to one company whose delivery FAILED.
+   *
+   * Same batch, same channel, same text and attachments. A mailbox retry
+   * reuses the batch's delivery key, so One files the letter at most once.
+   * Runs after the commit; the outcome lands on the company timeline.
+   */
+  retryRecipient(
+    companyEmailId: string,
+    companyId: string,
+    actorUserId: string,
+  ): Promise<void>
+
+  /**
    * Resolve who this message would go to, without writing or sending anything.
    *
    * Runs the identical resolution `send` runs, so the count an admin confirms is

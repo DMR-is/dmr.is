@@ -81,4 +81,30 @@ export const companyEmailMessages = {
     message: `Attachment "${filename}" is not a PDF`,
     translatedMessage: `Viðhengið „${filename}“ er ekki PDF-skjal. Aðeins PDF-skjöl eru leyfð.`,
   }),
+
+  /** Only a FAILED recipient can be retried: anything else went out, or may have. */
+  notRetryable: (): ErrorMessage => ({
+    message: 'Only a failed recipient of a company message can be retried',
+    translatedMessage:
+      'Aðeins er hægt að reyna aftur ef sending til fyrirtækisins mistókst. Hún hefur þegar verið reynd aftur eða tókst.',
+  }),
+
+  /** The batch is still running, so a retry would race its loop. */
+  retryWhileSending: (): ErrorMessage => ({
+    message:
+      'The company message is still being sent; retry once it has finished',
+    translatedMessage:
+      'Skilaboðin eru enn í sendingu. Reyndu aftur þegar sendingu er lokið.',
+  }),
+
+  retryMailboxClosed: (): ErrorMessage => ({
+    message: 'The island.is mailbox is not open for this company',
+    translatedMessage:
+      'Stafrænt pósthólf er ekki opið fyrir fyrirtækið. Sendu ný skilaboð í tölvupósti.',
+  }),
+
+  retryQuarantined: (): ErrorMessage => ({
+    message: 'The company is quarantined; nothing may be sent to it',
+    translatedMessage: 'Fyrirtækið er í vari og ekkert má senda á það.',
+  }),
 }

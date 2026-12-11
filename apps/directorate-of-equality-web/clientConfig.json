@@ -2381,6 +2381,72 @@
         "tags": ["Company Emails"]
       }
     },
+    "/api/v1/company-emails/{id}/companies/{companyId}/retry": {
+      "post": {
+        "description": "Send a message again to one company whose delivery FAILED: same batch, same channel, same text and attachments. A mailbox retry reuses the batch's delivery key, so One files the letter at most once. 400 when the company's row is not FAILED (sent, retried, or possibly delivered), the batch is still sending, the company is quarantined, or the mailbox is no longer open for it. 202: the send runs after the commit and its outcome lands on the company timeline.",
+        "operationId": "retryCompanyEmailRecipient",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "path",
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "204": { "description": "" },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorDto" }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorDto" }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorDto" }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorDto" }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorDto" }
+              }
+            }
+          }
+        },
+        "security": [{ "bearer": [] }],
+        "summary": "",
+        "tags": ["Company Emails"]
+      }
+    },
     "/api/v1/company-emails/{id}": {
       "get": {
         "description": "A sent message, read back — backs the company timeline expanding a CUSTOM_EMAIL_* entry into what was actually sent.",
@@ -8867,26 +8933,56 @@
           }
         }
       },
+      "CompanyEmailRecipientStatusEnum": {
+        "type": "string",
+        "enum": [
+          "PENDING",
+          "SENT",
+          "FAILED",
+          "SKIPPED_NO_EMAIL",
+          "SKIPPED_QUARANTINED",
+          "SKIPPED_MAILBOX_CLOSED",
+          "MAILBOX_UNCONFIRMED"
+        ],
+        "description": "Why a MAILBOX send would skip this company (SKIPPED_MAILBOX_CLOSED or SKIPPED_QUARANTINED), or null when it would be sent. Computed by the rule the send applies."
+      },
       "CompanyEmailCandidateDto": {
         "type": "object",
         "properties": {
           "companyId": { "type": "string", "format": "uuid" },
           "companyName": { "type": "string" },
+          "nationalId": {
+            "type": "string",
+            "description": "Kennitala, unformatted."
+          },
           "email": {
             "type": "string",
             "nullable": true,
-            "description": "The stored contact address. Null when none is on file — an email send skips the company."
+            "description": "The stored contact address, or null when none is on file. Whether it can be sent to is `emailSkipReason`, not whether this is set."
           },
-          "quarantined": {
-            "type": "boolean",
-            "description": "Quarantined: skipped on either channel."
+          "mailboxSkipReason": {
+            "nullable": true,
+            "description": "Why a MAILBOX send would skip this company (SKIPPED_MAILBOX_CLOSED or SKIPPED_QUARANTINED), or null when it would be sent. Computed by the rule the send applies.",
+            "allOf": [
+              { "$ref": "#/components/schemas/CompanyEmailRecipientStatusEnum" }
+            ]
           },
-          "mailboxOpen": {
-            "type": "boolean",
-            "description": "Whether the island.is mailbox is open for the company (`ONESYSTEMS_ENABLED` and the allowlist). A mailbox send skips it when false."
+          "emailSkipReason": {
+            "nullable": true,
+            "description": "Why an EMAIL send to the stored address would skip this company (SKIPPED_NO_EMAIL or SKIPPED_QUARANTINED), or null when it would be sent. Computed by the rule the send applies, so a stored value that is not one address counts as none.",
+            "allOf": [
+              { "$ref": "#/components/schemas/CompanyEmailRecipientStatusEnum" }
+            ]
           }
         },
-        "required": ["companyId", "companyName", "quarantined", "mailboxOpen"]
+        "required": [
+          "companyId",
+          "companyName",
+          "nationalId",
+          "email",
+          "mailboxSkipReason",
+          "emailSkipReason"
+        ]
       },
       "CompanyEmailCandidatesDto": {
         "type": "object",
@@ -8894,9 +8990,13 @@
           "candidates": {
             "type": "array",
             "items": { "$ref": "#/components/schemas/CompanyEmailCandidateDto" }
+          },
+          "mailboxAvailable": {
+            "type": "boolean",
+            "description": "Whether the island.is mailbox can reach anyone at all: `ONESYSTEMS_ENABLED` is on and the allowlist is not empty. False means the mailbox option should be unavailable."
           }
         },
-        "required": ["candidates"]
+        "required": ["candidates", "mailboxAvailable"]
       },
       "CompanyEmailChannelEnum": {
         "type": "string",
@@ -8984,19 +9084,6 @@
           }
         },
         "required": ["companyId", "companyName", "channel"]
-      },
-      "CompanyEmailRecipientStatusEnum": {
-        "type": "string",
-        "enum": [
-          "PENDING",
-          "SENT",
-          "FAILED",
-          "SKIPPED_NO_EMAIL",
-          "SKIPPED_QUARANTINED",
-          "SKIPPED_MAILBOX_CLOSED",
-          "MAILBOX_UNCONFIRMED"
-        ],
-        "description": "Why this company is excluded — SKIPPED_NO_EMAIL (email, no address on file), SKIPPED_MAILBOX_CLOSED (mailbox, not open for the company) or SKIPPED_QUARANTINED."
       },
       "CompanyEmailSkippedPreviewDto": {
         "type": "object",

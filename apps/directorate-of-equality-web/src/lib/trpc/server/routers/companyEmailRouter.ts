@@ -5,6 +5,7 @@ import {
   zGetCompanyEmailCandidatesBody,
   zGetCompanyEmailPath,
   zPresignCompanyEmailAttachmentBody,
+  zRetryCompanyEmailRecipientPath,
   zSendCompanyEmailBody,
 } from '../../../../gen/fetch/zod.gen'
 import { protectedProcedure, router } from '../trpc'
@@ -50,6 +51,14 @@ export const companyEmailRouter = router({
   send: protectedProcedure
     .input(zSendCompanyEmailBody)
     .mutation(({ ctx, input }) => ctx.api.sendCompanyEmail({ body: input })),
+
+  // Send a message again to one company whose delivery failed. 202: the send
+  // runs after the API's commit and its outcome lands on the timeline.
+  retryRecipient: protectedProcedure
+    .input(zRetryCompanyEmailRecipientPath)
+    .mutation(({ ctx, input }) =>
+      ctx.api.retryCompanyEmailRecipient({ path: input }),
+    ),
 
   // Backs the timeline expanding a CUSTOM_EMAIL_* entry into what was sent.
   get: protectedProcedure

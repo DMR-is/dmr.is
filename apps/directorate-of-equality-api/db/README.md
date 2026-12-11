@@ -552,8 +552,11 @@ runbook live in `libs/directorate-of-equality/modules/src/mailbox-delivery/` (it
 `COMPANY_MESSAGE` keyed on the message's id, or email. `company_email_recipient.channel`
 (`EMAIL`/`MAILBOX`) records it on every row. A mailbox send is never emailed instead: a
 company whose mailbox is not open is `SKIPPED_MAILBOX_CLOSED`, and a send One cannot take
-is `FAILED`. Rows written before 11 Dec 2026 may differ, when the server still chose per
-company and fell back to email. `MAILBOX_UNCONFIRMED` is the recipient status for a letter One
+is `FAILED`. A `FAILED` row can be retried from the company timeline: the row goes back to
+`PENDING` and the batch to `SENDING` with a fresh heartbeat, and the batch loop delivers it
+again by the same channel (a mailbox retry under the same `COMPANY_MESSAGE` key, so One
+files the letter once). Rows written before 11 Dec 2026 may differ, when the server still
+chose per company and fell back to email. `MAILBOX_UNCONFIRMED` is the recipient status for a letter One
 may hold or have sent but did not confirm; it is not `FAILED`, so nobody resends a letter
 that may already be in the mailbox, and its timeline entry is `CUSTOM_EMAIL_UNCONFIRMED`.
 `company_email.heartbeat_at` is bumped before every recipient while a batch is sent, so the

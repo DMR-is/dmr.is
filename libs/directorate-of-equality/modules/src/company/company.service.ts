@@ -221,27 +221,7 @@ export class CompanyService implements ICompanyService {
     // A search narrows the recipients and never lifts the register's default
     // hides here, so a search cannot mail inactive, not-obliged or
     // quarantined companies the filter would otherwise leave out.
-    const { where, includes } = buildCompanyListQuery(filter, {
-      searchLiftsHides: false,
-    })
-
-    /*
-     * No `limit`/`offset`: `filter` arrives carrying the list's paging params,
-     * and honouring them would mail page one while telling the admin it had
-     * mailed everyone matching the filter.
-     *
-     * Read through `withReportStatus` with the scope's own `attributes` left
-     * alone — `companyStatus`, `overdue` and `expiresWithin` are `literal()` SQL
-     * bound to the alias that scope sets up. Both possible includes are
-     * `BelongsTo`, so no de-duplication is needed.
-     */
-    const rows = await this.companyWithReportStatus.findAll({
-      where,
-      order: [['name', 'ASC']],
-      ...(includes.length ? { include: includes } : {}),
-    })
-
-    return rows.map(toMailRecipient)
+    return this.findMailCompanies(filter, { searchLiftsHides: false })
   }
 
   async findMailCandidatesByFilter(
@@ -249,10 +229,27 @@ export class CompanyService implements ICompanyService {
   ): Promise<CompanyMailRecipient[]> {
     // The list's own query, default options included: a search lifts the
     // hides here as it does on screen, which is the whole point.
-    const { where, includes } = buildCompanyListQuery(filter)
+    return this.findMailCompanies(filter)
+  }
 
-    // Unpaged, like `findMailRecipientsByFilter`: the modal pre-selects every
-    // match, not the page on screen.
+  /**
+   * Every company the list query matches, projected down to recipients.
+   *
+   * No `limit`/`offset`: `filter` arrives carrying the list's paging params,
+   * and honouring them would mail page one while telling the admin it had
+   * mailed everyone matching the filter.
+   *
+   * Read through `withReportStatus` with the scope's own `attributes` left
+   * alone — `companyStatus`, `overdue` and `expiresWithin` are `literal()` SQL
+   * bound to the alias that scope sets up. Both possible includes are
+   * `BelongsTo`, so no de-duplication is needed.
+   */
+  private async findMailCompanies(
+    filter: GetCompaniesQueryDto,
+    options?: Parameters<typeof buildCompanyListQuery>[1],
+  ): Promise<CompanyMailRecipient[]> {
+    const { where, includes } = buildCompanyListQuery(filter, options)
+
     const rows = await this.companyWithReportStatus.findAll({
       where,
       order: [['name', 'ASC']],

@@ -9,14 +9,10 @@ import {
 
 import { ApiProperty } from '@nestjs/swagger'
 
-import {
-  ApiBoolean,
-  ApiOptionalString,
-  ApiString,
-  ApiUUId,
-} from '@dmr.is/decorators'
+import { ApiBoolean, ApiString, ApiUUId } from '@dmr.is/decorators'
 
 import { GetCompaniesQueryDto } from '../../company/dto/get-companies-query.dto'
+import { CompanyEmailRecipientStatusEnum } from '../models/company-email.enums'
 import { MAX_COMPANY_IDS } from './send-company-email.dto'
 
 /**
@@ -57,26 +53,44 @@ export class CompanyEmailCandidateDto {
   @ApiString()
   companyName!: string
 
-  @ApiOptionalString({
+  @ApiString({ description: 'Kennitala, unformatted.' })
+  nationalId!: string
+
+  // Required and nullable: always present, null when nothing is on file.
+  @ApiProperty({
+    type: String,
     nullable: true,
     description:
-      'The stored contact address. Null when none is on file — an email send skips the company.',
+      'The stored contact address, or null when none is on file. Whether it can be sent to is `emailSkipReason`, not whether this is set.',
   })
   email!: string | null
 
-  @ApiBoolean({
-    description: 'Quarantined: skipped on either channel.',
-  })
-  quarantined!: boolean
-
-  @ApiBoolean({
+  @ApiProperty({
+    enum: CompanyEmailRecipientStatusEnum,
+    enumName: 'CompanyEmailRecipientStatusEnum',
+    nullable: true,
     description:
-      'Whether the island.is mailbox is open for the company (`ONESYSTEMS_ENABLED` and the allowlist). A mailbox send skips it when false.',
+      'Why a MAILBOX send would skip this company (SKIPPED_MAILBOX_CLOSED or SKIPPED_QUARANTINED), or null when it would be sent. Computed by the rule the send applies.',
   })
-  mailboxOpen!: boolean
+  mailboxSkipReason!: CompanyEmailRecipientStatusEnum | null
+
+  @ApiProperty({
+    enum: CompanyEmailRecipientStatusEnum,
+    enumName: 'CompanyEmailRecipientStatusEnum',
+    nullable: true,
+    description:
+      'Why an EMAIL send to the stored address would skip this company (SKIPPED_NO_EMAIL or SKIPPED_QUARANTINED), or null when it would be sent. Computed by the rule the send applies, so a stored value that is not one address counts as none.',
+  })
+  emailSkipReason!: CompanyEmailRecipientStatusEnum | null
 }
 
 export class CompanyEmailCandidatesDto {
   @ApiProperty({ type: CompanyEmailCandidateDto, isArray: true })
   candidates!: CompanyEmailCandidateDto[]
+
+  @ApiBoolean({
+    description:
+      'Whether the island.is mailbox can reach anyone at all: `ONESYSTEMS_ENABLED` is on and the allowlist is not empty. False means the mailbox option should be unavailable.',
+  })
+  mailboxAvailable!: boolean
 }

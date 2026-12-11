@@ -125,6 +125,25 @@ export class CompanyEmailController {
     return this.companyEmailService.send(body, admin.id)
   }
 
+  @Post(':id/companies/:companyId/retry')
+  @HttpCode(HttpStatus.ACCEPTED)
+  @ApiParam({ name: 'id', type: String })
+  @ApiParam({ name: 'companyId', type: String })
+  @DoeResponse({
+    operationId: 'retryCompanyEmailRecipient',
+    status: HttpStatus.ACCEPTED,
+    include404: true,
+    description:
+      "Send a message again to one company whose delivery FAILED: same batch, same channel, same text and attachments. A mailbox retry reuses the batch's delivery key, so One files the letter at most once. 400 when the company's row is not FAILED (sent, retried, or possibly delivered), the batch is still sending, the company is quarantined, or the mailbox is no longer open for it. 202: the send runs after the commit and its outcome lands on the company timeline.",
+  })
+  async retryRecipient(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Param('companyId', new ParseUUIDPipe()) companyId: string,
+    @CurrentAdminUser() admin: UserModel,
+  ): Promise<void> {
+    return this.companyEmailService.retryRecipient(id, companyId, admin.id)
+  }
+
   @Get(':id')
   @ApiParam({ name: 'id', type: String })
   @DoeResponse({

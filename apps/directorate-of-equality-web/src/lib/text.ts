@@ -1030,6 +1030,10 @@ export const reportText = {
       'Ekki tókst að staðfesta að skilaboð til fyrirtækis {company} bærust í pósthólf á island.is',
     customEmailSubject: 'Efni',
     customEmailShow: 'Sjá skilaboð',
+    // Retry of one failed company send: same message, same channel.
+    customEmailRetry: 'Reyna aftur',
+    customEmailRetried: 'Sending til fyrirtækisins reynd aftur',
+    customEmailRetryError: 'Ekki tókst að reyna sendingu aftur',
     customEmailHide: 'Fela skilaboð',
     customEmailLoading: 'Sæki skilaboð…',
     customEmailError: 'Ekki tókst að sækja skilaboðin',
@@ -1250,6 +1254,11 @@ export const companiesText = {
       'Fyrirtækin fá bréf í pósthólfið sitt á island.is eftir kennitölu, líka þau sem eru ekki með netfang. Ef sending tekst ekki er hún ekki send í tölvupósti í staðinn.',
     channelEmailHint:
       'Skilaboðin eru send á skráð netfang hvers fyrirtækis. Fyrirtæki án netfangs fá þau ekki.',
+
+    mailboxUnavailableHint:
+      'Stafrænt pósthólf er ekki opið eins og er, svo skilaboðin fara í tölvupósti.',
+    typedAddressesIgnored:
+      'Netföngin sem þú slóst inn gilda aðeins þegar sent er á þetta eina fyrirtæki. Nú fara skilaboðin á skráð netfang hvers fyrirtækis.',
 
     // Recipients — pre-selected from the register's filter, editable here.
     recipientsLabel: 'Viðtakendur',

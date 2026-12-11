@@ -13,36 +13,63 @@ import { Text } from '@dmr.is/ui/components/island-is/Text'
 import {
   CompanyEmailCandidateDto,
   CompanyEmailChannelEnum,
+  CompanyEmailRecipientStatusEnum,
 } from '../../gen/fetch'
 import { useAllCompanies } from '../../hooks/useAllCompanies'
 import { companiesText } from '../../lib/text'
+import { formatNationalId } from '../../lib/utils'
 import * as styles from './CompanyEmailRecipientPicker.css'
 
 const t = companiesText.sendEmail
 
+const FLAG_FOR_REASON: Partial<
+  Record<CompanyEmailRecipientStatusEnum, string>
+> = {
+  [CompanyEmailRecipientStatusEnum.SKIPPED_NO_EMAIL]: t.flagNoEmail,
+  [CompanyEmailRecipientStatusEnum.SKIPPED_MAILBOX_CLOSED]: t.flagMailboxClosed,
+  [CompanyEmailRecipientStatusEnum.SKIPPED_QUARANTINED]: t.flagQuarantined,
+}
+
 /**
  * Why the chosen channel cannot reach a company, or null when it can.
  *
- * The same rules the API's `classify` applies, so the warning before "Halda
- * áfram" and the skipped list after it agree. The server still decides.
+ * The reasons are the API's own (`classifyForMailbox`/`classifyForEmail`, run
+ * by the candidates endpoint), not a copy of its rules here. The one input the
+ * server did not see is an address the admin typed for a single company; one
+ * of those reaches it unless it is quarantined.
  */
 export const unreachableReason = (
   candidate: CompanyEmailCandidateDto,
   channel: CompanyEmailChannelEnum,
+  hasTypedAddress = false,
 ): string | null => {
-  if (candidate.quarantined) return t.flagQuarantined
-  if (channel === CompanyEmailChannelEnum.MAILBOX) {
-    return candidate.mailboxOpen ? null : t.flagMailboxClosed
-  }
-  return candidate.email ? null : t.flagNoEmail
+  const reason =
+    channel === CompanyEmailChannelEnum.MAILBOX
+      ? candidate.mailboxSkipReason
+      : hasTypedAddress &&
+          candidate.emailSkipReason ===
+            CompanyEmailRecipientStatusEnum.SKIPPED_NO_EMAIL
+        ? null
+        : candidate.emailSkipReason
+  return reason ? (FLAG_FOR_REASON[reason] ?? reason) : null
+}
+
+/** Add companies to the list, skipping any already on it. */
+export const mergeCandidates = (
+  current: CompanyEmailCandidateDto[],
+  added: CompanyEmailCandidateDto[],
+): CompanyEmailCandidateDto[] => {
+  const have = new Set(current.map((c) => c.companyId))
+  return [...current, ...added.filter((c) => !have.has(c.companyId))]
 }
 
 type Props = {
   selected: CompanyEmailCandidateDto[]
   channel: CompanyEmailChannelEnum
-  isLoading: boolean
-  isError: boolean
-  isAdding: boolean
+  /** Where the list itself stands: loading on open, or adding one company. */
+  state: { isLoading: boolean; isError: boolean; isAdding: boolean }
+  /** The company whose typed addresses count, on the company page's send. */
+  typedAddressFor?: string | null
   onRemove: (companyId: string) => void
   onAdd: (companyId: string) => void
 }
@@ -57,9 +84,8 @@ type Props = {
 export const CompanyEmailRecipientPicker = ({
   selected,
   channel,
-  isLoading,
-  isError,
-  isAdding,
+  state,
+  typedAddressFor = null,
   onRemove,
   onAdd,
 }: Props) => {
@@ -75,10 +101,14 @@ export const CompanyEmailRecipientPicker = ({
     [options, selectedIds],
   )
 
+  // Name or kennitala, with or without the dash.
   const needle = search.trim().toLocaleLowerCase('is')
+  const digits = needle.replace(/\D/g, '')
   const visible = needle
-    ? selected.filter((c) =>
-        c.companyName.toLocaleLowerCase('is').includes(needle),
+    ? selected.filter(
+        (c) =>
+          c.companyName.toLocaleLowerCase('is').includes(needle) ||
+          (digits.length > 0 && c.nationalId.includes(digits)),
       )
     : selected
 
@@ -88,15 +118,15 @@ export const CompanyEmailRecipientPicker = ({
         {t.recipientsLabel} ({selected.length})
       </Text>
 
-      {isLoading ? (
+      {state.isLoading ? (
         <SkeletonLoader repeat={3} height={24} space={1} />
-      ) : isError ? (
+      ) : state.isError ? (
         <Text variant="small" color="red600">
           {t.recipientsError}
         </Text>
       ) : (
         <>
-          {selected.length > 5 && (
+          {selected.length > 0 && (
             <Box marginBottom={1}>
               <Input
                 name="recipients-search"
@@ -129,19 +159,27 @@ export const CompanyEmailRecipientPicker = ({
               borderRadius="large"
             >
               {visible.map((candidate) => {
-                const reason = unreachableReason(candidate, channel)
+                const reason = unreachableReason(
+                  candidate,
+                  channel,
+                  candidate.companyId === typedAddressFor,
+                )
                 return (
                   <li key={candidate.companyId} className={styles.row}>
                     <Box className={styles.name}>
                       <Text variant="small" fontWeight="semiBold">
                         {candidate.companyName}
                       </Text>
-                      {channel === CompanyEmailChannelEnum.EMAIL &&
-                        candidate.email && (
-                          <Text variant="small" color="dark400">
-                            {candidate.email}
-                          </Text>
-                        )}
+                      <Text variant="small" color="dark400">
+                        {[
+                          formatNationalId(candidate.nationalId),
+                          channel === CompanyEmailChannelEnum.EMAIL
+                            ? candidate.email
+                            : null,
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </Text>
                     </Box>
                     <Box display="flex" alignItems="center" columnGap={1}>
                       {reason && (
@@ -174,8 +212,8 @@ export const CompanyEmailRecipientPicker = ({
               options={addOptions}
               value={null}
               onChange={(opt) => opt && onAdd(opt.value)}
-              isLoading={isLoadingCompanies || isAdding}
-              isDisabled={isAdding}
+              isLoading={isLoadingCompanies || state.isAdding}
+              isDisabled={state.isAdding}
               size="xs"
               backgroundColor="blue"
             />
