@@ -54,7 +54,7 @@ const FEE_SERVICE_TIMEOUT_MS = 10_000
 /**
  * The claim is posted to TBR when a case reaches ready-for-publishing, so from
  * then on the stored price must not change: it is what the advertiser was
- * charged.
+ * charged. A rejected case is locked too, whether or not it got that far.
  */
 const PRICE_LOCKED_STATUSES: Array<CaseStatusEnum> = [
   CaseStatusEnum.ReadyForPublishing,
@@ -298,7 +298,7 @@ export class PriceService implements IPriceService {
     if (PRICE_LOCKED_STATUSES.includes(caseLookup.status.title)) {
       return ResultWrapper.err({
         code: 400,
-        message: `The price of case<${caseId}> is locked once its claim is sent`,
+        message: `The price of case<${caseId}> is locked from ready-for-publishing on`,
         category: LOGGING_CATEGORY,
       })
     }

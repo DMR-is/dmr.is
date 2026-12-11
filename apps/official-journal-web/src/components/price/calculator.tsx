@@ -410,12 +410,12 @@ export const PriceCalculator = () => {
                         })
                         .then(() => {
                           setLocalPaymentLoading(true)
+                          // Posting the claim also stores the claimed price
+                          refetch()
                         })
                         .finally(() => {
                           setTimeout(() => {
                             invalidatePayment()
-                            // Posting the claim also stores the claimed price
-                            refetch()
                             setLocalPaymentLoading(false)
                           }, 1000)
                         })
