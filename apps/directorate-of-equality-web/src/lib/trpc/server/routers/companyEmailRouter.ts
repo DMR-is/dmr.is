@@ -2,6 +2,7 @@ import { z } from 'zod'
 
 import {
   zDiscardCompanyEmailAttachmentBody,
+  zGetCompanyEmailCandidatesBody,
   zGetCompanyEmailPath,
   zPresignCompanyEmailAttachmentBody,
   zSendCompanyEmailBody,
@@ -27,6 +28,15 @@ export const companyEmailRouter = router({
     .input(zDiscardCompanyEmailAttachmentBody)
     .mutation(({ ctx, input }) =>
       ctx.api.discardCompanyEmailAttachment({ body: input }),
+    ),
+
+  // The companies the modal lists: every match of the register filter as the
+  // list shows it, or the named companies, each with whether either channel can
+  // reach it. A mutation because it takes a POST body.
+  candidates: protectedProcedure
+    .input(zGetCompanyEmailCandidatesBody)
+    .mutation(({ ctx, input }) =>
+      ctx.api.getCompanyEmailCandidates({ body: input }),
     ),
 
   // A mutation despite reading nothing, because it takes a POST body. Returns

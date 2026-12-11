@@ -1235,13 +1235,46 @@ export const companiesText = {
   },
   sendEmail: {
     // Both entry points, list and detail, open the same modal. "Skilaboð", not
-    // "tölvupóstur": each company gets the message in its island.is mailbox
-    // where that is open, and by email otherwise.
+    // "tölvupóstur": the admin chooses whether they go to the island.is mailbox
+    // or by email.
     listButton: 'Senda skilaboð',
     detailButton: 'Senda skilaboð',
     title: 'Senda skilaboð',
-    channelHint:
-      'Skilaboðin fara í stafrænt pósthólf fyrirtækis á island.is þar sem það er opið, annars í tölvupósti. Í næsta skrefi sérðu hvert hvert fyrirtæki fær þau.',
+
+    // Channel — chosen by the admin for the whole message, never switched per
+    // company behind her back.
+    channelLabel: 'Hvert eiga skilaboðin að fara?',
+    channelMailbox: 'Í stafrænt pósthólf á island.is',
+    channelEmail: 'Í tölvupósti',
+    channelMailboxHint:
+      'Fyrirtækin fá bréf í pósthólfið sitt á island.is eftir kennitölu, líka þau sem eru ekki með netfang. Ef sending tekst ekki er hún ekki send í tölvupósti í staðinn.',
+    channelEmailHint:
+      'Skilaboðin eru send á skráð netfang hvers fyrirtækis. Fyrirtæki án netfangs fá þau ekki.',
+    mailboxUnavailable:
+      'Stafrænt pósthólf er ekki opið fyrir neitt af völdu fyrirtækjunum.',
+
+    // Recipients — pre-selected from the register's filter, editable here.
+    recipientsLabel: 'Viðtakendur',
+    recipientsSearch: 'Leita í viðtakendum',
+    recipientsSearchEmpty: 'Ekkert fyrirtæki passar við leitina',
+    recipientsNone: 'Engin fyrirtæki valin. Bættu við fyrirtæki hér að neðan.',
+    recipientsLoading: 'Sæki fyrirtæki…',
+    recipientsError: 'Ekki tókst að sækja fyrirtækin',
+    removeCompany: 'Fjarlægja',
+    addCompany: 'Bæta við fyrirtæki',
+    addCompanyPlaceholder: 'Leitaðu eftir nafni eða kennitölu',
+    flagNoEmail: 'Ekkert netfang',
+    flagMailboxClosed: 'Pósthólf ekki opið',
+    flagQuarantined: 'Í vari',
+    // Shown before she continues, so nobody finds out from the confirmation step.
+    unreachableTitle: (count: number) =>
+      count === 1
+        ? '1 fyrirtæki fær ekki skilaboðin'
+        : `${count} fyrirtæki fá ekki skilaboðin`,
+    unreachableEmail:
+      'Merktu fyrirtækin eru ekki með skráð netfang eða eru í vari. Fjarlægðu þau, skráðu netfang á fyrirtækið eða sendu í stafrænt pósthólf.',
+    unreachableMailbox:
+      'Stafrænt pósthólf er ekki opið fyrir merktu fyrirtækin eða þau eru í vari. Fjarlægðu þau eða sendu í tölvupósti.',
 
     // Step 1 — compose
     stepComposeHeading: 'Efni',
@@ -1282,6 +1315,7 @@ export const companiesText = {
     skippedHeading: 'Ekki sent',
     skippedNoEmail: 'Ekkert netfang skráð',
     skippedQuarantined: 'Fyrirtæki í vari',
+    skippedMailboxClosed: 'Stafrænt pósthólf ekki opið',
     noEmailPlaceholder: '—',
     previewHeading: 'Forskoðun',
     previewSubjectLabel: 'Efni',
