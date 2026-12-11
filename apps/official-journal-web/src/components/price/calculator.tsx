@@ -15,6 +15,7 @@ import { toast } from '@dmr.is/ui/components/island-is/ToastContainer'
 import { useBreakpoint } from '@dmr.is/ui/hooks/useBreakpoint'
 import { amountFormat } from '@dmr.is/utils-shared/format/number'
 
+import { CaseStatusEnum } from '../../gen/fetch'
 import { useCaseContext } from '../../hooks/useCaseContext'
 import { getDmrClient } from '../../lib/api/createClient'
 import { useTRPC } from '../../lib/trpc/client/trpc'
@@ -63,6 +64,11 @@ export const PriceCalculator = () => {
   const isPaymentStale = isPaymentError && !isPaymentUnknown
   // A claim must not be created twice, so only offer it on a confirmed status.
   const canSendToTbr = canEdit && !isPaymentError
+  // The claim goes to TBR when the case reaches Tilbúið, so from then on the
+  // price is read-only here and on the server.
+  const isPriceLocked =
+    isPublishedOrRejected || currentCase.status.title === CaseStatusEnum.Tilbúið
+  const canEditPrice = canEdit && !isPriceLocked
 
   const retryPaymentButton = (
     <Button
@@ -102,6 +108,9 @@ export const PriceCalculator = () => {
   )
 
   const updateAllPrices = () => {
+    if (isPriceLocked) {
+      return
+    }
     setPrevPrice(currentCase.transaction?.price)
     if ('selectedItem' in state) {
       updatePriceMutation.mutate({
@@ -140,7 +149,7 @@ export const PriceCalculator = () => {
   }, [feeCodeOptions, currentCase.advertDepartment.slug])
 
   useEffect(() => {
-    if (!currentCase.transaction?.price) {
+    if (!currentCase.transaction?.price && !isPriceLocked) {
       updatePriceMutation.mutate({
         id: currentCase.id,
         imageTier: state.selectedItem?.value,
@@ -172,7 +181,7 @@ export const PriceCalculator = () => {
             name="price"
             label="Einingafjöldi"
             type="number"
-            disabled={!state.useCustomInputBase}
+            disabled={!canEditPrice || !state.useCustomInputBase}
             placeholder="0"
             value={
               currentCase.advertDepartment.slug === 'b-deild'
@@ -194,6 +203,7 @@ export const PriceCalculator = () => {
         <Inline alignY="center" space={[2, 4]}>
           <Checkbox
             checked={state.useCustomInputBase}
+            disabled={!canEditPrice}
             onChange={() => {
               dispatch({ type: 'TOGGLE_CUSTOM_INPUT_BASE' })
               if (state.useCustomInputBase) {
@@ -229,7 +239,7 @@ export const PriceCalculator = () => {
                   placeholder="0"
                   type="number"
                   value={state.additionalDocuments || ''}
-                  disabled={!canEdit}
+                  disabled={!canEditPrice}
                   onChange={(e) =>
                     dispatch({
                       type: 'SET_ADDITIONAL_DOCUMENTS',
@@ -259,7 +269,7 @@ export const PriceCalculator = () => {
                   label="Álag"
                   placeholder="0"
                   type="number"
-                  disabled={!canEdit}
+                  disabled={!canEditPrice}
                   value={state.extraWorkCount || ''}
                   onChange={(e) =>
                     dispatch({
@@ -278,7 +288,7 @@ export const PriceCalculator = () => {
           {currentCase.advertDepartment.slug === 'b-deild' && (
             <Box>
               <OJOISelect
-                isDisabled={!canEdit}
+                isDisabled={!canEditPrice}
                 label="Myndir"
                 placeholder="Veldu myndafjölda"
                 options={imageTiers}
@@ -331,7 +341,7 @@ export const PriceCalculator = () => {
               })
             }
             onBlur={updateAllPrices}
-            disabled={!canEdit}
+            disabled={!canEditPrice}
           />
           <Text variant="small" color="blue600">
             Tilvísun á reikningi
@@ -404,6 +414,8 @@ export const PriceCalculator = () => {
                         .finally(() => {
                           setTimeout(() => {
                             invalidatePayment()
+                            // Posting the claim also stores the claimed price
+                            refetch()
                             setLocalPaymentLoading(false)
                           }, 1000)
                         })

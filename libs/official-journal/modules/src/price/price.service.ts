@@ -11,6 +11,7 @@ import {
   Application,
   CaseFeeCalculationBody,
   CasePriceResponse,
+  CaseStatusEnum,
   CaseTransaction,
   GetPaymentQuery,
   GetPaymentResponse,
@@ -32,6 +33,7 @@ import { TransactionFeeCodeMigrate } from '../case/migrations/transaction-fee-co
 import {
   CaseAdditionModel,
   CaseModel,
+  CaseStatusModel,
   CaseTransactionModel,
   TransactionFeeCodesModel,
 } from '../case/models'
@@ -48,6 +50,18 @@ const LOGGING_CATEGORY = 'price-service'
  * acquisition, response headers and reading the body.
  */
 const FEE_SERVICE_TIMEOUT_MS = 10_000
+
+/**
+ * The claim is posted to TBR when a case reaches ready-for-publishing, so from
+ * then on the stored price must not change: it is what the advertiser was
+ * charged.
+ */
+const PRICE_LOCKED_STATUSES: Array<CaseStatusEnum> = [
+  CaseStatusEnum.ReadyForPublishing,
+  CaseStatusEnum.Published,
+  CaseStatusEnum.Unpublished,
+  CaseStatusEnum.Rejected,
+]
 
 type PriceByDepartmentResponse = Partial<Omit<CaseTransaction, 'id'>> & {
   expenses: PaymentExpenses[]
@@ -221,11 +235,22 @@ export class PriceService implements IPriceService {
 
     // The claim is recalculated above, so store the price TBR now holds: a
     // case priced before a fee rule changed would otherwise show the editor
-    // one amount while TBR has another.
-    await this.caseTransactionModel.update(
-      { price: feeCalculation.price, feeCodes: feeCalculation.feeCodes },
-      { where: { id: caseLookup.transaction.id }, transaction },
-    )
+    // one amount while TBR has another. The claim exists either way, so a
+    // failed write must not report it as failed.
+    try {
+      await this.caseTransactionModel.update(
+        { price: feeCalculation.price, feeCodes: feeCalculation.feeCodes },
+        { where: { id: caseLookup.transaction.id }, transaction },
+      )
+    } catch (error) {
+      this.logger.error(
+        `price.service.postExternalPaymentByCaseId, claim posted but the stored price was not updated<${caseLookup.caseNumber}>`,
+        {
+          category: LOGGING_CATEGORY,
+          error: error instanceof Error ? error.message : String(error),
+        },
+      )
+    }
 
     return claim
   }
@@ -247,6 +272,10 @@ export class PriceService implements IPriceService {
       ],
       include: [
         {
+          model: CaseStatusModel,
+          attributes: ['id', 'title'],
+        },
+        {
           model: AdvertDepartmentModel,
           attributes: ['id', 'slug'],
         },
@@ -262,6 +291,14 @@ export class PriceService implements IPriceService {
       return ResultWrapper.err({
         code: 404,
         message: 'Case not found',
+        category: LOGGING_CATEGORY,
+      })
+    }
+
+    if (PRICE_LOCKED_STATUSES.includes(caseLookup.status.title)) {
+      return ResultWrapper.err({
+        code: 400,
+        message: `The price of case<${caseId}> is locked once its claim is sent`,
         category: LOGGING_CATEGORY,
       })
     }

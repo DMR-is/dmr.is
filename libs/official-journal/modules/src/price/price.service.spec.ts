@@ -276,6 +276,7 @@ const buildPricingService = (
     html: '<p>advert</p>',
     fastTrack,
     additions: [],
+    status: { title: 'Grunnvinnsla' },
     department: { slug: department },
     involvedParty: { nationalId: '1234567890' },
     transaction: undefined as unknown,
@@ -292,8 +293,9 @@ const buildPricingService = (
       .fn()
       .mockResolvedValue(new Response('{}', { status: 200 })),
   }
+  const logger = { warn: jest.fn(), error: jest.fn(), debug: jest.fn() }
   const service = Object.assign(Object.create(PriceService.prototype), {
-    logger: { warn: jest.fn(), error: jest.fn(), debug: jest.fn() },
+    logger,
     caseModel: {
       findByPk: jest.fn().mockImplementation(async () => caseRow),
       update: jest.fn(),
@@ -325,6 +327,9 @@ const buildPricingService = (
     claimLines().reduce((total, line) => total + line.Sum, 0)
 
   return {
+    service,
+    caseRow,
+    logger,
     savePrice,
     postClaim,
     storedPrice,
@@ -363,6 +368,34 @@ describe('stored case price and the TBR claim agree', () => {
 
     expect(pricing.storedPrice()).toBeGreaterThan(0)
     expect(pricing.claimedTotal()).toBe(pricing.storedPrice())
+  })
+
+  it.each(['Tilbúið', 'Útgefið', 'Tekið úr birtingu', 'Birtingu hafnað'])(
+    'refuses to reprice a case in %s, once its claim is sent',
+    async (status) => {
+      const pricing = buildPricingService('a-deild', true)
+      pricing.caseRow.status.title = status
+
+      const result = await pricing.service.updateCasePriceByCaseId('case-id', {
+        customAdditionalDocCount: 1,
+      })
+
+      expect(() => result.unwrap()).toThrow()
+      expect(pricing.caseTransactionModel.upsert).not.toHaveBeenCalled()
+    },
+  )
+
+  it('reports a posted claim as sent even when storing its price fails', async () => {
+    const pricing = buildPricingService('a-deild', true)
+    await pricing.savePrice({ customAdditionalDocCount: 1 })
+    pricing.caseTransactionModel.update.mockRejectedValue(
+      new Error('connection lost'),
+    )
+
+    const result = await pricing.service.postExternalPaymentByCaseId('case-id')
+
+    expect(() => result.unwrap()).not.toThrow()
+    expect(pricing.logger.error).toHaveBeenCalled()
   })
 
   it('keeps the stored price in step with the claim it posts', async () => {
