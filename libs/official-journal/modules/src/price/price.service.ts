@@ -237,11 +237,20 @@ export class PriceService implements IPriceService {
     // case priced before a fee rule changed would otherwise show the editor
     // one amount while TBR has another. The claim exists either way, so a
     // failed write must not report it as failed.
-    try {
-      await this.caseTransactionModel.update(
+    const caseTransactionId = caseLookup.transaction.id
+    const storeClaimedPrice = (t?: Transaction) =>
+      this.caseTransactionModel.update(
         { price: feeCalculation.price, feeCodes: feeCalculation.feeCodes },
-        { where: { id: caseLookup.transaction.id }, transaction },
+        { where: { id: caseTransactionId }, transaction: t },
       )
+    try {
+      // A failed statement aborts the whole Postgres transaction, so inside
+      // the caller's transaction the write runs in a savepoint: a failure
+      // then rolls back only this write, and the caller's status change
+      // still commits instead of retrying the claim on the next attempt.
+      await (transaction
+        ? this.sequelize.transaction({ transaction }, storeClaimedPrice)
+        : storeClaimedPrice())
     } catch (error) {
       this.logger.error(
         `price.service.postExternalPaymentByCaseId, claim posted but the stored price was not updated<${caseLookup.caseNumber}>`,

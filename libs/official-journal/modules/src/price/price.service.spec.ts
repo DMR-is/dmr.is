@@ -127,7 +127,12 @@ describe('external payment creation isolation', () => {
       },
     }),
   }
-  const sequelize = { transaction: jest.fn() }
+  const sequelize = {
+    transaction: jest.fn<
+      Promise<unknown>,
+      [unknown, (t: unknown) => Promise<unknown>]
+    >(),
+  }
   const authService = { xroadFetch: jest.fn() }
   let service: PriceService
 
@@ -166,16 +171,41 @@ describe('external payment creation isolation', () => {
     )
   })
 
-  it("joins the caller's transaction when the publishing flow supplies one", async () => {
+  it("stores the price in a savepoint of the caller's transaction when the publishing flow supplies one", async () => {
     const transaction = { publishing: true } as never
+    const savepoint = { savepoint: true }
+    sequelize.transaction.mockImplementation(async (_options, write) => {
+      // The savepoint opens only once the claim is posted.
+      expect(authService.xroadFetch).toHaveBeenCalledTimes(1)
+      return write(savepoint)
+    })
 
     await service.postExternalPaymentByCaseId('case-id', transaction)
 
-    expect(sequelize.transaction).not.toHaveBeenCalled()
     expect(caseModel.findByPk.mock.calls[0][1].transaction).toBe(transaction)
+    expect(sequelize.transaction).toHaveBeenCalledTimes(1)
+    expect(sequelize.transaction.mock.calls[0][0]).toEqual({ transaction })
     expect(caseTransactionModel.update.mock.calls[0][1].transaction).toBe(
+      savepoint,
+    )
+  })
+
+  it("reports the claim as sent when the savepoint write fails inside the caller's transaction", async () => {
+    const transaction = { publishing: true } as never
+    sequelize.transaction.mockImplementation(async (_options, write) =>
+      write({}),
+    )
+    caseTransactionModel.update.mockRejectedValueOnce(
+      new Error('connection lost'),
+    )
+
+    const result = await service.postExternalPaymentByCaseId(
+      'case-id',
       transaction,
     )
+
+    expect(() => result.unwrap()).not.toThrow()
+    expect(logger.error).toHaveBeenCalled()
   })
 
   it('leaves the stored price alone when TBR rejects the claim', async () => {
