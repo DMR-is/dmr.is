@@ -9,6 +9,7 @@ import type {
   NoticeReasonEnum,
   ReportTypeEnum,
 } from '../gen/fetch/types.gen'
+import { groupThousands } from './format'
 
 export const frontPageText = {
   heroTitle: 'Ritstjórn Jafnréttisstofu',
@@ -1030,6 +1031,10 @@ export const reportText = {
       'Ekki tókst að staðfesta að skilaboð til fyrirtækis {company} bærust í pósthólf á island.is',
     customEmailSubject: 'Efni',
     customEmailShow: 'Sjá skilaboð',
+    // Retry of one failed company send: same message, same channel.
+    customEmailRetry: 'Reyna aftur',
+    customEmailRetried: 'Sending til fyrirtækisins reynd aftur',
+    customEmailRetryError: 'Ekki tókst að reyna sendingu aftur',
     customEmailHide: 'Fela skilaboð',
     customEmailLoading: 'Sæki skilaboð…',
     customEmailError: 'Ekki tókst að sækja skilaboðin',
@@ -1235,13 +1240,53 @@ export const companiesText = {
   },
   sendEmail: {
     // Both entry points, list and detail, open the same modal. "Skilaboð", not
-    // "tölvupóstur": each company gets the message in its island.is mailbox
-    // where that is open, and by email otherwise.
+    // "tölvupóstur": the admin chooses whether they go to the island.is mailbox
+    // or by email.
     listButton: 'Senda skilaboð',
     detailButton: 'Senda skilaboð',
     title: 'Senda skilaboð',
-    channelHint:
-      'Skilaboðin fara í stafrænt pósthólf fyrirtækis á island.is þar sem það er opið, annars í tölvupósti. Í næsta skrefi sérðu hvert hvert fyrirtæki fær þau.',
+
+    // Channel — chosen by the admin for the whole message, never switched per
+    // company behind her back.
+    channelLabel: 'Hvert eiga skilaboðin að fara?',
+    channelMailbox: 'Í stafrænt pósthólf á island.is',
+    channelEmail: 'Í tölvupósti',
+    channelMailboxHint:
+      'Fyrirtækin fá bréf í pósthólfið sitt á island.is eftir kennitölu, líka þau sem eru ekki með netfang. Ef sending tekst ekki er hún ekki send í tölvupósti í staðinn.',
+    channelEmailHint:
+      'Skilaboðin eru send á skráð netfang hvers fyrirtækis. Fyrirtæki án netfangs fá þau ekki.',
+
+    mailboxUnavailableHint:
+      'Stafrænt pósthólf er ekki opið eins og er, svo skilaboðin fara í tölvupósti.',
+    typedAddressesIgnored:
+      'Netföngin sem þú slóst inn gilda aðeins þegar sent er á þetta eina fyrirtæki. Nú fara skilaboðin á skráð netfang hvers fyrirtækis.',
+
+    // Recipients — pre-selected from the register's filter, editable here.
+    recipientsLabel: 'Viðtakendur',
+    recipientsSearch: 'Leita í viðtakendum',
+    recipientsSearchEmpty: 'Ekkert fyrirtæki passar við leitina',
+    recipientsNone: 'Engin fyrirtæki valin. Bættu við fyrirtæki hér að neðan.',
+    recipientsError: 'Ekki tókst að sækja fyrirtækin',
+    recipientsReload: 'Reyna aftur',
+    // Mirrors MAX_COMPANY_IDS on the API, so the admin hears it before a 400.
+    recipientsTooMany: (max: number) =>
+      `Hámark ${groupThousands(String(max))} fyrirtæki geta fengið sömu skilaboðin. Þrengdu síuna eða fjarlægðu fyrirtæki.`,
+    removeCompany: 'Fjarlægja',
+    addCompany: 'Bæta við fyrirtæki',
+    addCompanyPlaceholder: 'Leitaðu eftir nafni eða kennitölu',
+    flagNoEmail: 'Ekkert netfang',
+    flagMailboxClosed: 'Pósthólf ekki opið',
+    flagQuarantined: 'Í vari',
+    // Shown before she continues, so nobody finds out from the confirmation
+    // step. Leads with who gets the message; the rest is the exception.
+    reachableTitle: (reachable: number) =>
+      reachable === 1
+        ? '1 fyrirtæki fær skilaboðin'
+        : `${reachable} fyrirtæki fá skilaboðin`,
+    unreachableEmail: (count: number) =>
+      `${count} merkt fyrirtæki fá þau ekki: þau eru ekki með skráð netfang eða eru í vari. Fjarlægðu þau, skráðu netfang á fyrirtækið eða sendu í stafrænt pósthólf.`,
+    unreachableMailbox: (count: number) =>
+      `${count} merkt fyrirtæki fá þau ekki: stafrænt pósthólf er ekki opið fyrir þau eða þau eru í vari. Fjarlægðu þau eða sendu í tölvupósti.`,
 
     // Step 1 — compose
     stepComposeHeading: 'Efni',
@@ -1282,6 +1327,7 @@ export const companiesText = {
     skippedHeading: 'Ekki sent',
     skippedNoEmail: 'Ekkert netfang skráð',
     skippedQuarantined: 'Fyrirtæki í vari',
+    skippedMailboxClosed: 'Stafrænt pósthólf ekki opið',
     noEmailPlaceholder: '—',
     previewHeading: 'Forskoðun',
     previewSubjectLabel: 'Efni',

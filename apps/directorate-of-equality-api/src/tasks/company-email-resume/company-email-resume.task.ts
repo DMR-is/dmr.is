@@ -1,7 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common'
-import { Cron, CronExpression } from '@nestjs/schedule'
+import { Cron } from '@nestjs/schedule'
 
-import { ICompanyEmailService } from '@dmr.is/doe-modules/company-email'
+import {
+  COMPANY_EMAIL_RESUME_CRON,
+  ICompanyEmailService,
+} from '@dmr.is/doe-modules/company-email'
 import { Logger, LOGGER_PROVIDER } from '@dmr.is/logging'
 import { AdvisoryLockService } from '@dmr.is/shared-modules'
 
@@ -33,7 +36,9 @@ const LOGGING_CONTEXT = COMPANY_EMAIL_RESUME_LOGGING_CONTEXT
  *
  * Every five minutes, in every environment and behind no flag: what it resumes
  * was already queued by a person. Only batches from the last 24 hours, so a
- * batch stranded before this task existed is not sent late on its own.
+ * batch stranded before this task existed is not sent late on its own. An
+ * older stranded batch is ended instead (`endStrandedBatches`): FAILED, with
+ * a "Reyna aftur" per company it never reached.
  */
 @Injectable()
 export class CompanyEmailResumeTask {
@@ -45,7 +50,8 @@ export class CompanyEmailResumeTask {
     private readonly companyEmailService: ICompanyEmailService,
   ) {}
 
-  @Cron(CronExpression.EVERY_5_MINUTES, {
+  // Shared with the service, which sizes its deferral headroom on it.
+  @Cron(COMPANY_EMAIL_RESUME_CRON, {
     timeZone: 'Atlantic/Reykjavik',
     name: 'company-email-resume-task',
   })
@@ -83,6 +89,19 @@ export class CompanyEmailResumeTask {
         errorMessage: error instanceof Error ? error.message : String(error),
       })
       return
+    }
+
+    // Outside the lock: each end is conditional on the heartbeat it read.
+    try {
+      await this.companyEmailService.endStrandedBatches()
+    } catch (error) {
+      this.logger.error(
+        'Company email resume task could not end stranded batches',
+        {
+          context: LOGGING_CONTEXT,
+          errorMessage: error instanceof Error ? error.message : String(error),
+        },
+      )
     }
 
     if (!claim.id) return

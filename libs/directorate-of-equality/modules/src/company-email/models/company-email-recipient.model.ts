@@ -82,9 +82,9 @@ export class CompanyEmailRecipientModel extends MutableModel<
   status!: CompanyEmailRecipientStatusEnum
 
   /**
-   * How the row is delivered (see `CompanyEmailChannelEnum`). A MAILBOX row
-   * that falls back to email because One cannot be reached is rewritten to
-   * EMAIL, so the column always says where the message went.
+   * How the row is delivered (see `CompanyEmailChannelEnum`), as the admin
+   * chose it for the batch. A MAILBOX row is never emailed instead. Rows
+   * from before 11 Dec 2026 may read EMAIL after a fallback from MAILBOX.
    */
   @Column({
     type: DataType.ENUM(...Object.values(CompanyEmailChannelEnum)),

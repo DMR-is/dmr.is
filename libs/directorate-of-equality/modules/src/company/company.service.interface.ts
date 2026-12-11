@@ -49,19 +49,19 @@ export interface ICompanyService {
   getAll(query: GetCompaniesQueryDto): Promise<GetCompaniesResponseDto>
 
   /**
-   * Every company matching `filter`, unpaged, as mail recipients.
-   *
-   * Runs the identical `where`/`include` the company list runs, so a filter
-   * resolves to exactly the rows the list would have shown.
+   * Every company the register list shows for `filter`, unpaged — a search
+   * lifts the default hides exactly as it does on the list. What the message
+   * modal pre-selects, so the companies the admin sees are the ones she sends
+   * to, and what a send by filter resolves to.
    */
-  findMailRecipientsByFilter(
+  findMailCandidatesByFilter(
     filter: GetCompaniesQueryDto,
   ): Promise<CompanyMailRecipient[]>
 
   /**
    * Every company matching `filter`, unpaged, as full DTOs — the data export.
    *
-   * Same contract as `findMailRecipientsByFilter` above and for the same
+   * Same contract as `findMailCandidatesByFilter` above and for the same
    * reason: an export that silently stopped at page one would be indis-
    * tinguishable from a complete one once it is a file on someone's desk.
    * Paging params on `filter` are ignored.

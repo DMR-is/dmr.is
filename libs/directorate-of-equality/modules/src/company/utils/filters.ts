@@ -328,10 +328,7 @@ export function buildCompanyExpiryWhere(
  * `overdue` and `expiresWithin` return `literal()` SQL bound to
  * `COMPANY_QUERY_ALIAS`, which does not resolve off the bare model.
  */
-export function buildCompanyListQuery(
-  query: GetCompaniesQueryDto,
-  { searchLiftsHides = true }: { searchLiftsHides?: boolean } = {},
-): {
+export function buildCompanyListQuery(query: GetCompaniesQueryDto): {
   where: WhereOptions
   includes: Includeable[]
 } {
@@ -341,14 +338,12 @@ export function buildCompanyListQuery(
   // it reaches every company: the three default hides below are lifted, and
   // only the filters the admin actually selected narrow it. A small
   // institution that filed by mistake has to be findable by its name, not
-  // hidden for owing nothing.
-  //
-  // The bulk email passes `searchLiftsHides: false`: a search there narrows
-  // the usual recipients and never widens them to inactive, not-obliged or
-  // quarantined companies.
+  // hidden for owing nothing. The company message resolves the same way, so
+  // it goes to exactly the companies the list showed (quarantined ones are
+  // then skipped by the send itself).
   const searchTerm = query.q?.trim() ?? ''
   const searching = searchTerm.length > 0
-  const liftHides = searching && searchLiftsHides
+  const liftHides = searching
 
   if (searching) {
     const pattern = `%${searchTerm}%`
@@ -430,8 +425,7 @@ export function buildCompanyListQuery(
   // means the admin has already answered the question the default was guessing
   // at: filtering to Óvirkt has to return óvirk companies, not an empty page.
   //
-  // A search (`q`) lifts all three, except on the bulk email path: see
-  // `searchLiftsHides` above.
+  // A search (`q`) lifts all three: see above.
   //
   // Ordered after the explicit filters purely for readability; `conditions`
   // is AND-ed, so position carries no meaning.

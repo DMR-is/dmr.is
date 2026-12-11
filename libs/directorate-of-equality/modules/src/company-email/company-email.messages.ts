@@ -81,4 +81,55 @@ export const companyEmailMessages = {
     message: `Attachment "${filename}" is not a PDF`,
     translatedMessage: `Viðhengið „${filename}“ er ekki PDF-skjal. Aðeins PDF-skjöl eru leyfð.`,
   }),
+
+  /** Only a FAILED recipient can be retried: anything else went out, or may have. */
+  notRetryable: (): ErrorMessage => ({
+    message: 'This company has no failed delivery of the message to retry',
+    translatedMessage:
+      'Engin misheppnuð sending til fyrirtækisins er eftir. Hún hefur þegar verið reynd aftur eða tókst.',
+  }),
+
+  /** The batch is still running, so a retry would race its loop. */
+  retryWhileSending: (): ErrorMessage => ({
+    message:
+      'The company message is still being sent; retry once it has finished',
+    translatedMessage:
+      'Skilaboðin eru enn í sendingu. Reyndu aftur þegar sendingu er lokið.',
+  }),
+
+  retryInProgress: (): ErrorMessage => ({
+    message:
+      'A retry of this company is still under way; try again once it has finished',
+    translatedMessage:
+      'Verið er að reyna sendingu til fyrirtækisins aftur. Reyndu aftur eftir smá stund.',
+  }),
+
+  retryMailboxClosed: (): ErrorMessage => ({
+    message: 'The island.is mailbox is not open for this company',
+    translatedMessage:
+      'Stafrænt pósthólf er ekki opið fyrir fyrirtækið. Sendu ný skilaboð í tölvupósti.',
+  }),
+
+  /**
+   * The batch's mailbox delivery for this company may have reached One (a
+   * document filed, or a call cut off). Resending could file a second letter.
+   */
+  retryNotSafe: (): ErrorMessage => ({
+    message:
+      'The mailbox delivery may have reached One; check One before sending again',
+    translatedMessage:
+      'Ekki er víst að sendingin hafi mistekist í One. Athugaðu í One áður en skilaboðin eru send aftur.',
+  }),
+
+  recipientEmailsOnMailbox: (): ErrorMessage => ({
+    message:
+      'recipientEmails apply to an EMAIL send only; a MAILBOX send goes by kennitala',
+    translatedMessage:
+      'Netföng eiga ekki við þegar sent er í stafrænt pósthólf. Fjarlægðu þau eða sendu í tölvupósti.',
+  }),
+
+  retryQuarantined: (): ErrorMessage => ({
+    message: 'The company is quarantined; nothing may be sent to it',
+    translatedMessage: 'Fyrirtækið er í vari og ekkert má senda á það.',
+  }),
 }

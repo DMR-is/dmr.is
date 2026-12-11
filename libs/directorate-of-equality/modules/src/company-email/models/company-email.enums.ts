@@ -20,9 +20,10 @@ export enum CompanyEmailStatusEnum {
 /**
  * What happened to one company within a batch.
  *
- * The two SKIPPED values are separate states rather than one with a reason
+ * The SKIPPED values are separate states rather than one with a reason
  * string: NO_EMAIL is missing data an admin can go and enter, QUARANTINED is a
- * deliberate halt. Collapsing them would hide the first inside the second.
+ * deliberate halt, MAILBOX_CLOSED is the admin choosing the mailbox for a
+ * company it is not open for. Collapsing them would hide one inside another.
  */
 export enum CompanyEmailRecipientStatusEnum {
   PENDING = 'PENDING',
@@ -30,6 +31,12 @@ export enum CompanyEmailRecipientStatusEnum {
   FAILED = 'FAILED',
   SKIPPED_NO_EMAIL = 'SKIPPED_NO_EMAIL',
   SKIPPED_QUARANTINED = 'SKIPPED_QUARANTINED',
+  /**
+   * The admin chose the mailbox, and it is not open for this company
+   * (`ONESYSTEMS_ENABLED` off, or the allowlist leaves it out). Never emailed
+   * instead: the admin picked the channel.
+   */
+  SKIPPED_MAILBOX_CLOSED = 'SKIPPED_MAILBOX_CLOSED',
   /**
    * MAILBOX only: One may hold or have sent the letter, but did not confirm it
    * (the mailbox delivery is UNCERTAIN, interrupted, in progress elsewhere or
@@ -41,14 +48,14 @@ export enum CompanyEmailRecipientStatusEnum {
 }
 
 /**
- * How one recipient row is delivered, decided when the batch is resolved.
+ * How one recipient row is delivered. The admin chooses it for the whole
+ * batch; it is never switched per row behind her back.
  *
- *   MAILBOX → the company's island.is mailbox through One, by kennitala. Used
- *             whenever the mailbox is open for the company (`ONESYSTEMS_ENABLED`
- *             and the allowlist), so a company with no address is reached too.
- *             `email`, when set, is the fallback if One cannot be reached.
- *   EMAIL   → SES, to `email`. The mailbox is not open for the company, or the
- *             admin typed the addresses for a single-company send.
+ *   MAILBOX → the company's island.is mailbox through One, by kennitala, so a
+ *             company with no address is reached too. A send One cannot take
+ *             is FAILED, never emailed instead.
+ *   EMAIL   → SES, to the company's stored address or, for a single-company
+ *             send, the addresses the admin typed.
  */
 export enum CompanyEmailChannelEnum {
   EMAIL = 'EMAIL',

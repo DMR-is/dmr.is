@@ -1,6 +1,10 @@
 import { PresignUploadResponseDto } from '../import-upload/dto/presign-upload-response.dto'
 import type { ReconcileOutcome } from '../notice-issues/dto/notice-issues.dto'
 import { CompanyEmailDto } from './dto/company-email.dto'
+import {
+  CompanyEmailCandidatesDto,
+  CompanyEmailCandidatesQueryDto,
+} from './dto/company-email-candidates.dto'
 import { CompanyEmailPreviewDto } from './dto/company-email-preview.dto'
 import { DiscardCompanyEmailAttachmentDto } from './dto/discard-company-email-attachment.dto'
 import { PresignCompanyEmailAttachmentDto } from './dto/presign-company-email-attachment.dto'
@@ -25,6 +29,38 @@ export interface ICompanyEmailService {
    * gone is a success.
    */
   discardAttachment(dto: DiscardCompanyEmailAttachmentDto): Promise<void>
+
+  /**
+   * The companies the message modal lists, each with what decides whether it
+   * can be reached on either channel. Reads nothing the register does not
+   * already show the admin.
+   */
+  candidates(
+    dto: CompanyEmailCandidatesQueryDto,
+  ): Promise<CompanyEmailCandidatesDto>
+
+  /**
+   * Send a message again to one company whose delivery FAILED, once its
+   * batch has ended.
+   *
+   * Every failed address of the company, by the same channel, text and
+   * attachments, outside the batch loop: the batch keeps its status and the
+   * sender's copy is not sent again. A mailbox retry reuses the batch's
+   * delivery key, so One files the letter at most once. Runs after the
+   * commit; the outcome lands on the company timeline.
+   */
+  /**
+   * End the batches the resume task will no longer pick up, failing their
+   * PENDING rows so each company gets a "Reyna aftur". Sends nothing.
+   * Returns how many were ended.
+   */
+  endStrandedBatches(): Promise<number>
+
+  retryRecipient(
+    companyEmailId: string,
+    companyId: string,
+    actorUserId: string,
+  ): Promise<void>
 
   /**
    * Resolve who this message would go to, without writing or sending anything.

@@ -5,9 +5,11 @@ import { useEffect, useRef, useState } from 'react'
 import { HTMLEditor, ToolbarItem } from '@dmr.is/ui/components/Editor/Editor'
 import { HTMLReadOnly } from '@dmr.is/ui/components/Editor/HTMLReadOnly'
 import { TextInput } from '@dmr.is/ui/components/Inputs/TextInput'
+import { AlertMessage } from '@dmr.is/ui/components/island-is/AlertMessage'
 import { Box } from '@dmr.is/ui/components/island-is/Box'
 import { Button } from '@dmr.is/ui/components/island-is/Button'
 import { Inline } from '@dmr.is/ui/components/island-is/Inline'
+import { RadioButton } from '@dmr.is/ui/components/island-is/RadioButton'
 import { SkeletonLoader } from '@dmr.is/ui/components/island-is/SkeletonLoader'
 import { Stack } from '@dmr.is/ui/components/island-is/Stack'
 import { Text } from '@dmr.is/ui/components/island-is/Text'
@@ -15,10 +17,12 @@ import { toast } from '@dmr.is/ui/components/island-is/ToastContainer'
 import { Modal } from '@dmr.is/ui/components/Modal/Modal'
 
 import {
+  CompanyEmailCandidateDto,
   CompanyEmailChannelEnum,
   CompanyEmailPreviewDto,
   CompanyEmailRecipientStatusEnum,
 } from '../../gen/fetch'
+import type { CompanyEmailCandidatesQueryDto } from '../../gen/fetch/types.gen'
 import { putFileToPresignedUrl } from '../../lib/import-upload'
 import { companiesText } from '../../lib/text'
 import { useTRPC } from '../../lib/trpc/client/trpc'
@@ -26,6 +30,11 @@ import {
   CompanyEmailRecipientList,
   RecipientRow,
 } from './CompanyEmailRecipientList'
+import {
+  CompanyEmailRecipientPicker,
+  mergeCandidates,
+  unreachableReason,
+} from './CompanyEmailRecipientPicker'
 import {
   commitRecipientDraft,
   isCompleteEmail,
@@ -42,6 +51,15 @@ const MAX_ATTACHMENT_TOTAL_BYTES = 5 * 1024 * 1024
 
 /** Mirrors `MAX_RECIPIENT_EMAILS` on the API. */
 const MAX_RECIPIENTS = 10
+
+/** Mirrors `MAX_COMPANY_IDS` on the API. */
+const MAX_COMPANIES = 5000
+
+/** What the list was resolved from, to tell a reopen on another target. */
+const targetKey = (target: SendCompanyEmailTarget): string =>
+  target.mode === 'company'
+    ? `company:${target.companyId}`
+    : `filter:${JSON.stringify(target.filter)}`
 
 /**
  * Must stay in step with `BOUNDARY_EXTENSIONS[MAIL_ATTACHMENT]` on the API,
@@ -67,6 +85,8 @@ const EDITOR_TOOLBAR: Array<ToolbarItem> = [
 const SKIP_REASON_LABEL: Record<string, string> = {
   [CompanyEmailRecipientStatusEnum.SKIPPED_NO_EMAIL]: t.skippedNoEmail,
   [CompanyEmailRecipientStatusEnum.SKIPPED_QUARANTINED]: t.skippedQuarantined,
+  [CompanyEmailRecipientStatusEnum.SKIPPED_MAILBOX_CLOSED]:
+    t.skippedMailboxClosed,
 }
 
 type StagedAttachment = {
@@ -75,11 +95,16 @@ type StagedAttachment = {
   sizeBytes: number
 }
 
+/** The register's filter, as the candidates endpoint takes it. */
+type CompanyFilter = NonNullable<CompanyEmailCandidatesQueryDto['filter']>
+
 /**
- * Who the message is addressed to, captured when the modal opens.
+ * Where the recipient list starts from, captured when the modal opens.
  *
- * `filter` is a snapshot, not a live read: changing the list's filter behind
- * the modal must not change who the message being confirmed goes to.
+ * Either way it is only the starting point: the modal resolves it into an
+ * explicit list of companies the admin can edit, and the message is sent to
+ * that list by id. `filter` is a snapshot, not a live read: changing the
+ * list's filter behind the modal must not change who is pre-selected.
  */
 export type SendCompanyEmailTarget =
   | {
@@ -90,7 +115,7 @@ export type SendCompanyEmailTarget =
     }
   | {
       mode: 'filter'
-      filter: Record<string, unknown>
+      filter: CompanyFilter
     }
 
 /**
@@ -150,6 +175,28 @@ export const SendCompanyEmailModal = ({ isOpen, onClose, target }: Props) => {
   const [attachments, setAttachments] = useState<StagedAttachment[]>([])
   const [isUploading, setIsUploading] = useState(false)
 
+  /*
+   * The admin's choice for the whole message. Set once the companies are
+   * loaded: the mailbox when it is open for any of them, email otherwise. Once
+   * she picks one herself, a reopen does not change it.
+   */
+  const [channel, setChannel] = useState<CompanyEmailChannelEnum>(
+    CompanyEmailChannelEnum.MAILBOX,
+  )
+  const channelTouched = useRef(false)
+
+  /** The companies the message goes to, resolved from `target` on open. */
+  const [selected, setSelected] = useState<CompanyEmailCandidateDto[]>([])
+  /*
+   * Whether the admin has added or removed a company. An edited list is part
+   * of the draft: a dismiss keeps it, and a reopen does not re-resolve it.
+   */
+  const selectionTouched = useRef(false)
+  /** The target the list on screen was resolved from. */
+  const selectionKey = useRef<string | null>(null)
+  /** False when OneSystems is off or the allowlist is empty: no mailbox at all. */
+  const [mailboxAvailable, setMailboxAvailable] = useState(true)
+
   const fileInputRef = useRef<HTMLInputElement>(null)
   /*
    * True while the OS file dialog is open.
@@ -192,7 +239,23 @@ export const SendCompanyEmailModal = ({ isOpen, onClose, target }: Props) => {
     setCopyToEmail(myEmail)
   }, [myEmail])
 
-  const isSingle = target.mode === 'company'
+  /*
+   * The typed-address field, which only means something for one company sent
+   * by email — the company page's send, while it is still addressed to that
+   * company alone. The API ignores typed addresses otherwise, and the modal
+   * says so (`typedAddressesIgnored`) rather than dropping them silently.
+   */
+  const isSingle =
+    target.mode === 'company' &&
+    channel === CompanyEmailChannelEnum.EMAIL &&
+    selected.length === 1 &&
+    selected[0].companyId === target.companyId
+
+  const typedAddressesIgnored =
+    target.mode === 'company' &&
+    channel === CompanyEmailChannelEnum.EMAIL &&
+    !isSingle &&
+    recipientsTouched.current
 
   const handleRecipientsChange = (next: string[]) => {
     recipientsTouched.current = true
@@ -221,7 +284,8 @@ export const SendCompanyEmailModal = ({ isOpen, onClose, target }: Props) => {
     !!bodyHtml.trim() ||
     attachments.length > 0 ||
     recipientsTouched.current ||
-    copyToTouched.current
+    copyToTouched.current ||
+    selectionTouched.current
 
   /*
    * This component is always mounted, so the `useState` initialisers ran at page
@@ -238,6 +302,17 @@ export const SendCompanyEmailModal = ({ isOpen, onClose, target }: Props) => {
      * preview from before this point describes the previous target.
      */
     discardPreview()
+
+    // Re-resolved from the target on every open, unless the admin has edited
+    // the list for this same target: her additions and removals are draft,
+    // like the subject. Opened on another filter, the edits describe a list
+    // that is no longer the one the button promised, so they go.
+    if (
+      !selectionTouched.current ||
+      selectionKey.current !== targetKey(target)
+    ) {
+      loadCandidates()
+    }
 
     // Only when there is nothing to protect. A dismissed modal keeps its draft,
     // and re-seeding would throw away an already-corrected address.
@@ -260,12 +335,11 @@ export const SendCompanyEmailModal = ({ isOpen, onClose, target }: Props) => {
   const buildPayload = (emails: string[]) => ({
     subject: subject.trim(),
     bodyHtml,
-    ...(isSingle
-      ? {
-          companyIds: [target.companyId],
-          recipientEmails: emails,
-        }
-      : { filter: target.filter }),
+    channel,
+    // Always by id: the list on screen is what is sent, including companies the
+    // register would hide by default.
+    companyIds: selected.map((c) => c.companyId),
+    ...(isSingle ? { recipientEmails: emails } : {}),
     ...(copyToEmail.trim() ? { copyToEmail: copyToEmail.trim() } : {}),
     ...(attachments.length
       ? {
@@ -327,6 +401,113 @@ export const SendCompanyEmailModal = ({ isOpen, onClose, target }: Props) => {
   const discardMutation = useMutation(
     trpc.companyEmail.discardAttachment.mutationOptions(),
   )
+
+  const candidatesMutation = useMutation(
+    trpc.companyEmail.candidates.mutationOptions(),
+  )
+  const addMutation = useMutation(
+    trpc.companyEmail.candidates.mutationOptions(),
+  )
+
+  /*
+   * Which open a candidates request belongs to. A response for an earlier open
+   * describes the previous target and is dropped.
+   */
+  const candidatesSessionRef = useRef(0)
+
+  /**
+   * Resolve the list from the target. `keepAdded` is the reload after a
+   * failed load: companies the admin added meanwhile stay, merged with the
+   * loaded ones, rather than being wiped.
+   */
+  const loadCandidates = ({ keepAdded = false } = {}) => {
+    candidatesSessionRef.current += 1
+    const session = candidatesSessionRef.current
+    if (!keepAdded) {
+      setSelected([])
+      selectionTouched.current = false
+    }
+    selectionKey.current = targetKey(target)
+
+    candidatesMutation.mutate(
+      target.mode === 'company'
+        ? { companyIds: [target.companyId] }
+        : { filter: target.filter },
+      {
+        onSuccess: ({ candidates, mailboxAvailable: available }) => {
+          if (session !== candidatesSessionRef.current) return
+          setSelected((prev) =>
+            keepAdded ? mergeCandidates(prev, candidates) : candidates,
+          )
+          setMailboxAvailable(available)
+          if (!available) {
+            setChannel(CompanyEmailChannelEnum.EMAIL)
+          } else if (!channelTouched.current) {
+            // The channel that reaches more of them; the mailbox on a tie
+            // unless neither reaches anyone, where email, the old default,
+            // stays. One open mailbox among hundreds must not make it the
+            // default.
+            const reach = (key: 'mailboxSkipReason' | 'emailSkipReason') =>
+              candidates.filter((c) => c[key] === null).length
+            const byMailbox = reach('mailboxSkipReason')
+            setChannel(
+              byMailbox > 0 && byMailbox >= reach('emailSkipReason')
+                ? CompanyEmailChannelEnum.MAILBOX
+                : CompanyEmailChannelEnum.EMAIL,
+            )
+          }
+        },
+      },
+    )
+  }
+
+  const handleChannelChange = (next: CompanyEmailChannelEnum) => {
+    channelTouched.current = true
+    setChannel(next)
+    discardPreview()
+  }
+
+  const handleRemoveCompany = (companyId: string) => {
+    selectionTouched.current = true
+    setSelected((prev) => prev.filter((c) => c.companyId !== companyId))
+    discardPreview()
+  }
+
+  const handleAddCompany = (companyId: string) => {
+    // Tied to the open it was asked in, like `loadCandidates`: an add that
+    // lands after a cancel and reopen would otherwise join the new list and
+    // be sent to.
+    const session = candidatesSessionRef.current
+
+    addMutation.mutate(
+      { companyIds: [companyId] },
+      {
+        onSuccess: ({ candidates }) => {
+          if (session !== candidatesSessionRef.current) return
+          selectionTouched.current = true
+          setSelected((prev) => mergeCandidates(prev, candidates))
+          discardPreview()
+        },
+        onError: () => {
+          if (session !== candidatesSessionRef.current) return
+          toast.error(t.recipientsError)
+        },
+      },
+    )
+  }
+
+  /** Companies the chosen channel cannot reach, warned about before preview. */
+  const unreachable = selected.filter(
+    (c) =>
+      unreachableReason(
+        c,
+        channel,
+        isSingle &&
+          c.companyId === target.companyId &&
+          committedRecipients.emails.length > 0,
+      ) !== null,
+  )
+  const reachableCount = selected.length - unreachable.length
 
   /**
    * Delete staged objects the admin has decided against.
@@ -417,6 +598,11 @@ export const SendCompanyEmailModal = ({ isOpen, onClose, target }: Props) => {
     setCopyToEmail(myEmail)
     copyToTouched.current = false
     recipientsTouched.current = false
+    channelTouched.current = false
+    selectionTouched.current = false
+    // Drops any candidates or add still in flight for the finished draft.
+    candidatesSessionRef.current += 1
+    setSelected([])
 
     setAttachments([])
     editorKey.current += 1
@@ -544,6 +730,10 @@ export const SendCompanyEmailModal = ({ isOpen, onClose, target }: Props) => {
     !!subject.trim() &&
     !!bodyHtml.trim() &&
     !isUploading &&
+    !candidatesMutation.isPending &&
+    !addMutation.isPending &&
+    selected.length > 0 &&
+    selected.length <= MAX_COMPANIES &&
     !hasUnfinishedAddress &&
     // Whole addresses still sitting in the box count: `requestPreview` commits
     // them, so refusing here would block a form the admin has filled in.
@@ -622,9 +812,99 @@ export const SendCompanyEmailModal = ({ isOpen, onClose, target }: Props) => {
       {/* Gated on `hasOpened`, deliberately — see the note on that state. */}
       {!hasOpened ? null : step === 'compose' ? (
         <Stack space={3}>
-          <Text variant="small" color="dark400">
-            {t.channelHint}
-          </Text>
+          <Box>
+            <Text variant="eyebrow" color="dark400" marginBottom={1}>
+              {t.channelLabel}
+            </Text>
+            <Stack space={1}>
+              {[
+                {
+                  value: CompanyEmailChannelEnum.MAILBOX,
+                  label: t.channelMailbox,
+                },
+                {
+                  value: CompanyEmailChannelEnum.EMAIL,
+                  label: t.channelEmail,
+                },
+              ].map((option) => (
+                <RadioButton
+                  key={option.value}
+                  id={`send-company-email-channel-${option.value}`}
+                  name="send-company-email-channel"
+                  value={option.value}
+                  label={option.label}
+                  checked={channel === option.value}
+                  onChange={() => handleChannelChange(option.value)}
+                  // Not choosable until the companies are in: the default is
+                  // decided from them, and a flip under her cursor reads as a
+                  // bug. The mailbox stays off when it can reach nobody.
+                  disabled={
+                    candidatesMutation.isPending ||
+                    (option.value === CompanyEmailChannelEnum.MAILBOX &&
+                      !mailboxAvailable)
+                  }
+                  backgroundColor="blue"
+                />
+              ))}
+            </Stack>
+            {!candidatesMutation.isPending && (
+              <Text variant="small" color="dark400" marginTop={1}>
+                {!mailboxAvailable
+                  ? t.mailboxUnavailableHint
+                  : channel === CompanyEmailChannelEnum.MAILBOX
+                    ? t.channelMailboxHint
+                    : t.channelEmailHint}
+              </Text>
+            )}
+          </Box>
+
+          <CompanyEmailRecipientPicker
+            selected={selected}
+            channel={channel}
+            state={{
+              isLoading: candidatesMutation.isPending,
+              error: candidatesMutation.isError
+                ? (candidatesMutation.error.data?.translatedMessage ?? '')
+                : null,
+              isAdding: addMutation.isPending,
+            }}
+            onReload={() => loadCandidates({ keepAdded: true })}
+            typedAddressFor={
+              isSingle && committedRecipients.emails.length > 0
+                ? target.companyId
+                : null
+            }
+            onRemove={handleRemoveCompany}
+            onAdd={handleAddCompany}
+          />
+
+          {/*
+            Before "Halda áfram", not only in the confirmation step's skipped
+            list: she should not find out after writing the message.
+          */}
+          {selected.length > MAX_COMPANIES && (
+            <AlertMessage
+              type="error"
+              message={t.recipientsTooMany(MAX_COMPANIES)}
+            />
+          )}
+
+          {!candidatesMutation.isPending && selected.length > 0 && (
+            <AlertMessage
+              // A warning whenever anyone is left out: "5 fá skilaboðin" of
+              // 1 700 must not sit in a calm blue box.
+              type={unreachable.length > 0 ? 'warning' : 'info'}
+              title={t.reachableTitle(reachableCount)}
+              message={
+                unreachable.length === 0
+                  ? undefined
+                  : channel === CompanyEmailChannelEnum.MAILBOX
+                    ? t.unreachableMailbox(unreachable.length)
+                    : t.unreachableEmail(unreachable.length)
+              }
+            />
+          )}
+
           {isSingle && (
             <RecipientEmailsInput
               label={t.recipientEmailsLabel}
@@ -635,6 +915,11 @@ export const SendCompanyEmailModal = ({ isOpen, onClose, target }: Props) => {
               onChange={handleRecipientsChange}
               onDraftChange={handleRecipientDraftChange}
             />
+          )}
+          {typedAddressesIgnored && (
+            <Text variant="small" color="dark400">
+              {t.typedAddressesIgnored}
+            </Text>
           )}
 
           {/*

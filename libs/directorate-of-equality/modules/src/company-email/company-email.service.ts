@@ -57,6 +57,10 @@ import {
   CompanyEmailAttachmentDto,
   CompanyEmailDto,
 } from './dto/company-email.dto'
+import {
+  CompanyEmailCandidatesDto,
+  CompanyEmailCandidatesQueryDto,
+} from './dto/company-email-candidates.dto'
 import { CompanyEmailPreviewDto } from './dto/company-email-preview.dto'
 import { DiscardCompanyEmailAttachmentDto } from './dto/discard-company-email-attachment.dto'
 import { PresignCompanyEmailAttachmentDto } from './dto/presign-company-email-attachment.dto'
@@ -74,6 +78,7 @@ import {
 import { CompanyEmailModel } from './models/company-email.model'
 import { CompanyEmailAttachmentModel } from './models/company-email-attachment.model'
 import { CompanyEmailRecipientModel } from './models/company-email-recipient.model'
+import { COMPANY_EMAIL_RESUME_TICK_MS } from './company-email.constants'
 import { companyEmailMessages } from './company-email.messages'
 import { ICompanyEmailService } from './company-email.service.interface'
 
@@ -125,6 +130,8 @@ const EVENT_FOR_STATUS: Record<
     CompanyEventTypeEnum.CUSTOM_EMAIL_SKIPPED,
   [CompanyEmailRecipientStatusEnum.SKIPPED_QUARANTINED]:
     CompanyEventTypeEnum.CUSTOM_EMAIL_SKIPPED,
+  [CompanyEmailRecipientStatusEnum.SKIPPED_MAILBOX_CLOSED]:
+    CompanyEventTypeEnum.CUSTOM_EMAIL_SKIPPED,
   // Its own entry, not a failure: One may have filed and sent the letter, and
   // a "did not arrive" title would invite a resend that duplicates it.
   [CompanyEmailRecipientStatusEnum.MAILBOX_UNCONFIRMED]:
@@ -133,10 +140,12 @@ const EVENT_FOR_STATUS: Record<
   [CompanyEmailRecipientStatusEnum.PENDING]: null,
 }
 
-/** Detail appended to the timeline entry for the two skip outcomes. */
+/** Detail appended to the timeline entry for the skip outcomes. */
 const SKIP_DETAIL: Partial<Record<CompanyEmailRecipientStatusEnum, string>> = {
   [CompanyEmailRecipientStatusEnum.SKIPPED_NO_EMAIL]: 'ekkert netfang skráð',
   [CompanyEmailRecipientStatusEnum.SKIPPED_QUARANTINED]: 'fyrirtæki í sóttkví',
+  [CompanyEmailRecipientStatusEnum.SKIPPED_MAILBOX_CLOSED]:
+    'stafrænt pósthólf ekki opið fyrir fyrirtækið',
 }
 
 const UNKNOWN_FAILURE_DETAIL = 'óþekkt villa hjá póstþjónustu'
@@ -189,10 +198,6 @@ const EMAIL_SENT_DETAIL = 'sent í tölvupósti'
 const MAILBOX_UNCONFIRMED_DETAIL =
   'óvíst hvort skilaboðin bárust í stafrænt pósthólf — athugið í One áður en þau eru send aftur'
 
-/** Timeline detail when the mailbox was closed and there was no address. */
-const MAILBOX_NO_FALLBACK_DETAIL =
-  'ekki náðist í stafrænt pósthólf og ekkert netfang skráð'
-
 /** Every PDF starts with this, whatever its name says. */
 const PDF_MAGIC = '%PDF-'
 
@@ -204,9 +209,30 @@ type DeliveryOutcome = {
   status: CompanyEmailRecipientStatusEnum
   channel: CompanyEmailChannelEnum
   error: string | null
-  /** The mailbox was unreachable and there was no address to email instead. */
-  noFallback?: boolean
+  /**
+   * One is down or in its Login backoff: nothing reached it, and waiting is
+   * likely to help. The batch loop leaves such a row PENDING for the resume
+   * task rather than failing it; a retry records it FAILED.
+   */
+  transient?: boolean
 }
+
+/** Whether the resume task will still pick a batch of this age up. */
+const isResumable = (createdAt: Date, now: number): boolean =>
+  now - createdAt.getTime() < COMPANY_EMAIL_RESUME_MAX_AGE_MS
+
+/**
+ * Whether a batch may still leave a row for the resume task, decided at the
+ * moment of deferring. The batch is picked up once its heartbeat is stale and
+ * on the next tick after that, and only while it is inside the resume window;
+ * two ticks of headroom cover the tick and the run that takes it. Past this
+ * the row is failed instead, and the admin retries it per company.
+ */
+const canStillDefer = (createdAt: Date, now: number): boolean =>
+  isResumable(
+    createdAt,
+    now + COMPANY_EMAIL_STALE_MS + 2 * COMPANY_EMAIL_RESUME_TICK_MS,
+  )
 
 /** A mail attachment as `IDoeMailService.sendCustomEmail` takes it. */
 type MailAttachment = { filename: string; content: Buffer; label: string }
@@ -266,6 +292,45 @@ export class CompanyEmailService implements ICompanyEmailService {
       dto.key,
       ImportUploadBoundary.MAIL_ATTACHMENT,
     )
+  }
+
+  async candidates(
+    dto: CompanyEmailCandidatesQueryDto,
+  ): Promise<CompanyEmailCandidatesDto> {
+    const companyIds = dto.companyIds?.length ? dto.companyIds : undefined
+
+    if (!!companyIds === !!dto.filter) {
+      throw new BadRequestException(
+        companyEmailMessages.recipientsNotSpecified(),
+      )
+    }
+
+    const companies = companyIds
+      ? await this.companyService.findMailRecipientsByIds(companyIds)
+      : await this.companyService.findMailCandidatesByFilter(
+          dto.filter as GetCompaniesQueryDto,
+        )
+
+    const mailbox = await this.mailboxGate()
+
+    // The send's own classification, so the modal cannot warn by a rule that
+    // merely agrees with it today.
+    const skipReason = ({ status }: ResolvedRecipient) =>
+      status === CompanyEmailRecipientStatusEnum.PENDING ? null : status
+
+    return {
+      candidates: companies.map((company) => ({
+        companyId: company.id,
+        companyName: company.name,
+        nationalId: company.nationalId,
+        email: company.email,
+        mailboxSkipReason: skipReason(
+          classifyForMailbox(company, mailbox.isOpen(company)),
+        ),
+        emailSkipReason: skipReason(classifyForEmail(company, null)),
+      })),
+      mailboxAvailable: mailbox.available,
+    }
   }
 
   async preview(dto: SendCompanyEmailDto): Promise<CompanyEmailPreviewDto> {
@@ -471,13 +536,308 @@ export class CompanyEmailService implements ICompanyEmailService {
         counts[CompanyEmailRecipientStatusEnum.MAILBOX_UNCONFIRMED],
       skippedCount:
         counts[CompanyEmailRecipientStatusEnum.SKIPPED_NO_EMAIL] +
-        counts[CompanyEmailRecipientStatusEnum.SKIPPED_QUARANTINED],
+        counts[CompanyEmailRecipientStatusEnum.SKIPPED_QUARANTINED] +
+        counts[CompanyEmailRecipientStatusEnum.SKIPPED_MAILBOX_CLOSED],
       pendingCount: counts[CompanyEmailRecipientStatusEnum.PENDING],
       copyToEmail: batch.copyToEmail,
       attachments,
       createdAt: batch.createdAt,
       completedAt: batch.completedAt,
     }
+  }
+
+  async retryRecipient(
+    companyEmailId: string,
+    companyId: string,
+    actorUserId: string,
+  ): Promise<void> {
+    const batch = await this.companyEmailModel.findOneOrThrow(
+      {
+        where: { id: companyEmailId },
+        include: [
+          {
+            model: CompanyEmailAttachmentModel,
+            as: 'attachments',
+            required: false,
+          },
+        ],
+      },
+      companyEmailMessages.notFound(companyEmailId),
+    )
+
+    // A batch the loop is still walking, or that the resume task will pick
+    // up, is left to it: a resume run reads PENDING rows, so a row this retry
+    // had claimed would be delivered twice. A batch that ended (COMPLETED,
+    // FAILED, or stranded past the resume window) has nothing walking it.
+    const now = Date.now()
+    if (isBatchLive(batch, now)) {
+      throw new BadRequestException(companyEmailMessages.retryWhileSending())
+    }
+
+    const rows = await this.recipientModel.findAll({
+      where: { companyEmailId, companyId, ...retryableWhere(now) },
+      attributes: ['id', 'channel'],
+      include: [
+        {
+          model: CompanyModel,
+          as: 'company',
+          attributes: ['id', 'nationalId', 'quarantined'],
+          required: false,
+        },
+      ],
+    })
+    if (!rows.length) {
+      // A retry that is still under way (or died within the last
+      // `COMPANY_EMAIL_STALE_MS`) holds the company's rows PENDING.
+      const inFlight = await this.recipientModel.count({
+        where: {
+          companyEmailId,
+          companyId,
+          status: CompanyEmailRecipientStatusEnum.PENDING,
+        },
+      })
+      throw new BadRequestException(
+        inFlight > 0
+          ? companyEmailMessages.retryInProgress()
+          : companyEmailMessages.notRetryable(),
+      )
+    }
+
+    // Checked here as well as in the delivery: the email path has no
+    // quarantine check of its own, and a closed mailbox should be a reason
+    // the admin reads, not a second FAILED entry.
+    const company = rows[0].company
+    if (company?.quarantined) {
+      throw new BadRequestException(companyEmailMessages.retryQuarantined())
+    }
+    const hasMailboxRow = rows.some(
+      (r) => r.channel === CompanyEmailChannelEnum.MAILBOX,
+    )
+    if (
+      hasMailboxRow &&
+      !(company && (await this.mailboxGate()).isOpen(company))
+    ) {
+      throw new BadRequestException(companyEmailMessages.retryMailboxClosed())
+    }
+    // Every refusal comes before the claim, so a refused retry writes nothing.
+    const toRearm = hasMailboxRow
+      ? await this.checkMailboxRetry(companyEmailId, companyId)
+      : null
+
+    const mailAttachments = toMailAttachments(
+      await this.readBatchAttachments(batch.attachments ?? []),
+    )
+
+    // Every failed address of the company, not one: a single-company send
+    // has a row per address, and the timeline entry the admin clicked does
+    // not say which. Claimed by a conditional update that also stamps
+    // `updatedAt`, so two clicks retry once and a PENDING row is taken over
+    // only once it has gone stale.
+    const [, claimedRows] = await this.recipientModel.update(
+      { status: CompanyEmailRecipientStatusEnum.PENDING, error: null },
+      {
+        where: {
+          id: rows.map((r) => r.id),
+          companyEmailId,
+          ...retryableWhere(now),
+        },
+        returning: true,
+      },
+    )
+    if (!claimedRows?.length) {
+      throw new BadRequestException(companyEmailMessages.notRetryable())
+    }
+
+    // Only after a claim that held, so a lost race re-arms nothing. A re-arm
+    // that loses its own race throws, rolling the claim back with the request.
+    if (toRearm) {
+      const rearmed = await this.mailboxDeliveryService.rearmExhausted(
+        toRearm.deliveryId,
+        toRearm.status,
+        `Re-armed by a company message retry (user ${actorUserId})`,
+      )
+      if (!rearmed) {
+        throw new BadRequestException(companyEmailMessages.notRetryable())
+      }
+    }
+
+    this.logger.info('Retrying a company message for one company', {
+      context: LOGGING_CONTEXT,
+      companyEmailId,
+      companyId,
+      rowCount: claimedRows.length,
+    })
+
+    // After the commit, outside the batch loop: the batch keeps its status
+    // and the sender's copy is not sent again.
+    await this.runAfterCommit(`company email retry ${companyEmailId}`, () =>
+      this.deliverRetry(
+        companyEmailId,
+        claimedRows.map((r) => r.id),
+        batch.subject,
+        batch.bodyHtml,
+        mailAttachments,
+        actorUserId,
+      ),
+    )
+  }
+
+  /**
+   * Whether the batch's delivery for this company may be called again, and
+   * the delivery to re-arm first if it spent its attempts.
+   *
+   * The retry reuses the batch's key, so One files the letter at most once:
+   * a delivery with a filed document goes straight to the send step. Refused
+   * where `safeToResend` refuses: a call under way, or an outcome unknown.
+   */
+  private async checkMailboxRetry(
+    companyEmailId: string,
+    companyId: string,
+  ): Promise<{ deliveryId: string; status: MailboxDeliveryStatusEnum } | null> {
+    const state = await this.mailboxDeliveryService.findDelivery(
+      buildMailboxDeliveryIdempotencyKey({
+        kind: MailboxDeliveryKindEnum.COMPANY_MESSAGE,
+        companyId,
+        discriminator: companyEmailId,
+      }),
+    )
+    if (!state) return null
+
+    if (state.inProgress) {
+      throw new BadRequestException(companyEmailMessages.retryWhileSending())
+    }
+    if (!safeToResend(state)) {
+      throw new BadRequestException(companyEmailMessages.retryNotSafe())
+    }
+    return state.exhausted
+      ? { deliveryId: state.deliveryId, status: state.status }
+      : null
+  }
+
+  /**
+   * Deliver the rows a retry claimed. A row whose delivery throws goes back
+   * to FAILED, so it can be retried again rather than stranded PENDING; one
+   * left PENDING by a restart is taken over by a later retry once stale.
+   */
+  private async deliverRetry(
+    companyEmailId: string,
+    ids: string[],
+    subject: string,
+    bodyHtml: string,
+    mailAttachments: MailAttachment[],
+    actorUserId: string,
+  ): Promise<void> {
+    let rows: CompanyEmailRecipientModel[]
+    try {
+      rows = await this.recipientModel.findAll({
+        where: { id: ids, status: CompanyEmailRecipientStatusEnum.PENDING },
+        include: [
+          {
+            model: CompanyModel,
+            as: 'company',
+            attributes: ['id', 'status'],
+            required: false,
+          },
+        ],
+      })
+    } catch (error) {
+      this.logger.error('Company message retry could not read its rows', {
+        context: LOGGING_CONTEXT,
+        companyEmailId,
+        errorMessage: error instanceof Error ? error.message : String(error),
+      })
+      return
+    }
+
+    for (const row of rows) {
+      try {
+        await this.deliverOne(
+          row,
+          companyEmailId,
+          subject,
+          bodyHtml,
+          mailAttachments,
+          actorUserId,
+        )
+      } catch (error) {
+        const errorMessage =
+          error instanceof Error ? error.message : String(error)
+        this.logger.error('Company message retry failed for a recipient', {
+          context: LOGGING_CONTEXT,
+          companyEmailId,
+          companyId: row.companyId,
+          errorMessage,
+        })
+        await this.recipientModel
+          .update(
+            {
+              status: CompanyEmailRecipientStatusEnum.FAILED,
+              error: `retry aborted: ${errorMessage}`.slice(0, 500),
+            },
+            {
+              where: {
+                id: row.id,
+                status: CompanyEmailRecipientStatusEnum.PENDING,
+              },
+            },
+          )
+          .catch((putBackError) => {
+            // Left PENDING: a later retry takes it over once stale.
+            this.logger.error(
+              'Could not put a failed company message retry back to FAILED',
+              {
+                context: LOGGING_CONTEXT,
+                companyEmailId,
+                companyId: row.companyId,
+                errorMessage:
+                  putBackError instanceof Error
+                    ? putBackError.message
+                    : String(putBackError),
+              },
+            )
+          })
+      }
+    }
+  }
+
+  /**
+   * A sent batch's attachments, wherever they are kept now: still staged, or
+   * moved to the archive bucket once the batch ended.
+   */
+  private async readBatchAttachments(
+    attachments: CompanyEmailAttachmentModel[],
+  ): Promise<{ filename: string; content: Buffer }[]> {
+    const bucket = archiveBucket()
+    const files: { filename: string; content: Buffer }[] = []
+
+    for (const attachment of attachments) {
+      try {
+        const content =
+          attachment.archived && bucket
+            ? (
+                await this.aws.getObjectBuffer(attachment.s3Key, bucket, {
+                  maxBytes: MAX_SINGLE_ATTACHMENT_BYTES,
+                })
+              ).unwrap()
+            : await this.uploadService.fetchObject(
+                attachment.s3Key,
+                ImportUploadBoundary.MAIL_ATTACHMENT,
+                MAX_SINGLE_ATTACHMENT_BYTES,
+              )
+        files.push({ filename: attachment.filename, content })
+      } catch (error) {
+        this.logger.warn('Could not read a company message attachment', {
+          context: LOGGING_CONTEXT,
+          companyEmailId: attachment.companyEmailId,
+          errorMessage: error instanceof Error ? error.message : String(error),
+        })
+        throw new BadRequestException(
+          companyEmailMessages.attachmentUnreadable(attachment.filename),
+        )
+      }
+    }
+
+    return files
   }
 
   async settleReconciledMailbox(
@@ -609,21 +969,13 @@ export class CompanyEmailService implements ICompanyEmailService {
       status: batch.status,
     })
 
-    // Still staged: they are archived only once a batch ends. A file that
-    // cannot be read means the batch cannot go out as written, so it fails,
-    // and its PENDING rows name who never got it.
-    const files: { filename: string; content: Buffer }[] = []
+    // Usually still staged: they are archived once a batch ends, and a resume
+    // only ever runs a batch that has not ended. A file that cannot be read
+    // means the batch cannot go out as written, so it fails, and its PENDING
+    // rows name who never got it.
+    let files: { filename: string; content: Buffer }[]
     try {
-      for (const attachment of batch.attachments ?? []) {
-        files.push({
-          filename: attachment.filename,
-          content: await this.uploadService.fetchObject(
-            attachment.s3Key,
-            ImportUploadBoundary.MAIL_ATTACHMENT,
-            MAX_SINGLE_ATTACHMENT_BYTES,
-          ),
-        })
-      }
+      files = await this.readBatchAttachments(batch.attachments ?? [])
     } catch (error) {
       this.logger.error(
         'Could not resume a company email batch: an attachment is unreadable',
@@ -633,10 +985,18 @@ export class CompanyEmailService implements ICompanyEmailService {
           errorMessage: error instanceof Error ? error.message : String(error),
         },
       )
-      await this.companyEmailModel.update(
+      const [ended] = await this.companyEmailModel.update(
         { status: CompanyEmailStatusEnum.FAILED, completedAt: new Date() },
-        { where: { id: companyEmailId } },
+        { where: { id: companyEmailId, heartbeatAt: batch.heartbeatAt } },
       )
+      if (ended === 1) {
+        await this.failLeftoverRows(
+          companyEmailId,
+          batch.subject,
+          batch.createdByUserId,
+          'an attachment could no longer be read',
+        )
+      }
       return
     }
 
@@ -654,12 +1014,11 @@ export class CompanyEmailService implements ICompanyEmailService {
   /**
    * Resolve "who should get this" into a classified list.
    *
-   * Matched companies that cannot receive mail are kept in the result, so the
-   * preview can explain the difference between matched and recipient counts.
-   * Filter targets use the register's default hides, which a search (`q`)
-   * does not lift here (unlike the register list): quarantined companies
-   * appear as skipped when the filter or the company IDs include them, and
-   * are never sent to.
+   * Matched companies that cannot receive the message on the chosen channel
+   * are kept in the result, so the preview can say why. A filter resolves to
+   * exactly what the register list and `candidates` show for it (a search
+   * lifts the default hides); explicit `companyIds` apply none. Quarantined
+   * companies appear as skipped either way and are never sent to.
    */
   private async resolveRecipients(
     dto: SendCompanyEmailDto,
@@ -677,14 +1036,23 @@ export class CompanyEmailService implements ICompanyEmailService {
 
     const companies = companyIds
       ? await this.companyService.findMailRecipientsByIds(companyIds)
-      : await this.companyService.findMailRecipientsByFilter(
+      : await this.companyService.findMailCandidatesByFilter(
           filter as GetCompaniesQueryDto,
         )
 
-    // Read once for the batch: the register can be ~1700 companies.
-    const mailboxOpenTest = await this.mailboxDeliveryService.mailboxOpenTest()
-    const mailboxOpen = (company: CompanyMailRecipient): boolean =>
-      mailboxOpenTest.everyone ?? mailboxOpenTest.allows(company.nationalId)
+    if (dto.channel === CompanyEmailChannelEnum.MAILBOX) {
+      // Refused, not ignored: an address typed for a mailbox send is one the
+      // admin believes the letter goes to.
+      if (dto.recipientEmails?.some((email) => email.trim())) {
+        throw new BadRequestException(
+          companyEmailMessages.recipientEmailsOnMailbox(),
+        )
+      }
+      const { isOpen: mailboxOpen } = await this.mailboxGate()
+      return companies.map((company) =>
+        classifyForMailbox(company, mailboxOpen(company)),
+      )
+    }
 
     // Admin-typed addresses apply only when exactly one company is addressed —
     // there is otherwise no one company they could be the addresses of.
@@ -694,9 +1062,7 @@ export class CompanyEmailService implements ICompanyEmailService {
         : []
 
     if (!addresses.length) {
-      return companies.map((company) =>
-        classify(company, null, mailboxOpen(company)),
-      )
+      return companies.map((company) => classifyForEmail(company, null))
     }
 
     const [company] = companies
@@ -704,13 +1070,29 @@ export class CompanyEmailService implements ICompanyEmailService {
     // One skipped row for the company, not one per address: quarantine is a fact
     // about the company, and N identical rows would inflate the skipped count.
     if (company.quarantined) {
-      return [classify(company, addresses[0], false)]
+      return [classifyForEmail(company, addresses[0])]
     }
 
     // One message per address, never a shared To line — that would tell each
-    // recipient who else the Directorate writes to at their employer. Typed
-    // addresses are always emailed: the admin named who should read it.
-    return addresses.map((address) => classify(company, address, false))
+    // recipient who else the Directorate writes to at their employer.
+    return addresses.map((address) => classifyForEmail(company, address))
+  }
+
+  /**
+   * Whether the island.is mailbox is open for a company, and whether it is
+   * open for anyone at all. Read once per call: the register can be ~1 700
+   * companies.
+   */
+  private async mailboxGate(): Promise<{
+    isOpen: (company: { nationalId: string }) => boolean
+    available: boolean
+  }> {
+    const test = await this.mailboxDeliveryService.mailboxOpenTest()
+    return {
+      isOpen: (company) => test.everyone ?? test.allows(company.nationalId),
+      // `everyone: false` is the flag off or an empty allowlist.
+      available: test.everyone !== false,
+    }
   }
 
   /**
@@ -857,13 +1239,18 @@ export class CompanyEmailService implements ICompanyEmailService {
       return true
     }
 
+    // The row being delivered when a fault aborts the batch. Its message may
+    // already be out (the send succeeded, the write after it threw), so the
+    // abort sweep leaves it alone rather than offer to send it again.
+    let inFlightRowId: string | null = null
+
     try {
       // Read before claiming it, to tell a first run from a resume. Rows skipped at
       // resolve time need their timeline entry on a first run; emitting again on a
       // resume would double every skip entry.
       const existing = await this.companyEmailModel.findOne({
         where: { id: companyEmailId },
-        attributes: ['status', 'copyToEmail', 'copySentAt'],
+        attributes: ['status', 'copyToEmail', 'copySentAt', 'createdAt'],
       })
       const isFirstRun = existing?.status !== CompanyEmailStatusEnum.SENDING
 
@@ -917,21 +1304,50 @@ export class CompanyEmailService implements ICompanyEmailService {
         mailAttachments,
       )
 
+      /*
+       * A One outage leaves the mailbox rows PENDING rather than failing all
+       * of them inside the 60-second Login backoff. The email rows go on; the
+       * batch stays SENDING, and once its heartbeat goes stale the resume task
+       * runs it again. Only while that task would still pick it up, judged at
+       * each deferral: an older batch fails the rows, which the admin then
+       * retries per company.
+       */
+      const createdAt = existing?.createdAt ?? new Date()
+      let mailboxDeferred = false
+
       for (const row of rows) {
         if (row.status !== CompanyEmailRecipientStatusEnum.PENDING) continue
+        if (
+          mailboxDeferred &&
+          row.channel === CompanyEmailChannelEnum.MAILBOX
+        ) {
+          continue
+        }
 
         // Before every row, so the resume task can tell this batch is alive,
         // and so this run stops once it no longer holds the batch.
         if (!(await holdClaim())) return
 
-        await this.deliverOne(
+        inFlightRowId = row.id
+        const result = await this.deliverOne(
           row,
           companyEmailId,
           subject,
           bodyHtml,
           mailAttachments,
           actorUserId,
+          { deferTransient: canStillDefer(createdAt, Date.now()) },
         )
+        inFlightRowId = null
+        if (result === 'deferred') mailboxDeferred = true
+      }
+
+      if (mailboxDeferred) {
+        this.logger.warn(
+          'One is unavailable; leaving the mailbox rows of a company email batch for the resume task',
+          { context: LOGGING_CONTEXT, companyEmailId },
+        )
+        return
       }
 
       await this.companyEmailModel.update(
@@ -968,18 +1384,177 @@ export class CompanyEmailService implements ICompanyEmailService {
 
       // Best-effort. If the database is what failed the batch is left in SENDING,
       // with its PENDING rows naming exactly what never went out.
-      await this.companyEmailModel
+      const [ended] = await this.companyEmailModel
         .update(
           { status: CompanyEmailStatusEnum.FAILED, completedAt: new Date() },
           { where: { id: companyEmailId, heartbeatAt: heartbeat } },
         )
-        .catch(() => undefined)
+        .catch((updateError) => {
+          this.logger.error(
+            'Could not mark an aborted company email batch FAILED',
+            {
+              context: LOGGING_CONTEXT,
+              companyEmailId,
+              errorMessage:
+                updateError instanceof Error
+                  ? updateError.message
+                  : String(updateError),
+            },
+          )
+          return [0]
+        })
+
+      // An ended batch is walked by nobody, so its PENDING rows (some may be
+      // waiting out a One outage) become FAILED, each with its timeline
+      // entry and so its "Reyna aftur". Only when this run ended the batch.
+      if (ended === 1) {
+        if (inFlightRowId) {
+          this.logger.warn(
+            'Company email batch aborted mid-delivery; that recipient may have been sent and is left PENDING',
+            {
+              context: LOGGING_CONTEXT,
+              companyEmailId,
+              recipientId: inFlightRowId,
+            },
+          )
+        }
+        await this.failLeftoverRows(
+          companyEmailId,
+          subject,
+          actorUserId,
+          'batch aborted before this recipient was sent',
+          inFlightRowId,
+        )
+      }
 
       // Also attempted here: an aborted batch has still sent to some recipients, so
       // its attachments belong in the audit record. Best-effort, and after the
       // status update, so it cannot replace the error logged above.
       await this.archiveAttachments(companyEmailId).catch(() => undefined)
     }
+  }
+
+  /**
+   * Record the PENDING rows of a batch that ended without them as FAILED,
+   * each with its timeline entry and so its "Reyna aftur".
+   *
+   * Row by row and conditional on the row still being PENDING, so a retry
+   * that took a row over and sent it is never written back to FAILED. A row
+   * this cannot reach stays PENDING and is logged. `exceptRowId` is a row
+   * whose message may already be out, which must not be offered again.
+   */
+  private async failLeftoverRows(
+    companyEmailId: string,
+    subject: string,
+    actorUserId: string,
+    error: string,
+    exceptRowId: string | null = null,
+  ): Promise<void> {
+    let leftover: CompanyEmailRecipientModel[]
+    try {
+      leftover = await this.recipientModel.findAll({
+        where: {
+          companyEmailId,
+          status: CompanyEmailRecipientStatusEnum.PENDING,
+          ...(exceptRowId ? { id: { [Op.ne]: exceptRowId } } : {}),
+        },
+        include: [
+          {
+            model: CompanyModel,
+            as: 'company',
+            attributes: ['id', 'status'],
+            required: false,
+          },
+        ],
+      })
+    } catch (failure) {
+      this.logger.error('Could not read the rows an ended batch left', {
+        context: LOGGING_CONTEXT,
+        companyEmailId,
+        errorMessage:
+          failure instanceof Error ? failure.message : String(failure),
+      })
+      return
+    }
+
+    for (const row of leftover) {
+      try {
+        const [changed] = await this.recipientModel.update(
+          { status: CompanyEmailRecipientStatusEnum.FAILED, error },
+          {
+            where: {
+              id: row.id,
+              status: CompanyEmailRecipientStatusEnum.PENDING,
+            },
+          },
+        )
+        if (changed !== 1) continue
+        await this.emitOutcome(
+          row,
+          companyEmailId,
+          subject,
+          CompanyEmailRecipientStatusEnum.FAILED,
+          error,
+          actorUserId,
+        )
+      } catch (failure) {
+        this.logger.error('Could not fail a row an ended batch left', {
+          context: LOGGING_CONTEXT,
+          companyEmailId,
+          companyId: row.companyId,
+          errorMessage:
+            failure instanceof Error ? failure.message : String(failure),
+        })
+      }
+    }
+  }
+
+  /**
+   * End the QUEUED or SENDING batches the resume task will no longer pick
+   * up: older than the resume window, with a stale heartbeat. Each becomes
+   * FAILED (conditional on the heartbeat it was read with, so a live run is
+   * never ended under it) and its PENDING rows FAILED with their timeline
+   * entries. Nothing is sent late: the admin decides, per company, with
+   * "Reyna aftur".
+   */
+  async endStrandedBatches(): Promise<number> {
+    const now = Date.now()
+    const stranded = await this.companyEmailModel.findAll({
+      where: strandedBatchWhere(now),
+      attributes: ['id', 'subject', 'createdByUserId', 'heartbeatAt'],
+      order: [['createdAt', 'ASC']],
+      limit: 20,
+    })
+
+    let endedCount = 0
+    for (const batch of stranded) {
+      const [ended] = await this.companyEmailModel.update(
+        { status: CompanyEmailStatusEnum.FAILED, completedAt: new Date() },
+        {
+          where: {
+            id: batch.id,
+            ...strandedBatchWhere(now),
+            heartbeatAt: batch.heartbeatAt ?? { [Op.is]: null },
+          },
+          transaction: null,
+        },
+      )
+      if (ended !== 1) continue
+      endedCount += 1
+
+      this.logger.warn('Ended a company email batch past the resume window', {
+        context: LOGGING_CONTEXT,
+        companyEmailId: batch.id,
+      })
+      await this.failLeftoverRows(
+        batch.id,
+        batch.subject,
+        batch.createdByUserId,
+        'batch stopped before this recipient was sent',
+      )
+      await this.archiveAttachments(batch.id).catch(() => undefined)
+    }
+    return endedCount
   }
 
   /**
@@ -1040,8 +1615,9 @@ export class CompanyEmailService implements ICompanyEmailService {
     bodyHtml: string,
     mailAttachments: MailAttachment[],
     actorUserId: string,
-  ): Promise<void> {
-    const { status, channel, error, noFallback } =
+    { deferTransient = false }: { deferTransient?: boolean } = {},
+  ): Promise<'delivered' | 'deferred'> {
+    const { status, channel, error, transient } =
       row.channel === CompanyEmailChannelEnum.MAILBOX
         ? await this.deliverToMailbox(
             row,
@@ -1056,6 +1632,9 @@ export class CompanyEmailService implements ICompanyEmailService {
             bodyHtml,
             mailAttachments,
           )
+
+    // Left PENDING, with no timeline entry: the resume task delivers it.
+    if (transient && deferTransient) return 'deferred'
 
     await row.update({
       status,
@@ -1072,8 +1651,8 @@ export class CompanyEmailService implements ICompanyEmailService {
       status,
       error,
       actorUserId,
-      noFallback,
     )
+    return 'delivered'
   }
 
   private async deliverByEmail(
@@ -1116,11 +1695,11 @@ export class CompanyEmailService implements ICompanyEmailService {
    * One delivery per company per batch: the key is built from the batch id, so
    * a resumed batch resumes the same delivery instead of sending it twice.
    *
-   * Email is a fallback only when the mailbox answered before any call to One
-   * reached it (DISABLED, UNCONFIGURED, UNAVAILABLE without `skipped`). Any
-   * other answer may mean One holds or has sent the letter, so emailing on top
-   * could send the message twice: the row is MAILBOX_UNCONFIRMED, or FAILED
-   * when the delivery's own record shows nothing reached One.
+   * Never emailed instead: the admin chose the mailbox. An answer given before
+   * any call reached One (DISABLED, UNCONFIGURED, UNAVAILABLE without
+   * `skipped`) is FAILED, safe to retry by the same key. Any other failure may
+   * mean One holds or has sent the letter: the row is MAILBOX_UNCONFIRMED, or
+   * FAILED when the delivery's own record shows nothing reached One.
    */
   private async deliverToMailbox(
     row: CompanyEmailRecipientModel,
@@ -1133,12 +1712,10 @@ export class CompanyEmailService implements ICompanyEmailService {
     const outcome = (
       status: CompanyEmailRecipientStatusEnum,
       error: string | null = null,
-      noFallback = false,
     ): DeliveryOutcome => ({
       status,
       channel: CompanyEmailChannelEnum.MAILBOX,
       error,
-      noFallback,
     })
 
     const idempotencyKey = buildMailboxDeliveryIdempotencyKey({
@@ -1184,7 +1761,7 @@ export class CompanyEmailService implements ICompanyEmailService {
       }
 
       return outcome(
-        isCleanFailure(state)
+        safeToResend(state)
           ? CompanyEmailRecipientStatusEnum.FAILED
           : CompanyEmailRecipientStatusEnum.MAILBOX_UNCONFIRMED,
         message,
@@ -1192,10 +1769,27 @@ export class CompanyEmailService implements ICompanyEmailService {
     }
 
     if ('skipped' in result) {
-      return outcome(
-        CompanyEmailRecipientStatusEnum.MAILBOX_UNCONFIRMED,
-        mailboxError(`${result.status} (${result.skipped})`),
-      )
+      // One down (or out of attempts) for a delivery already under way, most
+      // often a filed letter whose send failed. When nothing about it can
+      // have reached the mailbox, it is FAILED and retryable under the same
+      // key, which resumes at the send; otherwise unconfirmed.
+      const error = mailboxError(`${result.status} (${result.skipped})`)
+      let state: MailboxDeliveryState | null | undefined
+      try {
+        state = await this.mailboxDeliveryService.findDelivery(idempotencyKey)
+      } catch {
+        state = undefined
+      }
+      if (!safeToResend(state) || state === null) {
+        return outcome(
+          CompanyEmailRecipientStatusEnum.MAILBOX_UNCONFIRMED,
+          error,
+        )
+      }
+      return {
+        ...outcome(CompanyEmailRecipientStatusEnum.FAILED, error),
+        transient: result.skipped === 'UNAVAILABLE',
+      }
     }
 
     switch (result.status) {
@@ -1206,40 +1800,32 @@ export class CompanyEmailService implements ICompanyEmailService {
       case 'DISABLED':
       case 'UNCONFIGURED':
       case 'UNAVAILABLE': {
+        // Never emailed instead: the admin chose the mailbox. UNAVAILABLE is
+        // One down, or the 60-second backoff after a failed Login; DISABLED
+        // and UNCONFIGURED are the integration switched off after the batch
+        // was resolved. None of them reached One, so FAILED is safe to send
+        // again as a new message.
         const reason =
           result.status === 'UNAVAILABLE'
             ? `${result.status}: ${result.reason}`
             : result.status
 
-        if (!row.email) {
-          // UNAVAILABLE is One down, or the 60-second backoff after a failed
-          // Login, which answers every row at once without calling One. A
-          // company without an address is then FAILED, which is safe to
-          // resend, not SKIPPED_NO_EMAIL, which would read as "no address on
-          // file" for the companies this channel exists to reach. DISABLED and
-          // UNCONFIGURED are settings, not outages, so those rows are skipped.
-          return outcome(
-            result.status === 'UNAVAILABLE'
-              ? CompanyEmailRecipientStatusEnum.FAILED
-              : CompanyEmailRecipientStatusEnum.SKIPPED_NO_EMAIL,
-            mailboxError(`${reason}, and no email address to fall back to`),
-            result.status === 'UNAVAILABLE',
-          )
-        }
-
-        this.logger.warn('Mailbox not reachable, emailing company message', {
+        this.logger.warn('Mailbox not reachable, company message not sent', {
           context: LOGGING_CONTEXT,
           companyEmailId,
           companyId: row.companyId,
           mailboxStatus: result.status,
         })
 
-        return this.deliverByEmail(
-          row.email,
-          subject,
-          bodyHtml,
-          mailAttachments,
-        )
+        return {
+          ...outcome(
+            CompanyEmailRecipientStatusEnum.FAILED,
+            mailboxError(reason),
+          ),
+          // One down or backing off; DISABLED and UNCONFIGURED are switched
+          // off, which waiting does not fix.
+          transient: result.status === 'UNAVAILABLE',
+        }
       }
       case 'UNCERTAIN':
       case 'IN_PROGRESS':
@@ -1291,7 +1877,6 @@ export class CompanyEmailService implements ICompanyEmailService {
     status: CompanyEmailRecipientStatusEnum,
     error: string | null,
     actorUserId: string,
-    noFallback = false,
   ): Promise<void> {
     const eventType = EVENT_FOR_STATUS[status]
     if (!eventType) return
@@ -1308,7 +1893,7 @@ export class CompanyEmailService implements ICompanyEmailService {
         // The reviewer who sent it, so the timeline reads "Jóna sendi tölvupóst"
         // rather than leaving an outbound message with no name against it.
         actorUserId,
-        timelineDetail(row.channel, status, error, noFallback),
+        timelineDetail(row.channel, status, error),
       )
     } catch (eventError) {
       this.logger.error('Could not record company email outcome on timeline', {
@@ -1461,7 +2046,6 @@ const timelineDetail = (
   channel: CompanyEmailChannelEnum,
   status: CompanyEmailRecipientStatusEnum,
   error: string | null,
-  noFallback: boolean,
 ): string | null => {
   const mailbox = channel === CompanyEmailChannelEnum.MAILBOX
 
@@ -1469,14 +2053,9 @@ const timelineDetail = (
     case CompanyEmailRecipientStatusEnum.SENT:
       return mailbox ? MAILBOX_SENT_DETAIL : EMAIL_SENT_DETAIL
     case CompanyEmailRecipientStatusEnum.FAILED:
-      if (!mailbox) return failureDetail(error)
-      return noFallback ? MAILBOX_NO_FALLBACK_DETAIL : MAILBOX_FAILURE_DETAIL
+      return mailbox ? MAILBOX_FAILURE_DETAIL : failureDetail(error)
     case CompanyEmailRecipientStatusEnum.MAILBOX_UNCONFIRMED:
       return MAILBOX_UNCONFIRMED_DETAIL
-    case CompanyEmailRecipientStatusEnum.SKIPPED_NO_EMAIL:
-      return mailbox
-        ? MAILBOX_NO_FALLBACK_DETAIL
-        : (SKIP_DETAIL[status] ?? null)
     default:
       return SKIP_DETAIL[status] ?? null
   }
@@ -1535,29 +2114,58 @@ const normaliseCopyToEmail = (
 }
 
 /**
- * Decide, up front, what will happen to one company.
+ * Decide, up front, what will happen to one company sent to the mailbox.
+ *
+ * Quarantine is checked first, as for email. A closed mailbox is a skip, not
+ * a reason to email: the admin chose the channel.
+ */
+const classifyForMailbox = (
+  company: CompanyMailRecipient,
+  mailboxOpen: boolean,
+): ResolvedRecipient => {
+  const base = {
+    companyId: company.id,
+    companyName: company.name,
+    email: null,
+    channel: CompanyEmailChannelEnum.MAILBOX,
+  }
+
+  if (company.quarantined) {
+    return {
+      ...base,
+      status: CompanyEmailRecipientStatusEnum.SKIPPED_QUARANTINED,
+    }
+  }
+
+  return {
+    ...base,
+    status: mailboxOpen
+      ? CompanyEmailRecipientStatusEnum.PENDING
+      : CompanyEmailRecipientStatusEnum.SKIPPED_MAILBOX_CLOSED,
+  }
+}
+
+/**
+ * Decide, up front, what will happen to one company sent an email.
  *
  * Quarantine is checked before the address: a halted company should read as
  * quarantined rather than send the admin off to fill in an address.
- *
- * The mailbox comes first wherever it is open for the company, as for the
- * report notices: the message goes there by kennitala, and the company's
- * address is kept only as the fallback if One cannot be reached. `mailboxOpen`
- * is false for typed addresses.
  */
-const classify = (
+const classifyForEmail = (
   company: CompanyMailRecipient,
   overrideEmail: string | null,
-  mailboxOpen: boolean,
 ): ResolvedRecipient => {
-  const base = { companyId: company.id, companyName: company.name }
+  const base = {
+    companyId: company.id,
+    companyName: company.name,
+    channel: CompanyEmailChannelEnum.EMAIL,
+  }
 
   if (company.quarantined) {
     return {
       ...base,
       email: overrideEmail ?? company.email,
       status: CompanyEmailRecipientStatusEnum.SKIPPED_QUARANTINED,
-      channel: CompanyEmailChannelEnum.EMAIL,
     }
   }
 
@@ -1567,30 +2175,13 @@ const classify = (
   // nodemailer would otherwise split into several deliveries.
   const email = candidate && looksLikeOneAddress(candidate) ? candidate : null
 
-  if (mailboxOpen) {
-    return {
-      ...base,
-      email,
-      status: CompanyEmailRecipientStatusEnum.PENDING,
-      channel: CompanyEmailChannelEnum.MAILBOX,
-    }
-  }
-
-  if (!email) {
-    return {
-      ...base,
-      email: null,
-      status: CompanyEmailRecipientStatusEnum.SKIPPED_NO_EMAIL,
-      channel: CompanyEmailChannelEnum.EMAIL,
-    }
-  }
-
-  return {
-    ...base,
-    email,
-    status: CompanyEmailRecipientStatusEnum.PENDING,
-    channel: CompanyEmailChannelEnum.EMAIL,
-  }
+  return email
+    ? { ...base, email, status: CompanyEmailRecipientStatusEnum.PENDING }
+    : {
+        ...base,
+        email: null,
+        status: CompanyEmailRecipientStatusEnum.SKIPPED_NO_EMAIL,
+      }
 }
 
 /** Whether any of these recipients gets a mailbox letter. */
@@ -1600,21 +2191,65 @@ const hasMailbox = (
   recipients.some((r) => r.channel === CompanyEmailChannelEnum.MAILBOX)
 
 /**
- * Whether a mailbox delivery that threw is known to have reached nothing, so
- * the message is safe to send again. An allow-list: FAILED with no document,
- * no interrupted call and no live worker, or no delivery row at all (it threw
- * before writing one). A delivery that could not be read back (`undefined`)
- * is not known to be clean.
+ * Whether a message may go to One again under the same key: the one rule
+ * for a delivery that threw, one that answered `skipped`, and an admin's
+ * retry. Never when a call may be under way (a live lease), was cut off
+ * mid-call (`interrupted`), ended UNCERTAIN, or SENT. A filed document is
+ * no bar: the same key resumes at the send step, so nothing is filed twice.
+ * No delivery row (`null`) means nothing was attempted. A delivery that
+ * could not be read back (`undefined`) is not known to be safe.
  */
-const isCleanFailure = (
+const safeToResend = (
   state: MailboxDeliveryState | null | undefined,
 ): boolean =>
   state === null ||
   (state !== undefined &&
-    state.status === MailboxDeliveryStatusEnum.FAILED &&
-    !state.documentFiled &&
+    !state.inProgress &&
     !state.interrupted &&
-    !state.inProgress)
+    !state.sent &&
+    state.status !== MailboxDeliveryStatusEnum.UNCERTAIN &&
+    state.status !== MailboxDeliveryStatusEnum.SENT)
+
+/**
+ * Whether a batch has, or will have, a loop walking its PENDING rows: it is
+ * QUEUED or SENDING and either its heartbeat is fresh or the resume task will
+ * still pick it up. A SENDING batch past the resume window with a stale
+ * heartbeat is stranded, and counts as ended.
+ */
+const isBatchLive = (
+  batch: {
+    status: CompanyEmailStatusEnum
+    createdAt: Date
+    heartbeatAt: Date | null
+  },
+  now: number,
+): boolean => {
+  if (
+    batch.status !== CompanyEmailStatusEnum.QUEUED &&
+    batch.status !== CompanyEmailStatusEnum.SENDING
+  ) {
+    return false
+  }
+  const heartbeatFresh =
+    !!batch.heartbeatAt &&
+    now - batch.heartbeatAt.getTime() < COMPANY_EMAIL_STALE_MS
+  return heartbeatFresh || isResumable(batch.createdAt, now)
+}
+
+/**
+ * The rows of an ended batch a retry may claim: FAILED, or PENDING and not
+ * touched for `COMPANY_EMAIL_STALE_MS` (a retry or a batch run that died
+ * before recording its outcome). Only applied once `isBatchLive` is false.
+ */
+const retryableWhere = (now: number) => ({
+  [Op.or]: [
+    { status: CompanyEmailRecipientStatusEnum.FAILED },
+    {
+      status: CompanyEmailRecipientStatusEnum.PENDING,
+      updatedAt: { [Op.lt]: new Date(now - COMPANY_EMAIL_STALE_MS) },
+    },
+  ],
+})
 
 /**
  * A QUEUED or SENDING batch with no heartbeat for `COMPANY_EMAIL_STALE_MS`,
@@ -1631,6 +2266,20 @@ const staleBatchWhere = (now: Date) => {
       { heartbeatAt: { [Op.lt]: cutoff } },
       { heartbeatAt: null, createdAt: { [Op.lt]: cutoff } },
     ],
+  }
+}
+
+/**
+ * A QUEUED or SENDING batch the resume task will no longer pick up: older
+ * than `COMPANY_EMAIL_RESUME_MAX_AGE_MS`, with no heartbeat for
+ * `COMPANY_EMAIL_STALE_MS`. The complement of `staleBatchWhere` in age.
+ */
+const strandedBatchWhere = (now: number) => {
+  const cutoff = new Date(now - COMPANY_EMAIL_STALE_MS)
+  return {
+    status: [CompanyEmailStatusEnum.QUEUED, CompanyEmailStatusEnum.SENDING],
+    createdAt: { [Op.lt]: new Date(now - COMPANY_EMAIL_RESUME_MAX_AGE_MS) },
+    [Op.or]: [{ heartbeatAt: { [Op.lt]: cutoff } }, { heartbeatAt: null }],
   }
 }
 

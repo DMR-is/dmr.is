@@ -13,6 +13,8 @@ import {
 import { ApiBearerAuth, ApiParam, ApiTags } from '@nestjs/swagger'
 
 import {
+  CompanyEmailCandidatesDto,
+  CompanyEmailCandidatesQueryDto,
   CompanyEmailDto,
   CompanyEmailPreviewDto,
   DiscardCompanyEmailAttachmentDto,
@@ -79,6 +81,20 @@ export class CompanyEmailController {
     return this.companyEmailService.discardAttachment(body)
   }
 
+  @Post('candidates')
+  @HttpCode(HttpStatus.OK)
+  @DoeResponse({
+    operationId: 'getCompanyEmailCandidates',
+    type: CompanyEmailCandidatesDto,
+    description:
+      'The companies the message modal lists: every match of the register filter as the list shows it (a search lifts the default hides), or the named companies. Each carries its stored address, quarantine and whether the island.is mailbox is open, so the modal can warn about the companies the chosen channel cannot reach before anything is sent. A POST because it takes the filter as a body.',
+  })
+  async candidates(
+    @Body() body: CompanyEmailCandidatesQueryDto,
+  ): Promise<CompanyEmailCandidatesDto> {
+    return this.companyEmailService.candidates(body)
+  }
+
   @Post('preview')
   @HttpCode(HttpStatus.OK)
   @DoeResponse({
@@ -107,6 +123,27 @@ export class CompanyEmailController {
     @CurrentAdminUser() admin: UserModel,
   ): Promise<SendCompanyEmailResponseDto> {
     return this.companyEmailService.send(body, admin.id)
+  }
+
+  @Post(':id/companies/:companyId/retry')
+  @HttpCode(HttpStatus.ACCEPTED)
+  @ApiParam({ name: 'id', type: String })
+  @ApiParam({ name: 'companyId', type: String })
+  @DoeResponse({
+    operationId: 'retryCompanyEmailRecipient',
+    status: HttpStatus.ACCEPTED,
+    successDescription:
+      'Accepted: the send runs after the commit; the outcome lands on the company timeline.',
+    include404: true,
+    description:
+      "Send a message again to one company, to every address of it whose delivery FAILED: same channel, same text and attachments. The batch keeps its status and the sender's copy is not sent again. Allowed once the batch has ended. A mailbox retry reuses the batch's delivery key, so One files the letter at most once: a filed letter resumes at the send step, and a key that spent its attempts is re-armed. 400 when the company has no FAILED row (sent, retried, or possibly delivered), a retry of it is still under way, the batch is still sending or waiting for the resume task, the company is quarantined, the mailbox is no longer open for it, or a call to One may be under way, was cut off, or ended uncertain.",
+  })
+  async retryRecipient(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Param('companyId', new ParseUUIDPipe()) companyId: string,
+    @CurrentAdminUser() admin: UserModel,
+  ): Promise<void> {
+    return this.companyEmailService.retryRecipient(id, companyId, admin.id)
   }
 
   @Get(':id')

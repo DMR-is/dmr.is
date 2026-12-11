@@ -2,6 +2,7 @@ import { Type } from 'class-transformer'
 import {
   ArrayMaxSize,
   IsArray,
+  IsEnum,
   IsOptional,
   IsString,
   IsUUID,
@@ -12,9 +13,10 @@ import {
 
 import { ApiProperty } from '@nestjs/swagger'
 
-import { ApiOptionalString, ApiString } from '@dmr.is/decorators'
+import { ApiEnum, ApiOptionalString, ApiString } from '@dmr.is/decorators'
 
 import { GetCompaniesQueryDto } from '../../company/dto/get-companies-query.dto'
+import { CompanyEmailChannelEnum } from '../models/company-email.enums'
 
 /** Hard caps, shared by the DTO's validation and the service's own checks. */
 export const MAX_SUBJECT_LENGTH = 200
@@ -27,6 +29,13 @@ export const MAX_ATTACHMENTS = 5
  * timeline entry.
  */
 export const MAX_RECIPIENT_EMAILS = 10
+
+/**
+ * How many companies one send may name explicitly. Above the whole register
+ * (~1 700), so a "select every match" send always fits, but bounded so the
+ * body cannot grow without limit.
+ */
+export const MAX_COMPANY_IDS = 5000
 
 export class CompanyEmailAttachmentInputDto {
   @ApiString({
@@ -70,15 +79,24 @@ export class SendCompanyEmailDto {
   @MaxLength(MAX_BODY_LENGTH)
   bodyHtml!: string
 
+  @ApiEnum(CompanyEmailChannelEnum, {
+    enumName: 'CompanyEmailChannelEnum',
+    description:
+      "How every recipient is reached, chosen by the admin. MAILBOX: the company's island.is mailbox, by kennitala; a company whose mailbox is not open is skipped (SKIPPED_MAILBOX_CLOSED) and a send One cannot take is FAILED — neither is emailed instead. EMAIL: the company's stored address, or `recipientEmails` for a single-company send; a company with none is skipped (SKIPPED_NO_EMAIL).",
+  })
+  @IsEnum(CompanyEmailChannelEnum)
+  channel!: CompanyEmailChannelEnum
+
   @ApiProperty({
     type: String,
     isArray: true,
     required: false,
     description:
-      'Send to these companies explicitly. Mutually exclusive with `filter`.',
+      'Send to these companies explicitly, whatever the register would hide by default — the admin chose each one. Quarantined companies are still skipped. Mutually exclusive with `filter`.',
   })
   @IsOptional()
   @IsArray()
+  @ArrayMaxSize(MAX_COMPANY_IDS)
   @IsUUID(undefined, { each: true })
   companyIds?: string[]
 
@@ -86,7 +104,7 @@ export class SendCompanyEmailDto {
     type: GetCompaniesQueryDto,
     required: false,
     description:
-      'Send to every company matching this company-list filter. Resolved with the identical query the list itself runs, and deliberately unpaged — `page`/`pageSize` are ignored. Mutually exclusive with `companyIds`.',
+      'Send to every company matching this company-list filter, deliberately unpaged — `page`/`pageSize` are ignored. Resolved by the register list query, so a search (`q`) lifts the default hides here too. The admin web sends `companyIds` instead, resolved through the candidates endpoint, so what is shown is what is sent. Mutually exclusive with `companyIds`.',
   })
   @IsOptional()
   @ValidateNested()
@@ -98,7 +116,7 @@ export class SendCompanyEmailDto {
     isArray: true,
     required: false,
     description:
-      "Addresses for a single-company send, replacing the company's stored contact email. Each one gets its own message — they are not a joint To line and no recipient sees the others — and each gets its own recipient row and timeline entry, so `recipientCount` counts addresses here rather than companies. Ignored when more than one company is addressed: there is no one company whose address these could be. An entry that is not a single address is a 400, not a silent skip.",
+      "EMAIL only: a 400 on a MAILBOX send, which goes by kennitala. Addresses for a single-company send, replacing the company's stored contact email. Each one gets its own message — they are not a joint To line and no recipient sees the others — and each gets its own recipient row and timeline entry, so `recipientCount` counts addresses here rather than companies. Ignored when more than one company is addressed: there is no one company whose address these could be. An entry that is not a single address is a 400, not a silent skip.",
   })
   @IsOptional()
   @IsArray()

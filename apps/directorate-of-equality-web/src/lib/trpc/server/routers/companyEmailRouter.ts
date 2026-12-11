@@ -2,8 +2,10 @@ import { z } from 'zod'
 
 import {
   zDiscardCompanyEmailAttachmentBody,
+  zGetCompanyEmailCandidatesBody,
   zGetCompanyEmailPath,
   zPresignCompanyEmailAttachmentBody,
+  zRetryCompanyEmailRecipientPath,
   zSendCompanyEmailBody,
 } from '../../../../gen/fetch/zod.gen'
 import { protectedProcedure, router } from '../trpc'
@@ -29,6 +31,15 @@ export const companyEmailRouter = router({
       ctx.api.discardCompanyEmailAttachment({ body: input }),
     ),
 
+  // The companies the modal lists: every match of the register filter as the
+  // list shows it, or the named companies, each with whether either channel can
+  // reach it. A mutation because it takes a POST body.
+  candidates: protectedProcedure
+    .input(zGetCompanyEmailCandidatesBody)
+    .mutation(({ ctx, input }) =>
+      ctx.api.getCompanyEmailCandidates({ body: input }),
+    ),
+
   // A mutation despite reading nothing, because it takes a POST body. Returns
   // both who will receive the message and who is excluded, with the reason.
   preview: protectedProcedure
@@ -40,6 +51,14 @@ export const companyEmailRouter = router({
   send: protectedProcedure
     .input(zSendCompanyEmailBody)
     .mutation(({ ctx, input }) => ctx.api.sendCompanyEmail({ body: input })),
+
+  // Send a message again to one company whose delivery failed. 202: the send
+  // runs after the API's commit and its outcome lands on the timeline.
+  retryRecipient: protectedProcedure
+    .input(zRetryCompanyEmailRecipientPath)
+    .mutation(({ ctx, input }) =>
+      ctx.api.retryCompanyEmailRecipient({ path: input }),
+    ),
 
   // Backs the timeline expanding a CUSTOM_EMAIL_* entry into what was sent.
   get: protectedProcedure

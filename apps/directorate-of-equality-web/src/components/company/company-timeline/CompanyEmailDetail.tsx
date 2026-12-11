@@ -8,14 +8,23 @@ import { Box } from '@dmr.is/ui/components/island-is/Box'
 import { Button } from '@dmr.is/ui/components/island-is/Button'
 import { SkeletonLoader } from '@dmr.is/ui/components/island-is/SkeletonLoader'
 import { Text } from '@dmr.is/ui/components/island-is/Text'
+import { toast } from '@dmr.is/ui/components/island-is/ToastContainer'
 
 import { reportText } from '../../../lib/text'
 import { useTRPC } from '../../../lib/trpc/client/trpc'
+
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 
 const t = reportText.timeline
 
 type Props = {
   companyEmailId: string
+  /**
+   * Set on a CUSTOM_EMAIL_FAILED entry of the company timeline: the company to
+   * send this message to again. The API refuses a row that is no longer
+   * FAILED, so an entry already retried answers with its reason.
+   */
+  retryCompanyId?: string | null
 }
 
 /**
@@ -25,9 +34,39 @@ type Props = {
  * a batch gets one of these entries, so a timeline showing several would fire a
  * request per entry on first paint.
  */
-export const CompanyEmailDetail = ({ companyEmailId }: Props) => {
+export const CompanyEmailDetail = ({
+  companyEmailId,
+  retryCompanyId = null,
+}: Props) => {
   const trpc = useTRPC()
+  const queryClient = useQueryClient()
   const [isOpen, setIsOpen] = useState(false)
+
+  const retry = useMutation(
+    trpc.companyEmail.retryRecipient.mutationOptions({
+      onSuccess: () => {
+        toast.success(t.customEmailRetried)
+        if (!retryCompanyId) return
+        // The send runs after the API's commit, so the new entry can land a
+        // moment after this answer: read the timeline now and once more.
+        const refresh = () =>
+          queryClient.invalidateQueries(
+            trpc.company.getTimeline.queryFilter({ id: retryCompanyId }),
+          )
+        refresh()
+        setTimeout(refresh, 4000)
+      },
+      onError: (error) => {
+        const translated = error.data?.translatedMessage
+        toast.error(
+          translated
+            ? `${t.customEmailRetryError} - ${translated}`
+            : t.customEmailRetryError,
+          { autoClose: 6000 },
+        )
+      },
+    }),
+  )
 
   const { data, isLoading, isError } = useQuery(
     trpc.companyEmail.get.queryOptions(
@@ -52,6 +91,20 @@ export const CompanyEmailDetail = ({ companyEmailId }: Props) => {
       >
         {isOpen ? t.customEmailHide : t.customEmailShow}
       </Button>
+      {retryCompanyId && (
+        <Button
+          variant="text"
+          size="small"
+          icon="reload"
+          iconType="outline"
+          loading={retry.isPending}
+          onClick={() =>
+            retry.mutate({ id: companyEmailId, companyId: retryCompanyId })
+          }
+        >
+          {t.customEmailRetry}
+        </Button>
+      )}
 
       {isOpen && (
         <Box

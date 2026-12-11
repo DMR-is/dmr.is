@@ -32,7 +32,7 @@ export class CompanyEmailDeliverablePreviewDto extends CompanyEmailRecipientPrev
   @ApiEnum(CompanyEmailChannelEnum, {
     enumName: 'CompanyEmailChannelEnum',
     description:
-      "MAILBOX: the company's island.is mailbox, by kennitala (`email`, when set, is only the fallback). EMAIL: an email to `email`.",
+      "The channel the admin chose. MAILBOX: the company's island.is mailbox, by kennitala (`email` is null). EMAIL: an email to `email`.",
   })
   channel!: CompanyEmailChannelEnum
 }
@@ -41,7 +41,7 @@ export class CompanyEmailSkippedPreviewDto extends CompanyEmailRecipientPreviewD
   @ApiEnum(CompanyEmailRecipientStatusEnum, {
     enumName: 'CompanyEmailRecipientStatusEnum',
     description:
-      'Why this company is excluded — SKIPPED_NO_EMAIL or SKIPPED_QUARANTINED.',
+      'Why this company is excluded — SKIPPED_NO_EMAIL (email, no address on file), SKIPPED_MAILBOX_CLOSED (mailbox, not open for the company) or SKIPPED_QUARANTINED.',
   })
   reason!: CompanyEmailRecipientStatusEnum
 }
