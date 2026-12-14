@@ -15,12 +15,15 @@ it, by its `company_email.heartbeat_at`, under the same keys, one batch per run 
 only batches from the last 24 hours; that includes a batch that left its mailbox rows
 PENDING because One was unavailable. And an admin retries a FAILED recipient from the
 company timeline, which calls the same key again: a filed letter resumes at the
-send step, and a key whose attempts are spent is re-armed first. The retry is
-refused when a call may be under way, was cut off, or ended UNCERTAIN. An older stranded batch is left for a
-person. Never send an interrupted batch again as a new one: new keys file a second
-letter for every company it reached. An UNCERTAIN
-or exhausted one is recorded on the recipient row as `MAILBOX_UNCONFIRMED`:
-check One first, and settle it SENT here if the letter is there. Settling it
+send step, a key One already SENT answers SENT without a call, and a key whose
+attempts are spent is re-armed first. The retry is refused when a call may be
+under way, was cut off, or ended UNCERTAIN. An older stranded batch is ended by
+the same task: it becomes FAILED and its PENDING rows FAILED, each with a
+"Reyna aftur", and nothing is sent late. Never send an interrupted batch again
+as a new one: new keys file a second letter for every company it reached. A
+delivery that ended UNCERTAIN, was cut off or is held elsewhere is recorded on
+the recipient row as `MAILBOX_UNCONFIRMED`: check One first, and settle it SENT
+here if the letter is there. Settling it
 changes only this row: the recipient row and the company's timeline entry stay
 unconfirmed. Re-arming one or settling it NOT_SENT sends nothing by itself; only an
 admin's retry of a FAILED recipient calls the key again.

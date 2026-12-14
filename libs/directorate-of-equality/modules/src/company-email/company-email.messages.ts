@@ -112,7 +112,7 @@ export const companyEmailMessages = {
 
   /**
    * The batch's mailbox delivery for this company may have reached One (a
-   * document filed, or a call cut off). Resending could file a second letter.
+   * call cut off, or ended UNCERTAIN). Resending could send a second letter.
    */
   retryNotSafe: (): ErrorMessage => ({
     message:

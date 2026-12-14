@@ -530,6 +530,7 @@ describe('CompanyEmailService', () => {
               { status: CompanyEmailRecipientStatusEnum.FAILED },
               {
                 status: CompanyEmailRecipientStatusEnum.PENDING,
+                error: null,
                 updatedAt: { [Op.lt]: expect.any(Date) },
               },
             ],
@@ -556,12 +557,14 @@ describe('CompanyEmailService', () => {
     it('takes over a PENDING row only once it has been untouched for the stale window', async () => {
       const before = Date.now()
       await service.retryRecipient(BATCH, COMPANY, 'admin-2')
+      const after = Date.now()
 
       const [, { where }] = recipientModel.update.mock.calls[0]
       const bound: Date = where[Op.or][1].updatedAt[Op.lt]
-      // COMPANY_EMAIL_STALE_MS is 40 minutes.
-      expect(before - bound.getTime()).toBeGreaterThanOrEqual(40 * 60 * 1000)
-      expect(before - bound.getTime()).toBeLessThan(41 * 60 * 1000)
+      // COMPANY_EMAIL_STALE_MS is 40 minutes, read between the two clocks.
+      const stale = 40 * 60 * 1000
+      expect(bound.getTime()).toBeGreaterThanOrEqual(before - stale)
+      expect(bound.getTime()).toBeLessThanOrEqual(after - stale)
     })
 
     it('delivers only the rows its own claim took', async () => {
@@ -585,20 +588,6 @@ describe('CompanyEmailService', () => {
     it('retries a row of a batch that aborted', async () => {
       companyEmailModel.findOneOrThrow.mockResolvedValue(
         settledBatch({ status: CompanyEmailStatusEnum.FAILED }),
-      )
-
-      await service.retryRecipient(BATCH, COMPANY, 'admin-2')
-
-      expect(mailService.sendCustomEmail).toHaveBeenCalledTimes(1)
-    })
-
-    it('treats a SENDING batch stranded past the resume window as ended', async () => {
-      companyEmailModel.findOneOrThrow.mockResolvedValue(
-        settledBatch({
-          status: CompanyEmailStatusEnum.SENDING,
-          createdAt: new Date(Date.now() - 25 * HOUR),
-          heartbeatAt: new Date(Date.now() - 2 * HOUR),
-        }),
       )
 
       await service.retryRecipient(BATCH, COMPANY, 'admin-2')
@@ -755,6 +744,34 @@ describe('CompanyEmailService', () => {
       expect(mailboxDeliveryService.deliverToMailbox).toHaveBeenCalled()
     })
 
+    it('lets a retry through when One already SENT the letter, and records it SENT', async () => {
+      // A row failed after One sent (a stranded batch's sweep, or a write
+      // that threw): the same key answers SENT without a call to One.
+      mailboxOpen.everyone = true
+      const row = makeRow({ channel: CompanyEmailChannelEnum.MAILBOX })
+      arrangeRows([row], [{ id: 'row-1' }], [row])
+      mailboxDeliveryService.findDelivery.mockResolvedValue({
+        ...exhaustedDelivery,
+        status: 'SENT',
+        sent: true,
+        documentFiled: true,
+        exhausted: false,
+      })
+      mailboxDeliveryService.deliverToMailbox.mockResolvedValue({
+        status: 'SENT',
+        deliveryId: 'd-1',
+      })
+
+      await service.retryRecipient(BATCH, COMPANY, 'admin-2')
+
+      expect(mailboxDeliveryService.rearmExhausted).not.toHaveBeenCalled()
+      expect(row.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          status: CompanyEmailRecipientStatusEnum.SENT,
+        }),
+      )
+    })
+
     it('records a retry that finds One unavailable as FAILED, not deferred', async () => {
       mailboxOpen.everyone = true
       const row = makeRow({ channel: CompanyEmailChannelEnum.MAILBOX })
@@ -847,6 +864,20 @@ describe('CompanyEmailService', () => {
               status: CompanyEmailStatusEnum.SENDING,
               createdAt: new Date(Date.now() - 25 * HOUR),
               heartbeatAt: new Date(),
+            }),
+          ),
+      ],
+      [
+        // Until endStrandedBatches ends it: its sweep would fail a row this
+        // retry had claimed, mid-send.
+        'the batch is stranded past the resume window',
+        'still being sent',
+        () =>
+          companyEmailModel.findOneOrThrow.mockResolvedValue(
+            settledBatch({
+              status: CompanyEmailStatusEnum.SENDING,
+              createdAt: new Date(Date.now() - 25 * HOUR),
+              heartbeatAt: new Date(Date.now() - 2 * HOUR),
             }),
           ),
       ],
@@ -1605,6 +1636,17 @@ describe('CompanyEmailService', () => {
             id: { [Op.ne]: 'row-a' },
           },
         }),
+      )
+      // Marked, so a retry of a sibling address does not take it over:
+      // retryableWhere's stale-PENDING branch requires no error.
+      expect(recipientModel.update).toHaveBeenCalledWith(
+        { error: expect.stringContaining('may have gone out') },
+        {
+          where: {
+            id: 'row-a',
+            status: CompanyEmailRecipientStatusEnum.PENDING,
+          },
+        },
       )
     })
 

@@ -567,10 +567,12 @@ export class CompanyEmailService implements ICompanyEmailService {
 
     // A batch the loop is still walking, or that the resume task will pick
     // up, is left to it: a resume run reads PENDING rows, so a row this retry
-    // had claimed would be delivered twice. A batch that ended (COMPLETED,
-    // FAILED, or stranded past the resume window) has nothing walking it.
+    // had claimed would be delivered twice. A batch stranded past the resume
+    // window counts as live too, until `endStrandedBatches` ends it on its
+    // next tick: that sweep fails PENDING rows, so a row claimed before it
+    // would be marked FAILED mid-send and offered again.
     const now = Date.now()
-    if (isBatchLive(batch, now)) {
+    if (isBatchLive(batch)) {
       throw new BadRequestException(companyEmailMessages.retryWhileSending())
     }
 
@@ -588,12 +590,14 @@ export class CompanyEmailService implements ICompanyEmailService {
     })
     if (!rows.length) {
       // A retry that is still under way (or died within the last
-      // `COMPANY_EMAIL_STALE_MS`) holds the company's rows PENDING.
+      // `COMPANY_EMAIL_STALE_MS`) holds the company's rows PENDING. The row
+      // an aborted batch was delivering is PENDING too, but nothing holds it.
       const inFlight = await this.recipientModel.count({
         where: {
           companyEmailId,
           companyId,
           status: CompanyEmailRecipientStatusEnum.PENDING,
+          error: null,
         },
       })
       throw new BadRequestException(
@@ -687,8 +691,11 @@ export class CompanyEmailService implements ICompanyEmailService {
    * the delivery to re-arm first if it spent its attempts.
    *
    * The retry reuses the batch's key, so One files the letter at most once:
-   * a delivery with a filed document goes straight to the send step. Refused
-   * where `safeToResend` refuses: a call under way, or an outcome unknown.
+   * a delivery with a filed document goes straight to the send step, and one
+   * One already SENT answers SENT without a call, which heals the row.
+   * Refused only for a call under way or an outcome unknown (cut off
+   * mid-call, or UNCERTAIN). Not `safeToResend`: that rule also refuses SENT,
+   * right for recording an outcome but wrong here.
    */
   private async checkMailboxRetry(
     companyEmailId: string,
@@ -706,7 +713,10 @@ export class CompanyEmailService implements ICompanyEmailService {
     if (state.inProgress) {
       throw new BadRequestException(companyEmailMessages.retryWhileSending())
     }
-    if (!safeToResend(state)) {
+    if (
+      state.interrupted ||
+      state.status === MailboxDeliveryStatusEnum.UNCERTAIN
+    ) {
       throw new BadRequestException(companyEmailMessages.retryNotSafe())
     }
     return state.exhausted
@@ -1417,6 +1427,31 @@ export class CompanyEmailService implements ICompanyEmailService {
               recipientId: inFlightRowId,
             },
           )
+          // Marked so no retry of a sibling address takes it over.
+          await this.recipientModel
+            .update(
+              { error: IN_FLIGHT_ERROR },
+              {
+                where: {
+                  id: inFlightRowId,
+                  status: CompanyEmailRecipientStatusEnum.PENDING,
+                },
+              },
+            )
+            .catch((markError) => {
+              this.logger.error(
+                'Could not mark the row an aborted company email batch was delivering',
+                {
+                  context: LOGGING_CONTEXT,
+                  companyEmailId,
+                  recipientId: inFlightRowId,
+                  errorMessage:
+                    markError instanceof Error
+                      ? markError.message
+                      : String(markError),
+                },
+              )
+            })
         }
         await this.failLeftoverRows(
           companyEmailId,
@@ -2211,45 +2246,40 @@ const safeToResend = (
     state.status !== MailboxDeliveryStatusEnum.SENT)
 
 /**
- * Whether a batch has, or will have, a loop walking its PENDING rows: it is
- * QUEUED or SENDING and either its heartbeat is fresh or the resume task will
- * still pick it up. A SENDING batch past the resume window with a stale
- * heartbeat is stranded, and counts as ended.
+ * Whether a batch has, or will have, something walking its PENDING rows: any
+ * QUEUED or SENDING batch. One with a fresh heartbeat is running, one within
+ * the resume window is the resume task's, and one past it is ended by
+ * `endStrandedBatches` on its next tick, which fails its PENDING rows.
  */
-const isBatchLive = (
-  batch: {
-    status: CompanyEmailStatusEnum
-    createdAt: Date
-    heartbeatAt: Date | null
-  },
-  now: number,
-): boolean => {
-  if (
-    batch.status !== CompanyEmailStatusEnum.QUEUED &&
-    batch.status !== CompanyEmailStatusEnum.SENDING
-  ) {
-    return false
-  }
-  const heartbeatFresh =
-    !!batch.heartbeatAt &&
-    now - batch.heartbeatAt.getTime() < COMPANY_EMAIL_STALE_MS
-  return heartbeatFresh || isResumable(batch.createdAt, now)
-}
+const isBatchLive = (batch: { status: CompanyEmailStatusEnum }): boolean =>
+  batch.status === CompanyEmailStatusEnum.QUEUED ||
+  batch.status === CompanyEmailStatusEnum.SENDING
 
 /**
  * The rows of an ended batch a retry may claim: FAILED, or PENDING and not
- * touched for `COMPANY_EMAIL_STALE_MS` (a retry or a batch run that died
- * before recording its outcome). Only applied once `isBatchLive` is false.
+ * touched for `COMPANY_EMAIL_STALE_MS` (a retry that died before recording
+ * its outcome). Only applied once `isBatchLive` is false. A PENDING row with
+ * an error is the one an aborted batch was delivering when it stopped
+ * (`IN_FLIGHT_ERROR`): its message may be out, so it is never taken over.
  */
 const retryableWhere = (now: number) => ({
   [Op.or]: [
     { status: CompanyEmailRecipientStatusEnum.FAILED },
     {
       status: CompanyEmailRecipientStatusEnum.PENDING,
+      error: null,
       updatedAt: { [Op.lt]: new Date(now - COMPANY_EMAIL_STALE_MS) },
     },
   ],
 })
+
+/**
+ * Set on the row an aborted batch was delivering. The row stays PENDING:
+ * the send may have gone out and only the write after it failed, so no
+ * status claims either way, and `retryableWhere` never offers it again.
+ */
+const IN_FLIGHT_ERROR =
+  'batch aborted while this recipient was being sent; it may have gone out'
 
 /**
  * A QUEUED or SENDING batch with no heartbeat for `COMPANY_EMAIL_STALE_MS`,
