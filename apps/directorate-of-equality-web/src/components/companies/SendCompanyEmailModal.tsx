@@ -842,6 +842,7 @@ export const SendCompanyEmailModal = ({ isOpen, onClose, target }: Props) => {
           </Box>
 
           <CompanyEmailRecipientPicker
+            key={candidatesSessionRef.current}
             selected={selected}
             channel={channel}
             hasAddressOverride={
