@@ -2,11 +2,10 @@ import { getRecallDivisionMeetingMinDate } from './divisionMeetingMinDate'
 
 /**
  * The picker works in the browser's own time zone, so the minimum must land on
- * the same local calendar day wherever the browser is. The runtime's zone is
- * fixed when the process starts, so these assert the local day and only bite
- * when run under an offset zone:
- *
- *   TZ=Atlantic/Reykjavik / TZ=America/Los_Angeles / TZ=Pacific/Kiritimati
+ * the same local calendar day wherever the browser is. These assert the local
+ * day, which only differs from the UTC day off UTC: jest.config.ts pins this
+ * project to America/Los_Angeles so CI catches a mix-up. The zone cannot be
+ * changed from inside a test. To check another zone, set it in the config.
  */
 const localDay = (date: Date) =>
   [date.getFullYear(), date.getMonth() + 1, date.getDate()].join('-')
