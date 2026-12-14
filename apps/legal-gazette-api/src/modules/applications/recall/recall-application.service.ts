@@ -53,7 +53,7 @@ import { IRecallApplicationService } from './recall-application.service.interfac
 const LOGGING_CONTEXT = 'RecallApplicationService'
 
 type DivisionMeetingBaseline =
-  | { kind: 'held'; advertId: string }
+  | { kind: 'held' }
   | { kind: 'first'; advertId: string; firstPublication: Date }
   | { kind: 'unknown' }
 
@@ -146,7 +146,7 @@ export class RecallApplicationService implements IRecallApplicationService {
         context: LOGGING_CONTEXT,
         applicationId: applicationId,
         firstPublication: baseline.firstPublication.toISOString(),
-        meetingDate: String(meetingDate),
+        meetingDate: new Date(meetingDate).toISOString(),
       },
     )
 
@@ -412,7 +412,7 @@ export class RecallApplicationService implements IRecallApplicationService {
     })
 
     if (divisionMeeting) {
-      return { kind: 'held', advertId: divisionMeeting.id }
+      return { kind: 'held' }
     }
 
     const firstRecallAdvert = await this.advertModel.findOne({
@@ -444,17 +444,20 @@ export class RecallApplicationService implements IRecallApplicationService {
     })
 
     if (!firstRecallAdvert || firstRecallAdvert.publications.length === 0) {
-      this.logger.warn(`No published recall advert found for application`, {
-        context: LOGGING_CONTEXT,
-        applicationId: applicationId,
-        advertId: firstRecallAdvert?.id,
-      })
+      this.logger.warn(
+        `No recall advert with a publication found for application`,
+        {
+          context: LOGGING_CONTEXT,
+          applicationId: applicationId,
+          advertId: firstRecallAdvert?.id,
+        },
+      )
 
       return { kind: 'unknown' }
     }
 
     if (firstRecallAdvert.divisionMeetingDate) {
-      return { kind: 'held', advertId: firstRecallAdvert.id }
+      return { kind: 'held' }
     }
 
     const [firstPublication] = firstRecallAdvert.publications

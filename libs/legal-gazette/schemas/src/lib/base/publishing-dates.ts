@@ -91,9 +91,9 @@ export const getLatestDivisionMeetingPublishingDay = (
       MS_PER_DAY,
   )
 
-export const FIRST_DIVISION_MEETING_MIN_MONTHS = 2
+const FIRST_DIVISION_MEETING_MIN_MONTHS = 2
 
-export const FIRST_DIVISION_MEETING_EXTRA_DAYS = 7
+const FIRST_DIVISION_MEETING_EXTRA_DAYS = 7
 
 export const FIRST_DIVISION_MEETING_MESSAGE =
   'Fyrsti skiptafundur má ekki vera fyrr en tveimur mánuðum og einni viku eftir fyrstu birtingu innköllunar'
