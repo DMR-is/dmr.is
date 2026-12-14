@@ -63,6 +63,13 @@ export interface ICompanyEmailService {
   endStrandedBatches(): Promise<number>
 
   /**
+   * Fail the PENDING rows an ended batch's own sweep missed, each with its
+   * timeline entry and "Reyna aftur". Sends nothing. Returns how many
+   * batches it looked at.
+   */
+  sweepEndedBatches(): Promise<number>
+
+  /**
    * Resolve who this message would go to, without writing or sending anything.
    *
    * Runs the identical resolution `send` runs, so the count an admin confirms is

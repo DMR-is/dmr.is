@@ -551,10 +551,10 @@ runbook live in `libs/directorate-of-equality/modules/src/mailbox-delivery/` (it
 (`company_email`) goes by the channel the admin chose for it: the mailbox, as kind
 `COMPANY_MESSAGE` keyed on the message's id, or email. `company_email_recipient.channel`
 (`EMAIL`/`MAILBOX`) records it on every row. A mailbox send is never emailed instead: a
-company whose mailbox is not open is `SKIPPED_MAILBOX_CLOSED`, and a send One cannot take
-is `FAILED`, except that while One is unavailable a batch still inside the resume window
-leaves its mailbox rows `PENDING` for the resume task. A failed company can be retried from
-the company timeline once its batch has ended: every `FAILED` row of that company (all of its
+company whose mailbox is not open is `SKIPPED_MAILBOX_CLOSED`, and a send One cannot take is
+`FAILED`, except that while One is unavailable a batch still inside the resume window leaves
+its mailbox rows `PENDING` for the resume task. A failed company can be retried from the
+company timeline once its batch has ended: every `FAILED` row of that company (all of its
 addresses) goes back to `PENDING` and is delivered again by the same channel, outside the
 batch loop, so the batch keeps its status and no second sender's copy goes out. A mailbox
 retry runs under the same `COMPANY_MESSAGE` key, so One files the letter once: an exhausted
@@ -565,16 +565,23 @@ claimed that is still `PENDING` 40 minutes later (the retry's process died) can 
 again. A row the batch run itself left `PENDING` never is. A batch ends early, to `FAILED`,
 when it aborts, when an attachment can no longer be read, or, past the 24-hour resume window,
 when the resume task ends it; its leftover `PENDING` rows then become `FAILED`, so each gets a
-timeline entry and can be retried. On an abort, the row being delivered gets the outcome its
-delivery returned, and is left `PENDING` only if that write fails too. Rows written before
-11 Dec 2026 may differ, when the server still chose per company and fell back to email. `MAILBOX_UNCONFIRMED` is the recipient status for a letter One
-may hold or have sent but did not confirm; it is not `FAILED`, so nobody resends a letter
-that may already be in the mailbox, and its timeline entry is `CUSTOM_EMAIL_UNCONFIRMED`.
-`company_email.heartbeat_at` is bumped before every recipient while a batch is sent, so the
-resume task can finish a batch whose process died (no heartbeat for 40 minutes, created in
-the last 24 hours) under the same delivery keys, rather than leave its rows `PENDING`. It is
-also the claim token: each write is conditional on the value the run last wrote, so a run
-whose batch the resume task took over stops instead of emailing its rows a second time.
+timeline entry and can be retried. When the write of a delivery's outcome fails (in a batch
+run that then aborts, or in a retry), the outcome the delivery returned is written again, so a
+sent email reads `SENT` rather than being failed and offered again; the row is left `PENDING`
+only if that write fails too, and the batch keeps its id in
+`company_email.unrecorded_recipient_id` (`m-20261214`) so no sweep offers it again. Rows the
+end-of-batch sweep could not reach (a failed read, a stop mid-loop) are failed by the resume
+task's re-sweep of `FAILED` batches, under the same conditions: rows the run left, untouched
+since `completed_at`, never the unrecorded one. Rows written before 11 Dec 2026 may differ,
+when the server still chose per company and fell back to email. `MAILBOX_UNCONFIRMED` is the
+recipient status for a letter One may hold or have sent but did not confirm; it is not
+`FAILED`, so nobody resends a letter that may already be in the mailbox, and its timeline
+entry is `CUSTOM_EMAIL_UNCONFIRMED`. `company_email.heartbeat_at` is bumped before every
+recipient while a batch is sent, so the resume task can finish a batch whose process died (no
+heartbeat for 40 minutes, created in the last 24 hours) under the same delivery keys, rather
+than leave its rows `PENDING`. It is also the claim token: each write is conditional on the
+value the run last wrote, so a run whose batch the resume task took over stops instead of
+emailing its rows a second time.
 
 **Why its own table, not `company_event`.** A delivery is state that moves: a row is
 written, gains a case id, a document id, a send time, and may fail and resume in between.

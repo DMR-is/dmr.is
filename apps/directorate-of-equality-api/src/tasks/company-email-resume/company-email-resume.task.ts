@@ -104,6 +104,21 @@ export class CompanyEmailResumeTask {
       )
     }
 
+    // Also outside the lock: each row's write is conditional on it still
+    // being the batch run's PENDING row. After the ends above, so a batch
+    // they ended but could not fully sweep is picked up on the next run.
+    try {
+      await this.companyEmailService.sweepEndedBatches()
+    } catch (error) {
+      this.logger.error(
+        'Company email resume task could not sweep ended batches',
+        {
+          context: LOGGING_CONTEXT,
+          errorMessage: error instanceof Error ? error.message : String(error),
+        },
+      )
+    }
+
     if (!claim.id) return
 
     try {

@@ -97,6 +97,18 @@ export const companyEmailMessages = {
       'Skilaboðin eru enn í sendingu. Reyndu aftur þegar sendingu er lokið.',
   }),
 
+  /**
+   * The batch stopped past the resume window and has not been ended yet; the
+   * resume task ends it within a few ticks, and its failed companies can then
+   * be retried.
+   */
+  retryWhileEnding: (): ErrorMessage => ({
+    message:
+      'The company message stopped before it finished and is being closed; retry in a few minutes',
+    translatedMessage:
+      'Sending skilaboðanna stöðvaðist og verið er að ljúka henni. Reyndu aftur eftir nokkrar mínútur.',
+  }),
+
   retryInProgress: (): ErrorMessage => ({
     message:
       'A retry of this company is still under way; try again once it has finished',

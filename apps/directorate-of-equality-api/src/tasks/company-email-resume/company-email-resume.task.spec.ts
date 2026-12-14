@@ -15,6 +15,7 @@ describe('CompanyEmailResumeTask', () => {
     claimStaleBatch: jest.fn(),
     resumeBatch: jest.fn(),
     endStrandedBatches: jest.fn(),
+    sweepEndedBatches: jest.fn(),
   }
   const runWithDistributedLock = jest.fn()
   let insideLock: boolean
@@ -34,6 +35,7 @@ describe('CompanyEmailResumeTask', () => {
     companyEmailService.claimStaleBatch.mockResolvedValue('a')
     companyEmailService.resumeBatch.mockResolvedValue(undefined)
     companyEmailService.endStrandedBatches.mockResolvedValue(0)
+    companyEmailService.sweepEndedBatches.mockResolvedValue(0)
 
     task = new CompanyEmailResumeTask(
       mockLogger as never,
@@ -104,18 +106,44 @@ describe('CompanyEmailResumeTask', () => {
     expect(companyEmailService.resumeBatch).toHaveBeenCalledWith('a')
   })
 
+  it('sweeps ended batches after ending the stranded ones, outside the lock', async () => {
+    const order: string[] = []
+    companyEmailService.endStrandedBatches.mockImplementation(async () => {
+      order.push('end')
+      return 0
+    })
+    companyEmailService.sweepEndedBatches.mockImplementation(async () => {
+      order.push(insideLock ? 'sweep-inside' : 'sweep')
+      return 0
+    })
+
+    await task.run()
+
+    expect(order).toEqual(['end', 'sweep'])
+  })
+
+  it('still sweeps ended batches when ending stranded ones throws', async () => {
+    companyEmailService.endStrandedBatches.mockRejectedValue(new Error('db'))
+
+    await task.run()
+
+    expect(companyEmailService.sweepEndedBatches).toHaveBeenCalled()
+  })
+
   it('ends nothing when the lock run reports it did not run', async () => {
     runWithDistributedLock.mockResolvedValue({ ran: false, reason: 'cooldown' })
 
     await task.run()
 
     expect(companyEmailService.endStrandedBatches).not.toHaveBeenCalled()
+    expect(companyEmailService.sweepEndedBatches).not.toHaveBeenCalled()
   })
 
   it.each([
     ['claim', 'claimStaleBatch'],
     ['resume', 'resumeBatch'],
     ['stranded-batch end', 'endStrandedBatches'],
+    ['ended-batch sweep', 'sweepEndedBatches'],
   ] as const)(
     'never lets a failed %s out of the cron callback',
     async (_label, method) => {
