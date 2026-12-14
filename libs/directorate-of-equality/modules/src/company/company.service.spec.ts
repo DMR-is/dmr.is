@@ -65,12 +65,14 @@ describe('CompanyService', () => {
   let isatSectionFindAll: jest.Mock
   let postcodeFindOne: jest.Mock
   let legacyReportFindAll: jest.Mock
+  let findAll: jest.Mock
   let findAndCountAll: jest.Mock
 
   beforeEach(async () => {
     findOneOrThrow = jest.fn()
     findOne = jest.fn()
     create = jest.fn()
+    findAll = jest.fn().mockResolvedValue([])
     findAndCountAll = jest.fn().mockResolvedValue({ rows: [], count: 0 })
     isatFindByPk = jest.fn()
     isatFindOne = jest.fn().mockResolvedValue({ code: '62010' })
@@ -98,6 +100,7 @@ describe('CompanyService', () => {
       findOneOrThrow,
       findOne,
       create,
+      findAll,
       findAndCountAll,
     }
     companyModelMock.scope = jest.fn(() => companyModelMock)
@@ -1701,6 +1704,20 @@ describe('CompanyService', () => {
         NotFoundException,
       )
     })
+  })
+
+  it('preselects all pages of the register search for company messages', async () => {
+    const filter = { q: 'Jafnréttisstofa', regionCode: ['1'] }
+
+    await service.getAll({ ...filter, page: 2, pageSize: 10 })
+    await service.findAllByFilter({ ...filter, page: 1, pageSize: 10 })
+
+    const list = findAndCountAll.mock.calls[0][0]
+    const candidates = findAll.mock.calls[0][0]
+    expect(candidates.where).toEqual(list.where)
+    expect(candidates.include).toEqual(list.include)
+    expect(candidates).not.toHaveProperty('limit')
+    expect(candidates).not.toHaveProperty('offset')
   })
 
   /**

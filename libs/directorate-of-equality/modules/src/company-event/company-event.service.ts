@@ -18,6 +18,7 @@ import {
   CompanyReminderTierEnum,
 } from '../company/models/company-event.model'
 import { CompanyReportModel } from '../company/models/company-report.model'
+import { NoticeOutboxChannelEnum } from '../notice-outbox/models/notice-outbox.enums'
 import { ReportModel } from '../report/models/report.model'
 import { UserModel } from '../user/models/user.model'
 import {
@@ -301,6 +302,7 @@ export class CompanyEventService implements ICompanyEventService {
     eventType: CompanyCustomEmailEventType,
     companyEmailId: string,
     subject: string,
+    channel: NoticeOutboxChannelEnum | null,
     actorUserId?: string | null,
     detail?: string | null,
   ): Promise<void> {
@@ -323,6 +325,7 @@ export class CompanyEventService implements ICompanyEventService {
         status,
         reason: detail ? `${subject} — ${detail}` : subject,
         companyEmailId,
+        channel,
       },
       // Autocommitted, like `emitReportSend` and the reminder emits. The
       // batch runs after its request committed, with no CLS transaction; the

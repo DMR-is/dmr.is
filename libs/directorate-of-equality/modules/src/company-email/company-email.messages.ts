@@ -23,6 +23,12 @@ export const companyEmailMessages = {
     translatedMessage: 'Velja þarf viðtakendur áður en hægt er að senda',
   }),
 
+  mailboxUnavailable: (): ErrorMessage => ({
+    message: 'Mailbox delivery is not enabled for all selected companies',
+    translatedMessage:
+      'Ekki er hægt að senda í stafrænt pósthólf fyrir þetta val.',
+  }),
+
   noRecipients: (): ErrorMessage => ({
     message: 'No companies matched the requested recipients',
     translatedMessage: 'Engin fyrirtæki fundust sem hægt er að senda á',

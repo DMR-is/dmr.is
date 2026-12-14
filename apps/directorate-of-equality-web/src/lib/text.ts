@@ -1235,13 +1235,47 @@ export const companiesText = {
   },
   sendEmail: {
     // Both entry points, list and detail, open the same modal. "Skilaboð", not
-    // "tölvupóstur": each company gets the message in its island.is mailbox
-    // where that is open, and by email otherwise.
+    // "tölvupóstur": the admin chooses whether they go to the island.is mailbox
+    // or by email.
     listButton: 'Senda skilaboð',
     detailButton: 'Senda skilaboð',
     title: 'Senda skilaboð',
-    channelHint:
-      'Skilaboðin fara í stafrænt pósthólf fyrirtækis á island.is þar sem það er opið, annars í tölvupósti. Í næsta skrefi sérðu hvert hvert fyrirtæki fær þau.',
+
+    // Channel — chosen by the admin for the whole message, never switched per
+    // company behind her back.
+    channelLabel: 'Hvert eiga skilaboðin að fara?',
+    channelMailbox: 'Í stafrænt pósthólf á island.is',
+    channelEmail: 'Í tölvupósti',
+    channelMailboxHint:
+      'Fyrirtækin fá bréf í pósthólfið sitt á island.is eftir kennitölu, líka þau sem eru ekki með netfang. Ef sending tekst ekki er hún ekki send í tölvupósti í staðinn.',
+    channelEmailHint:
+      'Skilaboðin eru send á skráð netfang hvers fyrirtækis. Fyrirtæki án netfangs fá þau ekki.',
+
+    // Recipients — pre-selected from the register's filter, editable here.
+    recipientsLabel: 'Viðtakendur',
+    recipientsSearch: 'Leita í viðtakendum',
+    recipientsSearchEmpty: 'Ekkert fyrirtæki passar við leitina',
+    recipientsNone: 'Engin fyrirtæki valin. Bættu við fyrirtæki hér að neðan.',
+    recipientsLoading: 'Sæki fyrirtæki…',
+    recipientsError: 'Ekki tókst að sækja fyrirtækin',
+    removeCompany: 'Fjarlægja',
+    addCompany: 'Bæta við fyrirtæki',
+    addCompanyPlaceholder: 'Leitaðu eftir nafni eða kennitölu',
+    flagNoEmail: 'Ekkert netfang',
+    mailboxDisabled:
+      'Ekki er hægt að senda í stafrænt pósthólf fyrir þetta val.',
+    tooManyCompanies: 'Veldu að hámarki 5.000 fyrirtæki.',
+    flagQuarantined: 'Í vari',
+    // Shown before she continues, so nobody finds out from the confirmation
+    // step. Leads with who gets the message; the rest is the exception.
+    reachableTitle: (reachable: number) =>
+      reachable === 1
+        ? '1 fyrirtæki fær skilaboðin'
+        : `${reachable} fyrirtæki fá skilaboðin`,
+    unreachableEmail: (count: number) =>
+      `${count} ${count === 1 ? 'fyrirtæki fær' : 'fyrirtæki fá'} ekki skilaboðin vegna þess að gilt netfang vantar eða fyrirtækið er í vari.`,
+    quarantined: (count: number) =>
+      `${count} ${count === 1 ? 'fyrirtæki er' : 'fyrirtæki eru'} í vari og ${count === 1 ? 'fær' : 'fá'} ekki skilaboðin.`,
 
     // Step 1 — compose
     stepComposeHeading: 'Efni',

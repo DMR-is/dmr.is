@@ -548,10 +548,11 @@ runbook live in `libs/directorate-of-equality/modules/src/mailbox-delivery/` (it
 `README.md`).
 
 **Company-register messages.** An admin-authored message from the company view
-(`company_email`) goes to a company's mailbox when it is open, as kind `COMPANY_MESSAGE`
-keyed on the message's id, and by email otherwise. `company_email_recipient.channel`
-(`EMAIL`/`MAILBOX`) records which, because one message reaches some companies each way and
-the timeline must say which. `MAILBOX_UNCONFIRMED` is the recipient status for a letter One
+(`company_email`) uses the editor's chosen channel for all recipients. Mailbox letters
+use kind `COMPANY_MESSAGE` keyed on the message's id. They never fall back to email.
+`company_email_recipient.channel` records the chosen channel. A confirmed send also
+records it on `company_event.channel` for the individual company's timeline.
+`MAILBOX_UNCONFIRMED` is the recipient status for a letter One
 may hold or have sent but did not confirm; it is not `FAILED`, so nobody resends a letter
 that may already be in the mailbox, and its timeline entry is `CUSTOM_EMAIL_UNCONFIRMED`.
 `company_email.heartbeat_at` is bumped before every recipient while a batch is sent, so the

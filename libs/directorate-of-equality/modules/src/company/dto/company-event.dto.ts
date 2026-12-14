@@ -115,7 +115,7 @@ export class CompanyEventDto {
     enumName: 'NoticeOutboxChannelEnum',
     nullable: true,
     description:
-      'How a REPORT_NOTICE_SENT or COMMENT_NOTIFICATION_SENT went out: by email or to the island.is mailbox; null on every other event.',
+      'Delivery channel for confirmed notices, comment notifications and company messages. Older events may omit it.',
   })
   channel!: NoticeOutboxChannelEnum | null
 

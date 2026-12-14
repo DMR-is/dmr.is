@@ -350,6 +350,7 @@ describe('CompanyEventService', () => {
         CompanyEventTypeEnum.CUSTOM_EMAIL_FAILED,
         'email-1',
         'Efni',
+        null,
         'admin-1',
         'ekki sent',
       )
@@ -361,25 +362,34 @@ describe('CompanyEventService', () => {
           actorUserId: 'admin-1',
           status: CompanyStatusEnum.ACTIVE,
           reason: 'Efni — ekki sent',
+          channel: null,
           companyEmailId: 'email-1',
         },
         { transaction: null },
       )
     })
 
-    it('stores the bare subject when there is no detail, and no actor as null', async () => {
-      await service.emitCustomEmailOutcome(
-        'company-1',
-        CompanyStatusEnum.ACTIVE,
-        CompanyEventTypeEnum.CUSTOM_EMAIL_SENT,
-        'email-1',
-        'Efni',
-      )
+    it.each([NoticeOutboxChannelEnum.EMAIL, NoticeOutboxChannelEnum.MAILBOX])(
+      'records the confirmed %s channel on the company event',
+      async (channel) => {
+        await service.emitCustomEmailOutcome(
+          'company-1',
+          CompanyStatusEnum.ACTIVE,
+          CompanyEventTypeEnum.CUSTOM_EMAIL_SENT,
+          'email-1',
+          'Efni',
+          channel,
+        )
 
-      expect(create.mock.calls[0][0]).toEqual(
-        expect.objectContaining({ actorUserId: null, reason: 'Efni' }),
-      )
-    })
+        expect(create.mock.calls[0][0]).toEqual(
+          expect.objectContaining({
+            actorUserId: null,
+            reason: 'Efni',
+            channel,
+          }),
+        )
+      },
+    )
   })
 
   describe('getByCompanyId', () => {

@@ -314,8 +314,7 @@ export class CompanyEventModel extends ImmutableModel<
   })
   noticeKind!: NoticeOutboxKindEnum | null
 
-  // How a REPORT_NOTICE_SENT or COMMENT_NOTIFICATION_SENT went out; null on
-  // every other event.
+  // Delivery channel for confirmed notices, comments and company messages.
   @Column({
     type: DataType.ENUM(...Object.values(NoticeOutboxChannelEnum)),
     allowNull: true,

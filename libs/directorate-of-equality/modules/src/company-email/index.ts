@@ -7,6 +7,7 @@
  */
 
 export * from './dto/company-email.dto'
+export * from './dto/company-email-candidates.dto'
 export * from './dto/company-email-preview.dto'
 export * from './dto/discard-company-email-attachment.dto'
 export * from './dto/presign-company-email-attachment.dto'
