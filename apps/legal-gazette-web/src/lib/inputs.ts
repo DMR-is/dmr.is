@@ -5,8 +5,8 @@ import {
   commonApplicationAnswersRefined,
   editorPublishingDatesRecallSchemaRefined,
   editorPublishingDatesSchemaRefined,
-  recallBankruptcyAnswersRefined,
-  recallDeceasedAnswersRefined,
+  recallBankruptcyAnswersRefinedWithoutMeetingMinimum,
+  recallDeceasedAnswersRefinedWithoutMeetingMinimum,
 } from '@dmr.is/legal-gazette-schemas'
 
 export const createUserInput = z.object({
@@ -40,13 +40,13 @@ export const createAdvertAndCommonApplicationInput =
   })
 
 export const createAdvertAndRecallBankruptcyApplicationInput =
-  recallBankruptcyAnswersRefined.extend({
+  recallBankruptcyAnswersRefinedWithoutMeetingMinimum.extend({
     ...applicantNationalId.shape,
     publishingDates: editorPublishingDatesRecallSchemaRefined,
   })
 
 export const createAdvertAndDeceasedApplicationInput =
-  recallDeceasedAnswersRefined.extend({
+  recallDeceasedAnswersRefinedWithoutMeetingMinimum.extend({
     ...applicantNationalId.shape,
     publishingDates: editorPublishingDatesRecallSchemaRefined,
   })

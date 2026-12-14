@@ -14,6 +14,7 @@ import {
 import {
   divisionMeetingSchema,
   divisionMeetingSchemaRefined,
+  refineDivisionMeetingMinDate,
 } from './division-meeting'
 import { settlementSchema, settlementSchemaRefined } from './settlement'
 
@@ -43,11 +44,20 @@ export const recallBankruptcyAnswers = baseApplicationSchema.extend({
   fields: recallBankruptcySchema.optional(),
 })
 
-export const recallBankruptcyAnswersRefined =
+/**
+ * The submitted answers without the skiptafundur minimum-date check, for
+ * Ritstjórn's own recall form, which swaps in the editor publishing dates.
+ */
+export const recallBankruptcyAnswersRefinedWithoutMeetingMinimum =
   baseApplicationSchemaRefined.extend({
     fields: recallBankruptcySchemaRefined,
     publishingDates: publishingDatesRecallSchemaRefined,
   })
+
+export const recallBankruptcyAnswersRefined =
+  recallBankruptcyAnswersRefinedWithoutMeetingMinimum.superRefine(
+    refineDivisionMeetingMinDate,
+  )
 
 export const recallBankruptcyApplicationSchema = z.object({
   type: z.literal(ApplicationTypeEnum.RECALL_BANKRUPTCY),
@@ -55,6 +65,6 @@ export const recallBankruptcyApplicationSchema = z.object({
 })
 
 export const recallBankruptcyApplicationSchemaRefined = z.object({
-  ...recallBankruptcyAnswersRefined,
+  ...recallBankruptcyAnswersRefinedWithoutMeetingMinimum,
   type: z.literal(ApplicationTypeEnum.RECALL_BANKRUPTCY),
 })

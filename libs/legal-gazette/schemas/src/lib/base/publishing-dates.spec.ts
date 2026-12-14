@@ -8,9 +8,11 @@ import {
   DIVISION_MEETING_NOTICE_MESSAGE,
   editorPublishingDatesRecallSchemaRefined,
   editorPublishingDatesSchemaRefined,
+  getDivisionMeetingMinDay,
   getEarliestPublishingDay,
   getLatestDivisionMeetingPublishingDay,
   isDivisionMeetingNoticeSufficient,
+  isDivisionMeetingOnOrAfterMinDay,
   isOnOrAfterEarliestPublishingDay,
   PUBLISHING_DATE_CUTOFF_MESSAGE,
   publishingDatesRecallSchemaRefined,
@@ -346,6 +348,63 @@ describe('skiptafundur notice', () => {
         applicationId,
         meetingDate: '2026-05-11T14:00:00.000Z',
       }).success,
+    ).toBe(false)
+  })
+})
+
+describe('skiptafundur minimum after the recall', () => {
+  const minDay = (firstPublication: string) =>
+    getDivisionMeetingMinDay(firstPublication).toISOString()
+
+  it('is two calendar months and a week after the first publication', () => {
+    // 1 Dec + 2 months = 1 Feb, + 7 days = 8 Feb: 69 days, not 63.
+    expect(minDay('2026-12-01T00:00:00.000Z')).toBe('2027-02-08T00:00:00.000Z')
+  })
+
+  it('clamps to the end of February in a non-leap year', () => {
+    // 31 Dec + 2 months = 28 Feb 2027, + 7 days = 7 Mar.
+    expect(minDay('2026-12-31T00:00:00.000Z')).toBe('2027-03-07T00:00:00.000Z')
+  })
+
+  it('clamps to the end of February in a leap year', () => {
+    // 31 Dec + 2 months = 29 Feb 2028, + 7 days = 7 Mar.
+    expect(minDay('2027-12-31T00:00:00.000Z')).toBe('2028-03-07T00:00:00.000Z')
+  })
+
+  it('counts from the Reykjavik day of a late-evening publication', () => {
+    expect(minDay('2026-12-01T23:30:00.000Z')).toBe('2027-02-08T00:00:00.000Z')
+  })
+
+  it('allows a meeting on the minimum day, at any time of day', () => {
+    expect(
+      isDivisionMeetingOnOrAfterMinDay(
+        '2026-12-01T10:00:00.000Z',
+        '2027-02-08T09:00:00.000Z',
+      ),
+    ).toBe(true)
+  })
+
+  it('rejects a meeting the day before the minimum', () => {
+    expect(
+      isDivisionMeetingOnOrAfterMinDay(
+        '2026-12-01T00:00:00.000Z',
+        '2027-02-07T23:59:00.000Z',
+      ),
+    ).toBe(false)
+  })
+
+  it('rejects an unparseable date', () => {
+    expect(
+      isDivisionMeetingOnOrAfterMinDay(
+        'not a date',
+        '2027-02-08T09:00:00.000Z',
+      ),
+    ).toBe(false)
+    expect(
+      isDivisionMeetingOnOrAfterMinDay(
+        '2026-12-01T00:00:00.000Z',
+        'not a date',
+      ),
     ).toBe(false)
   })
 })

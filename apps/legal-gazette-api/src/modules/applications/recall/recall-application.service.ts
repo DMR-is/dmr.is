@@ -1,5 +1,4 @@
-import addDays from 'date-fns/addDays'
-import { Op, Order } from 'sequelize'
+import { Op } from 'sequelize'
 import * as z from 'zod'
 
 import { BadRequestException, Inject, Injectable } from '@nestjs/common'
@@ -8,8 +7,11 @@ import { InjectModel } from '@nestjs/sequelize'
 import { type DMRUser } from '@dmr.is/island-auth-nest/dmrUser'
 import {
   ApplicationTypeEnum,
+  DIVISION_MEETING_MIN_DATE_MESSAGE,
   DIVISION_MEETING_NOTICE_MESSAGE,
+  getDivisionMeetingMinDay,
   isDivisionMeetingNoticeSufficient,
+  isDivisionMeetingOnOrAfterMinDay,
   isOnOrAfterEarliestPublishingDay,
   PUBLISHING_DATE_CUTOFF_MESSAGE,
   recallBankruptcyAnswersRefined,
@@ -17,10 +19,7 @@ import {
   SettlementType,
 } from '@dmr.is/legal-gazette-schemas'
 import { type Logger, LOGGER_PROVIDER } from '@dmr.is/logging'
-import {
-  addBusinessDays,
-  getNextValidPublishingDate,
-} from '@dmr.is/utils-server/dateUtils'
+import { getNextValidPublishingDate } from '@dmr.is/utils-server/dateUtils'
 import { toCalendarDate } from '@dmr.is/utils-shared/date/calendarDate'
 
 import {
@@ -53,27 +52,6 @@ import { IRecallApplicationService } from './recall-application.service.interfac
 
 const LOGGING_CONTEXT = 'RecallApplicationService'
 
-/** The most recent skiptafundur first; any without a meeting date last. */
-const LATEST_DIVISION_MEETING_FIRST: Order = [
-  ['divisionMeetingDate', 'DESC NULLS LAST'],
-  ['createdAt', 'DESC'],
-]
-
-/**
- * When an earlier skiptafundur was held: its meeting date, or its publication
- * when it has none. Until the two were separated they were the same day.
- */
-const getMeetingDate = (advert: AdvertModel): Date => {
-  if (advert.divisionMeetingDate) {
-    return new Date(advert.divisionMeetingDate)
-  }
-
-  const [publication] = advert.publications
-
-  return publication.publishedAt
-    ? new Date(publication.publishedAt)
-    : new Date(publication.scheduledAt)
-}
 @Injectable()
 export class RecallApplicationService implements IRecallApplicationService {
   constructor(
@@ -138,6 +116,37 @@ export class RecallApplicationService implements IRecallApplicationService {
     )
 
     throw new BadRequestException(PUBLISHING_DATE_CUTOFF_MESSAGE)
+  }
+
+  /**
+   * The date pickers only offer days from the minimum, so a direct API call
+   * could otherwise still book a skiptafundur too early.
+   */
+  private async assertDivisionMeetingOnOrAfterMinDay(
+    applicationId: string,
+    meetingDate: Date,
+  ): Promise<void> {
+    const recall = await this.findRecallFirstPublication(applicationId)
+
+    if (
+      !recall ||
+      isDivisionMeetingOnOrAfterMinDay(recall.firstPublication, meetingDate)
+    ) {
+      return
+    }
+
+    this.logger.warn(
+      'Rejected division meeting before the minimum after the recall',
+      {
+        context: LOGGING_CONTEXT,
+        applicationId: applicationId,
+        advertId: recall.advertId,
+        firstPublication: recall.firstPublication.toISOString(),
+        meetingDate: new Date(meetingDate).toISOString(),
+      },
+    )
+
+    throw new BadRequestException(DIVISION_MEETING_MIN_DATE_MESSAGE)
   }
 
   private cloneSettlement(
@@ -217,6 +226,10 @@ export class RecallApplicationService implements IRecallApplicationService {
     }
 
     await this.assertEstateOpen(applicationId)
+    await this.assertDivisionMeetingOnOrAfterMinDay(
+      applicationId,
+      body.meetingDate,
+    )
 
     const advert = await this.advertService.createAdvert({
       applicationId: application.id,
@@ -375,66 +388,15 @@ export class RecallApplicationService implements IRecallApplicationService {
       settlementId: advert.settlement?.id ?? application.settlementId,
     })
   }
-  async getMinDateForDivisionMeeting(
+  /**
+   * When the estate's recall was first published, the day every skiptafundur
+   * is counted from. Null when no live recall advert has a publication yet.
+   */
+  private async findRecallFirstPublication(
     applicationId: string,
-  ): Promise<GetMinDateResponseDto> {
-    // first we check if there has already been advertised skiptafundur before
-    // if so then the minDate is one week later than the previous skiptafundur date
-    // if not we get the first publication date from the recall advert
-    // for first recall adverts, the division meeting can be included in the same advert
-    // so we need to check if the recall advert contains a division meeting date
-    // if so then the minDate is one week later than that date
-    // if not then the minDate is 9 weeks later than the first publication date of the recall advert
-
-    const divisionMeeting = await this.advertModel.findOne({
-      attributes: ['id', 'createdAt', 'divisionMeetingDate'],
-      where: {
-        applicationId: applicationId,
-        typeId: TypeIdEnum.DIVISION_MEETING,
-        ...notTerminatedWhere,
-      },
-      order: LATEST_DIVISION_MEETING_FIRST,
-      include: [
-        {
-          required: true,
-          as: 'publications',
-          model: AdvertPublicationModel,
-          attributes: ['id', 'scheduledAt', 'publishedAt'],
-          limit: 1,
-          order: [
-            ['publishedAt', 'DESC NULLS FIRST'],
-            ['scheduledAt', 'DESC'],
-          ],
-        },
-      ],
-    })
-
-    if (divisionMeeting && divisionMeeting.publications.length > 0) {
-      const previousMeetingDate = getMeetingDate(divisionMeeting)
-
-      const nextMinMeetingDate = addBusinessDays(previousMeetingDate, 5)
-      this.logger.debug(
-        `Found previous division meeting advert, setting next min meeting date to`,
-        {
-          context: LOGGING_CONTEXT,
-          message: nextMinMeetingDate.toISOString(),
-          applicationId: applicationId,
-          advertId: divisionMeeting.id,
-          previousMeetingDate: previousMeetingDate.toISOString(),
-          nextMinMeetingDate: nextMinMeetingDate.toISOString(),
-        },
-      )
-
-      return { minDate: nextMinMeetingDate }
-    }
-
-    this.logger.debug(`No division meeting advert found for application`, {
-      context: LOGGING_CONTEXT,
-      applicationId: applicationId,
-    })
-
+  ): Promise<{ advertId: string; firstPublication: Date } | null> {
     const firstRecallAdvert = await this.advertModel.findOne({
-      attributes: ['id', 'divisionMeetingDate', 'createdAt'],
+      attributes: ['id', 'createdAt'],
       where: {
         applicationId: applicationId,
         typeId: {
@@ -461,74 +423,62 @@ export class RecallApplicationService implements IRecallApplicationService {
       ],
     })
 
-    if (!firstRecallAdvert) {
-      this.logger.warn(`No recall adverts found for application`, {
-        context: LOGGING_CONTEXT,
-        applicationId: applicationId,
-      })
-
-      // if there is no recall advert found, we cannot determine a minDate
-      return { minDate: getNextValidPublishingDate() }
-    }
-
-    if (firstRecallAdvert.publications.length === 0) {
+    if (!firstRecallAdvert || firstRecallAdvert.publications.length === 0) {
       this.logger.warn(
-        `No publications found for first recall advert of application`,
+        `No recall advert with a publication found for application`,
         {
           context: LOGGING_CONTEXT,
           applicationId: applicationId,
-          advertId: firstRecallAdvert.id,
+          advertId: firstRecallAdvert?.id,
         },
       )
 
+      return null
+    }
+
+    const [firstPublication] = firstRecallAdvert.publications
+
+    return {
+      advertId: firstRecallAdvert.id,
+      firstPublication: new Date(
+        firstPublication.publishedAt ?? firstPublication.scheduledAt,
+      ),
+    }
+  }
+
+  /**
+   * No skiptafundur may be held before two months and a week after the
+   * recall's first publication: the rule is on the estate's first meeting, and
+   * an earlier one would be held first. Once that day has passed, the minimum
+   * is the next publishing day. A meeting advertised on its own also needs a
+   * week's notice from its own publication, which addDivisionMeeting checks.
+   */
+  async getMinDateForDivisionMeeting(
+    applicationId: string,
+  ): Promise<GetMinDateResponseDto> {
+    const recall = await this.findRecallFirstPublication(applicationId)
+
+    if (!recall) {
       return { minDate: getNextValidPublishingDate() }
     }
 
-    const firstPublication = firstRecallAdvert.publications[0]
+    const minDay = getDivisionMeetingMinDay(recall.firstPublication)
+    const minDate =
+      minDay > new Date()
+        ? getNextValidPublishingDate(minDay)
+        : getNextValidPublishingDate()
 
-    if (firstRecallAdvert.divisionMeetingDate) {
-      const previousMeetingDate = new Date(
-        firstRecallAdvert.divisionMeetingDate,
-      )
+    this.logger.debug(`Setting division meeting min date`, {
+      context: LOGGING_CONTEXT,
+      applicationId: applicationId,
+      advertId: recall.advertId,
+      firstPublication: recall.firstPublication.toISOString(),
+      minDate: minDate.toISOString(),
+    })
 
-      const nextMinMeetingDate = addBusinessDays(previousMeetingDate, 5)
-
-      this.logger.debug(
-        `Found division meeting date in first recall advert, setting min date based on that date`,
-        {
-          context: LOGGING_CONTEXT,
-          applicationId: applicationId,
-          advertId: firstRecallAdvert.id,
-          previousMeetingDate: previousMeetingDate,
-          nextMinMeetingDate: nextMinMeetingDate.toISOString(),
-        },
-      )
-
-      return { minDate: nextMinMeetingDate }
-    }
-
-    const previousMeetingDate = firstPublication.publishedAt
-      ? new Date(firstPublication.publishedAt)
-      : new Date(firstPublication.scheduledAt)
-
-    // Adding 63 days (9 weeks) to the minDate
-    const nextMeetingDate = getNextValidPublishingDate(
-      addDays(previousMeetingDate, 63),
-    )
-
-    this.logger.debug(
-      `No division meeting date found in first recall advert, setting min date based on first publication date`,
-      {
-        context: LOGGING_CONTEXT,
-        applicationId: applicationId,
-        advertId: firstRecallAdvert.id,
-        previousMeetingDate: previousMeetingDate.toISOString(),
-        nextMeetingDate: nextMeetingDate.toISOString(),
-      },
-    )
-
-    return { minDate: nextMeetingDate }
+    return { minDate }
   }
+
   async submitRecallApplication(
     applicationId: string,
     user: DMRUser,
