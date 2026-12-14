@@ -6,6 +6,7 @@ import { Button } from '@dmr.is/ui/components/island-is/Button'
 import { toast } from '@dmr.is/ui/components/island-is/ToastContainer'
 
 import { markRenewalConfirmed } from '../../../lib/renewal-confirmation'
+import { getSubscriptionState } from '../../../lib/subscription-state'
 import { useTRPC } from '../../../lib/trpc/client/trpc'
 
 import { useMutation } from '@tanstack/react-query'
@@ -27,19 +28,21 @@ export const RegistrationButton = ({
   const { mutate: createRegistration, isPending } = useMutation(
     trpc.createSubscription.mutationOptions({
       onSuccess: async (data) => {
-        const failed = data?.success === false
-        if (failed) {
-          toast.error(
-            'Villa kom upp við skráningu, vinsamlegast hafið samband við þjónustuver',
-          )
+        if (data?.success === false) {
+          const refreshed = await update().catch(() => null)
+          if (
+            !refreshed?.user ||
+            getSubscriptionState(refreshed.user) !== 'deactivated'
+          ) {
+            toast.error(
+              'Villa kom upp við skráningu, vinsamlegast hafið samband við þjónustuver',
+            )
+          }
+          return
         }
+
         const session = await update()
-        if (
-          renewal &&
-          !failed &&
-          session?.user.isActive &&
-          session.user.subscribedTo
-        ) {
+        if (renewal && session?.user.isActive && session.user.subscribedTo) {
           markRenewalConfirmed()
         }
         setTimeout(() => {

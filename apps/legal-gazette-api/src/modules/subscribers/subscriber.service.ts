@@ -5,6 +5,7 @@ import { EventEmitter2 } from '@nestjs/event-emitter'
 import { InjectModel } from '@nestjs/sequelize'
 
 import { type DMRUser } from '@dmr.is/island-auth-nest/dmrUser'
+import { getSubscriptionEligibility } from '@dmr.is/legal-gazette-schemas'
 import { type Logger, LOGGER_PROVIDER } from '@dmr.is/logging'
 
 import { LegalGazetteEvents } from '../../core/constants'
@@ -97,18 +98,18 @@ export class SubscriberService implements ISubscriberService {
           'Subscriber not found when creating subscription',
         )
 
-        // Check if subscription is already active and not expired (idempotency check)
-        if (subscriber.isActive && subscriber.subscribedTo) {
-          const expiryDate = new Date(subscriber.subscribedTo)
-          if (expiryDate > new Date()) {
-            this.logger.info('Subscription already active, skipping payment', {
-              category: 'subscriber-service',
-              context: LOGGING_CONTEXT,
-              subscriberId: subscriber.id,
-              expiresAt: subscriber.subscribedTo,
-            })
-            return { success: true }
-          }
+        const eligibility = getSubscriptionEligibility(subscriber, new Date())
+        if (eligibility === 'deactivated') {
+          return { success: false }
+        }
+        if (eligibility === 'active') {
+          this.logger.info('Subscription already active, skipping payment', {
+            category: 'subscriber-service',
+            context: LOGGING_CONTEXT,
+            subscriberId: subscriber.id,
+            expiresAt: subscriber.subscribedTo,
+          })
+          return { success: true }
         }
 
         // Determine the actor nationalId - use actor if exists (delegation), otherwise user

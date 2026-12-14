@@ -311,6 +311,7 @@ describe('SubscriberService', () => {
         const result = await service.createSubscriptionForUser(user)
         // Assert: Should emit payment event for renewal
         expect(result).toEqual({ success: true })
+        expect(eventEmitter.emitAsync).toHaveBeenCalledTimes(1)
         expect(eventEmitter.emitAsync).toHaveBeenCalledWith(
           LegalGazetteEvents.SUBSCRIBER_CREATED,
           expect.objectContaining({
@@ -334,6 +335,7 @@ describe('SubscriberService', () => {
         const result = await service.createSubscriptionForUser(user)
         // Assert: Should emit payment event
         expect(result).toEqual({ success: true })
+        expect(eventEmitter.emitAsync).toHaveBeenCalledTimes(1)
         expect(eventEmitter.emitAsync).toHaveBeenCalledWith(
           LegalGazetteEvents.SUBSCRIBER_CREATED,
           expect.objectContaining({
@@ -378,36 +380,108 @@ describe('SubscriberService', () => {
       })
     })
     describe('edge cases', () => {
-      it('should treat subscription expiring today as expired', async () => {
-        // Arrange: Subscription expires exactly now
-        const now = new Date()
-        const subscriber = createMockSubscriber({
-          isActive: true,
-          subscribedTo: new Date(now.getTime() - 1000), // 1 second ago
-        })
-        subscriberModel.findOneOrThrow.mockResolvedValue(subscriber)
-        const user = createMockUser()
-        // Act
-        await service.createSubscriptionForUser(user)
-        // Assert: Should emit payment event since subscription just expired
-        expect(eventEmitter.emitAsync).toHaveBeenCalled()
+      it.each([true, false])(
+        'allows payment exactly at expiry (active %s)',
+        async (isActive) => {
+          const subscribedTo = new Date('2026-03-01T12:00:00Z')
+          jest.useFakeTimers().setSystemTime(subscribedTo)
+          try {
+            subscriberModel.findOneOrThrow.mockResolvedValue(
+              createMockSubscriber({ isActive, subscribedTo }),
+            )
+            const result =
+              await service.createSubscriptionForUser(createMockUser())
+            expect(result).toEqual({ success: true })
+            expect(eventEmitter.emitAsync).toHaveBeenCalledTimes(1)
+          } finally {
+            jest.useRealTimers()
+          }
+        },
+      )
+
+      it.each([null, new Date('2025-02-01')])(
+        'renews an inactive paid term once (end %s)',
+        async (subscribedTo) => {
+          subscriberModel.findOneOrThrow.mockResolvedValue(
+            createMockSubscriber({
+              subscribedFrom: new Date('2024-02-01'),
+              subscribedTo,
+            }),
+          )
+          const result =
+            await service.createSubscriptionForUser(createMockUser())
+          expect(result).toEqual({ success: true })
+          expect(eventEmitter.emitAsync).toHaveBeenCalledTimes(1)
+        },
+      )
+
+      it('propagates a failed payment listener', async () => {
+        subscriberModel.findOneOrThrow.mockResolvedValue(createMockSubscriber())
+        eventEmitter.emitAsync.mockRejectedValueOnce(
+          new Error('Payment failed'),
+        )
+        await expect(
+          service.createSubscriptionForUser(createMockUser()),
+        ).rejects.toThrow('Payment failed')
       })
-      it('should handle subscriber with isActive=false but future subscribedTo date', async () => {
-        // Arrange: Edge case - marked inactive but has future date (data inconsistency)
-        const futureDate = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)
-        const subscriber = createMockSubscriber({
-          isActive: false,
-          subscribedTo: futureDate,
-        })
-        subscriberModel.findOneOrThrow.mockResolvedValue(subscriber)
-        const user = createMockUser()
-        // Act
-        await service.createSubscriptionForUser(user)
-        // Assert: Should treat as needing subscription since isActive=false
-        expect(eventEmitter.emitAsync).toHaveBeenCalled()
+
+      it('skips payment for an open-ended active subscription', async () => {
+        subscriberModel.findOneOrThrow.mockResolvedValue(
+          createMockSubscriber({ isActive: true, subscribedTo: null }),
+        )
+
+        const result = await service.createSubscriptionForUser(createMockUser())
+
+        expect(result).toEqual({ success: true })
+        expect(eventEmitter.emitAsync).not.toHaveBeenCalled()
       })
+
+      it.each([null, new Date('2025-01-01')])(
+        'refuses an inactive term ending in the future (start %s)',
+        async (subscribedFrom) => {
+          const subscriber = createMockSubscriber({
+            subscribedFrom,
+            subscribedTo: new Date(Date.now() + 86400000),
+          })
+          subscriberModel.findOneOrThrow.mockResolvedValue(subscriber)
+
+          const result =
+            await service.createSubscriptionForUser(createMockUser())
+
+          expect(eventEmitter.emitAsync).not.toHaveBeenCalled()
+          expect(result).toEqual({ success: false })
+          expect(subscriberModel.update).not.toHaveBeenCalled()
+        },
+      )
     })
     describe('delegation support', () => {
+      it('refuses a delegated purchase based on the subject’s stored term', async () => {
+        const user = createMockUser({
+          actor: { nationalId: '9999999999', name: 'Actor Name', scope: [] },
+        })
+        const transaction = {}
+        lockService.runWithUserLock.mockImplementationOnce(
+          async (_key, fn) => ({
+            success: true,
+            result: await fn(transaction),
+          }),
+        )
+        subscriberModel.findOneOrThrow.mockResolvedValue(
+          createMockSubscriber({
+            subscribedTo: new Date(Date.now() + 86400000),
+          }),
+        )
+
+        const result = await service.createSubscriptionForUser(user)
+
+        expect(subscriberModel.findOneOrThrow).toHaveBeenCalledWith(
+          { where: { nationalId: user.nationalId }, transaction },
+          expect.any(String),
+        )
+        expect(result).toEqual({ success: false })
+        expect(eventEmitter.emitAsync).not.toHaveBeenCalled()
+      })
+
       it('should use actor nationalId when present (delegation)', async () => {
         // Arrange
         const inactiveSubscriber = createMockSubscriber({ isActive: false })
@@ -419,6 +493,7 @@ describe('SubscriberService', () => {
         // Act
         await service.createSubscriptionForUser(user)
         // Assert: Should use actor's nationalId
+        expect(eventEmitter.emitAsync).toHaveBeenCalledTimes(1)
         expect(eventEmitter.emitAsync).toHaveBeenCalledWith(
           LegalGazetteEvents.SUBSCRIBER_CREATED,
           expect.objectContaining({
