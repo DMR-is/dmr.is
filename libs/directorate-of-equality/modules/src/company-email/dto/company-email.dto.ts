@@ -62,7 +62,7 @@ export class CompanyEmailDto {
 
   @ApiNumber({
     description:
-      'Mailbox letters One did not confirm. It may hold or have sent them, so check One before sending again.',
+      'Recipients that may have received the message without it being confirmed: mailbox letters One did not confirm (check One before sending again), and emails whose send was cut off before its outcome was saved.',
   })
   unconfirmedCount!: number
 

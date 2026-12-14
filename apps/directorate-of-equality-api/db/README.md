@@ -561,26 +561,35 @@ retry runs under the same `COMPANY_MESSAGE` key, so One files the letter once: a
 key is re-armed first, and a delivery whose call was cut off or is `UNCERTAIN` is refused. A
 retry is refused while its batch is `QUEUED` or `SENDING`, and a delivery One already `SENT`
 is recorded `SENT` without a call. A retry stamps `updated_at` on the rows it claims; a row it
-claimed that is still `PENDING` 40 minutes later (the retry's process died) can be claimed
-again. A row the batch run itself left `PENDING` never is. A batch ends early, to `FAILED`,
-when it aborts, when an attachment can no longer be read, or, past the 24-hour resume window,
-when the resume task ends it; its leftover `PENDING` rows then become `FAILED`, so each gets a
-timeline entry and can be retried. When the write of a delivery's outcome fails (in a batch
-run that then aborts, or in a retry), the outcome the delivery returned is written again, so a
-sent email reads `SENT` rather than being failed and offered again; the row is left `PENDING`
-only if that write fails too, and the batch keeps its id in
-`company_email.unrecorded_recipient_id` (`m-20261214`) so no sweep offers it again. Rows the
-end-of-batch sweep could not reach (a failed read, a stop mid-loop) are failed by the resume
-task's re-sweep of `FAILED` batches, under the same conditions: rows the run left, untouched
-since `completed_at`, never the unrecorded one. Rows written before 11 Dec 2026 may differ,
-when the server still chose per company and fell back to email. `MAILBOX_UNCONFIRMED` is the
-recipient status for a letter One may hold or have sent but did not confirm; it is not
-`FAILED`, so nobody resends a letter that may already be in the mailbox, and its timeline
-entry is `CUSTOM_EMAIL_UNCONFIRMED`. `company_email.heartbeat_at` is bumped before every
-recipient while a batch is sent, so the resume task can finish a batch whose process died (no
-heartbeat for 40 minutes, created in the last 24 hours) under the same delivery keys, rather
-than leave its rows `PENDING`. It is also the claim token: each write is conditional on the
-value the run last wrote, so a run whose batch the resume task took over stops instead of
+claimed that is still `PENDING` 40 minutes later, with no send started (the retry's process
+died first), can be claimed again. A row the batch run itself left `PENDING` never is.
+`company_email_recipient.send_started_at` (`m-20261214`) is written just before each send and
+cleared with its outcome, so a `PENDING` row that carries it was cut off mid-send and may have
+gone out: no retry takes it over and no sweep fails it. An email is recorded
+`EMAIL_UNCONFIRMED` and never sent again; a new message is the way to reach a company it
+missed. A letter is recorded as its delivery reads: `SENT`, `FAILED` (retryable under the same
+key) when nothing reached One, otherwise `MAILBOX_UNCONFIRMED`. That happens in the batch's
+own end sweep, in a resume (which re-delivers a letter under its key, where One answers from
+its record), or in the resume task once the mark is 40 minutes old on an ended batch. When the
+write of a delivery's outcome fails (in a batch run that then aborts, or in a retry), the
+outcome the delivery returned is written again, so a sent email reads `SENT` rather than being
+failed and offered again; if that write fails too the mark stays and the row is settled as cut
+off. A batch ends early, to `FAILED`, when it aborts, when an attachment can no longer be
+read, or, past the 24-hour resume window, when the resume task ends it; its leftover `PENDING`
+rows are then settled, each with a timeline entry: `FAILED` with a retry when its send never
+started, as cut off when it did. `company_email.leftovers_swept_at` is set on a `FAILED` batch
+once that sweep reached every row; the resume task sweeps a `FAILED` batch again, at least
+five minutes after it ended, while it is null. The migration set it on every batch that had
+already failed, so batches from before it are never swept and keep whatever `PENDING` rows
+they had. Rows written before 11 Dec 2026 may differ, when the server still chose per company
+and fell back to email. `MAILBOX_UNCONFIRMED` is the recipient status for a letter One may
+hold or have sent but did not confirm, and `EMAIL_UNCONFIRMED` for an email whose send was cut
+off; neither is `FAILED`, so nobody resends a message that may already have arrived, and their
+timeline entry is `CUSTOM_EMAIL_UNCONFIRMED`. `company_email.heartbeat_at` is bumped before
+every recipient while a batch is sent, so the resume task can finish a batch whose process
+died (no heartbeat for 40 minutes, created in the last 24 hours) under the same delivery keys,
+rather than leave its rows `PENDING`. It is also the claim token: each write is conditional on
+the value the run last wrote, so a run whose batch the resume task took over stops instead of
 emailing its rows a second time.
 
 **Why its own table, not `company_event`.** A delivery is state that moves: a row is
@@ -1057,7 +1066,7 @@ Bucket placement is informational only, and always was. Compliance is decided by
 | `ApiKeyOriginEnum`                | `ISLAND_IS`, `ADMIN`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `ApiKeyScopeEnum`                 | `salary:submit`, `equality:submit`, `report:read`, `scoring:write`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `CompanyReminderTierEnum`         | `SIX_MONTHS`, `TWO_MONTHS`, `TWO_WEEKS`, `DUE`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| `CompanyEmailRecipientStatusEnum` | `PENDING`, `SENT`, `FAILED`, `SKIPPED_NO_EMAIL`, `SKIPPED_QUARANTINED`, `SKIPPED_MAILBOX_CLOSED`, `MAILBOX_UNCONFIRMED`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `CompanyEmailRecipientStatusEnum` | `PENDING`, `SENT`, `FAILED`, `SKIPPED_NO_EMAIL`, `SKIPPED_QUARANTINED`, `SKIPPED_MAILBOX_CLOSED`, `MAILBOX_UNCONFIRMED`, `EMAIL_UNCONFIRMED`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `CompanyEmailChannelEnum`         | `EMAIL`, `MAILBOX`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `CommentVisibilityEnum`           | `INTERNAL`, `EXTERNAL`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `CommentAuthorKindEnum`           | `REVIEWER`, `COMPANY`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |

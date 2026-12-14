@@ -56,18 +56,26 @@ export interface ICompanyEmailService {
   ): Promise<void>
 
   /**
-   * End the batches the resume task will no longer pick up, failing their
-   * PENDING rows so each company gets a "Reyna aftur". Sends nothing.
-   * Returns how many were ended.
+   * End the batches the resume task will no longer pick up, settling their
+   * PENDING rows: FAILED with a "Reyna aftur", or unconfirmed when the send
+   * was cut off. Sends nothing. Returns how many were ended.
    */
   endStrandedBatches(): Promise<number>
 
   /**
-   * Fail the PENDING rows an ended batch's own sweep missed, each with its
-   * timeline entry and "Reyna aftur". Sends nothing. Returns how many
-   * batches it looked at.
+   * Settle the PENDING rows an ended batch's own sweep missed, as that
+   * sweep would, on FAILED batches not yet marked swept. Sends nothing.
+   * Returns how many rows it settled.
    */
   sweepEndedBatches(): Promise<number>
+
+  /**
+   * Record unconfirmed, with a timeline entry, the rows of ended batches
+   * whose send was cut off (`sendStartedAt` set, outcome never saved) for
+   * longer than `COMPANY_EMAIL_STALE_MS`. Sends nothing. Returns how many
+   * rows it settled.
+   */
+  settleUnconfirmedRows(): Promise<number>
 
   /**
    * Resolve who this message would go to, without writing or sending anything.

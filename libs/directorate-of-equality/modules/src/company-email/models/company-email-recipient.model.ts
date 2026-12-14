@@ -39,6 +39,7 @@ type CompanyEmailRecipientAttributes = {
   channel: CompanyEmailChannelEnum
   error: string | null
   sentAt: Date | null
+  sendStartedAt: Date | null
 }
 
 type CompanyEmailRecipientCreateAttributes = {
@@ -50,6 +51,7 @@ type CompanyEmailRecipientCreateAttributes = {
   channel?: CompanyEmailChannelEnum
   error?: string | null
   sentAt?: Date | null
+  sendStartedAt?: Date | null
 }
 
 @MutableTable({ tableName: DoeModels.COMPANY_EMAIL_RECIPIENT })
@@ -95,14 +97,23 @@ export class CompanyEmailRecipientModel extends MutableModel<
 
   /**
    * The SES failure or the mailbox outcome, verbatim: on a FAILED row (also
-   * why a batch that ended early failed it) and a MAILBOX_UNCONFIRMED row.
-   * Null otherwise, and cleared when a retry claims the row.
+   * why a batch that ended early failed it) and an unconfirmed row (why it
+   * is unconfirmed). Null otherwise, and cleared when a retry claims the row.
    */
   @Column({ type: DataType.TEXT, allowNull: true })
   error!: string | null
 
   @Column({ type: DataType.DATE, allowNull: true, field: 'sent_at' })
   sentAt!: Date | null
+
+  /**
+   * Set just before this recipient is sent and cleared when its outcome is
+   * recorded. A PENDING row carrying it was cut off mid-send and may have
+   * gone out: no retry takes it over and no sweep fails it. An email is
+   * recorded EMAIL_UNCONFIRMED, a letter as its delivery record reads.
+   */
+  @Column({ type: DataType.DATE, allowNull: true, field: 'send_started_at' })
+  sendStartedAt!: Date | null
 
   @BelongsTo(() => CompanyEmailModel, {
     foreignKey: 'companyEmailId',

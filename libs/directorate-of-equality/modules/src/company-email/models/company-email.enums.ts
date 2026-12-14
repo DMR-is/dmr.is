@@ -45,6 +45,13 @@ export enum CompanyEmailRecipientStatusEnum {
    * second letter in the mailbox. Check the delivery in One first.
    */
   MAILBOX_UNCONFIRMED = 'MAILBOX_UNCONFIRMED',
+  /**
+   * EMAIL only: the send started and its outcome was never saved (the
+   * process stopped, or the database refused the write), so it may be out.
+   * Never sent again by a retry or a resume: if the company did not get
+   * it, a new message is the way to reach it.
+   */
+  EMAIL_UNCONFIRMED = 'EMAIL_UNCONFIRMED',
 }
 
 /**

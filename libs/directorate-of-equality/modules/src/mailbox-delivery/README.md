@@ -9,25 +9,28 @@ submission receipt and the approval and denial letters, from `notice_outbox`),
 the deadline-reminder task, and the company-register message send
 (`company-email/`, kind `COMPANY_MESSAGE`, keyed on the batch id).
 
-A `COMPANY_MESSAGE` key is called again in two cases. The `CompanyEmailResumeTask`
-(doe-api, every five minutes) finishes a QUEUED or SENDING batch whose process left
-it, by its `company_email.heartbeat_at`, under the same keys, one batch per run and
-only batches from the last 24 hours; that includes a batch that left its mailbox rows
-PENDING because One was unavailable. And an admin retries a FAILED recipient from the
-company timeline, which calls the same key again: a filed letter resumes at the
-send step, a key One already SENT answers SENT without a call, and a key whose
-attempts are spent is re-armed first. The retry is refused when a call may be
-under way, was cut off, or ended UNCERTAIN. An older stranded batch is ended by
-the same task: it becomes FAILED and its PENDING rows FAILED, each with a
-"Reyna aftur", and nothing is sent late. Never send an interrupted batch again
-as a new one: new keys file a second letter for every company it reached. A
-delivery that ended UNCERTAIN, was cut off or is held elsewhere is recorded on
-the recipient row as `MAILBOX_UNCONFIRMED`: check One first, and settle it SENT
-here if the letter is there. Settling a `COMPANY_MESSAGE` delivery also settles
-its recipient row, with a timeline entry under the person who checked One: SENT,
-or FAILED for NOT_SENT, which the admin can then retry. Re-arming one or settling
-it NOT_SENT sends nothing by itself; only an admin's retry of a FAILED recipient
-calls the key again.
+A `COMPANY_MESSAGE` key is called again in two cases. The
+`CompanyEmailResumeTask` (doe-api, every five minutes) finishes a QUEUED or
+SENDING batch whose process left it, by its `company_email.heartbeat_at`, under
+the same keys, one batch per run and only batches from the last 24 hours; that
+includes a batch that left its mailbox rows PENDING because One was unavailable.
+And an admin retries a FAILED recipient from the company timeline, which calls
+the same key again: a filed letter resumes at the send step, a key One already
+SENT answers SENT without a call, and a key whose attempts are spent is re-armed
+first. The retry is refused when a call may be under way, was cut off, or ended
+UNCERTAIN. An older stranded batch is ended by the same task: it becomes FAILED
+and its PENDING rows FAILED, each with a "Reyna aftur", and nothing is sent
+late; a row whose send had started (`send_started_at`) is recorded as its
+delivery reads instead (SENT, FAILED when nothing reached One, otherwise
+`MAILBOX_UNCONFIRMED`). Never send an interrupted batch again as a new one: new
+keys file a second letter for every company it reached. A delivery that ended
+UNCERTAIN, was cut off or is held elsewhere is recorded on the recipient row as
+`MAILBOX_UNCONFIRMED`: check One first, and settle it SENT here if the letter is
+there. Settling a `COMPANY_MESSAGE` delivery also settles its recipient row,
+with a timeline entry under the person who checked One: SENT, or FAILED for
+NOT_SENT, which the admin can then retry. Re-arming one or settling it NOT_SENT
+sends nothing by itself; only an admin's retry of a FAILED recipient calls the
+key again.
 
 A company gets a letter only when all three hold:
 

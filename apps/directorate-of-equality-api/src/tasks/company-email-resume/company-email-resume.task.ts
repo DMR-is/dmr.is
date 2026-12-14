@@ -39,6 +39,10 @@ const LOGGING_CONTEXT = COMPANY_EMAIL_RESUME_LOGGING_CONTEXT
  * batch stranded before this task existed is not sent late on its own. An
  * older stranded batch is ended instead (`endStrandedBatches`): FAILED, with
  * a "Reyna aftur" per company it never reached.
+ *
+ * Each run also settles what an ended batch left behind: PENDING rows its
+ * own end sweep missed (`sweepEndedBatches`), and rows whose send was cut
+ * off and may have gone out (`settleUnconfirmedRows`), recorded unconfirmed.
  */
 @Injectable()
 export class CompanyEmailResumeTask {
@@ -105,13 +109,26 @@ export class CompanyEmailResumeTask {
     }
 
     // Also outside the lock: each row's write is conditional on it still
-    // being the batch run's PENDING row. After the ends above, so a batch
-    // they ended but could not fully sweep is picked up on the next run.
+    // being the batch run's PENDING row. It looks only at batches that ended
+    // at least one tick ago, so not at the ones just ended above.
     try {
       await this.companyEmailService.sweepEndedBatches()
     } catch (error) {
       this.logger.error(
         'Company email resume task could not sweep ended batches',
+        {
+          context: LOGGING_CONTEXT,
+          errorMessage: error instanceof Error ? error.message : String(error),
+        },
+      )
+    }
+
+    // Also outside the lock: each write is conditional on the row's marker.
+    try {
+      await this.companyEmailService.settleUnconfirmedRows()
+    } catch (error) {
+      this.logger.error(
+        'Company email resume task could not settle cut-off rows',
         {
           context: LOGGING_CONTEXT,
           errorMessage: error instanceof Error ? error.message : String(error),

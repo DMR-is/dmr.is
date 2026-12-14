@@ -8944,7 +8944,8 @@
           "SKIPPED_NO_EMAIL",
           "SKIPPED_QUARANTINED",
           "SKIPPED_MAILBOX_CLOSED",
-          "MAILBOX_UNCONFIRMED"
+          "MAILBOX_UNCONFIRMED",
+          "EMAIL_UNCONFIRMED"
         ],
         "description": "Why a MAILBOX send would skip this company (SKIPPED_MAILBOX_CLOSED or SKIPPED_QUARANTINED), or null when it would be sent. Computed by the rule the send applies."
       },
@@ -9211,7 +9212,7 @@
           },
           "unconfirmedCount": {
             "type": "number",
-            "description": "Mailbox letters One did not confirm. It may hold or have sent them, so check One before sending again."
+            "description": "Recipients that may have received the message without it being confirmed: mailbox letters One did not confirm (check One before sending again), and emails whose send was cut off before its outcome was saved."
           },
           "skippedCount": {
             "type": "number",

@@ -1025,11 +1025,12 @@ export const reportText = {
     customEmailSkipped: 'sendi skilaboð sem voru ekki send',
     customEmailSkippedNoActor:
       'Skilaboð til fyrirtækis {company} voru ekki send',
-    // Not "komust ekki": One may have sent it, and a resend would duplicate it.
+    // Not "komust ekki": it may have gone out, and a resend would duplicate
+    // it. Either channel; the entry's detail says which.
     customEmailUnconfirmed:
-      'sendi skilaboð í pósthólf á island.is en ekki tókst að staðfesta að þau bærust',
+      'sendi skilaboð en ekki tókst að staðfesta að þau bærust',
     customEmailUnconfirmedNoActor:
-      'Ekki tókst að staðfesta að skilaboð til fyrirtækis {company} bærust í pósthólf á island.is',
+      'Ekki tókst að staðfesta að skilaboð til fyrirtækis {company} bærust',
     customEmailSubject: 'Efni',
     customEmailShow: 'Sjá skilaboð',
     // Retry of one failed company send: same message, same channel.

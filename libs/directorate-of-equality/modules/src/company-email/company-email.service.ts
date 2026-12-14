@@ -136,6 +136,8 @@ const EVENT_FOR_STATUS: Record<
   // a "did not arrive" title would invite a resend that duplicates it.
   [CompanyEmailRecipientStatusEnum.MAILBOX_UNCONFIRMED]:
     CompanyEventTypeEnum.CUSTOM_EMAIL_UNCONFIRMED,
+  [CompanyEmailRecipientStatusEnum.EMAIL_UNCONFIRMED]:
+    CompanyEventTypeEnum.CUSTOM_EMAIL_UNCONFIRMED,
   // Nothing has happened yet, so there is nothing to record.
   [CompanyEmailRecipientStatusEnum.PENDING]: null,
 }
@@ -194,6 +196,14 @@ const MAILBOX_SENT_DETAIL = 'sent í stafrænt pósthólf á island.is'
 /** Timeline detail for a message delivered by email. */
 const EMAIL_SENT_DETAIL = 'sent í tölvupósti'
 
+/**
+ * Timeline detail for an email whose send was cut off before its outcome
+ * was saved. Never sent again: if the company did not get it, a new message
+ * is the way to reach it.
+ */
+const EMAIL_UNCONFIRMED_DETAIL =
+  'óvíst hvort tölvupósturinn fór — sendingin stöðvaðist áður en niðurstaðan var skráð; ef hann barst ekki þarf að senda ný skilaboð'
+
 /** Timeline detail for a mailbox letter One did not confirm. */
 const MAILBOX_UNCONFIRMED_DETAIL =
   'óvíst hvort skilaboðin bárust í stafrænt pósthólf — athugið í One áður en þau eru send aftur'
@@ -223,7 +233,18 @@ const outcomeValues = ({ status, channel, error }: DeliveryOutcome) => ({
   channel,
   error,
   sentAt: status === CompanyEmailRecipientStatusEnum.SENT ? new Date() : null,
+  // The outcome is known: the row no longer reads as cut off mid-send.
+  sendStartedAt: null,
 })
+
+const CUT_OFF_ERROR =
+  'stopped while this recipient was being sent; it may have gone out'
+
+/** How many batches one tick of the resume task ends, and sweeps. */
+const TASK_BATCH_LIMIT = 20
+
+/** How many cut-off rows one tick of the resume task settles. */
+const TASK_ROW_LIMIT = 200
 
 /**
  * `deliverOne`'s write of an outcome threw. The delivery itself returned
@@ -553,10 +574,12 @@ export class CompanyEmailService implements ICompanyEmailService {
         : null,
       sentCount: counts[CompanyEmailRecipientStatusEnum.SENT],
       failedCount: counts[CompanyEmailRecipientStatusEnum.FAILED],
-      // Apart from the failures: One may hold or have sent these, so they are
-      // not safe to resend the way a failure is.
+      // Apart from the failures: these may have arrived (a letter One may
+      // hold, an email that may be out), so they are not safe to resend the
+      // way a failure is.
       unconfirmedCount:
-        counts[CompanyEmailRecipientStatusEnum.MAILBOX_UNCONFIRMED],
+        counts[CompanyEmailRecipientStatusEnum.MAILBOX_UNCONFIRMED] +
+        counts[CompanyEmailRecipientStatusEnum.EMAIL_UNCONFIRMED],
       skippedCount:
         counts[CompanyEmailRecipientStatusEnum.SKIPPED_NO_EMAIL] +
         counts[CompanyEmailRecipientStatusEnum.SKIPPED_QUARANTINED] +
@@ -592,8 +615,9 @@ export class CompanyEmailService implements ICompanyEmailService {
     // up, is left to it: a resume run reads PENDING rows, so a row this retry
     // had claimed would be delivered twice. A batch stranded past the resume
     // window counts as live too, until `endStrandedBatches` ends it (within
-    // a few ticks: it ends the oldest 20 per tick): that sweep fails PENDING
-    // rows, so a row claimed before it would be marked FAILED mid-send. The
+    // a few ticks: `TASK_BATCH_LIMIT` per tick, oldest first): that sweep
+    // fails PENDING rows, so a row claimed before it would be marked FAILED
+    // mid-send. The
     // admin is told which of the two it is.
     const now = Date.now()
     if (isBatchLive(batch)) {
@@ -671,7 +695,11 @@ export class CompanyEmailService implements ICompanyEmailService {
     // `updatedAt`, so two clicks retry once and a PENDING row is taken over
     // only once it has gone stale.
     const [, claimedRows] = await this.recipientModel.update(
-      { status: CompanyEmailRecipientStatusEnum.PENDING, error: null },
+      {
+        status: CompanyEmailRecipientStatusEnum.PENDING,
+        error: null,
+        sendStartedAt: null,
+      },
       {
         where: {
           id: rows.map((r) => r.id),
@@ -742,7 +770,8 @@ export class CompanyEmailService implements ICompanyEmailService {
     )
     if (!state) return null
 
-    switch (classifyResend(state)) {
+    const resend = classifyResend(state)
+    switch (resend) {
       case 'busy':
         throw new BadRequestException(companyEmailMessages.retryWhileSending())
       case 'unsafe':
@@ -754,6 +783,14 @@ export class CompanyEmailService implements ICompanyEmailService {
       case 'resend':
       case 'sent':
         break
+      default: {
+        // A new class is a compile error here; at runtime it is refused.
+        const unhandled: never = resend
+        throw new BadRequestException(
+          companyEmailMessages.retryNotSafe(),
+          String(unhandled),
+        )
+      }
     }
     return state.exhausted
       ? { deliveryId: state.deliveryId, status: state.status }
@@ -761,9 +798,13 @@ export class CompanyEmailService implements ICompanyEmailService {
   }
 
   /**
-   * Deliver the rows a retry claimed. A row whose delivery throws goes back
-   * to FAILED, so it can be retried again rather than stranded PENDING; one
-   * left PENDING by a restart is taken over by a later retry once stale.
+   * Deliver the rows a retry claimed. A row whose delivery throws before
+   * any send goes back to FAILED, so it can be retried again. One whose send
+   * returned but whose write threw gets that outcome written again; if that
+   * fails too it stays PENDING with its `sendStartedAt`, so no retry takes it
+   * over and the resume task settles it as unconfirmed. A row a restart left
+   * PENDING before its send started is taken over by a later retry once
+   * stale.
    */
   private async deliverRetry(
     companyEmailId: string,
@@ -817,6 +858,7 @@ export class CompanyEmailService implements ICompanyEmailService {
         // The send returned and its write threw: record what happened. A
         // put-back to FAILED would offer to send a sent email again.
         if (error instanceof OutcomeWriteError) {
+          // A failure is logged there; the row keeps its send marker.
           await this.rewriteOutcome(
             row,
             error.outcome,
@@ -840,7 +882,9 @@ export class CompanyEmailService implements ICompanyEmailService {
             },
           )
           .catch((putBackError) => {
-            // Left PENDING: a later retry takes it over once stale.
+            // Left PENDING: a later retry takes it over once stale, or, if
+            // the send marker could not be cleared either, the resume task
+            // settles it as cut off.
             this.logger.error(
               'Could not put a failed company message retry back to FAILED',
               {
@@ -1430,23 +1474,22 @@ export class CompanyEmailService implements ICompanyEmailService {
       // a fault after that is the write of its outcome: write it again before
       // the sweep, which for a sent email would otherwise offer to send it
       // twice. First, so the batch reads as it ended, whoever ends it.
-      const interrupted = error instanceof OutcomeWriteError ? error : null
-      const recorded = interrupted
-        ? await this.rewriteOutcome(
-            interrupted.row,
-            interrupted.outcome,
-            companyEmailId,
-            subject,
-            actorUserId,
-          )
-        : true
+      if (error instanceof OutcomeWriteError) {
+        await this.rewriteOutcome(
+          error.row,
+          error.outcome,
+          companyEmailId,
+          subject,
+          actorUserId,
+        )
+      }
 
       // Best-effort. If the database is what failed the batch is left in SENDING,
       // with its PENDING rows naming exactly what never went out. An ended batch
       // is walked by nobody, so its PENDING rows (some may be waiting out a One
       // outage) become FAILED, each with its timeline entry and so its "Reyna
-      // aftur". A row whose outcome could not be written again stays out of
-      // that: its message may be out.
+      // aftur". A row whose outcome could not be written again still carries
+      // its `sendStartedAt`, so the sweep records it unconfirmed instead.
       await this.endBatch(
         companyEmailId,
         { heartbeatAt: heartbeat },
@@ -1454,7 +1497,6 @@ export class CompanyEmailService implements ICompanyEmailService {
           subject,
           actorUserId,
           error: 'batch aborted before this recipient was sent',
-          exceptRowId: recorded ? null : (interrupted?.row.id ?? null),
         },
       ).catch((updateError) => {
         this.logger.error(
@@ -1481,9 +1523,9 @@ export class CompanyEmailService implements ICompanyEmailService {
 
   /**
    * End a batch FAILED, conditional on `where`, and when this call ended it,
-   * record its PENDING rows FAILED. Returns whether this call ended it. The
-   * one way a batch is ended early: on abort, on an unreadable attachment and
-   * past the resume window.
+   * settle its PENDING rows (`failLeftoverRows`). Returns whether this call
+   * ended it. The one way a batch is ended early: on abort, on an unreadable
+   * attachment and past the resume window.
    *
    * Outside any ambient transaction, so the end commits on its own and a
    * retry's read sees it.
@@ -1491,43 +1533,74 @@ export class CompanyEmailService implements ICompanyEmailService {
   private async endBatch(
     companyEmailId: string,
     where: Record<string | symbol, unknown>,
-    leftover: {
-      subject: string
-      actorUserId: string
-      error: string
-      exceptRowId?: string | null
-    },
+    leftover: { subject: string; actorUserId: string; error: string },
   ): Promise<boolean> {
     const endedAt = new Date()
     const [ended] = await this.companyEmailModel.update(
-      {
-        status: CompanyEmailStatusEnum.FAILED,
-        completedAt: endedAt,
-        // Kept with the batch, so the later re-sweep passes over it too.
-        unrecordedRecipientId: leftover.exceptRowId ?? null,
-      },
+      { status: CompanyEmailStatusEnum.FAILED, completedAt: endedAt },
       { where: { ...where, id: companyEmailId }, transaction: null },
     )
     if (ended !== 1) return false
 
-    await this.failLeftoverRows(
+    await this.sweepBatch(
       companyEmailId,
       leftover.subject,
       leftover.actorUserId,
       leftover.error,
       endedAt,
-      leftover.exceptRowId ?? null,
     )
     return true
   }
 
   /**
+   * `failLeftoverRows`, then `leftoversSweptAt` once it reached every row,
+   * so the resume task's re-sweep looks at the batch only while it has not.
+   * Returns how many rows it settled.
+   */
+  private async sweepBatch(
+    companyEmailId: string,
+    subject: string,
+    actorUserId: string,
+    error: string,
+    endedAt: Date,
+  ): Promise<number> {
+    const { settled, complete } = await this.failLeftoverRows(
+      companyEmailId,
+      subject,
+      actorUserId,
+      error,
+      endedAt,
+    )
+    if (complete) {
+      await this.companyEmailModel
+        .update(
+          { leftoversSweptAt: new Date() },
+          { where: { id: companyEmailId }, transaction: null },
+        )
+        .catch((failure) => {
+          // Harmless: the re-sweep looks at the batch again and finds nothing.
+          this.logger.warn('Could not mark a company email batch swept', {
+            context: LOGGING_CONTEXT,
+            companyEmailId,
+            errorMessage:
+              failure instanceof Error ? failure.message : String(failure),
+          })
+        })
+    }
+    return settled
+  }
+
+  /**
    * Write again an outcome whose first write threw (`OutcomeWriteError`):
    * the delivery returned it, so the message went out or did not, and the
-   * row must say which rather than be failed and offered again. Conditional
-   * on PENDING, unlike `deliverOne`'s write: the caller no longer holds the
-   * row once its run or retry faulted, so another retry may have claimed it.
-   * Returns whether the row is settled; false leaves it PENDING, logged.
+   * row must say which rather than be failed and offered again.
+   *
+   * Conditional on PENDING because the first write may have committed and
+   * only its reply been lost. Then nothing changes here, and the row is read
+   * back: if it already holds this outcome, only its timeline entry is
+   * missing, and it is written; any other status is logged and left. A
+   * write that fails leaves the row PENDING with its `sendStartedAt`,
+   * logged, for the resume task to settle as cut off.
    */
   private async rewriteOutcome(
     row: CompanyEmailRecipientModel,
@@ -1535,7 +1608,7 @@ export class CompanyEmailService implements ICompanyEmailService {
     companyEmailId: string,
     subject: string,
     actorUserId: string,
-  ): Promise<boolean> {
+  ): Promise<void> {
     try {
       const [changed] = await this.recipientModel.update(
         outcomeValues(outcome),
@@ -1547,17 +1620,34 @@ export class CompanyEmailService implements ICompanyEmailService {
           transaction: null,
         },
       )
-      if (changed === 1) {
-        await this.emitOutcome(
-          row,
-          companyEmailId,
-          subject,
-          outcome.status,
-          outcome.error,
-          actorUserId,
-        )
+      if (changed !== 1) {
+        const current = await this.recipientModel.findOne({
+          where: { id: row.id },
+          attributes: ['status'],
+          transaction: null,
+        })
+        if (current?.status !== outcome.status) {
+          this.logger.warn(
+            'A company message row held another outcome when its write was repeated; left as it is',
+            {
+              context: LOGGING_CONTEXT,
+              companyEmailId,
+              recipientId: row.id,
+              outcome: outcome.status,
+              found: current?.status ?? null,
+            },
+          )
+          return
+        }
       }
-      return true
+      await this.emitOutcome(
+        row,
+        companyEmailId,
+        subject,
+        outcome.status,
+        outcome.error,
+        actorUserId,
+      )
     } catch (failure) {
       this.logger.error(
         'A company message outcome could not be recorded after its write failed; the recipient is left PENDING',
@@ -1570,7 +1660,6 @@ export class CompanyEmailService implements ICompanyEmailService {
             failure instanceof Error ? failure.message : String(failure),
         },
       )
-      return false
     }
   }
 
@@ -1583,14 +1672,15 @@ export class CompanyEmailService implements ICompanyEmailService {
   }
 
   /**
-   * Record the PENDING rows of a batch that ended without them as FAILED,
-   * each with its timeline entry and so its "Reyna aftur".
+   * Settle the PENDING rows of a batch that ended without them, each with
+   * its timeline entry: FAILED, with its "Reyna aftur", when its send never
+   * started; by `cutOffOutcome` when it started and its outcome was never
+   * saved, so an email that may be out is not offered again.
    *
    * Row by row and conditional on the row still being PENDING and untouched
    * since `endedAt`: a retry's claim stamps `updatedAt`, so a row a retry
-   * took over the moment the batch ended is never written back to FAILED.
-   * A row this cannot reach stays PENDING and is logged. `exceptRowId` is a
-   * row whose message may already be out, which must not be offered again.
+   * took over the moment the batch ended is never written under it. A row
+   * this cannot reach stays PENDING and is logged; `complete` is false then.
    */
   private async failLeftoverRows(
     companyEmailId: string,
@@ -1598,17 +1688,12 @@ export class CompanyEmailService implements ICompanyEmailService {
     actorUserId: string,
     error: string,
     endedAt: Date,
-    exceptRowId: string | null = null,
-  ): Promise<void> {
+  ): Promise<{ settled: number; complete: boolean }> {
     const untouched = leftByRunWhere(endedAt)
     let leftover: CompanyEmailRecipientModel[]
     try {
       leftover = await this.recipientModel.findAll({
-        where: {
-          companyEmailId,
-          ...untouched,
-          ...(exceptRowId ? { id: { [Op.ne]: exceptRowId } } : {}),
-        },
+        where: { companyEmailId, ...untouched },
         include: [
           {
             model: CompanyModel,
@@ -1617,6 +1702,7 @@ export class CompanyEmailService implements ICompanyEmailService {
             required: false,
           },
         ],
+        transaction: null,
       })
     } catch (failure) {
       this.logger.error('Could not read the rows an ended batch left', {
@@ -1625,26 +1711,38 @@ export class CompanyEmailService implements ICompanyEmailService {
         errorMessage:
           failure instanceof Error ? failure.message : String(failure),
       })
-      return
+      return { settled: 0, complete: false }
     }
 
+    let settled = 0
+    let complete = true
     for (const row of leftover) {
       try {
+        const outcome =
+          row.sendStartedAt != null
+            ? await this.cutOffOutcome(row, companyEmailId)
+            : {
+                status: CompanyEmailRecipientStatusEnum.FAILED,
+                channel: row.channel,
+                error,
+              }
         const [changed] = await this.recipientModel.update(
-          { status: CompanyEmailRecipientStatusEnum.FAILED, error },
-          { where: { id: row.id, ...untouched } },
+          outcomeValues(outcome),
+          { where: { id: row.id, ...untouched }, transaction: null },
         )
         if (changed !== 1) continue
+        settled += 1
         await this.emitOutcome(
           row,
           companyEmailId,
           subject,
-          CompanyEmailRecipientStatusEnum.FAILED,
-          error,
+          outcome.status,
+          outcome.error,
           actorUserId,
         )
       } catch (failure) {
-        this.logger.error('Could not fail a row an ended batch left', {
+        complete = false
+        this.logger.error('Could not settle a row an ended batch left', {
           context: LOGGING_CONTEXT,
           companyEmailId,
           companyId: row.companyId,
@@ -1653,15 +1751,16 @@ export class CompanyEmailService implements ICompanyEmailService {
         })
       }
     }
+    return { settled, complete }
   }
 
   /**
    * End the QUEUED or SENDING batches the resume task will no longer pick
    * up: older than the resume window, with a stale heartbeat. Each becomes
    * FAILED (conditional on the heartbeat it was read with, so a live run is
-   * never ended under it) and its PENDING rows FAILED with their timeline
-   * entries. Nothing is sent late: the admin decides, per company, with
-   * "Reyna aftur".
+   * never ended under it) and its PENDING rows are settled with their
+   * timeline entries. Nothing is sent late: the admin decides, per company,
+   * with "Reyna aftur".
    */
   async endStrandedBatches(): Promise<number> {
     const now = Date.now()
@@ -1669,7 +1768,7 @@ export class CompanyEmailService implements ICompanyEmailService {
       where: strandedBatchWhere(now),
       attributes: ['id', 'subject', 'createdByUserId', 'heartbeatAt'],
       order: [['createdAt', 'ASC']],
-      limit: 20,
+      limit: TASK_BATCH_LIMIT,
     })
 
     let endedCount = 0
@@ -1701,58 +1800,183 @@ export class CompanyEmailService implements ICompanyEmailService {
   }
 
   /**
-   * Fail the PENDING rows an ended batch's own sweep missed (its read
-   * failed, a row's update failed, or the process stopped mid-loop), each
-   * with its timeline entry and "Reyna aftur". Run by the resume task, so
-   * such a row is not stuck without an entry for good.
-   *
-   * The same conditions as the sweep at the end: only rows the batch run
-   * left (untouched since `completedAt`, so never a retry's claim), and
-   * never the batch's `unrecordedRecipientId`. Returns how many batches it
-   * looked at.
+   * Sweep again the FAILED batches whose own end sweep did not reach every
+   * row (its read failed, a row's write failed, or the process stopped
+   * mid-loop): `leftoversSweptAt` is still null. Ended at least one tick
+   * ago, so a sweep still running is not raced. Batches that ended before
+   * this existed were marked swept by its migration and are never looked
+   * at. Returns how many rows it settled.
    */
   async sweepEndedBatches(): Promise<number> {
-    const pending = await this.recipientModel.findAll({
-      where: { status: CompanyEmailRecipientStatusEnum.PENDING },
-      attributes: ['companyEmailId'],
+    const batches = await this.companyEmailModel.findAll({
+      where: {
+        status: CompanyEmailStatusEnum.FAILED,
+        leftoversSweptAt: null,
+        completedAt: {
+          [Op.lt]: new Date(Date.now() - COMPANY_EMAIL_RESUME_TICK_MS),
+        },
+      },
+      attributes: ['id', 'subject', 'createdByUserId', 'completedAt'],
+      order: [['completedAt', 'ASC']],
+      limit: TASK_BATCH_LIMIT,
+      transaction: null,
+    })
+
+    let settled = 0
+    for (const batch of batches) {
+      if (!batch.completedAt) continue
+      settled += await this.sweepBatch(
+        batch.id,
+        batch.subject,
+        batch.createdByUserId,
+        'batch ended before this recipient was recorded',
+        batch.completedAt,
+      )
+    }
+    return settled
+  }
+
+  /**
+   * The outcome of a row whose send was cut off. An email may be out and
+   * cannot be checked: EMAIL_UNCONFIRMED, never sent again. A letter is
+   * read from its delivery under the batch's key, as `deliverToMailbox`
+   * reads one that threw: nothing reached One, FAILED and retryable under
+   * the same key; SENT by its own record, SENT; anything else, or a read
+   * that fails, MAILBOX_UNCONFIRMED.
+   */
+  private async cutOffOutcome(
+    row: CompanyEmailRecipientModel,
+    companyEmailId: string,
+  ): Promise<DeliveryOutcome> {
+    if (row.channel !== CompanyEmailChannelEnum.MAILBOX) {
+      return {
+        status: CompanyEmailRecipientStatusEnum.EMAIL_UNCONFIRMED,
+        channel: CompanyEmailChannelEnum.EMAIL,
+        error: CUT_OFF_ERROR,
+      }
+    }
+    const channel = CompanyEmailChannelEnum.MAILBOX
+    let state: MailboxDeliveryState | null | undefined
+    try {
+      state = await this.mailboxDeliveryService.findDelivery(
+        buildMailboxDeliveryIdempotencyKey({
+          kind: MailboxDeliveryKindEnum.COMPANY_MESSAGE,
+          companyId: row.companyId,
+          discriminator: companyEmailId,
+        }),
+      )
+    } catch (readError) {
+      this.logger.warn('Could not read back a company message delivery', {
+        context: LOGGING_CONTEXT,
+        companyEmailId,
+        companyId: row.companyId,
+        errorMessage:
+          readError instanceof Error ? readError.message : String(readError),
+      })
+      state = undefined
+    }
+    switch (classifyResend(state)) {
+      case 'none':
+      case 'resend':
+        return {
+          status: CompanyEmailRecipientStatusEnum.FAILED,
+          channel,
+          error: mailboxError('cut off before One took the letter'),
+        }
+      case 'sent':
+        return {
+          status: CompanyEmailRecipientStatusEnum.SENT,
+          channel,
+          error: null,
+        }
+      default:
+        return {
+          status: CompanyEmailRecipientStatusEnum.MAILBOX_UNCONFIRMED,
+          channel,
+          error: mailboxError(CUT_OFF_ERROR),
+        }
+    }
+  }
+
+  /**
+   * Settle the rows of ended batches whose send started and whose outcome
+   * was never saved: a retry whose process died mid-send, or whose two
+   * writes both failed. By `cutOffOutcome`, with a timeline entry: an email
+   * unconfirmed and never sent again, a letter as its delivery reads. Only once
+   * `sendStartedAt` is older than `COMPANY_EMAIL_STALE_MS`, so a send still
+   * under way is left alone. Rows of a live batch are its loop's. Returns
+   * how many rows it settled.
+   */
+  async settleUnconfirmedRows(): Promise<number> {
+    const startedBefore = new Date(Date.now() - COMPANY_EMAIL_STALE_MS)
+    const rows = await this.recipientModel.findAll({
+      where: {
+        status: CompanyEmailRecipientStatusEnum.PENDING,
+        sendStartedAt: { [Op.lt]: startedBefore },
+      },
       include: [
         {
           model: CompanyEmailModel,
           as: 'companyEmail',
           required: true,
           where: {
-            status: CompanyEmailStatusEnum.FAILED,
-            completedAt: { [Op.ne]: null },
+            status: [
+              CompanyEmailStatusEnum.COMPLETED,
+              CompanyEmailStatusEnum.FAILED,
+            ],
           },
-          attributes: [
-            'id',
-            'subject',
-            'createdByUserId',
-            'completedAt',
-            'unrecordedRecipientId',
-          ],
+          attributes: ['id', 'subject', 'createdByUserId'],
+        },
+        {
+          model: CompanyModel,
+          as: 'company',
+          attributes: ['id', 'status'],
+          required: false,
         },
       ],
-      limit: 200,
+      order: [['sendStartedAt', 'ASC']],
+      limit: TASK_ROW_LIMIT,
       transaction: null,
     })
 
-    const batches = new Map<string, CompanyEmailModel>()
-    for (const row of pending) {
-      if (row.companyEmail) batches.set(row.companyEmailId, row.companyEmail)
+    let settled = 0
+    for (const row of rows) {
+      // `required: true`: every row read carries its batch.
+      const batch = row.companyEmail as CompanyEmailModel
+      try {
+        const outcome = await this.cutOffOutcome(row, batch.id)
+        const [changed] = await this.recipientModel.update(
+          outcomeValues(outcome),
+          {
+            where: {
+              id: row.id,
+              status: CompanyEmailRecipientStatusEnum.PENDING,
+              sendStartedAt: row.sendStartedAt,
+            },
+            transaction: null,
+          },
+        )
+        if (changed !== 1) continue
+        settled += 1
+        await this.emitOutcome(
+          row,
+          batch.id,
+          batch.subject,
+          outcome.status,
+          outcome.error,
+          batch.createdByUserId,
+        )
+      } catch (failure) {
+        this.logger.error('Could not settle a cut-off company message row', {
+          context: LOGGING_CONTEXT,
+          companyEmailId: row.companyEmailId,
+          companyId: row.companyId,
+          errorMessage:
+            failure instanceof Error ? failure.message : String(failure),
+        })
+      }
     }
-    for (const batch of [...batches.values()].slice(0, 20)) {
-      if (!batch.completedAt) continue
-      await this.failLeftoverRows(
-        batch.id,
-        batch.subject,
-        batch.createdByUserId,
-        'batch ended before this recipient was recorded',
-        batch.completedAt,
-        batch.unrecordedRecipientId,
-      )
-    }
-    return Math.min(batches.size, 20)
+    return settled
   }
 
   /**
@@ -1805,7 +2029,16 @@ export class CompanyEmailService implements ICompanyEmailService {
     }
   }
 
-  /** One PENDING recipient: send it, then record what happened. */
+  /**
+   * One PENDING recipient: send it, then record what happened.
+   *
+   * `sendStartedAt` is written before the send and cleared with the outcome,
+   * so a row whose process died (or whose writes failed) between the two
+   * reads as cut off, not as never attempted. Such a row met again here, on
+   * a resume, is not emailed again: it is recorded unconfirmed. A mailbox
+   * row is delivered again under its key, which One answers without filing
+   * a second letter.
+   */
   private async deliverOne(
     row: CompanyEmailRecipientModel,
     companyEmailId: string,
@@ -1815,29 +2048,85 @@ export class CompanyEmailService implements ICompanyEmailService {
     actorUserId: string,
     { deferTransient = false }: { deferTransient?: boolean } = {},
   ): Promise<'delivered' | 'deferred'> {
-    const { status, channel, error, transient } =
-      row.channel === CompanyEmailChannelEnum.MAILBOX
-        ? await this.deliverToMailbox(
-            row,
-            companyEmailId,
-            subject,
-            bodyHtml,
-            mailAttachments,
-          )
-        : await this.deliverByEmail(
-            row.email,
-            subject,
-            bodyHtml,
-            mailAttachments,
-          )
+    if (row.sendStartedAt && row.channel === CompanyEmailChannelEnum.EMAIL) {
+      await this.writeOutcome(row, companyEmailId, subject, actorUserId, {
+        status: CompanyEmailRecipientStatusEnum.EMAIL_UNCONFIRMED,
+        channel: CompanyEmailChannelEnum.EMAIL,
+        error: CUT_OFF_ERROR,
+      })
+      return 'delivered'
+    }
 
-    // Left PENDING, with no timeline entry: the resume task delivers it.
-    if (transient && deferTransient) return 'deferred'
+    // A throw here is before any send, so it reads as one.
+    await row.update({ sendStartedAt: new Date() })
 
-    // Unconditional: the caller holds the row (the batch's claim, or the
-    // retry's). A throw here is told apart from a failed send, so the
-    // caller can write the outcome again instead of failing a sent row.
-    const outcome = { status, channel, error }
+    let delivered: DeliveryOutcome
+    try {
+      delivered =
+        row.channel === CompanyEmailChannelEnum.MAILBOX
+          ? await this.deliverToMailbox(
+              row,
+              companyEmailId,
+              subject,
+              bodyHtml,
+              mailAttachments,
+            )
+          : await this.deliverByEmail(
+              row.email,
+              subject,
+              bodyHtml,
+              mailAttachments,
+            )
+    } catch (deliveryError) {
+      // Neither delivery rejects once it has sent: `sendCustomEmail` returns
+      // its failure, and `deliverToMailbox` turns a throw into an outcome by
+      // reading the delivery. A throw is before any send, so the row is not
+      // cut off. If this write fails too the row keeps its marker and is
+      // recorded unconfirmed: the safe side.
+      await row.update({ sendStartedAt: null }).catch((clearError) =>
+        this.logger.warn('Could not clear a company message send marker', {
+          context: LOGGING_CONTEXT,
+          companyEmailId,
+          recipientId: row.id,
+          errorMessage:
+            clearError instanceof Error
+              ? clearError.message
+              : String(clearError),
+        }),
+      )
+      throw deliveryError
+    }
+    const { status, channel, error, transient } = delivered
+
+    // Left PENDING, with no timeline entry: the resume task delivers it
+    // again under the same key, so the row is no longer marked cut off.
+    if (transient && deferTransient) {
+      await row.update({ sendStartedAt: null })
+      return 'deferred'
+    }
+
+    await this.writeOutcome(row, companyEmailId, subject, actorUserId, {
+      status,
+      channel,
+      error,
+    })
+    return 'delivered'
+  }
+
+  /**
+   * Write a returned outcome and its timeline entry. Unconditional: the
+   * caller holds the row (the batch's claim, or the retry's). A throw in the
+   * write is told apart from a failed send (`OutcomeWriteError`), so the
+   * caller can write the outcome again instead of failing a sent row.
+   */
+  private async writeOutcome(
+    row: CompanyEmailRecipientModel,
+    companyEmailId: string,
+    subject: string,
+    actorUserId: string,
+    outcome: DeliveryOutcome,
+  ): Promise<void> {
+    const { status, error } = outcome
     try {
       await row.update(outcomeValues(outcome))
     } catch (cause) {
@@ -1852,7 +2141,6 @@ export class CompanyEmailService implements ICompanyEmailService {
       error,
       actorUserId,
     )
-    return 'delivered'
   }
 
   private async deliverByEmail(
@@ -1961,14 +2249,21 @@ export class CompanyEmailService implements ICompanyEmailService {
       }
 
       // Nothing attempted, or nothing that reached the mailbox: FAILED, and
-      // retryable under the same key. Anything else may be in the mailbox.
-      const resend = classifyResend(state)
-      return outcome(
-        resend === 'none' || resend === 'resend'
-          ? CompanyEmailRecipientStatusEnum.FAILED
-          : CompanyEmailRecipientStatusEnum.MAILBOX_UNCONFIRMED,
-        message,
-      )
+      // retryable under the same key. Sent by the delivery's own record (the
+      // throw came after the send): SENT, as a retry would record it.
+      // Anything else may be in the mailbox.
+      switch (classifyResend(state)) {
+        case 'none':
+        case 'resend':
+          return outcome(CompanyEmailRecipientStatusEnum.FAILED, message)
+        case 'sent':
+          return outcome(CompanyEmailRecipientStatusEnum.SENT)
+        default:
+          return outcome(
+            CompanyEmailRecipientStatusEnum.MAILBOX_UNCONFIRMED,
+            message,
+          )
+      }
     }
 
     if ('skipped' in result) {
@@ -2269,6 +2564,8 @@ const timelineDetail = (
       return mailbox ? MAILBOX_FAILURE_DETAIL : failureDetail(error)
     case CompanyEmailRecipientStatusEnum.MAILBOX_UNCONFIRMED:
       return MAILBOX_UNCONFIRMED_DETAIL
+    case CompanyEmailRecipientStatusEnum.EMAIL_UNCONFIRMED:
+      return EMAIL_UNCONFIRMED_DETAIL
     default:
       return SKIP_DETAIL[status] ?? null
   }
@@ -2478,29 +2775,31 @@ const leftByRunWhere = (endedAt: Date) => ({
 })
 
 /**
+ * A retry's claim that died before its send started: claimed after the
+ * batch ended, untouched for `COMPANY_EMAIL_STALE_MS`, and with no
+ * `sendStartedAt`. One whose send started is cut off, not abandoned: the
+ * resume task settles it as unconfirmed, and no retry takes it over.
+ */
+const staleRetryClaimWhere = (endedAt: Date, now: number) => ({
+  status: CompanyEmailRecipientStatusEnum.PENDING,
+  sendStartedAt: null,
+  updatedAt: {
+    [Op.gt]: endedAt,
+    [Op.lt]: new Date(now - COMPANY_EMAIL_STALE_MS),
+  },
+})
+
+/**
  * The rows of an ended batch a retry may claim: FAILED, or a retry's own
- * PENDING claim gone stale — touched after the batch ended (only a retry's
- * claim writes a row then) and not since `COMPANY_EMAIL_STALE_MS`, so a
- * retry that died before recording its outcome. A row the batch run itself
- * left PENDING is never taken over: the end sweep could not record it, and
- * it may be the one whose message went out just before the run stopped.
- * Only applied once `isBatchLive` is false, so `endedAt` is set; without it
- * only FAILED rows are claimed.
+ * claim that died before its send started (`staleRetryClaimWhere`). A row
+ * the batch run itself left PENDING is never taken over: the sweeps settle
+ * it. Only applied once `isBatchLive` is false, so `endedAt` is set;
+ * without it only FAILED rows are claimed.
  */
 const retryableWhere = (now: number, endedAt: Date | null) => ({
   [Op.or]: [
     { status: CompanyEmailRecipientStatusEnum.FAILED },
-    ...(endedAt
-      ? [
-          {
-            ...claimedByRetryWhere(endedAt),
-            updatedAt: {
-              ...claimedByRetryWhere(endedAt).updatedAt,
-              [Op.lt]: new Date(now - COMPANY_EMAIL_STALE_MS),
-            },
-          },
-        ]
-      : []),
+    ...(endedAt ? [staleRetryClaimWhere(endedAt, now)] : []),
   ],
 })
 
@@ -2523,9 +2822,16 @@ const staleBatchWhere = (now: Date) => {
 }
 
 /**
- * `strandedBatchWhere` for a batch already read: QUEUED or SENDING, older
- * than the resume window, with no heartbeat for `COMPANY_EMAIL_STALE_MS`.
+ * What makes a batch stranded: QUEUED or SENDING, created before
+ * `createdBefore` (past the resume window), with no heartbeat since
+ * `quietSince`. Both the query and the in-memory test read these.
  */
+const strandedBounds = (now: number) => ({
+  createdBefore: new Date(now - COMPANY_EMAIL_RESUME_MAX_AGE_MS),
+  quietSince: new Date(now - COMPANY_EMAIL_STALE_MS),
+})
+
+/** `strandedBatchWhere` for a batch already read. */
 const isStranded = (
   batch: {
     status: CompanyEmailStatusEnum
@@ -2533,11 +2839,14 @@ const isStranded = (
     heartbeatAt: Date | null
   },
   now: number,
-): boolean =>
-  isBatchLive(batch) &&
-  !isResumable(batch.createdAt, now) &&
-  (batch.heartbeatAt === null ||
-    batch.heartbeatAt.getTime() < now - COMPANY_EMAIL_STALE_MS)
+): boolean => {
+  const { createdBefore, quietSince } = strandedBounds(now)
+  return (
+    isBatchLive(batch) &&
+    batch.createdAt < createdBefore &&
+    (batch.heartbeatAt === null || batch.heartbeatAt < quietSince)
+  )
+}
 
 /**
  * A QUEUED or SENDING batch the resume task will no longer pick up: older
@@ -2545,11 +2854,11 @@ const isStranded = (
  * `COMPANY_EMAIL_STALE_MS`. The complement of `staleBatchWhere` in age.
  */
 const strandedBatchWhere = (now: number) => {
-  const cutoff = new Date(now - COMPANY_EMAIL_STALE_MS)
+  const { createdBefore, quietSince } = strandedBounds(now)
   return {
     status: [CompanyEmailStatusEnum.QUEUED, CompanyEmailStatusEnum.SENDING],
-    createdAt: { [Op.lt]: new Date(now - COMPANY_EMAIL_RESUME_MAX_AGE_MS) },
-    [Op.or]: [{ heartbeatAt: { [Op.lt]: cutoff } }, { heartbeatAt: null }],
+    createdAt: { [Op.lt]: createdBefore },
+    [Op.or]: [{ heartbeatAt: { [Op.lt]: quietSince } }, { heartbeatAt: null }],
   }
 }
 

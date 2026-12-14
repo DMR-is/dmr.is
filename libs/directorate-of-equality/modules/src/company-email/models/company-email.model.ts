@@ -37,7 +37,7 @@ type CompanyEmailAttributes = {
   copySentAt: Date | null
   completedAt: Date | null
   heartbeatAt: Date | null
-  unrecordedRecipientId: string | null
+  leftoversSweptAt: Date | null
 }
 
 type CompanyEmailCreateAttributes = {
@@ -50,7 +50,7 @@ type CompanyEmailCreateAttributes = {
   copySentAt?: Date | null
   completedAt?: Date | null
   heartbeatAt?: Date | null
-  unrecordedRecipientId?: string | null
+  leftoversSweptAt?: Date | null
 }
 
 @MutableTable({ tableName: DoeModels.COMPANY_EMAIL })
@@ -125,17 +125,17 @@ export class CompanyEmailModel extends MutableModel<
   heartbeatAt!: Date | null
 
   /**
-   * The recipient this batch was delivering when it ended early, whose
-   * outcome could not be written even once more: its message may be out.
-   * The sweeps that fail a batch's leftover PENDING rows pass over it. Null
-   * on every other batch.
+   * When this FAILED batch's leftover PENDING rows were all settled; null
+   * on every other batch. A FAILED batch with null had an end sweep that did
+   * not reach every row: the resume task sweeps it again
+   * (`sweepEndedBatches`).
    */
   @Column({
-    type: DataType.UUID,
+    type: DataType.DATE,
     allowNull: true,
-    field: 'unrecorded_recipient_id',
+    field: 'leftovers_swept_at',
   })
-  unrecordedRecipientId!: string | null
+  leftoversSweptAt!: Date | null
 
   @BelongsTo(() => UserModel, {
     foreignKey: 'createdByUserId',
