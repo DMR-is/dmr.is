@@ -290,10 +290,7 @@ export class CompanyEmailService implements ICompanyEmailService {
       candidates: companies.map((company) => ({
         companyId: company.id,
         companyName: company.name,
-        email:
-          company.email && looksLikeOneAddress(company.email)
-            ? company.email
-            : null,
+        email: usableEmail(company.email),
         quarantined: company.quarantined,
         mailboxOpen: mailboxOpen(company),
       })),
@@ -1138,8 +1135,7 @@ export class CompanyEmailService implements ICompanyEmailService {
     const channel = CompanyEmailChannelEnum.EMAIL
 
     if (!email) {
-      // Belt and braces — `classifyForEmail` already routes an address-less company
-      // without an open mailbox to SKIPPED_NO_EMAIL.
+      // `classifyForEmail` normally skips companies without a usable address.
       return {
         status: CompanyEmailRecipientStatusEnum.SKIPPED_NO_EMAIL,
         channel,
@@ -1562,6 +1558,11 @@ const normaliseCopyToEmail = (
   return address
 }
 
+const usableEmail = (value: string | null | undefined): string | null => {
+  const email = value?.trim()
+  return looksLikeOneAddress(email) ? email : null
+}
+
 /**
  * Decide, up front, what will happen to one company sent an email.
  *
@@ -1586,11 +1587,7 @@ const classifyForEmail = (
     }
   }
 
-  const candidate = overrideEmail ?? company.email
-
-  // `looksLikeOneAddress`, not an email regex: it rejects separated lists that
-  // nodemailer would otherwise split into several deliveries.
-  const email = candidate && looksLikeOneAddress(candidate) ? candidate : null
+  const email = usableEmail(overrideEmail ?? company.email)
 
   return email
     ? { ...base, email, status: CompanyEmailRecipientStatusEnum.PENDING }

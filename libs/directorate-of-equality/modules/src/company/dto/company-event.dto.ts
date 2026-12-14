@@ -115,7 +115,7 @@ export class CompanyEventDto {
     enumName: 'NoticeOutboxChannelEnum',
     nullable: true,
     description:
-      'Delivery channel for confirmed notices, comment notifications and company messages. Older events may omit it.',
+      'Delivery channel for confirmed notices, comment notifications and company messages. Null for failed, skipped or unconfirmed messages. Older events may omit it.',
   })
   channel!: NoticeOutboxChannelEnum | null
 

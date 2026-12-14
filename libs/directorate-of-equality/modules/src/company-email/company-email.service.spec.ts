@@ -1,6 +1,11 @@
 import { Op } from 'sequelize'
 
-import { BadRequestException, HttpException, HttpStatus } from '@nestjs/common'
+import {
+  BadRequestException,
+  HttpException,
+  HttpStatus,
+  ValidationPipe,
+} from '@nestjs/common'
 
 import { ResultWrapper } from '@dmr.is/types'
 
@@ -9,11 +14,13 @@ import { CompanyStatusEnum } from '../company/models/company.enums'
 import { CompanyEventTypeEnum } from '../company/models/company-event.model'
 import { ImportUploadBoundary } from '../import-upload/import-upload.service.interface'
 import { mergePdfs } from '../report-pdf/lib/merge'
+import { SendCompanyEmailDto } from './dto/send-company-email.dto'
 import {
   CompanyEmailChannelEnum,
   CompanyEmailRecipientStatusEnum,
   CompanyEmailStatusEnum,
 } from './models/company-email.enums'
+import { companyEmailMessages } from './company-email.messages'
 import { CompanyEmailService } from './company-email.service'
 
 // The attachments below only start like a PDF; the merge itself is pdf-lib's.
@@ -131,6 +138,27 @@ describe('CompanyEmailService', () => {
       attachmentModel as never,
     )
   })
+
+  it.each([undefined, 'SMS'])(
+    'rejects channel %s at the API boundary',
+    async (channel) => {
+      const pipe = new ValidationPipe({ transform: true, whitelist: true })
+      const body = {
+        ...validDto,
+        companyIds: ['7d2e8c1a-3b4f-4a5e-8c9d-0e1f2a3b4c5d'],
+        channel,
+      }
+
+      await expect(
+        pipe.transform(body, { type: 'body', metatype: SendCompanyEmailDto }),
+      ).rejects.toMatchObject({
+        response: {
+          statusCode: 400,
+          message: [expect.stringContaining('channel')],
+        },
+      })
+    },
+  )
 
   describe('recipient classification', () => {
     it('lists a deliverable company as a recipient', async () => {
@@ -359,6 +387,17 @@ describe('CompanyEmailService', () => {
           mailboxOpen: false,
         },
       ])
+    })
+
+    it('trims register addresses without accepting multiple recipients', async () => {
+      companyService.findAllByFilter.mockResolvedValue([
+        makeCompany({ id: 'a', email: ' info@example.is ' }),
+        makeCompany({ id: 'b', email: 'a@example.is b@example.is' }),
+      ])
+
+      const { candidates } = await service.candidates({ filter: {} as never })
+
+      expect(candidates.map((c) => c.email)).toEqual(['info@example.is', null])
     })
 
     it('says per company whether the mailbox is open', async () => {
@@ -1156,11 +1195,12 @@ describe('CompanyEmailService', () => {
       ])
       const dto = { ...mailboxDto, companyIds: ['a', 'b'] }
 
-      await expect(service.preview(dto)).rejects.toThrow(BadRequestException)
-      await expect(service.send(dto, 'user-1')).rejects.toThrow(
-        BadRequestException,
-      )
+      const error = { response: companyEmailMessages.mailboxUnavailable() }
+      await expect(service.preview(dto)).rejects.toMatchObject(error)
+      await expect(service.send(dto, 'user-1')).rejects.toMatchObject(error)
       expect(companyEmailModel.create).not.toHaveBeenCalled()
+      expect(mailboxDeliveryService.deliverToMailbox).not.toHaveBeenCalled()
+      expect(mailService.sendCustomEmail).not.toHaveBeenCalled()
     })
 
     it('emails a company on an email send, even with its mailbox open', async () => {
@@ -1174,13 +1214,20 @@ describe('CompanyEmailService', () => {
       })
     })
 
-    it('never routes a quarantined company to the mailbox', async () => {
-      openMailbox()
+    it('skips a quarantined company with a closed mailbox without blocking the others', async () => {
+      mailboxOpen.allows.mockImplementation((kt: string) => kt === '1')
       companyService.findMailRecipientsByIds.mockResolvedValue([
-        makeCompany({ quarantined: true }),
+        makeCompany({ id: 'a', nationalId: '1' }),
+        makeCompany({ id: 'b', nationalId: '2', quarantined: true }),
       ])
 
-      const preview = await service.preview(mailboxDto)
+      const preview = await service.preview({
+        ...mailboxDto,
+        companyIds: ['a', 'b'],
+      })
+
+      expect(preview.recipients.map((r) => r.companyId)).toEqual(['a'])
+      expect(preview.skipped.map((r) => r.companyId)).toEqual(['b'])
 
       expect(preview.skipped[0].reason).toBe(
         CompanyEmailRecipientStatusEnum.SKIPPED_QUARANTINED,

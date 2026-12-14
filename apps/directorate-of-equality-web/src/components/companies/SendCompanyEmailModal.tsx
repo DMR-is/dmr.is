@@ -278,10 +278,7 @@ export const SendCompanyEmailModal = ({ isOpen, onClose, target }: Props) => {
     discardPreview()
 
     setChannel(null)
-    if (editedTarget.current !== targetKey) {
-      editedTarget.current = null
-      loadCandidates()
-    }
+    loadCandidates()
 
     // Only when there is nothing to protect. A dismissed modal keeps its draft,
     // and re-seeding would throw away an already-corrected address.
@@ -390,12 +387,22 @@ export const SendCompanyEmailModal = ({ isOpen, onClose, target }: Props) => {
   const loadCandidates = () => {
     candidatesSessionRef.current += 1
     const session = candidatesSessionRef.current
-    setSelected([])
+    // Refresh edited recipients by ID. Keep the selection across failed or
+    // interrupted refreshes, and never replace an empty selection with the filter.
+    const refresh = editedTarget.current === targetKey
+    if (refresh) {
+      if (!selected.length || selected.length > MAX_COMPANIES) return
+    } else {
+      editedTarget.current = null
+      setSelected([])
+    }
 
     candidatesMutation.mutate(
-      target.mode === 'company'
-        ? { companyIds: [target.companyId] }
-        : { filter: target.filter },
+      refresh
+        ? { companyIds: selected.map((c) => c.companyId) }
+        : target.mode === 'company'
+          ? { companyIds: [target.companyId] }
+          : { filter: target.filter },
       {
         onSuccess: ({ candidates }) => {
           if (session !== candidatesSessionRef.current) return
@@ -685,6 +692,7 @@ export const SendCompanyEmailModal = ({ isOpen, onClose, target }: Props) => {
     !!bodyHtml.trim() &&
     !isUploading &&
     !candidatesMutation.isPending &&
+    !candidatesMutation.isError &&
     !addMutation.isPending &&
     channel !== null &&
     (channel !== CompanyEmailChannelEnum.MAILBOX || !mailboxDisabled) &&
@@ -824,6 +832,8 @@ export const SendCompanyEmailModal = ({ isOpen, onClose, target }: Props) => {
                   subLabel={option.hint}
                   illustration={option.icon}
                   disabled={
+                    candidatesMutation.isPending ||
+                    candidatesMutation.isError ||
                     addMutation.isPending ||
                     (option.value === CompanyEmailChannelEnum.MAILBOX &&
                       mailboxDisabled)

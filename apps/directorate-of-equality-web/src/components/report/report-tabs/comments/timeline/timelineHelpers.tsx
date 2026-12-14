@@ -157,7 +157,7 @@ export type TimelineItem = Omit<ReportTimelineItemDto, 'comment' | 'event'> & {
         toSector?: CompanySectorEnum | null
         /** Which notice, on REPORT_NOTICE_* company events only. */
         noticeKind?: NoticeOutboxKindEnum | null
-        /** How a sent notice went out, on REPORT_NOTICE_SENT only. */
+        /** Delivery channel for confirmed notices, comment notifications and company messages. */
         channel?: NoticeOutboxChannelEnum | null
         /**
          * The type of the report a REPORT_NOTICE_* or COMMENT_NOTIFICATION_*

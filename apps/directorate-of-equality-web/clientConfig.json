@@ -8301,7 +8301,7 @@
       "NoticeOutboxChannelEnum": {
         "type": "string",
         "enum": ["EMAIL", "MAILBOX"],
-        "description": "Delivery channel for confirmed notices, comment notifications and company messages. Older events may omit it."
+        "description": "Delivery channel for confirmed notices, comment notifications and company messages. Null for failed, skipped or unconfirmed messages. Older events may omit it."
       },
       "CompanyEventDto": {
         "type": "object",
@@ -8378,7 +8378,7 @@
           },
           "channel": {
             "nullable": true,
-            "description": "Delivery channel for confirmed notices, comment notifications and company messages. Older events may omit it.",
+            "description": "Delivery channel for confirmed notices, comment notifications and company messages. Null for failed, skipped or unconfirmed messages. Older events may omit it.",
             "allOf": [
               { "$ref": "#/components/schemas/NoticeOutboxChannelEnum" }
             ]

@@ -1389,7 +1389,7 @@ Immutable, append-only timeline of company-lifecycle events. Mirrors `report_eve
 | `to_sector`     | `company_sector_enum` (nullable — set on `SECTOR_CHANGED`)                                                           |
 | `report_id`     | `fk → report` (nullable, `ON DELETE SET NULL` — set on `REPORT_NOTICE_*` and `COMMENT_NOTIFICATION_*`)               |
 | `notice_kind`   | `notice_outbox_kind_enum` (nullable — set on `REPORT_NOTICE_*`)                                                      |
-| `channel`       | `notice_outbox_channel_enum` (nullable — `EMAIL` or `MAILBOX` on `REPORT_NOTICE_SENT` / `COMMENT_NOTIFICATION_SENT`) |
+| `channel`       | `notice_outbox_channel_enum` (nullable — for `REPORT_NOTICE_SENT`, `COMMENT_NOTIFICATION_SENT`, `CUSTOM_EMAIL_SENT`) |
 
 Invariant (enforced via CHECK):
 
