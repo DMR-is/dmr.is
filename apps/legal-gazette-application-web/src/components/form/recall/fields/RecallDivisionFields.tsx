@@ -1,10 +1,7 @@
 import { addYears } from 'date-fns'
 import { useFormContext } from 'react-hook-form'
 
-import {
-  getDivisionMeetingMinDay,
-  RecallApplicationWebSchema,
-} from '@dmr.is/legal-gazette-schemas'
+import { RecallApplicationWebSchema } from '@dmr.is/legal-gazette-schemas'
 import { AlertMessage } from '@dmr.is/ui/components/island-is/AlertMessage'
 import { GridColumn } from '@dmr.is/ui/components/island-is/GridColumn'
 import { GridRow } from '@dmr.is/ui/components/island-is/GridRow'
@@ -14,6 +11,7 @@ import {
 } from '@dmr.is/utils-client/dateUtils'
 
 import { useUpdateApplication } from '../../../../hooks/useUpdateApplication'
+import { getRecallDivisionMeetingMinDate } from '../../../../lib/divisionMeetingMinDate'
 import { DatePickerController } from '../../controllers/DatePickerController'
 import { InputController } from '../../controllers/InputController'
 
@@ -32,9 +30,7 @@ export const RecallDivisionFields = ({ isBankruptcy }: Props) => {
 
   const recallDates = watch('publishingDates') || []
 
-  const minDate = recallDates.length
-    ? getNextValidPublishingDate(getDivisionMeetingMinDay(recallDates[0]))
-    : getNextValidPublishingDate()
+  const minDate = getRecallDivisionMeetingMinDate(recallDates)
   const maxDate = getNextValidPublishingDate(addYears(minDate, 5))
   const excludeDates = getInvalidPublishingDatesInRange(minDate, maxDate)
 
