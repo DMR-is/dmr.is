@@ -1946,12 +1946,23 @@ describe('status transitions', () => {
     sequelize.transaction.mockImplementation((run) =>
       run({ afterCommit: jest.fn() }),
     )
-    advertModel.findByPk.mockImplementationOnce(async () => {
-      advert.statusId = StatusIdEnum.WITHDRAWN
-      return { id: advert.id }
+    let releaseLock!: () => void
+    const lock = new Promise<void>((resolve) => {
+      releaseLock = resolve
     })
+    advertModel.findByPk.mockReturnValueOnce(
+      lock.then(() => ({ id: advert.id })),
+    )
 
-    await expect(service.reactivateAdvert(advert.id, user)).rejects.toThrow(
+    const pending = service.reactivateAdvert(advert.id, user)
+    await new Promise<void>((resolve) => setImmediate(resolve))
+    expect(advertModel.findByPk).toHaveBeenCalled()
+    expect(userModel.findOneOrThrow).not.toHaveBeenCalled()
+    expect(advertModel.findByPkOrThrow).not.toHaveBeenCalled()
+
+    advert.statusId = StatusIdEnum.WITHDRAWN
+    releaseLock()
+    await expect(pending).rejects.toThrow(
       'Only rejected adverts can be reactivated',
     )
     expectLockedFirst()
