@@ -419,4 +419,58 @@ describe('CaseCreateService.createCaseByApplication involved party', () => {
 
     expectRefusal(result, 400, 'Stofnun vantar í umsókn')
   })
+
+  describe('checked against a given institution', () => {
+    const check = (
+      caller: ApplicationCaller,
+      institutionId: string,
+      application: object = applicationWith(PARTY_ID),
+    ) =>
+      service.checkSubmitterMayFileFor(
+        application as never,
+        caller,
+        institutionId,
+      )
+
+    it('refuses a caller linked only to the institution the answers name', async () => {
+      const result = await check(
+        { ...applicant, involvedPartyIds: [PARTY_ID] },
+        OTHER_PARTY_ID,
+      )
+
+      expect(result.result.ok).toBe(false)
+      if (result.result.ok) return
+      expect(result.result.error).toMatchObject({
+        code: 403,
+        message: FORBIDDEN_MESSAGE,
+      })
+    })
+
+    it('allows a caller linked to the given institution, whatever the answers name', async () => {
+      const result = await check(
+        { ...applicant, involvedPartyIds: [OTHER_PARTY_ID] },
+        OTHER_PARTY_ID,
+      )
+
+      expect(result.result.ok).toBe(true)
+    })
+
+    it('allows an assignee when the applicant was offered the given institution', async () => {
+      const assignee = { nationalId: '020202-0000' }
+      getUserByNationalId.mockResolvedValue(
+        ResultWrapper.ok({ user: { id: 'applicant-user' } }),
+      )
+      getInvolvedPartiesByUser.mockResolvedValue(
+        ResultWrapper.ok({ involvedParties: [{ id: OTHER_PARTY_ID }] }),
+      )
+
+      const result = await check(
+        { ...assignee, involvedPartyIds: [] },
+        OTHER_PARTY_ID,
+        { ...applicationWith(PARTY_ID), assignees: [assignee.nationalId] },
+      )
+
+      expect(result.result.ok).toBe(true)
+    })
+  })
 })

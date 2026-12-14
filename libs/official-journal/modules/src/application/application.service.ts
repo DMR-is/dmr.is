@@ -339,7 +339,8 @@ export class ApplicationService implements IApplicationService {
    * If case with the given applicationId already exists, it will be reposted.
    *
    * @param application - The application to be posted, already fetched and authorised.
-   * @param caller - Who is posting; checked against the application's involved party.
+   * @param caller - Who is posting; checked against the involved party the
+   * case is filed for (the answers' on create, the existing case's on re-post).
    * @returns A `ResultWrapper` containing the result of the operation.
    * @throws {InternalServerErrorException} If an error occurs while posting the application.
    */
@@ -365,6 +366,15 @@ export class ApplicationService implements IApplicationService {
     }
 
     const caseLookup = caseResult.unwrap()
+
+    const partyCheck = await this.caseService.checkSubmitterMayFileFor(
+      application,
+      caller,
+      caseLookup.involvedParty.id,
+    )
+    if (!partyCheck.result.ok) {
+      return ResultWrapper.err(partyCheck.result.error)
+    }
 
     const updateBody = await this.buildUpdateCaseBody(
       caseLookup.id,

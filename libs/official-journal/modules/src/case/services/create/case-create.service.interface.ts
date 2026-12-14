@@ -19,6 +19,11 @@ export interface ICaseCreateService {
     caller: ApplicationCaller,
     transaction?: Transaction,
   ): Promise<ResultWrapper<{ id: string }>>
+  checkSubmitterMayFileFor(
+    application: Application,
+    caller: ApplicationCaller,
+    involvedPartyId: string | undefined,
+  ): Promise<ResultWrapper>
   createCaseByAdvert(
     body: Advert,
     transaction?: Transaction,

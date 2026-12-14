@@ -712,23 +712,24 @@ export class CaseCreateService implements ICaseCreateService {
   }
 
   /**
-   * A case is filed for the involved party named in the application's
-   * answers. The caller must be a party to the application, and the involved
-   * party must be one of: every institution for an editorial admin, or the
-   * involved parties the caller belongs to or acts for
-   * (`caller.involvedPartyIds`, which is what the party picker offers them).
+   * Whether the caller may file the application for the given involved
+   * party: the one named in the answers when a case is created, the case's
+   * own when an application is posted again. The caller must be a party to
+   * the application, and the involved party must be one of: every institution
+   * for an editorial admin, or the involved parties the caller belongs to or
+   * acts for (`caller.involvedPartyIds`, which is what the party picker
+   * offers them).
    * An assignee may also file for any institution the picker offered the
    * applicant, since the applicant picks the institution and the assignee
    * (another ministry the applicant added) may be the one who submits.
    * Every refusal is the same 403, so the answer does not reveal which
    * institution ids exist.
    */
-  private async checkSubmitterMayFileFor(
+  async checkSubmitterMayFileFor(
     application: Application,
     caller: ApplicationCaller,
+    involvedPartyId: string | undefined,
   ): Promise<ResultWrapper> {
-    const involvedPartyId = application.answers?.advert?.involvedPartyId
-
     const forbidden = () => {
       this.logger.warn('Submitter may not file for the involved party', {
         applicationId: application.id,
@@ -859,7 +860,11 @@ export class CaseCreateService implements ICaseCreateService {
     application: Application,
     caller: ApplicationCaller,
   ): Promise<ResultWrapper<{ id: string }>> {
-    const partyCheck = await this.checkSubmitterMayFileFor(application, caller)
+    const partyCheck = await this.checkSubmitterMayFileFor(
+      application,
+      caller,
+      application.answers?.advert?.involvedPartyId,
+    )
     if (!partyCheck.result.ok) {
       return ResultWrapper.err(partyCheck.result.error)
     }
