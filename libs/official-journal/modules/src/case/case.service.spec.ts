@@ -512,6 +512,149 @@ describe('CaseService', () => {
     })
   })
 
+  describe('rejectCase', () => {
+    const caseId = 'case-1'
+    const applicationId = 'application-1'
+    const advertId = 'advert-1'
+
+    const allowedStatuses = [
+      CaseStatusEnum.Submitted,
+      CaseStatusEnum.InProgress,
+      CaseStatusEnum.InReview,
+      CaseStatusEnum.ReadyForPublishing,
+    ]
+    const refusedStatuses = [
+      CaseStatusEnum.Published,
+      CaseStatusEnum.Unpublished,
+      CaseStatusEnum.Rejected,
+    ]
+
+    let findByPk: jest.Mock
+    let updateCase: jest.Mock
+    let findPublishedAdvert: jest.Mock
+    let updateAdvert: jest.SpyInstance
+    let rejectApplication: jest.Mock
+
+    const givenCaseIn = (status: CaseStatusEnum) =>
+      findByPk.mockResolvedValue({
+        id: caseId,
+        applicationId,
+        statusId: `status-${status}`,
+        status: { title: status },
+      })
+
+    beforeEach(() => {
+      jest.spyOn(sequelize, 'transaction').mockResolvedValue({
+        commit: jest.fn(),
+        rollback: jest.fn(),
+        afterCommit: jest.fn(),
+      } as never)
+      findByPk = jest.fn()
+      updateCase = jest.fn().mockResolvedValue([1])
+      Object.assign(caseModel, { findByPk, update: updateCase })
+      findPublishedAdvert = jest.fn().mockResolvedValue({ advertId })
+      Object.assign(casePublishedAdvertsModel, {
+        findOne: findPublishedAdvert,
+      })
+      rejectApplication = jest.fn().mockResolvedValue(ResultWrapper.ok())
+      Object.assign(utilityService, {
+        caseStatusLookup: jest
+          .fn()
+          .mockResolvedValue(ResultWrapper.ok({ id: 'status-rejected' })),
+        advertStatusLookup: jest
+          .fn()
+          .mockResolvedValue(
+            ResultWrapper.ok({ id: 'advert-status-rejected' }),
+          ),
+        rejectApplication,
+      })
+      updateAdvert = jest
+        .spyOn(journalService, 'updateAdvert')
+        .mockResolvedValue(ResultWrapper.ok({ advert: {} }) as never)
+    })
+
+    afterEach(() => {
+      jest.restoreAllMocks()
+    })
+
+    it('covers every case status', () => {
+      expect([...allowedStatuses, ...refusedStatuses].sort()).toEqual(
+        Object.values(CaseStatusEnum).sort(),
+      )
+    })
+
+    it.each(refusedStatuses)(
+      'refuses a case that is %s and writes nothing',
+      async (status) => {
+        givenCaseIn(status)
+
+        const result = await caseService.rejectCase(caseId)
+
+        expect(result.result.ok).toBe(false)
+        expect((result.result as { error: { code: number } }).error.code).toBe(
+          400,
+        )
+        expect(updateCase).not.toHaveBeenCalled()
+        expect(updateAdvert).not.toHaveBeenCalled()
+        expect(rejectApplication).not.toHaveBeenCalled()
+      },
+    )
+
+    it.each(allowedStatuses)('rejects a case that is %s', async (status) => {
+      givenCaseIn(status)
+      findPublishedAdvert.mockResolvedValue(null)
+
+      const result = await caseService.rejectCase(caseId)
+
+      expect(result.result.ok).toBe(true)
+      expect(updateCase).toHaveBeenCalledWith(
+        { statusId: 'status-rejected' },
+        expect.objectContaining({
+          where: { id: caseId, statusId: `status-${status}` },
+        }),
+      )
+    })
+
+    it('refuses when the status changed after the case was read', async () => {
+      givenCaseIn(CaseStatusEnum.ReadyForPublishing)
+      updateCase.mockResolvedValue([0])
+
+      const result = await caseService.rejectCase(caseId)
+
+      expect((result.result as { error: { code: number } }).error.code).toBe(
+        409,
+      )
+      expect(findPublishedAdvert).not.toHaveBeenCalled()
+      expect(updateAdvert).not.toHaveBeenCalled()
+      expect(rejectApplication).not.toHaveBeenCalled()
+    })
+
+    it('loads the case with its status', async () => {
+      givenCaseIn(CaseStatusEnum.Submitted)
+      findPublishedAdvert.mockResolvedValue(null)
+
+      await caseService.rejectCase(caseId)
+
+      expect(findByPk).toHaveBeenCalledWith(
+        caseId,
+        expect.objectContaining({
+          include: expect.arrayContaining([CaseStatusModel]),
+        }),
+      )
+    })
+
+    it('returns 404 for a case that does not exist', async () => {
+      findByPk.mockResolvedValue(null)
+
+      const result = await caseService.rejectCase(caseId)
+
+      expect((result.result as { error: { code: number } }).error.code).toBe(
+        404,
+      )
+      expect(updateCase).not.toHaveBeenCalled()
+    })
+  })
+
   describe('createCaseByApplication', () => {
     it('hands the create service the caller it was given', async () => {
       const createCaseByApplication = jest
