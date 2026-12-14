@@ -8,6 +8,7 @@ import { TextInput } from '@dmr.is/ui/components/Inputs/TextInput'
 import { AlertMessage } from '@dmr.is/ui/components/island-is/AlertMessage'
 import { Box } from '@dmr.is/ui/components/island-is/Box'
 import { Button } from '@dmr.is/ui/components/island-is/Button'
+import { Icon } from '@dmr.is/ui/components/island-is/Icon'
 import { Inline } from '@dmr.is/ui/components/island-is/Inline'
 import { RadioButton } from '@dmr.is/ui/components/island-is/RadioButton'
 import { SkeletonLoader } from '@dmr.is/ui/components/island-is/SkeletonLoader'
@@ -39,10 +40,16 @@ import {
   isCompleteEmail,
   RecipientEmailsInput,
 } from './RecipientEmailsInput'
+import * as styles from './SendCompanyEmailModal.css'
 
 import { useMutation, useQuery } from '@tanstack/react-query'
 
 const t = companiesText.sendEmail
+
+const MailboxIcon = () => (
+  <Icon icon="fileTrayFull" type="outline" color="blue400" />
+)
+const EmailIcon = () => <Icon icon="mail" type="outline" color="blue400" />
 
 /** Mirrors the server caps, so a rejection is caught before the upload. */
 const MAX_COMPANIES = 5000
@@ -218,11 +225,12 @@ export const SendCompanyEmailModal = ({ isOpen, onClose, target }: Props) => {
    * by email — the company page's send, while it is still addressed to that
    * company alone. The API ignores typed addresses otherwise.
    */
-  const isSingle =
+  const isOriginalCompany =
     target.mode === 'company' &&
-    channel === CompanyEmailChannelEnum.EMAIL &&
     selected.length === 1 &&
     selected[0].companyId === target.companyId
+  const isSingle =
+    isOriginalCompany && channel === CompanyEmailChannelEnum.EMAIL
 
   const handleRecipientsChange = (next: string[]) => {
     recipientsTouched.current = true
@@ -446,6 +454,10 @@ export const SendCompanyEmailModal = ({ isOpen, onClose, target }: Props) => {
       ) !== null,
   )
   const reachableCount = selected.length - unreachable.length
+  const recipientCount =
+    isSingle && reachableCount > 0
+      ? committedRecipients.emails.length
+      : reachableCount
   const mailboxDisabled =
     selected.length === 0 ||
     selected.some((c) => !c.quarantined && !c.mailboxOpen) ||
@@ -717,19 +729,42 @@ export const SendCompanyEmailModal = ({ isOpen, onClose, target }: Props) => {
        */
       footer={
         !hasOpened ? null : step === 'compose' ? (
-          <Inline justifyContent="flexEnd" space={2}>
-            <Button variant="ghost" size="small" onClick={handleCancel}>
-              {t.cancel}
-            </Button>
-            <Button
-              size="small"
-              disabled={!canContinue}
-              loading={previewMutation.isPending}
-              onClick={requestPreview}
-            >
-              {t.continue}
-            </Button>
-          </Inline>
+          <Box
+            display="flex"
+            flexWrap="wrap"
+            alignItems="center"
+            justifyContent="spaceBetween"
+            rowGap={1}
+            columnGap={2}
+          >
+            <div aria-live="polite">
+              <Text variant="small" fontWeight="semiBold">
+                {channel &&
+                  !candidatesMutation.isPending &&
+                  !addMutation.isPending &&
+                  t.footerSummary(
+                    recipientCount,
+                    channel === CompanyEmailChannelEnum.MAILBOX
+                      ? t.channelMailbox
+                      : t.channelEmail,
+                  )}
+              </Text>
+            </div>
+            <Inline justifyContent="flexEnd" space={2}>
+              <Button variant="ghost" size="small" onClick={handleCancel}>
+                {t.cancel}
+              </Button>
+              <Button
+                size="small"
+                icon="arrowForward"
+                disabled={!canContinue}
+                loading={previewMutation.isPending}
+                onClick={requestPreview}
+              >
+                {t.continue}
+              </Button>
+            </Inline>
+          </Box>
         ) : (
           <Inline justifyContent="flexEnd" space={2}>
             <Button variant="ghost" size="small" onClick={discardPreview}>
@@ -755,18 +790,28 @@ export const SendCompanyEmailModal = ({ isOpen, onClose, target }: Props) => {
       {!hasOpened ? null : step === 'compose' ? (
         <Stack space={3}>
           <Box>
-            <Text variant="eyebrow" color="dark400" marginBottom={1}>
+            <Text variant="h4" as="h3" marginBottom={2}>
               {t.channelLabel}
             </Text>
-            <Stack space={1}>
+            <div
+              className={styles.channels}
+              role="radiogroup"
+              aria-label={t.channelLabel}
+            >
               {[
                 {
                   value: CompanyEmailChannelEnum.MAILBOX,
                   label: t.channelMailbox,
+                  hint: t.channelMailboxHint,
+                  icon: MailboxIcon,
                 },
                 {
                   value: CompanyEmailChannelEnum.EMAIL,
                   label: t.channelEmail,
+                  hint: isOriginalCompany
+                    ? t.channelSingleEmailHint
+                    : t.channelEmailHint,
+                  icon: EmailIcon,
                 },
               ].map((option) => (
                 <RadioButton
@@ -774,7 +819,10 @@ export const SendCompanyEmailModal = ({ isOpen, onClose, target }: Props) => {
                   id={`send-company-email-channel-${option.value}`}
                   name="send-company-email-channel"
                   value={option.value}
+                  large
                   label={option.label}
+                  subLabel={option.hint}
+                  illustration={option.icon}
                   disabled={
                     addMutation.isPending ||
                     (option.value === CompanyEmailChannelEnum.MAILBOX &&
@@ -782,20 +830,13 @@ export const SendCompanyEmailModal = ({ isOpen, onClose, target }: Props) => {
                   }
                   checked={channel === option.value}
                   onChange={() => handleChannelChange(option.value)}
-                  backgroundColor="blue"
+                  backgroundColor={channel === option.value ? 'blue' : 'white'}
                 />
               ))}
-            </Stack>
+            </div>
             {mailboxDisabled && selected.length > 0 && (
               <Text variant="small" color="dark400" marginTop={1}>
                 {t.mailboxDisabled}
-              </Text>
-            )}
-            {channel && (
-              <Text variant="small" color="dark400" marginTop={1}>
-                {channel === CompanyEmailChannelEnum.MAILBOX
-                  ? t.channelMailboxHint
-                  : t.channelEmailHint}
               </Text>
             )}
           </Box>
@@ -813,23 +854,19 @@ export const SendCompanyEmailModal = ({ isOpen, onClose, target }: Props) => {
             onAdd={handleAddCompany}
           />
 
-          {/*
-            Before "Halda áfram", not only in the confirmation step's skipped
-            list: she should not find out after writing the message.
-          */}
-          {channel && !candidatesMutation.isPending && selected.length > 0 && (
-            <AlertMessage
-              type={reachableCount === 0 ? 'warning' : 'info'}
-              title={t.reachableTitle(reachableCount)}
-              message={
-                unreachable.length === 0
-                  ? undefined
-                  : channel === CompanyEmailChannelEnum.MAILBOX
-                    ? t.quarantined(unreachable.length)
-                    : t.unreachableEmail(unreachable.length)
-              }
-            />
-          )}
+          {channel &&
+            !isSingle &&
+            !candidatesMutation.isPending &&
+            selected.length > 0 && (
+              <Text
+                variant="small"
+                color={reachableCount === 0 ? 'red600' : 'dark400'}
+              >
+                {t.reachableTitle(reachableCount)}
+                {unreachable.length > 0 &&
+                  ` · ${t.skippedSummary(unreachable.length)}`}
+              </Text>
+            )}
 
           {selected.length > MAX_COMPANIES && (
             <AlertMessage type="warning" title={t.tooManyCompanies} />
@@ -846,40 +883,15 @@ export const SendCompanyEmailModal = ({ isOpen, onClose, target }: Props) => {
             />
           )}
 
-          {/*
-            Safe on a bulk send: the API sends exactly one copy per batch rather
-            than a BCC on every message.
-          */}
-          <Box>
+          <div className={styles.message}>
             <TextInput
-              name="copyToEmail"
-              label={t.copyToLabel}
-              type="email"
+              name="subject"
+              label={t.subjectLabel}
               size="xs"
-              value={copyToEmail}
-              onChange={(e) => {
-                copyToTouched.current = true
-                setCopyToEmail(e.target.value)
-              }}
-              hasError={!!copyToEmail.trim() && !isCompleteEmail(copyToEmail)}
-              errorMessage={
-                !!copyToEmail.trim() && !isCompleteEmail(copyToEmail)
-                  ? t.copyToInvalid
-                  : undefined
-              }
+              value={subject}
+              onChange={(e) => setSubject(e.target.value)}
             />
-            <Text variant="small" color="dark400" marginTop={1}>
-              {t.copyToHint}
-            </Text>
-          </Box>
-
-          <TextInput
-            name="subject"
-            label={t.subjectLabel}
-            size="xs"
-            value={subject}
-            onChange={(e) => setSubject(e.target.value)}
-          />
+          </div>
 
           <Box>
             <Text variant="eyebrow" color="dark400" marginBottom={1}>
@@ -951,6 +963,32 @@ export const SendCompanyEmailModal = ({ isOpen, onClose, target }: Props) => {
             </Box>
             <Text variant="small" color="dark300" marginTop={1}>
               {t.attachmentLimits}
+            </Text>
+          </Box>
+          {/*
+            Safe on a bulk send: the API sends exactly one copy per batch rather
+            than a BCC on every message.
+          */}
+          <Box>
+            <TextInput
+              name="copyToEmail"
+              label={t.copyToLabel}
+              type="email"
+              size="xs"
+              value={copyToEmail}
+              onChange={(e) => {
+                copyToTouched.current = true
+                setCopyToEmail(e.target.value)
+              }}
+              hasError={!!copyToEmail.trim() && !isCompleteEmail(copyToEmail)}
+              errorMessage={
+                !!copyToEmail.trim() && !isCompleteEmail(copyToEmail)
+                  ? t.copyToInvalid
+                  : undefined
+              }
+            />
+            <Text variant="small" color="dark400" marginTop={1}>
+              {t.copyToHint}
             </Text>
           </Box>
         </Stack>

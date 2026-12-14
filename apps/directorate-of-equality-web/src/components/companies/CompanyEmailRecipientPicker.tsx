@@ -70,6 +70,7 @@ export const CompanyEmailRecipientPicker = ({
   onRemove,
   onAdd,
 }: Props) => {
+  const [showAdd, setShowAdd] = useState(false)
   const [search, setSearch] = useState('')
   const { options, isLoading: isLoadingCompanies } = useAllCompanies()
 
@@ -91,9 +92,29 @@ export const CompanyEmailRecipientPicker = ({
 
   return (
     <Box>
-      <Text variant="eyebrow" color="dark400" marginBottom={1}>
-        {t.recipientsLabel} ({selected.length})
-      </Text>
+      <Box
+        display="flex"
+        flexWrap="wrap"
+        alignItems="center"
+        justifyContent="spaceBetween"
+        rowGap={1}
+        columnGap={2}
+        marginBottom={2}
+      >
+        <Text variant="h4" as="h3">
+          {t.recipientsLabel} ({selected.length})
+        </Text>
+        <Button
+          variant="ghost"
+          size="small"
+          preTextIcon={showAdd ? 'close' : 'add'}
+          aria-expanded={showAdd}
+          disabled={isLoading || isError}
+          onClick={() => setShowAdd(!showAdd)}
+        >
+          {showAdd ? t.closeAddCompany : t.addCompany}
+        </Button>
+      </Box>
 
       {isLoading ? (
         <SkeletonLoader repeat={3} height={24} space={1} />
@@ -103,11 +124,32 @@ export const CompanyEmailRecipientPicker = ({
         </Text>
       ) : (
         <>
-          {selected.length > 5 && (
+          {showAdd && (
+            <Box marginBottom={2}>
+              <Select
+                name="add-company"
+                label={t.addCompany}
+                placeholder={t.addCompanyPlaceholder}
+                options={addOptions}
+                value={null}
+                onChange={(opt) => {
+                  if (!opt) return
+                  setSearch('')
+                  onAdd(opt.value)
+                }}
+                isLoading={isLoadingCompanies || isAdding}
+                isDisabled={isAdding}
+                size="xs"
+                backgroundColor="blue"
+              />
+            </Box>
+          )}
+          {(selected.length > 5 || search) && (
             <Box marginBottom={1}>
               <Input
                 name="recipients-search"
                 size="xs"
+                aria-label={t.recipientsSearch}
                 placeholder={t.recipientsSearch}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
@@ -163,35 +205,20 @@ export const CompanyEmailRecipientPicker = ({
                       )}
                       <Button
                         variant="text"
-                        size="small"
-                        colorScheme="destructive"
+                        as="button"
+                        type="button"
+                        aria-label={`${t.removeCompany} ${candidate.companyName}`}
+                        title={t.removeCompany}
                         icon="close"
                         iconType="outline"
                         onClick={() => onRemove(candidate.companyId)}
-                      >
-                        {t.removeCompany}
-                      </Button>
+                      />
                     </Box>
                   </li>
                 )
               })}
             </Box>
           )}
-
-          <Box marginTop={2}>
-            <Select
-              name="add-company"
-              label={t.addCompany}
-              placeholder={t.addCompanyPlaceholder}
-              options={addOptions}
-              value={null}
-              onChange={(opt) => opt && onAdd(opt.value)}
-              isLoading={isLoadingCompanies || isAdding}
-              isDisabled={isAdding}
-              size="xs"
-              backgroundColor="blue"
-            />
-          </Box>
         </>
       )}
     </Box>

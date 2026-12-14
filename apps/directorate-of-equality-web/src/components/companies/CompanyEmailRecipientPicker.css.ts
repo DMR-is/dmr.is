@@ -18,7 +18,7 @@ export const row = style({
   columnGap: theme.spacing[2],
   paddingTop: theme.spacing[1],
   paddingBottom: theme.spacing[1],
-  borderBottom: `1px solid ${theme.color.blue100}`,
+  borderBottom: `1px solid ${theme.color.blue200}`,
   selectors: {
     '&:last-child': { borderBottom: 'none' },
   },

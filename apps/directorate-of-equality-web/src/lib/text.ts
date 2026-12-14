@@ -1243,23 +1243,25 @@ export const companiesText = {
 
     // Channel — chosen by the admin for the whole message, never switched per
     // company behind her back.
-    channelLabel: 'Hvert eiga skilaboðin að fara?',
-    channelMailbox: 'Í stafrænt pósthólf á island.is',
-    channelEmail: 'Í tölvupósti',
-    channelMailboxHint:
-      'Fyrirtækin fá bréf í pósthólfið sitt á island.is eftir kennitölu, líka þau sem eru ekki með netfang. Ef sending tekst ekki er hún ekki send í tölvupósti í staðinn.',
-    channelEmailHint:
-      'Skilaboðin eru send á skráð netfang hvers fyrirtækis. Fyrirtæki án netfangs fá þau ekki.',
+    channelLabel: 'Sendingarrás',
+    channelMailbox: 'Stafrænt pósthólf',
+    channelEmail: 'Tölvupóstur',
+    channelMailboxHint: 'Á island.is eftir kennitölu',
+    channelEmailHint: 'Á skráð netfang fyrirtækis',
+    channelSingleEmailHint: 'Á valin netföng',
+    footerSummary: (count: number, channel: string) =>
+      `${count} ${count % 10 === 1 && count % 100 !== 11 ? 'viðtakandi' : 'viðtakendur'} · ${channel}`,
 
     // Recipients — pre-selected from the register's filter, editable here.
     recipientsLabel: 'Viðtakendur',
     recipientsSearch: 'Leita í viðtakendum',
     recipientsSearchEmpty: 'Ekkert fyrirtæki passar við leitina',
-    recipientsNone: 'Engin fyrirtæki valin. Bættu við fyrirtæki hér að neðan.',
+    recipientsNone: 'Engin fyrirtæki valin. Veldu „Bæta við fyrirtæki“.',
     recipientsLoading: 'Sæki fyrirtæki…',
     recipientsError: 'Ekki tókst að sækja fyrirtækin',
     removeCompany: 'Fjarlægja',
     addCompany: 'Bæta við fyrirtæki',
+    closeAddCompany: 'Loka leit',
     addCompanyPlaceholder: 'Leitaðu eftir nafni eða kennitölu',
     flagNoEmail: 'Ekkert netfang',
     mailboxDisabled:
@@ -1269,13 +1271,10 @@ export const companiesText = {
     // Shown before she continues, so nobody finds out from the confirmation
     // step. Leads with who gets the message; the rest is the exception.
     reachableTitle: (reachable: number) =>
-      reachable === 1
-        ? '1 fyrirtæki fær skilaboðin'
+      reachable % 10 === 1 && reachable % 100 !== 11
+        ? `${reachable} fyrirtæki fær skilaboðin`
         : `${reachable} fyrirtæki fá skilaboðin`,
-    unreachableEmail: (count: number) =>
-      `${count} ${count === 1 ? 'fyrirtæki fær' : 'fyrirtæki fá'} ekki skilaboðin vegna þess að gilt netfang vantar eða fyrirtækið er í vari.`,
-    quarantined: (count: number) =>
-      `${count} ${count === 1 ? 'fyrirtæki er' : 'fyrirtæki eru'} í vari og ${count === 1 ? 'fær' : 'fá'} ekki skilaboðin.`,
+    skippedSummary: (count: number) => `${count} verður sleppt`,
 
     // Step 1 — compose
     stepComposeHeading: 'Efni',
