@@ -183,9 +183,23 @@ erDiagram
         uuid id PK
         text national_id "unique among live rows"
         text name
+        text payroll_system_name "nullable, from the approved application"
         text_array scopes "ceiling"
         uuid created_by_user_id FK
         timestamptz revoked_at "nullable"
+    }
+    doe_partner_client_application {
+        uuid id PK
+        text national_id "one PENDING per kennitala"
+        text name "snapshot from token"
+        text payroll_system_name
+        text submitted_by_national_id
+        text submitted_by_name "nullable, snapshot from token"
+        PartnerClientApplicationStatusEnum status
+        timestamptz decided_at "nullable"
+        uuid decided_by_user_id FK "nullable"
+        text rejection_reason "nullable, REJECTED only"
+        uuid partner_client_id FK "nullable, APPROVED only"
     }
     doe_partner_client_key {
         uuid id PK
@@ -345,6 +359,8 @@ erDiagram
     company ||--o{ doe_partner_delegation : "company_id"
     doe_partner_client |o--o{ report : "partner_client_id"
     doe_user ||--o{ doe_partner_client : "created_by_user_id"
+    doe_user |o--o{ doe_partner_client_application : "decided_by_user_id"
+    doe_partner_client |o--o| doe_partner_client_application : "partner_client_id"
     doe_user |o--o{ doe_partner_client_key : "created_by_user_id"
     doe_user |o--o{ doe_partner_delegation : "revoked_by_user_id"
     company ||--o{ company_event : "company_id"

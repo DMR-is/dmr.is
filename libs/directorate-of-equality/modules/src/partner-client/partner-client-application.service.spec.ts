@@ -1,0 +1,429 @@
+import { UniqueConstraintError } from 'sequelize'
+
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common'
+
+import { PartnerClientApplicationStatusEnum } from './models/partner-client-application.enums'
+import { PartnerClientApplicationService } from './partner-client-application.service'
+
+const ADMIN_ID = '22222222-2222-2222-2222-222222222222'
+const APPLICATION_ID = '44444444-4444-4444-4444-444444444444'
+const CLIENT_ID = '33333333-3333-3333-3333-333333333333'
+/**
+ * A checksum-valid kennitala, computed rather than written out so the source
+ * carries no real-looking ID (`disallow-kennitalas`). A first digit of 4–7 is a
+ * company's, 0–3 a person's.
+ */
+const validKennitala = (first8: string): string => {
+  const weights = [3, 2, 7, 6, 5, 4, 3, 2]
+  const sum = weights.reduce(
+    (acc, weight, index) => acc + weight * Number(first8[index]),
+    0,
+  )
+  const check = (11 - (sum % 11)) % 11
+  if (check === 10) {
+    throw new Error(`no valid check digit for ${first8}`)
+  }
+  return `${first8}${check}0`
+}
+
+const FIRM_NATIONAL_ID = validKennitala('55010121')
+const PERSON_NATIONAL_ID = validKennitala('01010121')
+const ACTOR_NATIONAL_ID = PERSON_NATIONAL_ID
+
+const mockLogger = {
+  debug: jest.fn(),
+  info: jest.fn(),
+  warn: jest.fn(),
+  error: jest.fn(),
+}
+
+/** Stands in for a persisted row, echoing back what it was built from. */
+const rowFrom = (attrs: Record<string, unknown>) => {
+  const row: Record<string, unknown> = {
+    id: APPLICATION_ID,
+    createdAt: new Date('2026-12-14T10:00:00.000Z'),
+    status: PartnerClientApplicationStatusEnum.PENDING,
+    decidedAt: null,
+    decidedByUserId: null,
+    rejectionReason: null,
+    partnerClientId: null,
+    ...attrs,
+  }
+  row.update = jest.fn().mockImplementation(async (changes) => {
+    Object.assign(row, changes)
+    return row
+  })
+  row.fromModel = (decidedByName: string | null = null) => {
+    const { update: _u, fromModel: _f, ...rest } = row
+    return { ...rest, decidedByName }
+  }
+  return row
+}
+
+describe('PartnerClientApplicationService', () => {
+  let service: PartnerClientApplicationService
+  let applications: {
+    create: jest.Mock
+    findAll: jest.Mock
+    findOne: jest.Mock
+    findByPk: jest.Mock
+    update: jest.Mock
+  }
+  let clients: { findOne: jest.Mock }
+  let partnerClientService: { create: jest.Mock }
+  let users: { findAll: jest.Mock }
+  let transaction: { LOCK: { UPDATE: string } }
+  let sequelize: { transaction: jest.Mock; query: jest.Mock }
+
+  const LOCK_SQL = 'SELECT pg_advisory_xact_lock(hashtext(:key))'
+  const lockedFor = (nationalId: string) =>
+    expect.objectContaining({
+      replacements: { key: `doe_partner_client:${nationalId}` },
+      transaction,
+    })
+
+  beforeEach(() => {
+    applications = {
+      create: jest.fn().mockImplementation(async (attrs) => rowFrom(attrs)),
+      findAll: jest.fn().mockResolvedValue([]),
+      findOne: jest.fn().mockResolvedValue(null),
+      findByPk: jest.fn().mockResolvedValue(null),
+      update: jest.fn().mockResolvedValue([1]),
+    }
+    clients = { findOne: jest.fn().mockResolvedValue(null) }
+    partnerClientService = {
+      create: jest.fn().mockResolvedValue({ id: CLIENT_ID }),
+    }
+    users = { findAll: jest.fn().mockResolvedValue([]) }
+    transaction = { LOCK: { UPDATE: 'UPDATE' } }
+    sequelize = {
+      transaction: jest.fn().mockImplementation(async (fn) => fn(transaction)),
+      query: jest.fn().mockResolvedValue([]),
+    }
+
+    service = new PartnerClientApplicationService(
+      mockLogger as never,
+      sequelize as never,
+      applications as never,
+      clients as never,
+      users as never,
+      partnerClientService as never,
+    )
+  })
+
+  describe('submit', () => {
+    const submit = (overrides: Record<string, unknown> = {}) =>
+      service.submit({
+        nationalId: FIRM_NATIONAL_ID,
+        name: 'Prófunarfélag ehf.',
+        payrollSystemName: 'Kjarni',
+        submittedByNationalId: ACTOR_NATIONAL_ID,
+        submittedByName: 'Jón Jónsson',
+        ...overrides,
+      })
+
+    it('records the organisation, the payroll system and who submitted', async () => {
+      const result = await submit({ payrollSystemName: '  Kjarni  ' })
+
+      expect(applications.create).toHaveBeenCalledWith(
+        {
+          nationalId: FIRM_NATIONAL_ID,
+          name: 'Prófunarfélag ehf.',
+          payrollSystemName: 'Kjarni',
+          submittedByNationalId: ACTOR_NATIONAL_ID,
+          submittedByName: 'Jón Jónsson',
+        },
+        { transaction },
+      )
+      expect(result.status).toBe(PartnerClientApplicationStatusEnum.PENDING)
+    })
+
+    it('refuses a person’s kennitala: only a company may apply', async () => {
+      const error = await submit({ nationalId: PERSON_NATIONAL_ID }).catch(
+        (e) => e,
+      )
+
+      expect(error).toBeInstanceOf(BadRequestException)
+      expect(error.getResponse()).toMatchObject({
+        translatedMessage: expect.any(String),
+      })
+      expect(clients.findOne).not.toHaveBeenCalled()
+      expect(applications.create).not.toHaveBeenCalled()
+    })
+
+    it('refuses a kennitala that fails its checksum', async () => {
+      await expect(submit({ nationalId: '5500000000' })).rejects.toBeInstanceOf(
+        BadRequestException,
+      )
+      expect(applications.create).not.toHaveBeenCalled()
+    })
+
+    it('rejects a blank payroll system name', async () => {
+      await expect(submit({ payrollSystemName: '   ' })).rejects.toBeInstanceOf(
+        BadRequestException,
+      )
+      expect(applications.create).not.toHaveBeenCalled()
+    })
+
+    it('rejects a token that carries no organisation name', async () => {
+      await expect(submit({ name: '' })).rejects.toBeInstanceOf(
+        BadRequestException,
+      )
+      expect(applications.create).not.toHaveBeenCalled()
+    })
+
+    it('refuses an organisation that is already an approved provider', async () => {
+      clients.findOne.mockResolvedValue({ id: CLIENT_ID })
+
+      await expect(submit()).rejects.toBeInstanceOf(ConflictException)
+      expect(clients.findOne).toHaveBeenCalledWith({
+        where: { nationalId: FIRM_NATIONAL_ID, revokedAt: null },
+        transaction,
+      })
+      expect(applications.create).not.toHaveBeenCalled()
+    })
+
+    it('refuses a second application while one is waiting', async () => {
+      applications.findOne.mockResolvedValue(rowFrom({}))
+
+      await expect(submit()).rejects.toBeInstanceOf(ConflictException)
+      expect(applications.create).not.toHaveBeenCalled()
+    })
+
+    it('answers a double submit that races past the check with 409', async () => {
+      applications.create.mockRejectedValue(new UniqueConstraintError({}))
+
+      await expect(submit()).rejects.toBeInstanceOf(ConflictException)
+    })
+
+    it('lets an organisation apply again after a rejection', async () => {
+      // Only a PENDING row blocks: the lookup is for pending ones alone.
+      await submit()
+
+      expect(applications.findOne).toHaveBeenCalledWith({
+        where: {
+          nationalId: FIRM_NATIONAL_ID,
+          status: PartnerClientApplicationStatusEnum.PENDING,
+        },
+        transaction,
+      })
+      expect(applications.create).toHaveBeenCalled()
+    })
+
+    /**
+     * The two reads and the insert are one step per kennitala: an approval
+     * committing between them would otherwise leave a pending application
+     * beside a live firm. The lock comes before either read.
+     */
+    it('reads and inserts under the per-kennitala lock', async () => {
+      await submit()
+
+      expect(sequelize.query).toHaveBeenCalledWith(
+        LOCK_SQL,
+        lockedFor(FIRM_NATIONAL_ID),
+      )
+      const lockedAt = sequelize.query.mock.invocationCallOrder[0]
+      expect(lockedAt).toBeLessThan(clients.findOne.mock.invocationCallOrder[0])
+      expect(lockedAt).toBeLessThan(
+        applications.findOne.mock.invocationCallOrder[0],
+      )
+    })
+  })
+
+  describe('listOwn', () => {
+    it('reads only the given organisation’s applications', async () => {
+      await service.listOwn(FIRM_NATIONAL_ID)
+
+      expect(applications.findAll).toHaveBeenCalledWith({
+        where: { nationalId: FIRM_NATIONAL_ID },
+        order: [['created_at', 'DESC']],
+      })
+    })
+  })
+
+  describe('list', () => {
+    it('names the deciding reviewer, deactivated or not', async () => {
+      applications.findAll.mockResolvedValue([
+        rowFrom({
+          id: 'a1',
+          status: PartnerClientApplicationStatusEnum.REJECTED,
+          decidedByUserId: ADMIN_ID,
+        }),
+        rowFrom({ id: 'a2' }),
+      ])
+      users.findAll.mockResolvedValue([
+        { id: ADMIN_ID, firstName: 'Anna', lastName: 'Admin' },
+      ])
+
+      const [decided, pending] = await service.list()
+
+      // No isActive filter: a reviewer deactivated since still decided it.
+      expect(users.findAll).toHaveBeenCalledWith({
+        where: { id: [ADMIN_ID] },
+        attributes: ['id', 'firstName', 'lastName'],
+      })
+      expect(decided.decidedByName).toBe('Anna Admin')
+      expect(pending.decidedByName).toBeNull()
+    })
+
+    it('skips the reviewer lookup when nothing is decided', async () => {
+      applications.findAll.mockResolvedValue([rowFrom({})])
+
+      await service.list()
+
+      expect(users.findAll).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('approve', () => {
+    const pending = () =>
+      rowFrom({
+        nationalId: FIRM_NATIONAL_ID,
+        name: 'Prófunarfélag ehf.',
+        payrollSystemName: 'Kjarni',
+      })
+
+    it('creates the firm from the application inside the same transaction', async () => {
+      const row = pending()
+      applications.findByPk.mockResolvedValue(row)
+
+      const result = await service.approve({
+        id: APPLICATION_ID,
+        actorUserId: ADMIN_ID,
+      })
+
+      expect(sequelize.query).toHaveBeenCalledWith(
+        LOCK_SQL,
+        lockedFor(FIRM_NATIONAL_ID),
+      )
+      // The locking read comes after the advisory lock, not before it.
+      expect(applications.findByPk).toHaveBeenLastCalledWith(APPLICATION_ID, {
+        transaction,
+        lock: 'UPDATE',
+      })
+      expect(sequelize.query.mock.invocationCallOrder[0]).toBeLessThan(
+        applications.findByPk.mock.invocationCallOrder[1],
+      )
+      expect(partnerClientService.create).toHaveBeenCalledWith({
+        nationalId: FIRM_NATIONAL_ID,
+        name: 'Prófunarfélag ehf.',
+        payrollSystemName: 'Kjarni',
+        actorUserId: ADMIN_ID,
+        transaction,
+        fromApplicationId: APPLICATION_ID,
+      })
+      expect(row.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          status: PartnerClientApplicationStatusEnum.APPROVED,
+          decidedByUserId: ADMIN_ID,
+          partnerClientId: CLIENT_ID,
+          decidedAt: expect.any(Date),
+        }),
+        { transaction },
+      )
+      expect(result).toMatchObject({
+        status: PartnerClientApplicationStatusEnum.APPROVED,
+        partnerClientId: CLIENT_ID,
+      })
+    })
+
+    it('404s an unknown application', async () => {
+      await expect(
+        service.approve({ id: APPLICATION_ID, actorUserId: ADMIN_ID }),
+      ).rejects.toBeInstanceOf(NotFoundException)
+      expect(partnerClientService.create).not.toHaveBeenCalled()
+    })
+
+    it.each([
+      PartnerClientApplicationStatusEnum.APPROVED,
+      PartnerClientApplicationStatusEnum.REJECTED,
+    ])(
+      'refuses an application already %s without touching it',
+      async (status) => {
+        const row = rowFrom({ status })
+        applications.findByPk.mockResolvedValue(row)
+
+        await expect(
+          service.approve({ id: APPLICATION_ID, actorUserId: ADMIN_ID }),
+        ).rejects.toBeInstanceOf(ConflictException)
+        expect(partnerClientService.create).not.toHaveBeenCalled()
+        expect(row.update).not.toHaveBeenCalled()
+      },
+    )
+
+    it('leaves the application pending when the firm cannot be created', async () => {
+      const row = pending()
+      applications.findByPk.mockResolvedValue(row)
+      partnerClientService.create.mockRejectedValue(new ConflictException())
+
+      await expect(
+        service.approve({ id: APPLICATION_ID, actorUserId: ADMIN_ID }),
+      ).rejects.toBeInstanceOf(ConflictException)
+      expect(row.update).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('reject', () => {
+    it('stamps the decision, conditionally on it still being pending', async () => {
+      applications.findByPk.mockResolvedValue(
+        rowFrom({ status: PartnerClientApplicationStatusEnum.REJECTED }),
+      )
+
+      await service.reject({
+        id: APPLICATION_ID,
+        actorUserId: ADMIN_ID,
+        reason: '  Vantar upplýsingar  ',
+      })
+
+      expect(applications.update).toHaveBeenCalledWith(
+        {
+          status: PartnerClientApplicationStatusEnum.REJECTED,
+          decidedAt: expect.any(Date),
+          decidedByUserId: ADMIN_ID,
+          rejectionReason: 'Vantar upplýsingar',
+        },
+        {
+          where: {
+            id: APPLICATION_ID,
+            status: PartnerClientApplicationStatusEnum.PENDING,
+          },
+        },
+      )
+    })
+
+    it('stores no reason when none or a blank one is given', async () => {
+      applications.findByPk.mockResolvedValue(rowFrom({}))
+
+      await service.reject({
+        id: APPLICATION_ID,
+        actorUserId: ADMIN_ID,
+        reason: '   ',
+      })
+
+      expect(applications.update.mock.calls[0][0].rejectionReason).toBeNull()
+    })
+
+    it('404s an unknown application', async () => {
+      applications.update.mockResolvedValue([0])
+
+      await expect(
+        service.reject({ id: APPLICATION_ID, actorUserId: ADMIN_ID }),
+      ).rejects.toBeInstanceOf(NotFoundException)
+    })
+
+    it('refuses an application already decided, keeping the first decision', async () => {
+      applications.update.mockResolvedValue([0])
+      applications.findByPk.mockResolvedValue(
+        rowFrom({ status: PartnerClientApplicationStatusEnum.APPROVED }),
+      )
+
+      await expect(
+        service.reject({ id: APPLICATION_ID, actorUserId: ADMIN_ID }),
+      ).rejects.toBeInstanceOf(ConflictException)
+    })
+  })
+})

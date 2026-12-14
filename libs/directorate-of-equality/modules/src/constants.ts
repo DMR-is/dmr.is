@@ -56,6 +56,7 @@ export enum DoeModels {
    */
   PARTNER_CLIENT = 'doe_partner_client',
   PARTNER_CLIENT_KEY = 'doe_partner_client_key',
+  PARTNER_CLIENT_APPLICATION = 'doe_partner_client_application',
   PARTNER_DELEGATION = 'doe_partner_delegation',
 
   /**

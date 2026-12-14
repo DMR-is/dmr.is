@@ -4502,6 +4502,224 @@
         "tags": ["Partner clients"]
       }
     },
+    "/api/v1/partner-client-applications": {
+      "get": {
+        "description": "Every application, newest first. Decided ones are included, with who decided and why, so the list doubles as the audit view.",
+        "operationId": "getPartnerClientApplications",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetPartnerClientApplicationsResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorDto" }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorDto" }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorDto" }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorDto" }
+              }
+            }
+          }
+        },
+        "security": [{ "bearer": [] }],
+        "summary": "",
+        "tags": ["Partner clients"]
+      }
+    },
+    "/api/v1/partner-client-applications/{id}/approve": {
+      "post": {
+        "description": "Approves an application and creates the partner client from it, for every scope. Requires the ADMIN role. `409` if it has already been decided, or the organisation is meanwhile an active partner client.",
+        "operationId": "approvePartnerClientApplication",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": { "format": "uuid", "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartnerClientApplicationDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorDto" }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorDto" }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorDto" }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorDto" }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorDto" }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorDto" }
+              }
+            }
+          }
+        },
+        "security": [{ "bearer": [] }],
+        "summary": "",
+        "tags": ["Partner clients"]
+      }
+    },
+    "/api/v1/partner-client-applications/{id}/reject": {
+      "post": {
+        "description": "Rejects an application, with an optional reason shown to the applicant. Requires the ADMIN role. `409` if it has already been decided. The organisation may apply again.",
+        "operationId": "rejectPartnerClientApplication",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": { "format": "uuid", "type": "string" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RejectPartnerClientApplicationDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartnerClientApplicationDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorDto" }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorDto" }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorDto" }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorDto" }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorDto" }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorDto" }
+              }
+            }
+          }
+        },
+        "security": [{ "bearer": [] }],
+        "summary": "",
+        "tags": ["Partner clients"]
+      }
+    },
     "/api/v1/reports/overview": {
       "get": {
         "operationId": "getReportOverview",
@@ -9636,6 +9854,11 @@
             "description": "The firm’s kennitala."
           },
           "name": { "type": "string" },
+          "payrollSystemName": {
+            "type": "string",
+            "nullable": true,
+            "description": "The payroll system the firm runs, from its approved application. Null for firms an admin created directly."
+          },
           "scopes": {
             "type": "array",
             "description": "The ceiling on what the firm may ever do. What it may do for a given company is this intersected with that company’s delegation.",
@@ -9806,6 +10029,104 @@
           }
         },
         "required": ["keys"]
+      },
+      "PartnerClientApplicationStatusEnum": {
+        "type": "string",
+        "enum": ["PENDING", "APPROVED", "REJECTED"]
+      },
+      "PartnerClientApplicationDto": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "nationalId": {
+            "type": "string",
+            "description": "The applying organisation’s kennitala."
+          },
+          "name": {
+            "type": "string",
+            "description": "The applying organisation’s name, as island.is gave it at submission."
+          },
+          "payrollSystemName": {
+            "type": "string",
+            "description": "The payroll system the organisation runs."
+          },
+          "submittedByNationalId": {
+            "type": "string",
+            "description": "Kennitala of the person who submitted: the actor under procuration, else the organisation itself."
+          },
+          "submittedByName": { "type": "string", "nullable": true },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PartnerClientApplicationStatusEnum"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-02-19T10:30:00.000Z",
+            "description": "When the application was submitted."
+          },
+          "decidedAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-02-19T10:30:00.000Z",
+            "nullable": true
+          },
+          "decidedByUserId": {
+            "type": "string",
+            "nullable": true,
+            "description": "The DoE admin who approved or rejected it."
+          },
+          "decidedByName": {
+            "type": "string",
+            "nullable": true,
+            "description": "That admin’s name, resolved for the list. Null on writes and while undecided."
+          },
+          "rejectionReason": {
+            "type": "string",
+            "nullable": true,
+            "description": "Why it was rejected, when the admin gave a reason."
+          },
+          "partnerClientId": {
+            "type": "string",
+            "nullable": true,
+            "description": "The partner client an approval created."
+          }
+        },
+        "required": [
+          "id",
+          "nationalId",
+          "name",
+          "payrollSystemName",
+          "submittedByNationalId",
+          "status",
+          "createdAt"
+        ]
+      },
+      "GetPartnerClientApplicationsResponseDto": {
+        "type": "object",
+        "properties": {
+          "applications": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PartnerClientApplicationDto"
+            }
+          }
+        },
+        "required": ["applications"]
+      },
+      "RejectPartnerClientApplicationDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "nullable": true,
+            "description": "Why the application was rejected. Shown to the applicant.",
+            "maxLength": 2000
+          }
+        }
       },
       "ReportOverviewGeneralDto": {
         "type": "object",

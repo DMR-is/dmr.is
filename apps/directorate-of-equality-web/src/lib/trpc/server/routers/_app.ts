@@ -6,6 +6,7 @@ import { companyRouter } from './companyRouter'
 import { configRouter } from './configRouter'
 import { locationRouter } from './locationRouter'
 import { noticeIssuesRouter } from './noticeIssuesRouter'
+import { partnerClientApplicationRouter } from './partnerClientApplicationRouter'
 import { partnerClientRouter } from './partnerClientRouter'
 import { reportCommentsRouter } from './reportCommentsRouter'
 import { reportsRouter } from './reportsRouter'
@@ -24,6 +25,7 @@ export const appRouter = router({
   location: locationRouter,
   noticeIssues: noticeIssuesRouter,
   partnerClient: partnerClientRouter,
+  partnerClientApplication: partnerClientApplicationRouter,
   reports: reportsRouter,
   reportComments: reportCommentsRouter,
   reportStatistics: reportStatisticsRouter,

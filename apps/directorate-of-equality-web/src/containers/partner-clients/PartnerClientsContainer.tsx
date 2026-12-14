@@ -20,6 +20,7 @@ import { toast } from '@dmr.is/ui/components/island-is/ToastContainer'
 import { Modal } from '@dmr.is/ui/components/Modal/Modal'
 
 import { CreatePartnerClientModal } from '../../components/partner-clients/CreatePartnerClientModal'
+import { PartnerClientApplications } from '../../components/partner-clients/PartnerClientApplications'
 import { PartnerClientKeys } from '../../components/partner-clients/PartnerClientKeys'
 import { type PartnerClientDto } from '../../gen/fetch/types.gen'
 import { formatDateIS } from '../../lib/constants'
@@ -86,6 +87,10 @@ export const PartnerClientsContainer = () => {
           offset={['0', '0', '1/12']}
         >
           <Stack space={3}>
+            <PartnerClientApplications isAdmin={isAdmin} />
+
+            <Text variant="h3">{t.heroTitle}</Text>
+
             {isAdmin && (
               <Inline justifyContent="flexEnd">
                 <Button size="small" onClick={() => setIsCreateOpen(true)}>
@@ -135,6 +140,9 @@ export const PartnerClientsContainer = () => {
                     <Text variant="small" color="dark400">
                       {t.colNationalId}: {formatNationalId(client.nationalId)} ·{' '}
                       {t.colCreated}: {formatDateIS(client.createdAt)}
+                      {client.payrollSystemName
+                        ? ` · ${t.colPayrollSystem}: ${client.payrollSystemName}`
+                        : ''}
                     </Text>
 
                     <Inline space={2} justifyContent="flexEnd">

@@ -1,4 +1,4 @@
-import { ApiString, ApiUUId } from '@dmr.is/decorators'
+import { ApiOptionalString, ApiString, ApiUUId } from '@dmr.is/decorators'
 
 /**
  * An approved provider as a company sees it when choosing whom to allow. The
@@ -11,6 +11,12 @@ export class PartnerProviderDto {
 
   @ApiString()
   name!: string
+
+  @ApiOptionalString({
+    nullable: true,
+    description: 'The payroll system the provider runs, when known.',
+  })
+  payrollSystemName!: string | null
 
   @ApiString({ description: 'The firm’s kennitala.' })
   nationalId!: string

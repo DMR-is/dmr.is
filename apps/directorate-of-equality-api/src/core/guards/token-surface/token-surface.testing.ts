@@ -3,6 +3,7 @@ import { ForbiddenException, type Type } from '@nestjs/common'
 import { TokenJwtAuthGuard } from '@dmr.is/shared-modules'
 
 import { CompanyResourceGuard } from '../company-resource/company-resource.guard'
+import { PartnerApplicantGuard } from '../partner-applicant/partner-applicant.guard'
 import { PartnerClientResourceGuard } from '../partner-client-resource/partner-client-resource.guard'
 import {
   ISLAND_IS_APPLICATION_SCOPE,
@@ -40,6 +41,7 @@ const silentLogger = {
 type IdentityGuard =
   | typeof CompanyResourceGuard
   | typeof PartnerClientResourceGuard
+  | typeof PartnerApplicantGuard
 
 /** The guard chain a handler runs: class-level, then any method-level. */
 export const guardChainOf = (
@@ -59,24 +61,26 @@ export const guardChainOf = (
 }
 
 const buildGuard = (expected: IdentityGuard) =>
-  expected === PartnerClientResourceGuard
-    ? new PartnerClientResourceGuard(
-        silentLogger as never,
-        {
-          findLiveByNationalId: async () => ({
-            id: 'client-1',
-            revokedAt: null,
-          }),
-        } as never,
-      )
-    : new CompanyResourceGuard(
-        silentLogger as never,
-        {
-          getByNationalId: async () => ({ id: 'company-1' }),
-          getOrCreateByNationalId: async () => ({ id: 'company-1' }),
-        } as never,
-        { getAllAndOverride: () => false } as never,
-      )
+  expected === PartnerApplicantGuard
+    ? new PartnerApplicantGuard(silentLogger as never)
+    : expected === PartnerClientResourceGuard
+      ? new PartnerClientResourceGuard(
+          silentLogger as never,
+          {
+            findLiveByNationalId: async () => ({
+              id: 'client-1',
+              revokedAt: null,
+            }),
+          } as never,
+        )
+      : new CompanyResourceGuard(
+          silentLogger as never,
+          {
+            getByNationalId: async () => ({ id: 'company-1' }),
+            getOrCreateByNationalId: async () => ({ id: 'company-1' }),
+          } as never,
+          { getAllAndOverride: () => false } as never,
+        )
 
 /**
  * The route's real handler and class go on the context, because the guard
@@ -124,11 +128,14 @@ export const assertTokenSurface = async (
   const route = `${controller.name}.${method}`
 
   for (const scope of accepts) {
-    const admitted = await guard.canActivate(
-      contextFor(controller, method, {
-        nationalId: NATIONAL_ID,
-        scope: [scope],
-      }),
+    // Wrapped so a synchronous guard's throw lands in the promise too.
+    const admitted = await Promise.resolve().then(() =>
+      guard.canActivate(
+        contextFor(controller, method, {
+          nationalId: NATIONAL_ID,
+          scope: [scope],
+        }),
+      ),
     )
     if (admitted !== true) {
       throw new Error(`${route} refused its own scope ${scope}`)
@@ -143,8 +150,8 @@ export const assertTokenSurface = async (
   ]
 
   for (const user of foreign) {
-    const refused = await guard
-      .canActivate(contextFor(controller, method, user))
+    const refused = await Promise.resolve()
+      .then(() => guard.canActivate(contextFor(controller, method, user)))
       .then(
         () => false,
         (error) => error instanceof ForbiddenException,
