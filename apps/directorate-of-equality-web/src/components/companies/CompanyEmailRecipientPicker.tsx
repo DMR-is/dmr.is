@@ -5,7 +5,6 @@ import { useMemo, useState } from 'react'
 import { Box } from '@dmr.is/ui/components/island-is/Box'
 import { Button } from '@dmr.is/ui/components/island-is/Button'
 import { Input } from '@dmr.is/ui/components/island-is/Input'
-import { Select } from '@dmr.is/ui/components/island-is/Select'
 import { SkeletonLoader } from '@dmr.is/ui/components/island-is/SkeletonLoader'
 import { Tag } from '@dmr.is/ui/components/island-is/Tag'
 import { Text } from '@dmr.is/ui/components/island-is/Text'
@@ -16,6 +15,7 @@ import {
 } from '../../gen/fetch'
 import { useAllCompanies } from '../../hooks/useAllCompanies'
 import { companiesText } from '../../lib/text'
+import { formatNationalId } from '../../lib/utils'
 import * as styles from './CompanyEmailRecipientPicker.css'
 
 const t = companiesText.sendEmail
@@ -70,52 +70,40 @@ export const CompanyEmailRecipientPicker = ({
   onRemove,
   onAdd,
 }: Props) => {
-  const [showAdd, setShowAdd] = useState(false)
   const [search, setSearch] = useState('')
-  const { options, isLoading: isLoadingCompanies } = useAllCompanies()
-
+  const {
+    companies,
+    isLoading: loadingRegister,
+    isError: registerError,
+  } = useAllCompanies()
+  const nationalIds = useMemo(
+    () => new Map(companies.map((c) => [c.id, formatNationalId(c.nationalId)])),
+    [companies],
+  )
   const selectedIds = useMemo(
     () => new Set(selected.map((c) => c.companyId)),
     [selected],
   )
-  const addOptions = useMemo(
-    () => options.filter((o) => !selectedIds.has(o.value)),
-    [options, selectedIds],
-  )
+  const needle = search.trim().toLocaleLowerCase('is')
+  const digits = /^[\d\s-]+$/.test(needle) ? needle.replace(/\D/g, '') : ''
+  const matches = (id: string, name: string) =>
+    name.toLocaleLowerCase('is').includes(needle) ||
+    (digits && nationalIds.get(id)?.replace(/-/g, '').includes(digits))
 
-  const needle = showAdd ? '' : search.trim().toLocaleLowerCase('is')
   const visible = needle
-    ? selected.filter((c) =>
-        c.companyName.toLocaleLowerCase('is').includes(needle),
-      )
+    ? selected.filter((c) => matches(c.companyId, c.companyName))
     : selected
+  const others = needle
+    ? companies.filter((c) => !selectedIds.has(c.id) && matches(c.id, c.name))
+    : []
 
   return (
     <Box>
-      <Box
-        display="flex"
-        flexWrap="wrap"
-        alignItems="center"
-        justifyContent="spaceBetween"
-        rowGap={1}
-        columnGap={2}
-        marginBottom={2}
-      >
+      <Box marginBottom={2}>
         <Text variant="h4" as="h3">
           {t.recipientsLabel} ({selected.length})
         </Text>
-        <Button
-          variant="ghost"
-          size="small"
-          preTextIcon={showAdd ? 'close' : 'add'}
-          aria-expanded={showAdd}
-          disabled={isLoading || isError}
-          onClick={() => setShowAdd(!showAdd)}
-        >
-          {showAdd ? t.closeAddCompany : t.addCompany}
-        </Button>
       </Box>
-
       {isLoading ? (
         <SkeletonLoader repeat={3} height={24} space={1} />
       ) : isError ? (
@@ -124,50 +112,25 @@ export const CompanyEmailRecipientPicker = ({
         </Text>
       ) : (
         <>
-          {showAdd && (
-            <Box marginBottom={2}>
-              <Select
-                name="add-company"
-                label={t.addCompany}
-                placeholder={t.addCompanyPlaceholder}
-                options={addOptions}
-                value={null}
-                onChange={(opt) => {
-                  if (!opt) return
-                  setSearch('')
-                  onAdd(opt.value)
-                }}
-                isLoading={isLoadingCompanies || isAdding}
-                isDisabled={isAdding}
-                size="xs"
-                backgroundColor="blue"
-              />
-            </Box>
-          )}
-          {!showAdd && (selected.length > 5 || search) && (
-            <Box marginBottom={1}>
-              <Input
-                name="recipients-search"
-                size="xs"
-                aria-label={t.recipientsSearch}
-                placeholder={t.recipientsSearch}
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                backgroundColor="blue"
-                icon={{ name: 'search', type: 'outline' }}
-              />
-            </Box>
-          )}
+          <Box marginBottom={1}>
+            <Input
+              name="recipients-search"
+              size="xs"
+              aria-label={t.recipientsSearch}
+              placeholder={t.recipientsSearch}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              backgroundColor="blue"
+              icon={{ name: 'search', type: 'outline' }}
+            />
+          </Box>
 
-          {selected.length === 0 ? (
-            <Text variant="small" color="dark400">
-              {t.recipientsNone}
+          {needle && visible.length > 0 && (
+            <Text variant="small" fontWeight="semiBold" as="h4">
+              {t.selectedCompanies} ({visible.length})
             </Text>
-          ) : visible.length === 0 ? (
-            <Text variant="small" color="dark400">
-              {t.recipientsSearchEmpty}
-            </Text>
-          ) : (
+          )}
+          {visible.length > 0 && (
             <Box
               component="ul"
               role="list"
@@ -188,6 +151,9 @@ export const CompanyEmailRecipientPicker = ({
                     <Box className={styles.name}>
                       <Text variant="small" fontWeight="semiBold">
                         {candidate.companyName}
+                        {needle &&
+                          nationalIds.has(candidate.companyId) &&
+                          ` (${nationalIds.get(candidate.companyId)})`}
                       </Text>
                       {channel === CompanyEmailChannelEnum.EMAIL &&
                         !hasAddressOverride &&
@@ -205,6 +171,7 @@ export const CompanyEmailRecipientPicker = ({
                       )}
                       <Button
                         variant="text"
+                        size="small"
                         as="button"
                         type="button"
                         aria-label={`${t.removeCompany} ${candidate.companyName}`}
@@ -212,13 +179,62 @@ export const CompanyEmailRecipientPicker = ({
                         icon="close"
                         iconType="outline"
                         onClick={() => onRemove(candidate.companyId)}
-                      />
+                      >
+                        {needle ? t.removeCompany : null}
+                      </Button>
                     </Box>
                   </li>
                 )
               })}
             </Box>
           )}
+          {others.length > 0 && (
+            <Box marginTop={2}>
+              <Text variant="small" fontWeight="semiBold" as="h4">
+                {t.otherCompanies} ({others.length})
+              </Text>
+              <Box
+                component="ul"
+                role="list"
+                className={styles.list}
+                paddingX={2}
+                paddingY={1}
+              >
+                {others.map((company) => (
+                  <li key={company.id} className={styles.row}>
+                    <Box className={styles.name}>
+                      <Text variant="small" fontWeight="semiBold">
+                        {company.name} ({nationalIds.get(company.id)})
+                      </Text>
+                    </Box>
+                    <Button
+                      variant="text"
+                      size="small"
+                      as="button"
+                      type="button"
+                      aria-label={`${t.addCompany} ${company.name}`}
+                      preTextIcon="add"
+                      disabled={isAdding}
+                      onClick={() => onAdd(company.id)}
+                    >
+                      {t.addCompany}
+                    </Button>
+                  </li>
+                ))}
+              </Box>
+            </Box>
+          )}
+          {needle && loadingRegister ? (
+            <SkeletonLoader repeat={2} height={24} space={1} />
+          ) : needle && registerError ? (
+            <Text variant="small" color="red600">
+              {t.recipientsError}
+            </Text>
+          ) : visible.length === 0 && others.length === 0 ? (
+            <Text variant="small" color="dark400">
+              {needle ? t.recipientsSearchEmpty : t.recipientsNone}
+            </Text>
+          ) : null}
         </>
       )}
     </Box>

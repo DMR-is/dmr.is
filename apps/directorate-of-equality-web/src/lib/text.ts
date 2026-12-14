@@ -1254,15 +1254,16 @@ export const companiesText = {
 
     // Recipients — pre-selected from the register's filter, editable here.
     recipientsLabel: 'Viðtakendur',
-    recipientsSearch: 'Leita í viðtakendum',
+    recipientsSearch: 'Leita eftir nafni eða kennitölu',
     recipientsSearchEmpty: 'Ekkert fyrirtæki passar við leitina',
-    recipientsNone: 'Engin fyrirtæki valin. Veldu „Bæta við fyrirtæki“.',
+    recipientsNone:
+      'Engin fyrirtæki valin. Leitaðu að fyrirtæki til að bæta því við.',
     recipientsLoading: 'Sæki fyrirtæki…',
     recipientsError: 'Ekki tókst að sækja fyrirtækin',
     removeCompany: 'Fjarlægja',
-    addCompany: 'Bæta við fyrirtæki',
-    closeAddCompany: 'Loka leit',
-    addCompanyPlaceholder: 'Leitaðu eftir nafni eða kennitölu',
+    addCompany: 'Bæta við',
+    selectedCompanies: 'Í viðtakendalista',
+    otherCompanies: 'Önnur fyrirtæki',
     flagNoEmail: 'Ekkert netfang',
     mailboxDisabled:
       'Ekki er hægt að senda í stafrænt pósthólf fyrir þetta val.',
