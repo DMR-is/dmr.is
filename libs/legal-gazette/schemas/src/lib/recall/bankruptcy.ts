@@ -14,6 +14,7 @@ import {
 import {
   divisionMeetingSchema,
   divisionMeetingSchemaRefined,
+  refineFirstDivisionMeetingDate,
 } from './division-meeting'
 import { settlementSchema, settlementSchemaRefined } from './settlement'
 
@@ -43,11 +44,18 @@ export const recallBankruptcyAnswers = baseApplicationSchema.extend({
   fields: recallBankruptcySchema.optional(),
 })
 
-export const recallBankruptcyAnswersRefined =
+/**
+ * The submitted answers without the first-skiptafundur check, for Ritstjórn's
+ * own recall form, which swaps in the editor publishing dates.
+ */
+export const recallBankruptcyAnswersRefinedBase =
   baseApplicationSchemaRefined.extend({
     fields: recallBankruptcySchemaRefined,
     publishingDates: publishingDatesRecallSchemaRefined,
   })
+
+export const recallBankruptcyAnswersRefined =
+  recallBankruptcyAnswersRefinedBase.superRefine(refineFirstDivisionMeetingDate)
 
 export const recallBankruptcyApplicationSchema = z.object({
   type: z.literal(ApplicationTypeEnum.RECALL_BANKRUPTCY),
@@ -55,6 +63,6 @@ export const recallBankruptcyApplicationSchema = z.object({
 })
 
 export const recallBankruptcyApplicationSchemaRefined = z.object({
-  ...recallBankruptcyAnswersRefined,
+  ...recallBankruptcyAnswersRefinedBase,
   type: z.literal(ApplicationTypeEnum.RECALL_BANKRUPTCY),
 })

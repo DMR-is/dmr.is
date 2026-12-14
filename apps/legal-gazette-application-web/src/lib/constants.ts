@@ -12,8 +12,6 @@ export enum DateFormats {
   LONG = 'dd. MMMM yyyy',
 }
 
-export const ONE_DAY = 1
-export const ONE_WEEK = 7 * ONE_DAY
 export enum FormTypes {
   BANKRUPTCY = 'innkollun-throtabus',
   DECEASED = 'innkollun-danarbus',

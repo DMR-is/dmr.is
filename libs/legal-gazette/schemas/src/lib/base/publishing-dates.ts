@@ -91,6 +91,56 @@ export const getLatestDivisionMeetingPublishingDay = (
       MS_PER_DAY,
   )
 
+export const FIRST_DIVISION_MEETING_MIN_MONTHS = 2
+
+export const FIRST_DIVISION_MEETING_EXTRA_DAYS = 7
+
+export const FIRST_DIVISION_MEETING_MESSAGE =
+  'Fyrsti skiptafundur má ekki vera fyrr en tveimur mánuðum og einni viku eftir fyrstu birtingu innköllunar'
+
+/**
+ * The first calendar day (as UTC midnight) the first skiptafundur of an
+ * estate, þrotabú or dánarbú, can be held on: two calendar months and a week
+ * after the recall's first publication. This applies whether the meeting is in
+ * the recall itself or advertised on its own afterwards.
+ *
+ * A month from the 31st ends on the last day of a shorter month. This is the
+ * legal minimum only: weekends and holidays are left to the date pickers.
+ */
+export const getFirstDivisionMeetingMinDay = (
+  firstPublication: Date | string,
+): Date => {
+  const publication = new Date(
+    toReykjavikDay(new Date(firstPublication)) * MS_PER_DAY,
+  )
+  const year = publication.getUTCFullYear()
+  const month = publication.getUTCMonth() + FIRST_DIVISION_MEETING_MIN_MONTHS
+  const lastDayOfMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate()
+  const day = Math.min(publication.getUTCDate(), lastDayOfMonth)
+
+  return new Date(
+    Date.UTC(year, month, day) + FIRST_DIVISION_MEETING_EXTRA_DAYS * MS_PER_DAY,
+  )
+}
+
+/**
+ * Whether a first skiptafundur at `meetingDate` falls on or after
+ * {@link getFirstDivisionMeetingMinDay}, counted in Reykjavik calendar days.
+ */
+export const isFirstDivisionMeetingDateAllowed = (
+  firstPublication: Date | string,
+  meetingDate: Date | string,
+): boolean => {
+  const meetingDay = toReykjavikDay(new Date(meetingDate))
+  const minDay = toReykjavikDay(getFirstDivisionMeetingMinDay(firstPublication))
+
+  if (Number.isNaN(meetingDay) || Number.isNaN(minDay)) {
+    return false
+  }
+
+  return meetingDay >= minDay
+}
+
 const validateFuture = (dates: string[]) => {
   const now = new Date()
   return dates.every((date) => isOnOrAfterEarliestPublishingDay(date, now))
