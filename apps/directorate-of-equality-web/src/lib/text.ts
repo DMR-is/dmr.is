@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react'
 
+import { numberFormat } from '@dmr.is/utils-shared/format/number'
+
 import type {
   MailboxDeliveryKindEnum,
   MailboxDeliveryStatusEnum,
@@ -9,7 +11,6 @@ import type {
   NoticeReasonEnum,
   ReportTypeEnum,
 } from '../gen/fetch/types.gen'
-import { groupThousands } from './format'
 
 export const frontPageText = {
   heroTitle: 'Ritstjórn Jafnréttisstofu',
@@ -1270,7 +1271,7 @@ export const companiesText = {
     recipientsReload: 'Reyna aftur',
     // Mirrors MAX_COMPANY_IDS on the API, so the admin hears it before a 400.
     recipientsTooMany: (max: number) =>
-      `Hámark ${groupThousands(String(max))} fyrirtæki geta fengið sömu skilaboðin. Þrengdu síuna eða fjarlægðu fyrirtæki.`,
+      `Hámark ${numberFormat(max)} fyrirtæki geta fengið sömu skilaboðin. Þrengdu síuna eða fjarlægðu fyrirtæki.`,
     removeCompany: 'Fjarlægja',
     addCompany: 'Bæta við fyrirtæki',
     addCompanyPlaceholder: 'Leitaðu eftir nafni eða kennitölu',

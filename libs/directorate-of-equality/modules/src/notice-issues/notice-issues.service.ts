@@ -360,8 +360,9 @@ export class NoticeIssuesService implements INoticeIssuesService {
       )
     }
 
-    // A company message has no later step that reads the delivery again, so
-    // its recipient is settled here, with its timeline entry under the
+    // Nothing else moves a company message's recipient off
+    // MAILBOX_UNCONFIRMED (a retry reads the delivery again, but takes only
+    // FAILED rows), so it is settled here, with its timeline entry under the
     // person who checked One. Its key's discriminator is the batch id.
     //
     // The delivery is settled already and cannot be reconciled again, so a

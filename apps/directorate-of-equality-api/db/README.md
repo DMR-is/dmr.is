@@ -559,10 +559,15 @@ addresses) goes back to `PENDING` and is delivered again by the same channel, ou
 batch loop, so the batch keeps its status and no second sender's copy goes out. A mailbox
 retry runs under the same `COMPANY_MESSAGE` key, so One files the letter once: an exhausted
 key is re-armed first, and a delivery whose call was cut off or is `UNCERTAIN` is refused. A
-retry stamps `updated_at` on the rows it claims; a row still `PENDING` 40 minutes later (the
-retry's process died) can be claimed again. A batch that aborts to `FAILED` fails its leftover
-`PENDING` rows, so each gets a timeline entry and can be retried. Rows written before 11 Dec 2026 may differ, when the server still
-chose per company and fell back to email. `MAILBOX_UNCONFIRMED` is the recipient status for a letter One
+retry is refused while its batch is `QUEUED` or `SENDING`, and a delivery One already `SENT`
+is recorded `SENT` without a call. A retry stamps `updated_at` on the rows it claims; a row it
+claimed that is still `PENDING` 40 minutes later (the retry's process died) can be claimed
+again. A row the batch run itself left `PENDING` never is. A batch ends early, to `FAILED`,
+when it aborts, when an attachment can no longer be read, or, past the 24-hour resume window,
+when the resume task ends it; its leftover `PENDING` rows then become `FAILED`, so each gets a
+timeline entry and can be retried. On an abort, the row being delivered gets the outcome its
+delivery returned, and is left `PENDING` only if that write fails too. Rows written before
+11 Dec 2026 may differ, when the server still chose per company and fell back to email. `MAILBOX_UNCONFIRMED` is the recipient status for a letter One
 may hold or have sent but did not confirm; it is not `FAILED`, so nobody resends a letter
 that may already be in the mailbox, and its timeline entry is `CUSTOM_EMAIL_UNCONFIRMED`.
 `company_email.heartbeat_at` is bumped before every recipient while a batch is sent, so the

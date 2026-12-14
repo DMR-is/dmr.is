@@ -177,8 +177,9 @@ export const SendCompanyEmailModal = ({ isOpen, onClose, target }: Props) => {
 
   /*
    * The admin's choice for the whole message. Set once the companies are
-   * loaded: the mailbox when it is open for any of them, email otherwise. Once
-   * she picks one herself, a reopen does not change it.
+   * loaded: the channel that reaches more of them, the mailbox on a tie, and
+   * email when the mailbox is not open at all. Once she picks one herself, a
+   * reopen does not change it.
    */
   const [channel, setChannel] = useState<CompanyEmailChannelEnum>(
     CompanyEmailChannelEnum.MAILBOX,

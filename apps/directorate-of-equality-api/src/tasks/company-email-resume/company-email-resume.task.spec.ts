@@ -96,6 +96,14 @@ describe('CompanyEmailResumeTask', () => {
     expect(endedInsideLock).toEqual([false])
   })
 
+  it('still resumes the claimed batch when ending stranded batches throws', async () => {
+    companyEmailService.endStrandedBatches.mockRejectedValue(new Error('db'))
+
+    await task.run()
+
+    expect(companyEmailService.resumeBatch).toHaveBeenCalledWith('a')
+  })
+
   it('ends nothing when the lock run reports it did not run', async () => {
     runWithDistributedLock.mockResolvedValue({ ran: false, reason: 'cooldown' })
 

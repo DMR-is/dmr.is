@@ -23,10 +23,11 @@ the same task: it becomes FAILED and its PENDING rows FAILED, each with a
 as a new one: new keys file a second letter for every company it reached. A
 delivery that ended UNCERTAIN, was cut off or is held elsewhere is recorded on
 the recipient row as `MAILBOX_UNCONFIRMED`: check One first, and settle it SENT
-here if the letter is there. Settling it
-changes only this row: the recipient row and the company's timeline entry stay
-unconfirmed. Re-arming one or settling it NOT_SENT sends nothing by itself; only an
-admin's retry of a FAILED recipient calls the key again.
+here if the letter is there. Settling a `COMPANY_MESSAGE` delivery also settles
+its recipient row, with a timeline entry under the person who checked One: SENT,
+or FAILED for NOT_SENT, which the admin can then retry. Re-arming one or settling
+it NOT_SENT sends nothing by itself; only an admin's retry of a FAILED recipient
+calls the key again.
 
 A company gets a letter only when all three hold:
 

@@ -94,9 +94,9 @@ export class CompanyEmailRecipientModel extends MutableModel<
   channel!: CompanyEmailChannelEnum
 
   /**
-   * The SES failure or the mailbox outcome, verbatim: on a FAILED row, a
-   * MAILBOX_UNCONFIRMED row, and a mailbox row SKIPPED_NO_EMAIL because One
-   * was unreachable. Null otherwise.
+   * The SES failure or the mailbox outcome, verbatim: on a FAILED row (also
+   * why a batch that ended early failed it) and a MAILBOX_UNCONFIRMED row.
+   * Null otherwise, and cleared when a retry claims the row.
    */
   @Column({ type: DataType.TEXT, allowNull: true })
   error!: string | null

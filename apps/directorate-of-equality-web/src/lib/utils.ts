@@ -1,10 +1,11 @@
+import { numberFormat } from '@dmr.is/utils-shared/format/number'
+
 import {
   type CompanyDto,
   CompanySizeEnum,
   ReportTypeEnum,
   type WageGapEmployeeDto,
 } from '../gen/fetch'
-import { groupThousands } from './format'
 import { reportText, sharedText } from './text'
 
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
@@ -58,7 +59,7 @@ export const formatEmployeeCount = (v: number | null | undefined): string => {
   const [whole, fraction] = (Math.round(Math.abs(v) * 100) / 100)
     .toString()
     .split('.')
-  const grouped = groupThousands(whole)
+  const grouped = numberFormat(Number(whole))
   const sign = v < 0 ? '−' : ''
   return fraction ? `${sign}${grouped},${fraction}` : `${sign}${grouped}`
 }

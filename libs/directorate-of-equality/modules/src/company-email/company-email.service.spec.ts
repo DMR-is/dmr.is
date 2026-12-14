@@ -462,6 +462,8 @@ describe('CompanyEmailService', () => {
       ...overrides,
     })
 
+    // Fixed, so the takeover bound can be asserted exactly.
+    const BATCH_ENDED_AT = new Date(Date.now() - HOUR / 2)
     const settledBatch = (overrides: Record<string, unknown> = {}) => ({
       id: BATCH,
       status: CompanyEmailStatusEnum.COMPLETED,
@@ -472,6 +474,7 @@ describe('CompanyEmailService', () => {
       copyToEmail: 'disa@jafnretti.is',
       createdAt: new Date(Date.now() - HOUR),
       heartbeatAt: new Date(Date.now() - HOUR),
+      completedAt: BATCH_ENDED_AT,
       ...overrides,
     })
 
@@ -530,8 +533,10 @@ describe('CompanyEmailService', () => {
               { status: CompanyEmailRecipientStatusEnum.FAILED },
               {
                 status: CompanyEmailRecipientStatusEnum.PENDING,
-                error: null,
-                updatedAt: { [Op.lt]: expect.any(Date) },
+                updatedAt: {
+                  [Op.gt]: BATCH_ENDED_AT,
+                  [Op.lt]: expect.any(Date),
+                },
               },
             ],
           },
@@ -565,6 +570,29 @@ describe('CompanyEmailService', () => {
       const stale = 40 * 60 * 1000
       expect(bound.getTime()).toBeGreaterThanOrEqual(before - stale)
       expect(bound.getTime()).toBeLessThanOrEqual(after - stale)
+    })
+
+    it('takes over only a PENDING row a retry claimed after the batch ended, never one the batch run left', async () => {
+      await service.retryRecipient(BATCH, COMPANY, 'admin-2')
+
+      const [, { where }] = recipientModel.update.mock.calls[0]
+      expect(where[Op.or][1].updatedAt[Op.gt]).toBe(BATCH_ENDED_AT)
+    })
+
+    it('claims only FAILED rows of an ended batch with no end time', async () => {
+      companyEmailModel.findOneOrThrow.mockResolvedValue(
+        settledBatch({
+          status: CompanyEmailStatusEnum.FAILED,
+          completedAt: null,
+        }),
+      )
+
+      await service.retryRecipient(BATCH, COMPANY, 'admin-2')
+
+      const [, { where }] = recipientModel.update.mock.calls[0]
+      expect(where[Op.or]).toEqual([
+        { status: CompanyEmailRecipientStatusEnum.FAILED },
+      ])
     })
 
     it('delivers only the rows its own claim took', async () => {
@@ -969,6 +997,24 @@ describe('CompanyEmailService', () => {
       },
     )
 
+    it('counts as a retry under way only rows touched after the batch ended', async () => {
+      findsOnly([])()
+      recipientModel.count.mockResolvedValue(0)
+
+      await expect(
+        service.retryRecipient(BATCH, COMPANY, 'admin-2'),
+      ).rejects.toBeDefined()
+
+      expect(recipientModel.count).toHaveBeenCalledWith({
+        where: {
+          companyEmailId: BATCH,
+          companyId: COMPANY,
+          status: CompanyEmailRecipientStatusEnum.PENDING,
+          updatedAt: { [Op.gt]: BATCH_ENDED_AT },
+        },
+      })
+    })
+
     it('refuses when another retry claimed the rows first', async () => {
       arrangeRows([makeRow()], [])
 
@@ -1010,17 +1056,31 @@ describe('CompanyEmailService', () => {
 
       await expect(service.endStrandedBatches()).resolves.toBe(1)
 
-      const [values, { where }] = companyEmailModel.update.mock.calls[0]
+      const [values, { where, transaction }] =
+        companyEmailModel.update.mock.calls[0]
       expect(values).toMatchObject({ status: CompanyEmailStatusEnum.FAILED })
+      // Committed on its own, outside any ambient transaction.
+      expect(transaction).toBeNull()
       // Conditional on the heartbeat it was read with: a live run is not
       // ended under it.
       expect(where).toMatchObject({
         id: 'batch-old',
         heartbeatAt: batch.heartbeatAt,
+        status: [CompanyEmailStatusEnum.QUEUED, CompanyEmailStatusEnum.SENDING],
       })
       expect(where.createdAt[Op.lt].getTime()).toBeLessThanOrEqual(
         Date.now() - DAY,
       )
+      // The finder's stale-heartbeat condition: 40 minutes, or none at all.
+      const [{ where: found }] = companyEmailModel.findAll.mock.calls[0]
+      const [stale, never] = found[Op.or]
+      expect(
+        Date.now() - stale.heartbeatAt[Op.lt].getTime(),
+      ).toBeGreaterThanOrEqual(40 * 60 * 1000)
+      expect(never).toEqual({ heartbeatAt: null })
+      // Rows are swept only if untouched since the batch ended.
+      const [{ where: swept }] = recipientModel.findAll.mock.calls[0]
+      expect(swept.updatedAt[Op.lte]).toBe(values.completedAt)
       expect(companyEventService.emitCustomEmailOutcome).toHaveBeenCalledWith(
         'a',
         expect.anything(),
@@ -1033,6 +1093,10 @@ describe('CompanyEmailService', () => {
       // Nothing is sent late.
       expect(mailService.sendCustomEmail).not.toHaveBeenCalled()
       expect(mailboxDeliveryService.deliverToMailbox).not.toHaveBeenCalled()
+      // Its attachments go to the audit record, as for any ended batch.
+      expect(attachmentModel.findAll).toHaveBeenCalledWith({
+        where: { companyEmailId: 'batch-old', archived: false },
+      })
     })
 
     it('leaves a batch alone when a run beat it meanwhile', async () => {
@@ -1572,26 +1636,29 @@ describe('CompanyEmailService', () => {
 
       await service.send(validDto, 'user-1')
 
+      const untouched = {
+        status: CompanyEmailRecipientStatusEnum.PENDING,
+        updatedAt: { [Op.lte]: expect.any(Date) },
+      }
       expect(recipientModel.findAll).toHaveBeenLastCalledWith(
         expect.objectContaining({
-          where: {
-            companyEmailId: expect.any(String),
-            status: CompanyEmailRecipientStatusEnum.PENDING,
-          },
+          where: { companyEmailId: expect.any(String), ...untouched },
         }),
       )
-      // Conditional, so a row a retry took over is not written back.
+      // Conditional on PENDING and untouched since the batch ended, so a row
+      // a retry claimed the moment it ended is not written back to FAILED.
       expect(recipientModel.update).toHaveBeenCalledWith(
         expect.objectContaining({
           status: CompanyEmailRecipientStatusEnum.FAILED,
         }),
-        {
-          where: {
-            id: 'row-a',
-            status: CompanyEmailRecipientStatusEnum.PENDING,
-          },
-        },
+        { where: { id: 'row-a', ...untouched } },
       )
+      const end = companyEmailModel.update.mock.calls.find(
+        ([values]) => values.status === CompanyEmailStatusEnum.FAILED,
+      )
+      expect(
+        recipientModel.update.mock.calls[0][1].where.updatedAt[Op.lte],
+      ).toBe(end?.[0].completedAt)
       expect(companyEventService.emitCustomEmailOutcome).toHaveBeenCalledWith(
         'a',
         expect.anything(),
@@ -1615,12 +1682,13 @@ describe('CompanyEmailService', () => {
       expect(companyEventService.emitCustomEmailOutcome).not.toHaveBeenCalled()
     })
 
-    it('leaves out of the sweep the row whose delivery the fault interrupted', async () => {
-      // The email went out; the write after it threw. Offering "Reyna aftur"
-      // for it would send it twice.
+    it('records the outcome of the row whose write the fault interrupted, rather than fail it', async () => {
+      // The email went out; the write after it threw. Sweeping it to FAILED
+      // would offer "Reyna aftur" and send it twice.
       const row = makeRow({ id: 'row-a', companyId: 'a' })
       row.update.mockRejectedValue(new Error('connection reset'))
       companyEmailModel.update.mockResolvedValue([1])
+      recipientModel.update.mockResolvedValue([1])
       recipientModel.findAll
         .mockResolvedValueOnce([row])
         .mockResolvedValueOnce([])
@@ -1628,25 +1696,94 @@ describe('CompanyEmailService', () => {
       await service.send(validDto, 'user-1')
 
       expect(mailService.sendCustomEmail).toHaveBeenCalledTimes(1)
-      expect(recipientModel.findAll).toHaveBeenLastCalledWith(
-        expect.objectContaining({
-          where: {
-            companyEmailId: expect.any(String),
-            status: CompanyEmailRecipientStatusEnum.PENDING,
-            id: { [Op.ne]: 'row-a' },
-          },
-        }),
-      )
-      // Marked, so a retry of a sibling address does not take it over:
-      // retryableWhere's stale-PENDING branch requires no error.
       expect(recipientModel.update).toHaveBeenCalledWith(
-        { error: expect.stringContaining('may have gone out') },
+        {
+          status: CompanyEmailRecipientStatusEnum.SENT,
+          channel: CompanyEmailChannelEnum.EMAIL,
+          error: null,
+          sentAt: expect.any(Date),
+        },
         {
           where: {
             id: 'row-a',
             status: CompanyEmailRecipientStatusEnum.PENDING,
           },
+          transaction: null,
         },
+      )
+      expect(companyEventService.emitCustomEmailOutcome).toHaveBeenCalledWith(
+        'a',
+        expect.anything(),
+        CompanyEventTypeEnum.CUSTOM_EMAIL_SENT,
+        expect.anything(),
+        expect.anything(),
+        'user-1',
+        expect.anything(),
+      )
+      // Recorded, so the sweep needs no exception for it.
+      expect(recipientModel.findAll.mock.calls[1][0].where.id).toBeUndefined()
+    })
+
+    it('leaves the row out of the sweep, logged, when its outcome cannot be written again', async () => {
+      const row = makeRow({ id: 'row-a', companyId: 'a' })
+      row.update.mockRejectedValue(new Error('connection reset'))
+      companyEmailModel.update.mockResolvedValue([1])
+      recipientModel.update.mockRejectedValueOnce(new Error('still down'))
+      recipientModel.findAll
+        .mockResolvedValueOnce([row])
+        .mockResolvedValueOnce([])
+
+      await service.send(validDto, 'user-1')
+
+      expect(logger.error).toHaveBeenCalledWith(
+        expect.stringContaining('outcome could not be recorded'),
+        expect.objectContaining({
+          recipientId: 'row-a',
+          outcome: CompanyEmailRecipientStatusEnum.SENT,
+        }),
+      )
+      expect(recipientModel.findAll.mock.calls[1][0].where.id).toEqual({
+        [Op.ne]: 'row-a',
+      })
+    })
+
+    it('forgets a delivered row once the next one starts, so a fault between rows sweeps the rest', async () => {
+      // row-a is delivered and written; the fault is the heartbeat before
+      // row-b. Nothing is in flight, so nothing is written again.
+      companyService.findMailRecipientsByIds.mockResolvedValue([
+        makeCompany({ id: 'a' }),
+        makeCompany({ id: 'b' }),
+      ])
+      const a = makeRow({ id: 'row-a', companyId: 'a' })
+      const b = makeRow({ id: 'row-b', companyId: 'b' })
+      let failHeartbeat = false
+      a.update.mockImplementation(async () => {
+        failHeartbeat = true
+      })
+      companyEmailModel.update.mockImplementation(async (values) => {
+        if (values.status === CompanyEmailStatusEnum.FAILED) return [1]
+        if (failHeartbeat) throw new Error('connection lost')
+        return [1]
+      })
+      recipientModel.update.mockResolvedValue([1])
+      recipientModel.findAll
+        .mockResolvedValueOnce([a, b])
+        .mockResolvedValueOnce([b])
+
+      await service.send(validDto, 'user-1')
+
+      expect(mailService.sendCustomEmail).toHaveBeenCalledTimes(1)
+      const rewritten = recipientModel.update.mock.calls.filter(
+        ([, options]) => options.transaction === null,
+      )
+      expect(rewritten).toEqual([])
+      expect(recipientModel.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          status: CompanyEmailRecipientStatusEnum.FAILED,
+        }),
+        expect.objectContaining({
+          where: expect.objectContaining({ id: 'row-b' }),
+        }),
       )
     })
 
@@ -2317,6 +2454,24 @@ describe('CompanyEmailService', () => {
         },
         CompanyEmailRecipientStatusEnum.MAILBOX_UNCONFIRMED,
       ],
+      [
+        'a letter One already sent',
+        {
+          status: 'SENT',
+          documentFiled: true,
+          interrupted: false,
+          inProgress: false,
+          sent: true,
+        },
+        CompanyEmailRecipientStatusEnum.MAILBOX_UNCONFIRMED,
+      ],
+      [
+        // `skipped` names a row that exists; not finding it again is unknown,
+        // not "nothing attempted".
+        'a delivery row that cannot be found again',
+        null,
+        CompanyEmailRecipientStatusEnum.MAILBOX_UNCONFIRMED,
+      ],
     ])(
       'maps a skipped UNAVAILABLE answer for %s',
       async (_label, state, expected) => {
@@ -2339,6 +2494,33 @@ describe('CompanyEmailService', () => {
         expect(row.status).toBe(expected)
       },
     )
+
+    it('marks a skipped row unconfirmed, logged, when the delivery cannot be read back', async () => {
+      companyEmailModel.findOne.mockResolvedValue({
+        status: CompanyEmailStatusEnum.SENDING,
+        createdAt: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000),
+      })
+      const row = makeMailboxRow()
+      recipientModel.findAll.mockResolvedValue([row])
+      mailboxDeliveryService.deliverToMailbox.mockResolvedValue({
+        status: 'FAILED',
+        deliveryId: 'd-1',
+        skipped: 'UNAVAILABLE',
+      })
+      mailboxDeliveryService.findDelivery.mockRejectedValue(
+        new Error('connection lost'),
+      )
+
+      await service.send(mailboxDto, 'user-1')
+
+      expect(row.status).toBe(
+        CompanyEmailRecipientStatusEnum.MAILBOX_UNCONFIRMED,
+      )
+      expect(logger.warn).toHaveBeenCalledWith(
+        'Could not read back a company message delivery',
+        expect.objectContaining({ errorMessage: 'connection lost' }),
+      )
+    })
 
     it('marks the row unconfirmed when the delivery cannot be read back', async () => {
       const row = makeMailboxRow()
@@ -3025,7 +3207,7 @@ describe('CompanyEmailService', () => {
       // Conditional on the claim's heartbeat, then the rows get their entries.
       expect(companyEmailModel.update).toHaveBeenCalledWith(
         expect.objectContaining({ status: CompanyEmailStatusEnum.FAILED }),
-        { where: { id: 'batch-1', heartbeatAt } },
+        { where: { id: 'batch-1', heartbeatAt }, transaction: null },
       )
       expect(companyEmailModel.update).not.toHaveBeenCalledWith(
         expect.objectContaining({ status: CompanyEmailStatusEnum.COMPLETED }),
@@ -3041,6 +3223,27 @@ describe('CompanyEmailService', () => {
         expect.anything(),
       )
       expect(mailService.sendCustomEmail).not.toHaveBeenCalled()
+    })
+
+    it('sweeps no rows when another run took the batch over before the attachment exit', async () => {
+      companyEmailModel.findOne.mockResolvedValueOnce({
+        id: 'batch-1',
+        status: CompanyEmailStatusEnum.SENDING,
+        subject: 'Innköllun',
+        bodyHtml: '<p>Halló</p>',
+        createdByUserId: 'user-7',
+        heartbeatAt: new Date(),
+        attachments: [
+          { filename: 'x.pdf', s3Key: 'doe-imports/mail-attachment/x.pdf' },
+        ],
+      })
+      uploadService.fetchObject.mockRejectedValue(new Error('NoSuchKey'))
+      companyEmailModel.update.mockResolvedValue([0])
+
+      await service.resumeBatch('batch-1')
+
+      expect(recipientModel.findAll).not.toHaveBeenCalled()
+      expect(companyEventService.emitCustomEmailOutcome).not.toHaveBeenCalled()
     })
   })
 })
