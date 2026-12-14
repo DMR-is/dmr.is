@@ -13,7 +13,7 @@ import {
 } from './court-and-judgement'
 import {
   divisionMeetingSchema,
-  refineFirstDivisionMeetingDate,
+  refineDivisionMeetingMinDate,
 } from './division-meeting'
 import { settlementSchema, settlementSchemaRefined } from './settlement'
 export const companySchema = z.object({
@@ -82,17 +82,19 @@ export const recallDeceasedAnswers = baseApplicationSchema.extend({
 })
 
 /**
- * The submitted answers without the first-skiptafundur check, for Ritstjórn's
- * own recall form, which swaps in the editor publishing dates.
+ * The submitted answers without the skiptafundur minimum-date check, for
+ * Ritstjórn's own recall form, which swaps in the editor publishing dates.
  */
-export const recallDeceasedAnswersRefinedBase =
+export const recallDeceasedAnswersRefinedWithoutMeetingMinimum =
   baseApplicationSchemaRefined.extend({
     fields: recallDeceasedSchemaRefined,
     publishingDates: publishingDatesRecallSchemaRefined,
   })
 
 export const recallDeceasedAnswersRefined =
-  recallDeceasedAnswersRefinedBase.superRefine(refineFirstDivisionMeetingDate)
+  recallDeceasedAnswersRefinedWithoutMeetingMinimum.superRefine(
+    refineDivisionMeetingMinDate,
+  )
 
 export const recallDeceasedApplicationSchema = z.object({
   type: z.literal(ApplicationTypeEnum.RECALL_DECEASED),
@@ -100,7 +102,7 @@ export const recallDeceasedApplicationSchema = z.object({
 })
 
 export const recallDeceasedApplicationSchemaRefined = z.object({
-  ...recallDeceasedAnswersRefinedBase.extend({
+  ...recallDeceasedAnswersRefinedWithoutMeetingMinimum.extend({
     publishingDates: publishingDatesRecallSchemaRefined,
   }),
   type: z.literal(ApplicationTypeEnum.RECALL_DECEASED),

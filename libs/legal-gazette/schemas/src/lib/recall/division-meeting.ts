@@ -2,8 +2,8 @@ import { isDateString, isString } from 'class-validator'
 import * as z from 'zod'
 
 import {
-  FIRST_DIVISION_MEETING_MESSAGE,
-  isFirstDivisionMeetingDateAllowed,
+  DIVISION_MEETING_MIN_DATE_MESSAGE,
+  isDivisionMeetingOnOrAfterMinDay,
 } from '../base/publishing-dates'
 
 export const divisionMeetingSchema = z.object({
@@ -30,11 +30,11 @@ type RecallAnswersWithMeeting = {
 }
 
 /**
- * A skiptafundur set in the recall is the estate's first, so it may not be
- * held before two months and a week after the recall's first publication.
- * Checked at the answers level, the only place that sees both dates.
+ * A skiptafundur set in the recall may not be held before two months and a
+ * week after the recall's first publication. Checked at the answers level,
+ * the only place that sees both dates.
  */
-export const refineFirstDivisionMeetingDate = (
+export const refineDivisionMeetingMinDate = (
   answers: RecallAnswersWithMeeting,
   ctx: z.RefinementCtx,
 ) => {
@@ -44,7 +44,7 @@ export const refineFirstDivisionMeetingDate = (
   if (
     !meetingDate ||
     !firstPublication ||
-    isFirstDivisionMeetingDateAllowed(firstPublication, meetingDate)
+    isDivisionMeetingOnOrAfterMinDay(firstPublication, meetingDate)
   ) {
     return
   }
@@ -52,6 +52,6 @@ export const refineFirstDivisionMeetingDate = (
   ctx.addIssue({
     code: 'custom',
     path: ['fields', 'divisionMeetingFields', 'meetingDate'],
-    message: FIRST_DIVISION_MEETING_MESSAGE,
+    message: DIVISION_MEETING_MIN_DATE_MESSAGE,
   })
 }

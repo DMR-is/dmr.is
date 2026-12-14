@@ -1,15 +1,15 @@
-import { FIRST_DIVISION_MEETING_MESSAGE } from '../base/publishing-dates'
+import { DIVISION_MEETING_MIN_DATE_MESSAGE } from '../base/publishing-dates'
 import { ApplicationRequirementStatementEnum } from '../constants'
 import {
   recallBankruptcyAnswersRefined,
-  recallBankruptcyAnswersRefinedBase,
+  recallBankruptcyAnswersRefinedWithoutMeetingMinimum,
 } from './bankruptcy'
 import {
   recallDeceasedAnswersRefined,
-  recallDeceasedAnswersRefinedBase,
+  recallDeceasedAnswersRefinedWithoutMeetingMinimum,
 } from './deceased'
 
-// First publication Tuesday 1 December 2026, so the first skiptafundur may be
+// First publication Tuesday 1 December 2026, so a skiptafundur may be
 // held from Monday 8 February 2027.
 const FIRST_PUBLICATION = '2026-12-01T00:00:00.000Z'
 const ON_MINIMUM = '2027-02-08T13:00:00.000Z'
@@ -61,7 +61,7 @@ const deceased = (meetingDate?: string) =>
     dateOfDeath: '2026-10-01T00:00:00.000Z',
   })
 
-describe('first skiptafundur in the recall', () => {
+describe('skiptafundur in the recall', () => {
   // The publishing dates are checked against the clock.
   beforeEach(() => {
     jest.useFakeTimers({
@@ -95,7 +95,7 @@ describe('first skiptafundur in the recall', () => {
 
       expect(result.success).toBe(false)
       expect(issuesAtMeetingDate(result)).toEqual([
-        FIRST_DIVISION_MEETING_MESSAGE,
+        DIVISION_MEETING_MIN_DATE_MESSAGE,
       ])
     })
 
@@ -129,23 +129,24 @@ describe('first skiptafundur in the recall', () => {
 
       expect(result.success).toBe(false)
       expect(issuesAtMeetingDate(result)).toEqual([
-        FIRST_DIVISION_MEETING_MESSAGE,
+        DIVISION_MEETING_MIN_DATE_MESSAGE,
       ])
     })
   })
 
-  // Ritstjórn's own recall form builds on these; the first-meeting check is
+  // Ritstjórn's own recall form builds on these; the minimum-date check is
   // left to the applicant flow.
-  describe('without the first-meeting check', () => {
+  describe('without the minimum-date check', () => {
     it('accepts an early meeting', () => {
       expect(
-        recallBankruptcyAnswersRefinedBase.safeParse(
+        recallBankruptcyAnswersRefinedWithoutMeetingMinimum.safeParse(
           bankruptcy(DAY_BEFORE_MINIMUM),
         ).success,
       ).toBe(true)
       expect(
-        recallDeceasedAnswersRefinedBase.safeParse(deceased(DAY_BEFORE_MINIMUM))
-          .success,
+        recallDeceasedAnswersRefinedWithoutMeetingMinimum.safeParse(
+          deceased(DAY_BEFORE_MINIMUM),
+        ).success,
       ).toBe(true)
     })
   })

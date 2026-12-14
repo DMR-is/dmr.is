@@ -2,7 +2,7 @@ import { addYears } from 'date-fns'
 import { useFormContext } from 'react-hook-form'
 
 import {
-  getFirstDivisionMeetingMinDay,
+  getDivisionMeetingMinDay,
   RecallApplicationWebSchema,
 } from '@dmr.is/legal-gazette-schemas'
 import { AlertMessage } from '@dmr.is/ui/components/island-is/AlertMessage'
@@ -32,9 +32,8 @@ export const RecallDivisionFields = ({ isBankruptcy }: Props) => {
 
   const recallDates = watch('publishingDates') || []
 
-  // The meeting in the recall is the estate's first skiptafundur.
   const minDate = recallDates.length
-    ? getNextValidPublishingDate(getFirstDivisionMeetingMinDay(recallDates[0]))
+    ? getNextValidPublishingDate(getDivisionMeetingMinDay(recallDates[0]))
     : getNextValidPublishingDate()
   const maxDate = getNextValidPublishingDate(addYears(minDate, 5))
   const excludeDates = getInvalidPublishingDatesInRange(minDate, maxDate)

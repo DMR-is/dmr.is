@@ -8,11 +8,11 @@ import {
   DIVISION_MEETING_NOTICE_MESSAGE,
   editorPublishingDatesRecallSchemaRefined,
   editorPublishingDatesSchemaRefined,
+  getDivisionMeetingMinDay,
   getEarliestPublishingDay,
-  getFirstDivisionMeetingMinDay,
   getLatestDivisionMeetingPublishingDay,
   isDivisionMeetingNoticeSufficient,
-  isFirstDivisionMeetingDateAllowed,
+  isDivisionMeetingOnOrAfterMinDay,
   isOnOrAfterEarliestPublishingDay,
   PUBLISHING_DATE_CUTOFF_MESSAGE,
   publishingDatesRecallSchemaRefined,
@@ -352,9 +352,9 @@ describe('skiptafundur notice', () => {
   })
 })
 
-describe('first skiptafundur', () => {
+describe('skiptafundur minimum after the recall', () => {
   const minDay = (firstPublication: string) =>
-    getFirstDivisionMeetingMinDay(firstPublication).toISOString()
+    getDivisionMeetingMinDay(firstPublication).toISOString()
 
   it('is two calendar months and a week after the first publication', () => {
     // 1 Dec + 2 months = 1 Feb, + 7 days = 8 Feb: 69 days, not 63.
@@ -377,7 +377,7 @@ describe('first skiptafundur', () => {
 
   it('allows a meeting on the minimum day, at any time of day', () => {
     expect(
-      isFirstDivisionMeetingDateAllowed(
+      isDivisionMeetingOnOrAfterMinDay(
         '2026-12-01T10:00:00.000Z',
         '2027-02-08T09:00:00.000Z',
       ),
@@ -386,7 +386,7 @@ describe('first skiptafundur', () => {
 
   it('rejects a meeting the day before the minimum', () => {
     expect(
-      isFirstDivisionMeetingDateAllowed(
+      isDivisionMeetingOnOrAfterMinDay(
         '2026-12-01T00:00:00.000Z',
         '2027-02-07T23:59:00.000Z',
       ),
@@ -395,13 +395,13 @@ describe('first skiptafundur', () => {
 
   it('rejects an unparseable date', () => {
     expect(
-      isFirstDivisionMeetingDateAllowed(
+      isDivisionMeetingOnOrAfterMinDay(
         'not a date',
         '2027-02-08T09:00:00.000Z',
       ),
     ).toBe(false)
     expect(
-      isFirstDivisionMeetingDateAllowed(
+      isDivisionMeetingOnOrAfterMinDay(
         '2026-12-01T00:00:00.000Z',
         'not a date',
       ),
