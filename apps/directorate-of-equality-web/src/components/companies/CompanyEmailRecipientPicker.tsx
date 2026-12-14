@@ -83,7 +83,7 @@ export const CompanyEmailRecipientPicker = ({
     [options, selectedIds],
   )
 
-  const needle = search.trim().toLocaleLowerCase('is')
+  const needle = showAdd ? '' : search.trim().toLocaleLowerCase('is')
   const visible = needle
     ? selected.filter((c) =>
         c.companyName.toLocaleLowerCase('is').includes(needle),
@@ -144,7 +144,7 @@ export const CompanyEmailRecipientPicker = ({
               />
             </Box>
           )}
-          {(selected.length > 5 || search) && (
+          {!showAdd && (selected.length > 5 || search) && (
             <Box marginBottom={1}>
               <Input
                 name="recipients-search"
