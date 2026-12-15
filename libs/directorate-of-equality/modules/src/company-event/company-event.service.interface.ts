@@ -154,7 +154,7 @@ export interface ICompanyEventService {
    *
    * `subject` goes into `reason`, the way reminder events carry their due date.
    * `companyEmailId` is what lets the timeline fetch the message body. `detail`
-   * is appended after an em dash on the two non-delivery outcomes only.
+   * describes the outcome. Only confirmed sends have a delivery channel.
    *
    * Always autocommitted, like the other send records: the send has happened
    * whatever the caller's transaction does next.
@@ -165,6 +165,7 @@ export interface ICompanyEventService {
     eventType: CompanyCustomEmailEventType,
     companyEmailId: string,
     subject: string,
+    channel: NoticeOutboxChannelEnum | null,
     actorUserId?: string | null,
     detail?: string | null,
   ): Promise<void>

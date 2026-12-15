@@ -39,7 +39,7 @@ export const CompaniesContainer = () => {
   const [isImportOpen, setIsImportOpen] = useState(false)
 
   /**
-   * The filter the email modal is addressed by, captured when it is opened;
+   * The filter the email modal pre-selects from, captured when it is opened;
    * non-null is what "open" means.
    *
    * Held here rather than read live inside the modal, so changing the filter
@@ -251,10 +251,10 @@ export const CompaniesContainer = () => {
   const rows = data?.companies ?? []
 
   /*
-   * Every company the filter matches, not the page on screen — the send is
-   * addressed by the filter. It can exceed the count the confirmation step
-   * shows, which excludes companies with no address and quarantined ones and
-   * lists them with the reason.
+   * Every company the filter matches, not the page on screen. The modal
+   * pre-selects exactly these (the candidates endpoint runs the list's own
+   * query), and the admin can add and remove from there. The confirmation step
+   * can still show fewer, listing the ones the chosen channel cannot reach.
    */
   const matchCount = data?.paging?.totalItems ?? 0
 

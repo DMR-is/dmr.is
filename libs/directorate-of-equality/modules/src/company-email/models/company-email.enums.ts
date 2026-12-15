@@ -41,14 +41,14 @@ export enum CompanyEmailRecipientStatusEnum {
 }
 
 /**
- * How one recipient row is delivered, decided when the batch is resolved.
+ * How one recipient row is delivered. The admin chooses it for the whole
+ * batch; it is never switched per row behind her back.
  *
- *   MAILBOX → the company's island.is mailbox through One, by kennitala. Used
- *             whenever the mailbox is open for the company (`ONESYSTEMS_ENABLED`
- *             and the allowlist), so a company with no address is reached too.
- *             `email`, when set, is the fallback if One cannot be reached.
- *   EMAIL   → SES, to `email`. The mailbox is not open for the company, or the
- *             admin typed the addresses for a single-company send.
+ *   MAILBOX → the company's island.is mailbox through One, by kennitala, so a
+ *             company with no address is reached too. A send One cannot take
+ *             is FAILED, never emailed instead.
+ *   EMAIL   → SES, to the company's stored address or, for a single-company
+ *             send, the addresses the admin typed.
  */
 export enum CompanyEmailChannelEnum {
   EMAIL = 'EMAIL',

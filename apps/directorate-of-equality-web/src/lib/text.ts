@@ -1235,13 +1235,47 @@ export const companiesText = {
   },
   sendEmail: {
     // Both entry points, list and detail, open the same modal. "Skilaboð", not
-    // "tölvupóstur": each company gets the message in its island.is mailbox
-    // where that is open, and by email otherwise.
+    // "tölvupóstur": the admin chooses whether they go to the island.is mailbox
+    // or by email.
     listButton: 'Senda skilaboð',
     detailButton: 'Senda skilaboð',
     title: 'Senda skilaboð',
-    channelHint:
-      'Skilaboðin fara í stafrænt pósthólf fyrirtækis á island.is þar sem það er opið, annars í tölvupósti. Í næsta skrefi sérðu hvert hvert fyrirtæki fær þau.',
+
+    // Channel — chosen by the admin for the whole message, never switched per
+    // company behind her back.
+    channelLabel: 'Sendingarrás',
+    channelMailbox: 'Stafrænt pósthólf',
+    channelEmail: 'Tölvupóstur',
+    channelMailboxHint: 'Á island.is eftir kennitölu',
+    channelEmailHint: 'Á skráð netfang fyrirtækis',
+    channelSingleEmailHint: 'Á valin netföng',
+    footerSummary: (count: number, channel: string) =>
+      `${count} ${count % 10 === 1 && count % 100 !== 11 ? 'viðtakandi' : 'viðtakendur'} · ${channel}`,
+
+    // Recipients — pre-selected from the register's filter, editable here.
+    recipientsLabel: 'Viðtakendur',
+    recipientsSearch: 'Leita eftir nafni eða kennitölu',
+    recipientsSearchEmpty: 'Ekkert fyrirtæki passar við leitina',
+    recipientsNone:
+      'Engin fyrirtæki valin. Leitaðu að fyrirtæki til að bæta því við.',
+    recipientsLoading: 'Sæki fyrirtæki…',
+    recipientsError: 'Ekki tókst að sækja fyrirtækin',
+    removeCompany: 'Fjarlægja',
+    addCompany: 'Bæta við',
+    selectedCompanies: 'Í viðtakendalista',
+    otherCompanies: 'Önnur fyrirtæki',
+    flagNoEmail: 'Ekkert netfang',
+    mailboxDisabled:
+      'Ekki er hægt að senda í stafrænt pósthólf fyrir þetta val.',
+    tooManyCompanies: 'Veldu að hámarki 5.000 fyrirtæki.',
+    flagQuarantined: 'Í vari',
+    // Shown before she continues, so nobody finds out from the confirmation
+    // step. Leads with who gets the message; the rest is the exception.
+    reachableTitle: (reachable: number) =>
+      reachable % 10 === 1 && reachable % 100 !== 11
+        ? `${reachable} fyrirtæki fær skilaboðin`
+        : `${reachable} fyrirtæki fá skilaboðin`,
+    skippedSummary: (count: number) => `${count} verður sleppt`,
 
     // Step 1 — compose
     stepComposeHeading: 'Efni',
