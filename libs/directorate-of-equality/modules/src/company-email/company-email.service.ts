@@ -51,7 +51,10 @@ import {
 import { NoticeOutboxChannelEnum } from '../notice-outbox/models/notice-outbox.enums'
 import { IPdfRenderService } from '../pdf-render/pdf-render.service.interface'
 import { mergePdfs } from '../report-pdf/lib/merge'
-import { createAfterCommitRunner } from '../run-after-commit'
+import {
+  type AfterCommitRunner,
+  createAfterCommitRunner,
+} from '../run-after-commit'
 import { UserModel } from '../user/models/user.model'
 import {
   CompanyEmailAttachmentDto,
@@ -220,7 +223,7 @@ type ResolvedRecipient = {
 
 @Injectable()
 export class CompanyEmailService implements ICompanyEmailService {
-  private readonly runAfterCommit
+  private readonly runAfterCommit: AfterCommitRunner
 
   constructor(
     @Inject(LOGGER_PROVIDER) private readonly logger: Logger,

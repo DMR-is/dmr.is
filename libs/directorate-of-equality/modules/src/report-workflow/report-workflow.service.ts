@@ -27,7 +27,10 @@ import {
 } from '../report/types/report-resource-context'
 import { ReportOutlierGroupModel } from '../report-employee/models/report-outlier-group.model'
 import { IReportEventService } from '../report-event/report-event.service.interface'
-import { createAfterCommitRunner } from '../run-after-commit'
+import {
+  type AfterCommitRunner,
+  createAfterCommitRunner,
+} from '../run-after-commit'
 import { UserModel } from '../user/models/user.model'
 import { AssignReportDto } from './dto/assign-report.dto'
 import { DenyReportDto } from './dto/deny-report.dto'
@@ -39,7 +42,9 @@ const LOGGING_CONTEXT = 'ReportWorkflowService'
 export class ReportWorkflowService implements IReportWorkflowService {
   // Only the island.is callback is deferred here. Unlike the company notice
   // in the outbox, it has no durable record if the process exits after commit.
-  private readonly runAfterCommit
+  // Each decision callback calls `decisionLanded` first, because hooks also run
+  // when the COMMIT fails (see `createAfterCommitRunner`).
+  private readonly runAfterCommit: AfterCommitRunner
 
   constructor(
     @Inject(LOGGER_PROVIDER) private readonly logger: Logger,
