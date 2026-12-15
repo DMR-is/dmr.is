@@ -761,8 +761,8 @@ export class CaseCreateService implements ICaseCreateService {
       return ResultWrapper.ok()
     }
 
-    // Editors may move a case between institutions sharing a national id.
-    // Keep the original institution eligible even after such a move.
+    // On re-post, any institution sharing the case institution's national
+    // id is eligible. Editors can move cases between these institutions.
     const acceptableIds = [involvedPartyId]
     if (caseInstitutionNationalId?.trim()) {
       const lookup = await this.utilityService.getInstitutionsByNationalId(

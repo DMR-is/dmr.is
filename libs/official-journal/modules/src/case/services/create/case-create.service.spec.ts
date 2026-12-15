@@ -457,6 +457,16 @@ describe('CaseCreateService.createCaseByApplication involved party', () => {
       expect(getInstitutionsByNationalId).toHaveBeenCalledWith(caseNationalId)
     })
 
+    it('allows a caller linked only to a sibling of a case that was never moved', async () => {
+      const result = await check(
+        { ...applicant, involvedPartyIds: [siblingId] },
+        OTHER_PARTY_ID,
+        applicationWith(OTHER_PARTY_ID),
+      )
+
+      expect(result.result.ok).toBe(true)
+    })
+
     it('refuses a former member even when the answers name a sibling', async () => {
       const result = await check(
         { ...applicant, involvedPartyIds: [] },
