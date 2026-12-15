@@ -1,3 +1,5 @@
+import type { Transaction } from 'sequelize'
+
 import { ApiKeyOriginEnum } from '@dmr.is/doe-shared'
 
 import { PartnerClientDto } from './dto/partner-client.dto'
@@ -12,6 +14,18 @@ export type CreatePartnerClientInput = {
   name: string
   /** The approving admin. A firm is never created by anyone else. */
   actorUserId: string
+  /** From the approved application, when there is one. */
+  payrollSystemName?: string | null
+  /**
+   * Set when approving an application, so the firm and the application's
+   * decision commit or roll back together.
+   */
+  transaction?: Transaction
+  /**
+   * The application being approved. Without it, a pending application for the
+   * same kennitala refuses the create: that application is the way in.
+   */
+  fromApplicationId?: string
 }
 
 export type RevokePartnerClientInput = {
@@ -51,6 +65,8 @@ export interface IPartnerClientService {
   /**
    * Approves a firm. Refuses a second live client for the same kennitala: a
    * firm is one client, and its credentials are rotated as keys under it.
+   * Refuses too while the kennitala has a pending application, unless this is
+   * that application's approval (`fromApplicationId`).
    */
   create(input: CreatePartnerClientInput): Promise<PartnerClientDto>
 

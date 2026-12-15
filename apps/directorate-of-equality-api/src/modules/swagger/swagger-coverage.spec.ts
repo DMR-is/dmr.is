@@ -9,6 +9,7 @@ import { AdminGuard } from '../../core/guards/admin/admin.guard'
 import { RequireAdminRoleGuard } from '../../core/guards/admin-role/require-admin-role.guard'
 import { CompanyResourceGuard } from '../../core/guards/company-resource/company-resource.guard'
 import { declaresAccess } from '../../core/guards/declared-access/declared-access.guard'
+import { PartnerApplicantGuard } from '../../core/guards/partner-applicant/partner-applicant.guard'
 import { PartnerClientResourceGuard } from '../../core/guards/partner-client-resource/partner-client-resource.guard'
 import { ReportResourceGuard } from '../../core/guards/report-resource/report-resource.guard'
 import {
@@ -168,6 +169,8 @@ const ADMIN_ONLY_HANDLERS: readonly string[] = [
   // Approving a firm to file for other companies, cutting it off, and minting
   // or revoking its credentials: the same reasoning as company keys, one level
   // up. Listing firms and their keys stays reviewer-readable.
+  'PartnerClientApplicationController.approvePartnerClientApplication',
+  'PartnerClientApplicationController.rejectPartnerClientApplication',
   'PartnerClientController.createPartnerClient',
   'PartnerClientController.issuePartnerClientKey',
   'PartnerClientController.revokePartnerClient',
@@ -189,7 +192,7 @@ const ADMIN_ONLY_HANDLERS: readonly string[] = [
 /**
  * Routes held to `SELF_SERVICE_TOKEN_SCOPES` (island.is My Pages only) rather
  * than every company scope: a company's own API keys and partner delegations,
- * and a provider's own vendor keys. Minting a key turns a short-lived token
+ * a provider's own vendor keys, and applying to become a provider. Minting a key turns a short-lived token
  * into lasting access, so these must not accept the island.is application
  * scopes.
  *
@@ -201,6 +204,8 @@ const SELF_SERVICE_HANDLERS: readonly string[] = [
   'ApplicationApiKeyController.getApiKeys',
   'ApplicationApiKeyController.issueApiKey',
   'ApplicationApiKeyController.revokeApiKey',
+  'ApplicationPartnerClientApplicationController.list',
+  'ApplicationPartnerClientApplicationController.submit',
   'ApplicationPartnerClientController.getPartnerClient',
   'ApplicationPartnerClientController.getPartnerClientKeys',
   'ApplicationPartnerClientController.issuePartnerClientKey',
@@ -209,6 +214,17 @@ const SELF_SERVICE_HANDLERS: readonly string[] = [
   'ApplicationPartnerController.getPartnerProviders',
   'ApplicationPartnerController.grantPartnerDelegation',
   'ApplicationPartnerController.revokePartnerDelegation',
+]
+
+/**
+ * Handlers behind `PartnerApplicantGuard`, the one identity guard that binds no
+ * row: it trusts the token's kennitala alone. Safe only for handlers that read
+ * or write nothing but that kennitala's own applications, so the set is pinned
+ * exactly. Adding a handler here is a review decision, not a test fix.
+ */
+const PARTNER_APPLICANT_HANDLERS: readonly string[] = [
+  'ApplicationPartnerClientApplicationController.list',
+  'ApplicationPartnerClientApplicationController.submit',
 ]
 
 /**
@@ -247,7 +263,7 @@ const GET = 0
 
 /** Route paths that must be self-service, as `<controller path>/<handler path>`. */
 const SELF_SERVICE_PATH =
-  /^application\/(api-keys|partner-delegations|partner-providers|partner-client)(\/|$)/
+  /^application\/(api-keys|partner-delegations|partner-providers|partner-client|partner-client-applications)(\/|$)/
 
 /**
  * The draft-report lifecycle, each operation pinned to the `operationId` the
@@ -889,8 +905,8 @@ describe('swagger document coverage', () => {
           .filter((part) => typeof part === 'string' && part !== '/')
           .join('/')
 
-      // What the guards will actually check: PartnerClientResourceGuard, which
-      // is always self-service, or any company-side guard whose scope list
+      // What the guards will actually check: PartnerClientResourceGuard and
+      // PartnerApplicantGuard, which are always self-service, or any company-side guard whose scope list
       // resolves to the self-service one — through the same call the guards
       // make, so a marker on a ReportResourceGuard route is counted too.
       const selfService = (
@@ -901,6 +917,7 @@ describe('swagger document coverage', () => {
         guardsForHandler(controller, method).includes(
           PartnerClientResourceGuard,
         ) ||
+        guardsForHandler(controller, method).includes(PartnerApplicantGuard) ||
         (hasCompanySide(controller, method) &&
           companyTokenScopesFor(controller.prototype[method], controller) ===
             SELF_SERVICE_TOKEN_SCOPES)
@@ -927,6 +944,17 @@ describe('swagger document coverage', () => {
         .sort()
 
       expect(narrowed).toEqual([...SELF_SERVICE_HANDLERS].sort())
+    })
+
+    it('pins exactly which handlers rely on the row-less applicant guard', () => {
+      const behindApplicantGuard = routedHandlers(app)
+        .filter(([controller, method]) =>
+          guardsForHandler(controller, method).includes(PartnerApplicantGuard),
+        )
+        .map(([controller, method]) => `${controller.name}.${method}`)
+        .sort()
+
+      expect(behindApplicantGuard).toEqual([...PARTNER_APPLICANT_HANDLERS])
     })
 
     it('lets My Pages read company report routes but never write them', () => {

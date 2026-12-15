@@ -75,4 +75,52 @@ export const partnerClientMessages = {
     message: 'Delegation not found',
     translatedMessage: 'Umboðið fannst ekki',
   }),
+
+  pendingApplicationExists: (): ErrorMessage => ({
+    message:
+      'This kennitala has an application waiting for review — approve the application instead',
+    translatedMessage:
+      'Umsókn frá þessari kennitölu bíður afgreiðslu — samþykktu umsóknina í staðinn',
+  }),
+
+  registryUnavailable: (): ErrorMessage => ({
+    message: 'The company registry could not be reached. Try again later.',
+    translatedMessage:
+      'Ekki náðist samband við fyrirtækjaskrá. Reyndu aftur síðar.',
+  }),
+
+  notACompany: (): ErrorMessage => ({
+    message: 'Only a legal entity may apply to become a partner client',
+    translatedMessage: 'Aðeins lögaðilar geta sótt um að verða þjónustuaðilar',
+  }),
+
+  blankPayrollSystemName: (): ErrorMessage => ({
+    message: 'payrollSystemName must not be blank',
+    translatedMessage: 'Nafn launakerfis má ekki vera autt',
+  }),
+
+  applicantNameMissing: (): ErrorMessage => ({
+    message: 'The login token carries no name for the applying organisation',
+    translatedMessage: 'Nafn umsækjanda fannst ekki í innskráningu',
+  }),
+
+  alreadyAProvider: (): ErrorMessage => ({
+    message: 'This organisation is already an approved provider',
+    translatedMessage: 'Þessi aðili er þegar samþykktur þjónustuaðili',
+  }),
+
+  applicationPending: (): ErrorMessage => ({
+    message: 'This organisation already has an application waiting for review',
+    translatedMessage: 'Umsókn frá þessum aðila bíður þegar afgreiðslu',
+  }),
+
+  applicationNotFound: (): ErrorMessage => ({
+    message: 'Application not found',
+    translatedMessage: 'Umsóknin fannst ekki',
+  }),
+
+  applicationAlreadyDecided: (): ErrorMessage => ({
+    message: 'This application has already been decided',
+    translatedMessage: 'Þegar hefur verið tekin afstaða til umsóknarinnar',
+  }),
 }

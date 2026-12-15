@@ -1876,6 +1876,8 @@ export const partnerClientsText = {
 
   colNationalId: 'Kennitala',
   colCreated: 'Samþykktur',
+  colPayrollSystem: 'Launakerfi',
+  listTitle: 'Samþykktir þjónustuaðilar',
   statusActive: 'Virkur',
   statusRevoked: 'Afturkallaður',
   showKeys: 'Sýna aðgangslykla',
@@ -1911,6 +1913,37 @@ export const partnerClientsText = {
     revokeErrorToast: 'Villa við að afturkalla aðgangslykil',
     revokeConfirmMessage:
       'Lykillinn hættir samstundis að virka. Þjónustuaðilinn og aðrir lyklar hans halda sér.',
+  },
+
+  applications: {
+    title: 'Umsóknir',
+    intro:
+      'Aðilar sækja um að verða þjónustuaðilar á Mínum síðum á island.is. Samþykkt umsókn stofnar þjónustuaðilann.',
+    showDecided: 'Sýna afgreiddar umsóknir',
+    hideDecided: 'Fela afgreiddar umsóknir',
+    emptyPending: 'Engar umsóknir bíða afgreiðslu',
+    loadError: 'Villa við að hlaða umsóknir',
+    colSubmitted: 'Send',
+    colSubmittedBy: 'Sendandi',
+    colDecided: 'Afgreidd',
+    colDecidedBy: 'Afgreitt af',
+    unknownReviewer: 'Óþekktur starfsmaður',
+    colReason: 'Ástæða',
+    statusPending: 'Í bið',
+    statusApproved: 'Samþykkt',
+    statusRejected: 'Hafnað',
+    approveButton: 'Samþykkja',
+    rejectButton: 'Hafna',
+    approvedToast: 'Umsókn samþykkt og þjónustuaðili stofnaður',
+    approveErrorToast: 'Villa við að samþykkja umsókn',
+    approveConfirmTitle: 'Samþykkja umsókn?',
+    approveConfirmMessage:
+      'Aðilinn verður þjónustuaðili með fullan aðgang: að lesa og skila skýrslum og að vinna starfsmat fyrir þau fyrirtæki sem veita honum umboð.',
+    rejectConfirmTitle: 'Hafna umsókn?',
+    reasonLabel: 'Ástæða (valfrjálst)',
+    reasonHint: 'Umsækjandi sér ástæðuna á Mínum síðum.',
+    rejectedToast: 'Umsókn hafnað',
+    rejectErrorToast: 'Villa við að hafna umsókn',
   },
 }
 

@@ -10,6 +10,7 @@ import type { PartnerClientDto } from '../dto/partner-client.dto'
 type PartnerClientAttributes = {
   nationalId: string
   name: string
+  payrollSystemName: string | null
   scopes: ApiKeyScopeEnum[]
   createdByUserId: string
   revokedAt: Date | null
@@ -20,6 +21,7 @@ type PartnerClientAttributes = {
 type PartnerClientCreateAttributes = {
   nationalId: string
   name: string
+  payrollSystemName?: string | null
   scopes: ApiKeyScopeEnum[]
   createdByUserId: string
 }
@@ -54,6 +56,17 @@ export class PartnerClientModel extends MutableModel<
   @Column({ type: DataType.TEXT, allowNull: false })
   name!: string
 
+  /**
+   * Copied from the approved application. Null for firms an admin created
+   * directly, and for those approved before applications existed.
+   */
+  @Column({
+    type: DataType.TEXT,
+    allowNull: true,
+    field: 'payroll_system_name',
+  })
+  payrollSystemName!: string | null
+
   @Column({ type: DataType.ARRAY(DataType.TEXT), allowNull: false })
   scopes!: ApiKeyScopeEnum[]
 
@@ -80,6 +93,7 @@ export class PartnerClientModel extends MutableModel<
       id: model.id,
       nationalId: model.nationalId,
       name: model.name,
+      payrollSystemName: model.payrollSystemName,
       scopes: model.scopes,
       createdByUserId: model.createdByUserId,
       createdAt: model.createdAt,

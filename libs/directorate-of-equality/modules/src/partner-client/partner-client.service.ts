@@ -1,5 +1,6 @@
 import { isValid as isValidKennitala } from 'kennitala'
-import { Op, UniqueConstraintError } from 'sequelize'
+import { Op, Transaction, UniqueConstraintError } from 'sequelize'
+import { Sequelize } from 'sequelize-typescript'
 
 import {
   BadRequestException,
@@ -8,7 +9,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common'
-import { InjectModel } from '@nestjs/sequelize'
+import { InjectConnection, InjectModel } from '@nestjs/sequelize'
 
 import {
   ApiKeyKindEnum,
@@ -31,7 +32,14 @@ import {
   PartnerClientKeyDto,
 } from './dto/partner-client-key.dto'
 import { PartnerProviderDto } from './dto/partner-provider.dto'
+import {
+  inRequestTransaction,
+  rootTransaction,
+} from './lib/in-request-transaction'
+import { lockPartnerNationalId } from './lib/lock-partner-national-id'
 import { PartnerClientModel } from './models/partner-client.model'
+import { PartnerClientApplicationStatusEnum } from './models/partner-client-application.enums'
+import { PartnerClientApplicationModel } from './models/partner-client-application.model'
 import { PartnerClientKeyModel } from './models/partner-client-key.model'
 import { partnerClientMessages } from './partner-client.messages'
 import {
@@ -66,6 +74,9 @@ export class PartnerClientService implements IPartnerClientService {
     private readonly partnerClientModel: typeof PartnerClientModel,
     @InjectModel(PartnerClientKeyModel)
     private readonly partnerClientKeyModel: typeof PartnerClientKeyModel,
+    @InjectModel(PartnerClientApplicationModel)
+    private readonly applicationModel: typeof PartnerClientApplicationModel,
+    @InjectConnection() private readonly sequelize: Sequelize,
   ) {}
 
   async create(input: CreatePartnerClientInput): Promise<PartnerClientDto> {
@@ -79,12 +90,56 @@ export class PartnerClientService implements IPartnerClientService {
       throw new BadRequestException(partnerClientMessages.blankName())
     }
 
+    // Inside the caller's transaction when approving an application, else in
+    // a savepoint on the request's: the lock below needs a transaction to be
+    // scoped to, and the write commits with the request.
+    if (input.transaction) {
+      return this.createLocked(input, name, input.transaction)
+    }
+
+    return inRequestTransaction(this.sequelize, (transaction) =>
+      this.createLocked(input, name, transaction),
+    )
+  }
+
+  private async createLocked(
+    input: CreatePartnerClientInput,
+    name: string,
+    transaction: Transaction,
+  ): Promise<PartnerClientDto> {
+    await lockPartnerNationalId(this.sequelize, input.nationalId, transaction)
+
+    // A direct approval while the firm has an application waiting would leave
+    // that application unapprovable — the firm would already exist — and
+    // rejecting it to clear the queue would record a refusal nobody made.
+    // The admin approves the application instead, which carries the payroll
+    // system with it. `fromApplicationId` is trusted, not checked: only
+    // `PartnerClientApplicationService.approve` passes it, for the
+    // application it has just locked and verified as PENDING for this
+    // kennitala. No controller sets it.
+    if (!input.fromApplicationId) {
+      const pending = await this.applicationModel.findOne({
+        where: {
+          nationalId: input.nationalId,
+          status: PartnerClientApplicationStatusEnum.PENDING,
+        },
+        transaction,
+      })
+
+      if (pending) {
+        throw new ConflictException(
+          partnerClientMessages.pendingApplicationExists(),
+        )
+      }
+    }
+
     // Every scope, always: approval is all or nothing (see
     // CreatePartnerClientDto), and a delegation copies it.
     const scopes = [...DEFAULT_API_KEY_SCOPES]
 
     const existing = await this.partnerClientModel.findOne({
       where: { nationalId: input.nationalId, revokedAt: null },
+      transaction,
     })
 
     if (existing) {
@@ -94,12 +149,16 @@ export class PartnerClientService implements IPartnerClientService {
     let created: PartnerClientModel
 
     try {
-      created = await this.partnerClientModel.create({
-        nationalId: input.nationalId,
-        name,
-        scopes,
-        createdByUserId: input.actorUserId,
-      })
+      created = await this.partnerClientModel.create(
+        {
+          nationalId: input.nationalId,
+          name,
+          payrollSystemName: input.payrollSystemName?.trim() || null,
+          scopes,
+          createdByUserId: input.actorUserId,
+        },
+        { transaction },
+      )
     } catch (error) {
       // The pre-check above answers the ordinary case; this is the race where
       // two admins approve the same firm at once, and the partial unique index
@@ -111,10 +170,15 @@ export class PartnerClientService implements IPartnerClientService {
       throw error
     }
 
-    this.logger.info(`Approved partner client ${created.id}`, {
-      context: LOGGING_CONTEXT,
-      partnerClientId: created.id,
-      actorUserId: input.actorUserId,
+    // On the top-level transaction, so a rollback leaves no success line
+    // behind. Sequelize also runs these hooks when the COMMIT itself fails, so
+    // the line means the commit was attempted, not that it landed.
+    rootTransaction(transaction).afterCommit(() => {
+      this.logger.info(`Approved partner client ${created.id}`, {
+        context: LOGGING_CONTEXT,
+        partnerClientId: created.id,
+        actorUserId: input.actorUserId,
+      })
     })
 
     return created.fromModel()
@@ -137,6 +201,7 @@ export class PartnerClientService implements IPartnerClientService {
     return clients.map((client) => ({
       id: client.id,
       name: client.name,
+      payrollSystemName: client.payrollSystemName,
       nationalId: client.nationalId,
     }))
   }
