@@ -371,6 +371,7 @@ export class ApplicationService implements IApplicationService {
       application,
       caller,
       caseLookup.involvedParty.id,
+      caseLookup.involvedParty.nationalId,
     )
     if (!partyCheck.result.ok) {
       return ResultWrapper.err(partyCheck.result.error)

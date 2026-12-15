@@ -76,6 +76,7 @@ export interface ICaseService {
     application: Application,
     caller: ApplicationCaller,
     involvedPartyId: string | undefined,
+    caseInstitutionNationalId?: string,
   ): Promise<ResultWrapper>
 
   createCase(

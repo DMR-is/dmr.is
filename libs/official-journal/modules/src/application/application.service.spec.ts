@@ -46,7 +46,7 @@ const setup = async () => {
       ResultWrapper.ok({
         id: CASE_ID,
         advertId: null,
-        involvedParty: { id: CASE_PARTY_ID },
+        involvedParty: { id: CASE_PARTY_ID, nationalId: '5501010000' },
       }),
     ),
     caseCommunicationStatusLookup: jest
@@ -177,6 +177,7 @@ describe('ApplicationService.postApplication', () => {
         application,
         CALLER,
         CASE_PARTY_ID,
+        '5501010000',
       )
     })
 

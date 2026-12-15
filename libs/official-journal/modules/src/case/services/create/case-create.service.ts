@@ -712,13 +712,10 @@ export class CaseCreateService implements ICaseCreateService {
   }
 
   /**
-   * Whether the caller may file the application for the given involved
-   * party: the one named in the answers when a case is created, the case's
-   * own when an application is posted again. The caller must be a party to
-   * the application, and the involved party must be one of: every institution
-   * for an editorial admin, or the involved parties the caller belongs to or
-   * acts for (`caller.involvedPartyIds`, which is what the party picker
-   * offers them).
+   * The caller must be a party to the application. Editorial admins may
+   * file for any institution. Other callers need a link to the institution
+   * in the answers on creation, or the case institution or a sibling on
+   * re-post. Only a stored case supplies the institution's national id.
    * An assignee may also file for any institution the picker offered the
    * applicant, since the applicant picks the institution and the assignee
    * (another ministry the applicant added) may be the one who submits.
@@ -729,6 +726,7 @@ export class CaseCreateService implements ICaseCreateService {
     application: Application,
     caller: ApplicationCaller,
     involvedPartyId: string | undefined,
+    caseInstitutionNationalId?: string,
   ): Promise<ResultWrapper> {
     const forbidden = () => {
       this.logger.warn('Submitter may not file for the involved party', {
@@ -763,6 +761,25 @@ export class CaseCreateService implements ICaseCreateService {
       return ResultWrapper.ok()
     }
 
+    // Editors may move a case between institutions sharing a national id.
+    // Keep the original institution eligible even after such a move.
+    const acceptableIds = [involvedPartyId]
+    if (caseInstitutionNationalId?.trim()) {
+      const lookup = await this.utilityService.getInstitutionsByNationalId(
+        caseInstitutionNationalId,
+      )
+      if (!lookup.result.ok) {
+        return ResultWrapper.err(lookup.result.error)
+      }
+
+      for (const { id } of lookup.result.value.institutions) {
+        if (includesId(caller.involvedPartyIds, id)) {
+          return ResultWrapper.ok()
+        }
+        acceptableIds.push(id)
+      }
+    }
+
     // For the applicant, `involvedPartyIds` already is what the party picker
     // offered, so nothing else is allowed: a party merely registered under
     // their national id (e.g. a sole proprietorship) was never offered.
@@ -784,12 +801,10 @@ export class CaseCreateService implements ICaseCreateService {
         : ResultWrapper.err(offered.result.error)
     }
 
-    if (
-      includesId(
-        offered.result.value.involvedParties.map((party) => party.id),
-        involvedPartyId,
-      )
-    ) {
+    const offeredIds = offered.result.value.involvedParties.map(
+      (party) => party.id,
+    )
+    if (acceptableIds.some((id) => includesId(offeredIds, id))) {
       return ResultWrapper.ok()
     }
 
