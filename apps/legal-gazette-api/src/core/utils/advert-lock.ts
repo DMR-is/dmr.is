@@ -11,7 +11,7 @@ import type { AdvertModel } from '../../models/advert.model'
  * publishing task), the publication reschedule (`updatePublication`),
  * foreclosure property add and delete, the bulk move and its undo, and the
  * status transitions in `advert.service.ts` (`rejectAdvert`,
- * `moveAdvertToNextStatus`, `moveAdvertToPreviousStatus`,
+ * `reactivateAdvert`, `moveAdvertToNextStatus`, `moveAdvertToPreviousStatus`,
  * `markAdvertAsWithdrawn`). Each takes it before it reads what its decision
  * depends on, so these run one at a time per advert.
  *
