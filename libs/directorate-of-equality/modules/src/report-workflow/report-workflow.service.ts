@@ -1,6 +1,3 @@
-import { getNamespace } from 'cls-hooked'
-import { Transaction } from 'sequelize'
-
 import {
   BadRequestException,
   ForbiddenException,
@@ -9,7 +6,6 @@ import {
 } from '@nestjs/common'
 import { InjectModel } from '@nestjs/sequelize'
 
-import { CLS_NAMESPACE } from '@dmr.is/constants'
 import { Logger, LOGGER_PROVIDER } from '@dmr.is/logging'
 
 import { IApplicationSystemService } from '../application-system/application-system.service.interface'
@@ -31,6 +27,7 @@ import {
 } from '../report/types/report-resource-context'
 import { ReportOutlierGroupModel } from '../report-employee/models/report-outlier-group.model'
 import { IReportEventService } from '../report-event/report-event.service.interface'
+import { createAfterCommitRunner } from '../run-after-commit'
 import { UserModel } from '../user/models/user.model'
 import { AssignReportDto } from './dto/assign-report.dto'
 import { DenyReportDto } from './dto/deny-report.dto'
@@ -40,6 +37,10 @@ const LOGGING_CONTEXT = 'ReportWorkflowService'
 
 @Injectable()
 export class ReportWorkflowService implements IReportWorkflowService {
+  // Only the island.is callback is deferred here. Unlike the company notice
+  // in the outbox, it has no durable record if the process exits after commit.
+  private readonly runAfterCommit
+
   constructor(
     @Inject(LOGGER_PROVIDER) private readonly logger: Logger,
     @Inject(IReportEventService)
@@ -58,7 +59,9 @@ export class ReportWorkflowService implements IReportWorkflowService {
     private readonly userModel: typeof UserModel,
     @InjectModel(ReportOutlierGroupModel)
     private readonly reportOutlierGroupModel: typeof ReportOutlierGroupModel,
-  ) {}
+  ) {
+    this.runAfterCommit = createAfterCommitRunner(logger, LOGGING_CONTEXT)
+  }
 
   async assign(
     context: ReportResourceContext,
@@ -171,75 +174,6 @@ export class ReportWorkflowService implements IReportWorkflowService {
         nextStatus,
       )
     }
-  }
-
-  /**
-   * Defers irrevocable outbound work — the island.is application callback —
-   * until the request's transaction has actually committed. The company's own
-   * notice no longer goes through here: it is a notice-outbox row written in the
-   * transaction itself.
-   *
-   * **Why this is needed at all.** `Sequelize.useCLS` plus
-   * `CLSMiddleware.forRoutes('*')` puts every query in one ambient transaction
-   * that the middleware commits in `res.on('finish')`, i.e. AFTER the response.
-   * Sending inside that window meant a company could be emailed "samþykkt" and
-   * then have the approval rolled back underneath it — a 500 raised later in the
-   * handler (or a failing commit) discards the writes while the mail, the S3
-   * object and the island.is callback all stand.
-   *
-   * **Why the reads inside the hook are safe.** `Transaction.commit` runs
-   * `cleanup()` → `_clearCls()` BEFORE it awaits these hooks, which nulls the
-   * CLS `transaction` entry and releases the connection. So queries made from
-   * here take a fresh pooled connection with no ambient transaction, rather than
-   * joining a finished one.
-   *
-   * ⚠️ **The callback MUST NOT THROW.** Sequelize awaits these hooks inside
-   * `commit()`'s `finally`, and `CLSMiddleware` calls `commit()` from an
-   * un-awaited `res.on('finish')` callback — so a rejection here becomes an
-   * unhandled rejection with no request left to attach it to. Hence the
-   * catch-all below; do not remove it, and do not rely on callers being
-   * total.
-   *
-   * ⚠️ **Hooks also run when the COMMIT itself throws**, so being in one is not
-   * on its own proof that the write landed. Sequelize awaits them in `commit()`'s
-   * `finally`, so the catch's `forceCleanup()` + rethrow still fires them first;
-   * `rollback()` has no `finally` and never touches them, which is why only the
-   * failing-commit path was ever open. **Every callback must therefore verify the
-   * state it is about before acting on it — see `decisionLanded`**, which both
-   * decision hooks call first. This wrapper cannot do it for them: it does not
-   * know what its callback is claiming.
-   *
-   * ⚠️ **Still no durable record for the callback.** If the process dies
-   * between commit and callback, island.is never hears of the decision. The
-   * company notice closed the same gap by moving to the notice outbox; the
-   * callback could follow it there.
-   */
-  private async runAfterCommit(
-    label: string,
-    work: () => Promise<void>,
-  ): Promise<void> {
-    const transaction = getNamespace(CLS_NAMESPACE)?.get('transaction') as
-      | Transaction
-      | undefined
-
-    if (!transaction) {
-      // No ambient transaction: a unit test, or a caller outside the HTTP
-      // pipeline. There is nothing to wait for, so the old inline behaviour is
-      // still the correct one.
-      await work()
-      return
-    }
-
-    transaction.afterCommit(async () => {
-      try {
-        await work()
-      } catch (error) {
-        this.logger.error(`Post-commit ${label} failed`, {
-          context: LOGGING_CONTEXT,
-          message: error instanceof Error ? error.message : String(error),
-        })
-      }
-    })
   }
 
   /**
