@@ -63,6 +63,40 @@ describe('ConfigService', () => {
     service = module.get(ConfigService)
   })
 
+  describe('getSalaryDifferenceThresholdPercent', () => {
+    it('reads the active threshold again after it changes', async () => {
+      findOne
+        .mockResolvedValueOnce({ fromModel: () => ({ value: '3.9' }) })
+        .mockResolvedValueOnce({ fromModel: () => ({ value: '3.5' }) })
+
+      await expect(service.getSalaryDifferenceThresholdPercent()).resolves.toBe(
+        3.9,
+      )
+      await expect(service.getSalaryDifferenceThresholdPercent()).resolves.toBe(
+        3.5,
+      )
+      expect(findOne).toHaveBeenCalledWith({
+        where: { key: THRESHOLD_KEY, supersededAt: null },
+      })
+    })
+
+    it('rejects a missing threshold', async () => {
+      findOne.mockResolvedValue(null)
+
+      await expect(
+        service.getSalaryDifferenceThresholdPercent(),
+      ).rejects.toThrow(NotFoundException)
+    })
+
+    it('rejects a non-numeric threshold', async () => {
+      findOne.mockResolvedValue({ fromModel: () => ({ value: 'invalid' }) })
+
+      await expect(
+        service.getSalaryDifferenceThresholdPercent(),
+      ).rejects.toThrow(InternalServerErrorException)
+    })
+  })
+
   it('supersedes the active entry and inserts the lowered threshold', async () => {
     findOne.mockResolvedValue(currentEntry('3.9'))
 

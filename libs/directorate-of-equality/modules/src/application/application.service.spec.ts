@@ -126,7 +126,7 @@ describe('ApplicationService', () => {
   let createService: (
     channel?: ReportProviderChannel,
   ) => Promise<ApplicationService>
-  let configGetByKey: jest.Mock
+  let getSalaryDifferenceThresholdPercent: jest.Mock
   let getOrCreateSubsidiaryReportSnapshotSource: jest.Mock
   let resolveEqualityCoverage: jest.Mock
   let resolveSalaryFilingBasis: jest.Mock
@@ -158,10 +158,7 @@ describe('ApplicationService', () => {
   beforeEach(async () => {
     equalityPlanPresign.mockClear()
     equalityPlanWithStagedPlan.mockClear()
-    configGetByKey = jest.fn().mockResolvedValue({
-      key: 'salary_difference_threshold_percent',
-      value: '3.9',
-    })
+    getSalaryDifferenceThresholdPercent = jest.fn().mockResolvedValue(3.9)
     getOrCreateSubsidiaryReportSnapshotSource = jest
       .fn()
       .mockResolvedValue(makeCompanySnapshotSource())
@@ -234,7 +231,7 @@ describe('ApplicationService', () => {
           },
           {
             provide: IConfigService,
-            useValue: { getByKey: configGetByKey },
+            useValue: { getSalaryDifferenceThresholdPercent },
           },
           {
             provide: ICompanyService,
@@ -324,9 +321,7 @@ describe('ApplicationService', () => {
     it('returns regression outliers and the gender-vs-score chart', async () => {
       const result = await service.salaryAnalysis(makeRequest(), COMPANY)
 
-      expect(configGetByKey).toHaveBeenCalledWith(
-        'salary_difference_threshold_percent',
-      )
+      expect(getSalaryDifferenceThresholdPercent).toHaveBeenCalledTimes(1)
 
       // ⚠️ Instructive: ordinal 1 is still the only flagged employee, but for a
       // completely different reason than before. The retired band flagged her
@@ -381,11 +376,10 @@ describe('ApplicationService', () => {
       )
     })
 
-    it('throws when the threshold config value is not numeric', async () => {
-      configGetByKey.mockResolvedValue({
-        key: 'salary_difference_threshold_percent',
-        value: 'not-a-number',
-      })
+    it('propagates a threshold lookup failure', async () => {
+      getSalaryDifferenceThresholdPercent.mockRejectedValueOnce(
+        new InternalServerErrorException(),
+      )
 
       await expect(
         service.salaryAnalysis(makeRequest(), COMPANY),

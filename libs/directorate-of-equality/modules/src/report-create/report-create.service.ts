@@ -13,7 +13,6 @@ import { Logger, LOGGER_PROVIDER } from '@dmr.is/logging'
 
 import { CompanyReportModel } from '../company/models/company-report.model'
 import { IConfigService } from '../config/config.service.interface'
-import { CONFIG_KEYS, parseNumericConfig } from '../config/lib/numeric-config'
 import { DEFAULT_OUTLIER_GROUP_NAME } from '../constants'
 import {
   assertParsedPayloadValid,
@@ -629,7 +628,8 @@ export class ReportCreateService implements IReportCreateService {
     input: CreateReportDto,
     employeeScores: number[],
   ): Promise<number[]> {
-    const benchmarkPercent = await this.getSalaryDifferenceThresholdPercent()
+    const benchmarkPercent =
+      await this.configService.getSalaryDifferenceThresholdPercent()
 
     const decomposition = computeWageGapDecomposition({
       employees: input.parsed.employees.map((employee, index) => ({
@@ -731,16 +731,5 @@ export class ReportCreateService implements IReportCreateService {
     }
 
     return false
-  }
-
-  private async getSalaryDifferenceThresholdPercent(): Promise<number> {
-    const config = await this.configService.getByKey(
-      CONFIG_KEYS.SALARY_DIFFERENCE_THRESHOLD_PERCENT,
-    )
-
-    return parseNumericConfig(
-      config.value,
-      CONFIG_KEYS.SALARY_DIFFERENCE_THRESHOLD_PERCENT,
-    )
   }
 }

@@ -3,7 +3,6 @@ import { Inject, Injectable } from '@nestjs/common'
 import { ICompanyService } from '../company/company.service.interface'
 import { CompanyModel } from '../company/models/company.model'
 import { IConfigService } from '../config/config.service.interface'
-import { CONFIG_KEYS, parseNumericConfig } from '../config/lib/numeric-config'
 import { CreateReportResponseDto } from '../report-create/dto/create-report-response.dto'
 import { IReportCreateService } from '../report-create/report-create.service.interface'
 import { SalaryAnalysisRequestDto } from '../report-statistics/dto/salary-analysis.request.dto'
@@ -34,20 +33,10 @@ export class AdminReportService implements IAdminReportService {
     _companyId: string,
     dto: SalaryAnalysisRequestDto,
   ): Promise<SalaryAnalysisResponseDto> {
-    const thresholdPercent = await this.getSalaryDifferenceThresholdPercent()
+    const thresholdPercent =
+      await this.configService.getSalaryDifferenceThresholdPercent()
 
     return analyzeSalaryPayload(dto.parsed, thresholdPercent)
-  }
-
-  private async getSalaryDifferenceThresholdPercent(): Promise<number> {
-    const config = await this.configService.getByKey(
-      CONFIG_KEYS.SALARY_DIFFERENCE_THRESHOLD_PERCENT,
-    )
-
-    return parseNumericConfig(
-      config.value,
-      CONFIG_KEYS.SALARY_DIFFERENCE_THRESHOLD_PERCENT,
-    )
   }
 
   async submitEquality(

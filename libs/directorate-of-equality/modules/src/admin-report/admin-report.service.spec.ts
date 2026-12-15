@@ -19,12 +19,12 @@ const analyzeSalaryPayloadMock =
   salaryAnalysisLib.analyzeSalaryPayload as jest.Mock
 
 describe('AdminReportService.analyzeSalary', () => {
-  const getByKey = jest.fn()
+  const getSalaryDifferenceThresholdPercent = jest.fn()
 
   const service = new AdminReportService(
     {} as ICompanyService,
     {} as IReportCreateService,
-    { getByKey } as unknown as IConfigService,
+    { getSalaryDifferenceThresholdPercent } as unknown as IConfigService,
   )
 
   const request = {
@@ -33,10 +33,7 @@ describe('AdminReportService.analyzeSalary', () => {
 
   beforeEach(() => {
     jest.clearAllMocks()
-    getByKey.mockResolvedValue({
-      key: 'salary_difference_threshold_percent',
-      value: '3.9',
-    })
+    getSalaryDifferenceThresholdPercent.mockResolvedValue(3.9)
   })
 
   it('reads the threshold config and delegates to the shared analyzer', async () => {
@@ -45,16 +42,15 @@ describe('AdminReportService.analyzeSalary', () => {
 
     const result = await service.analyzeSalary('company-id', request)
 
-    expect(getByKey).toHaveBeenCalledWith('salary_difference_threshold_percent')
+    expect(getSalaryDifferenceThresholdPercent).toHaveBeenCalledTimes(1)
     expect(analyzeSalaryPayloadMock).toHaveBeenCalledWith(request.parsed, 3.9)
     expect(result).toBe(analysis)
   })
 
-  it('throws when the threshold config value is not numeric', async () => {
-    getByKey.mockResolvedValue({
-      key: 'salary_difference_threshold_percent',
-      value: 'not-a-number',
-    })
+  it('propagates a threshold lookup failure', async () => {
+    getSalaryDifferenceThresholdPercent.mockRejectedValueOnce(
+      new InternalServerErrorException(),
+    )
 
     await expect(service.analyzeSalary('company-id', request)).rejects.toThrow(
       InternalServerErrorException,
