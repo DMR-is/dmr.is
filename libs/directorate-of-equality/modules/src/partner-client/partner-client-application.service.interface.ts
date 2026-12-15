@@ -3,7 +3,7 @@ import { PartnerClientApplicationDto } from './dto/partner-client-application.dt
 export type SubmitPartnerClientApplicationInput = {
   /** The applying organisation, from the login token's subject. */
   nationalId: string
-  /** Its name, from the same token. */
+  /** Its name, from the same token or else the RSK company registry. */
   name: string
   payrollSystemName: string
   /** The person submitting: the actor under procuration, else the subject. */

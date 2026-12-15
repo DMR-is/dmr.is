@@ -137,7 +137,8 @@ export const PartnerClientApplications = ({ isAdmin }: Props) => {
 
           <Text variant="small" color="dark400">
             {partnerClientsText.colNationalId}:{' '}
-            {formatNationalId(application.nationalId)} · {t.colPayrollSystem}:{' '}
+            {formatNationalId(application.nationalId)} ·{' '}
+            {partnerClientsText.colPayrollSystem}:{' '}
             {application.payrollSystemName}
           </Text>
 
@@ -248,7 +249,8 @@ export const PartnerClientApplications = ({ isAdmin }: Props) => {
               <Text variant="small" color="dark400">
                 {partnerClientsText.colNationalId}:{' '}
                 {formatNationalId(decision.application.nationalId)} ·{' '}
-                {t.colPayrollSystem}: {decision.application.payrollSystemName}
+                {partnerClientsText.colPayrollSystem}:{' '}
+                {decision.application.payrollSystemName}
               </Text>
             </Stack>
           )}

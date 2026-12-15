@@ -191,7 +191,7 @@ erDiagram
     doe_partner_client_application {
         uuid id PK
         text national_id "one PENDING per kennitala"
-        text name "snapshot from token"
+        text name "snapshot from token or RSK"
         text payroll_system_name
         text submitted_by_national_id
         text submitted_by_name "nullable, snapshot from token"

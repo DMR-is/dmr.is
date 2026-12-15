@@ -6,30 +6,13 @@ import {
   NotFoundException,
 } from '@nestjs/common'
 
+import { validKennitala } from '../company/utils/valid-kennitala.testing'
 import { PartnerClientApplicationStatusEnum } from './models/partner-client-application.enums'
 import { PartnerClientApplicationService } from './partner-client-application.service'
 
 const ADMIN_ID = '22222222-2222-2222-2222-222222222222'
 const APPLICATION_ID = '44444444-4444-4444-4444-444444444444'
 const CLIENT_ID = '33333333-3333-3333-3333-333333333333'
-/**
- * A checksum-valid kennitala, computed rather than written out so the source
- * carries no real-looking ID (`disallow-kennitalas`). A first digit of 4–7 is a
- * company's, 0–3 a person's.
- */
-const validKennitala = (first8: string): string => {
-  const weights = [3, 2, 7, 6, 5, 4, 3, 2]
-  const sum = weights.reduce(
-    (acc, weight, index) => acc + weight * Number(first8[index]),
-    0,
-  )
-  const check = (11 - (sum % 11)) % 11
-  if (check === 10) {
-    throw new Error(`no valid check digit for ${first8}`)
-  }
-  return `${first8}${check}0`
-}
-
 const FIRM_NATIONAL_ID = validKennitala('55010121')
 const PERSON_NATIONAL_ID = validKennitala('01010121')
 const ACTOR_NATIONAL_ID = PERSON_NATIONAL_ID
@@ -101,7 +84,9 @@ describe('PartnerClientApplicationService', () => {
     users = { findAll: jest.fn().mockResolvedValue([]) }
     transaction = { LOCK: { UPDATE: 'UPDATE' } }
     sequelize = {
-      transaction: jest.fn().mockImplementation(async (fn) => fn(transaction)),
+      transaction: jest
+        .fn()
+        .mockImplementation(async (_options, fn) => fn(transaction)),
       query: jest.fn().mockResolvedValue([]),
     }
 
@@ -200,8 +185,9 @@ describe('PartnerClientApplicationService', () => {
       await expect(submit()).rejects.toBeInstanceOf(ConflictException)
     })
 
-    it('lets an organisation apply again after a rejection', async () => {
-      // Only a PENDING row blocks: the lookup is for pending ones alone.
+    // Reapplying after a rejection is held up by the partial unique index
+    // (PENDING rows only); this pins that the service asks for nothing wider.
+    it('looks only for a pending application before inserting', async () => {
       await submit()
 
       expect(applications.findOne).toHaveBeenCalledWith({
@@ -364,6 +350,25 @@ describe('PartnerClientApplicationService', () => {
         service.approve({ id: APPLICATION_ID, actorUserId: ADMIN_ID }),
       ).rejects.toBeInstanceOf(ConflictException)
       expect(row.update).not.toHaveBeenCalled()
+    })
+
+    it('fails inside the shared transaction when stamping fails after the firm is created', async () => {
+      const row = pending()
+      ;(row.update as jest.Mock).mockRejectedValue(new Error('stamp failed'))
+      applications.findByPk.mockResolvedValue(row)
+
+      await expect(
+        service.approve({ id: APPLICATION_ID, actorUserId: ADMIN_ID }),
+      ).rejects.toThrow('stamp failed')
+      // The firm was written on the same transaction, and the error left the
+      // transaction callback, so both roll back together.
+      expect(partnerClientService.create).toHaveBeenCalledWith(
+        expect.objectContaining({ transaction }),
+      )
+      expect(row.update).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ transaction }),
+      )
     })
   })
 

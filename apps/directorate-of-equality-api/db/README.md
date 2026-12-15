@@ -478,7 +478,8 @@ deliberately allows for that rather than blocking a path that does not exist yet
 `doe_api_key` is one company per key, which suits an employer integrating its own payroll
 system and does not suit an accounting firm filing for a book of 100+ employers: that
 would be 100 credentials to store and rotate, and 100 employers each copying a secret into
-the firm's product. A firm instead gets three kinds of row:
+the firm's product. A firm instead gets three kinds of row (plus, before it is approved,
+the application described under **Applications** below):
 
 - **`doe_partner_client`** — the firm: _who is calling_. Created by a DoE admin only,
   because approving an intermediary is a commercial decision by Jafnréttisstofa —
@@ -532,8 +533,10 @@ revoking a firm, its keys) emit no event — a firm is not a company in the regi
 no timeline; the actor columns on those rows are the audit.
 
 **Applications.** A firm asks to be approved from island.is My Pages, naming its payroll
-system; `doe_partner_client_application` holds the request. The firm's kennitala and name
-and the person who submitted come from the login token, never from the request body. An
+system; `doe_partner_client_application` holds the request. The firm's kennitala and the
+person who submitted come from the login token, never from the request body; so does its
+name, or from the RSK company registry when the token carries none. At most one
+application per kennitala is `PENDING`, and a firm comes from at most one application. An
 admin approves (which creates the `doe_partner_client` in the same transaction, through the
 same rules as a direct approval, and copies `payroll_system_name` onto it) or rejects,
 optionally with a reason the applicant sees. The row is its own audit record: a decision
@@ -1176,7 +1179,7 @@ An organisation's request to become a partner client, sent from island.is My Pag
 | -------------------------- | -------------------------------------------------------------------- |
 | `id`                       | `uuid` PK                                                            |
 | `national_id`              | `text` (the applying organisation, from the token's subject)         |
-| `name`                     | `text` (its name, snapshotted from the token)                        |
+| `name`                     | `text` (its name, from the token or else RSK, at submission)         |
 | `payroll_system_name`      | `text` (never blank)                                                 |
 | `submitted_by_national_id` | `text` (the actor under procuration, else the organisation)          |
 | `submitted_by_name`        | `text` (nullable; snapshotted from the token)                        |
@@ -1191,6 +1194,7 @@ Invariants:
 - Unique `national_id` `WHERE status = 'PENDING'` — one open application per organisation
 - `PENDING` ⇔ no `decided_at` / `decided_by_user_id`
 - `APPROVED` ⇔ `partner_client_id` set
+- Unique `partner_client_id` — a firm comes from at most one application
 - `rejection_reason` only on `REJECTED`
 
 ### `doe_partner_client_key`

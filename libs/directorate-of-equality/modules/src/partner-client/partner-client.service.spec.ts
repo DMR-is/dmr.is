@@ -20,6 +20,7 @@ import {
 } from '@dmr.is/doe-shared'
 import { LOGGER_PROVIDER } from '@dmr.is/logging'
 
+import { validKennitala } from '../company/utils/valid-kennitala.testing'
 import { PartnerClientModel } from './models/partner-client.model'
 import { PartnerClientApplicationStatusEnum } from './models/partner-client-application.enums'
 import { PartnerClientApplicationModel } from './models/partner-client-application.model'
@@ -29,23 +30,6 @@ import { PartnerClientService } from './partner-client.service'
 const PEPPER = 'spec-pepper-not-a-real-secret-but-long-enough'
 const ADMIN_ID = '22222222-2222-2222-2222-222222222222'
 const CLIENT_ID = '33333333-3333-3333-3333-333333333333'
-
-/**
- * A checksum-valid kennitala, computed rather than written out so the source
- * carries no real-looking ID (`disallow-kennitalas`).
- */
-const validKennitala = (first8: string): string => {
-  const weights = [3, 2, 7, 6, 5, 4, 3, 2]
-  const sum = weights.reduce(
-    (acc, weight, index) => acc + weight * Number(first8[index]),
-    0,
-  )
-  const check = (11 - (sum % 11)) % 11
-  if (check === 10) {
-    throw new Error(`no valid check digit for ${first8}`)
-  }
-  return `${first8}${check}0`
-}
 
 const FIRM_NATIONAL_ID = validKennitala('55010121')
 
@@ -121,7 +105,7 @@ describe('PartnerClientService', () => {
     sequelize = {
       transaction: jest
         .fn()
-        .mockImplementation(async (fn) => fn(ownTransaction)),
+        .mockImplementation(async (_options, fn) => fn(ownTransaction)),
       query: jest.fn().mockResolvedValue([]),
     }
 
@@ -332,11 +316,17 @@ describe('PartnerClientService', () => {
           id: CLIENT_ID,
           name: 'Kjarni',
           nationalId: FIRM_NATIONAL_ID,
+          payrollSystemName: 'Kjarni laun',
         }),
       ])
 
       await expect(service.listProviders()).resolves.toEqual([
-        { id: CLIENT_ID, name: 'Kjarni', nationalId: FIRM_NATIONAL_ID },
+        {
+          id: CLIENT_ID,
+          name: 'Kjarni',
+          nationalId: FIRM_NATIONAL_ID,
+          payrollSystemName: 'Kjarni laun',
+        },
       ])
       expect(clients.findAll).toHaveBeenCalledWith({
         where: { revokedAt: null },

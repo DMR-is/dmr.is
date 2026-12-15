@@ -15,6 +15,7 @@ import { Logger, LOGGER_PROVIDER } from '@dmr.is/logging'
 
 import { UserModel } from '../user/models/user.model'
 import { PartnerClientApplicationDto } from './dto/partner-client-application.dto'
+import { inRequestTransaction } from './lib/in-request-transaction'
 import { lockPartnerNationalId } from './lib/lock-partner-national-id'
 import { PartnerClientModel } from './models/partner-client.model'
 import { PartnerClientApplicationStatusEnum } from './models/partner-client-application.enums'
@@ -86,53 +87,62 @@ export class PartnerClientApplicationService
     // Both checks and the insert under one per-kennitala lock, shared with
     // approval and direct creation: otherwise an approval committing between
     // the two reads leaves a pending application beside a live firm.
-    const created = await this.sequelize.transaction(async (transaction) => {
-      await lockPartnerNationalId(this.sequelize, input.nationalId, transaction)
-
-      const liveClient = await this.partnerClientModel.findOne({
-        where: { nationalId: input.nationalId, revokedAt: null },
-        transaction,
-      })
-
-      if (liveClient) {
-        throw new ConflictException(partnerClientMessages.alreadyAProvider())
-      }
-
-      const pending = await this.applicationModel.findOne({
-        where: {
-          nationalId: input.nationalId,
-          status: PartnerClientApplicationStatusEnum.PENDING,
-        },
-        transaction,
-      })
-
-      if (pending) {
-        throw new ConflictException(partnerClientMessages.applicationPending())
-      }
-
-      try {
-        return await this.applicationModel.create(
-          {
-            nationalId: input.nationalId,
-            name,
-            payrollSystemName,
-            submittedByNationalId: input.submittedByNationalId,
-            submittedByName: input.submittedByName ?? null,
-          },
-          { transaction },
+    const created = await inRequestTransaction(
+      this.sequelize,
+      async (transaction) => {
+        await lockPartnerNationalId(
+          this.sequelize,
+          input.nationalId,
+          transaction,
         )
-      } catch (error) {
-        // Belt and braces behind the lock: the partial unique index on
-        // pending applications is still what the database enforces.
-        if (error instanceof UniqueConstraintError) {
+
+        const liveClient = await this.partnerClientModel.findOne({
+          where: { nationalId: input.nationalId, revokedAt: null },
+          transaction,
+        })
+
+        if (liveClient) {
+          throw new ConflictException(partnerClientMessages.alreadyAProvider())
+        }
+
+        const pending = await this.applicationModel.findOne({
+          where: {
+            nationalId: input.nationalId,
+            status: PartnerClientApplicationStatusEnum.PENDING,
+          },
+          transaction,
+        })
+
+        if (pending) {
           throw new ConflictException(
             partnerClientMessages.applicationPending(),
           )
         }
 
-        throw error
-      }
-    })
+        try {
+          return await this.applicationModel.create(
+            {
+              nationalId: input.nationalId,
+              name,
+              payrollSystemName,
+              submittedByNationalId: input.submittedByNationalId,
+              submittedByName: input.submittedByName ?? null,
+            },
+            { transaction },
+          )
+        } catch (error) {
+          // Belt and braces behind the lock: the partial unique index on
+          // pending applications is still what the database enforces.
+          if (error instanceof UniqueConstraintError) {
+            throw new ConflictException(
+              partnerClientMessages.applicationPending(),
+            )
+          }
+
+          throw error
+        }
+      },
+    )
 
     this.logger.info(`Partner client application ${created.id} submitted`, {
       context: LOGGING_CONTEXT,
@@ -188,58 +198,69 @@ export class PartnerClientApplicationService
   async approve(
     input: ApprovePartnerClientApplicationInput,
   ): Promise<PartnerClientApplicationDto> {
-    const approved = await this.sequelize.transaction(async (transaction) => {
-      // The kennitala first, to take the same per-kennitala lock submission
-      // and direct creation take, before anything is decided.
-      const found = await this.applicationModel.findByPk(input.id, {
-        attributes: ['id', 'nationalId'],
-        transaction,
-      })
+    const approved = await inRequestTransaction(
+      this.sequelize,
+      async (transaction) => {
+        // The kennitala first, to take the same per-kennitala lock submission
+        // and direct creation take, before anything is decided.
+        const found = await this.applicationModel.findByPk(input.id, {
+          attributes: ['id', 'nationalId'],
+          transaction,
+        })
 
-      if (!found) {
-        throw new NotFoundException(partnerClientMessages.applicationNotFound())
-      }
+        if (!found) {
+          throw new NotFoundException(
+            partnerClientMessages.applicationNotFound(),
+          )
+        }
 
-      await lockPartnerNationalId(this.sequelize, found.nationalId, transaction)
-
-      // Then the row itself, locked: two admins approving at once serialise
-      // here, and the second reads APPROVED and is refused.
-      const application = await this.applicationModel.findByPk(input.id, {
-        transaction,
-        lock: transaction.LOCK.UPDATE,
-      })
-
-      if (!application) {
-        throw new NotFoundException(partnerClientMessages.applicationNotFound())
-      }
-
-      if (application.status !== PartnerClientApplicationStatusEnum.PENDING) {
-        throw new ConflictException(
-          partnerClientMessages.applicationAlreadyDecided(),
+        await lockPartnerNationalId(
+          this.sequelize,
+          found.nationalId,
+          transaction,
         )
-      }
 
-      const client = await this.partnerClientService.create({
-        nationalId: application.nationalId,
-        name: application.name,
-        payrollSystemName: application.payrollSystemName,
-        actorUserId: input.actorUserId,
-        transaction,
-        fromApplicationId: application.id,
-      })
+        // Then the row itself, locked: two admins approving at once serialise
+        // here, and the second reads APPROVED and is refused.
+        const application = await this.applicationModel.findByPk(input.id, {
+          transaction,
+          lock: transaction.LOCK.UPDATE,
+        })
 
-      await application.update(
-        {
-          status: PartnerClientApplicationStatusEnum.APPROVED,
-          decidedAt: new Date(),
-          decidedByUserId: input.actorUserId,
-          partnerClientId: client.id,
-        },
-        { transaction },
-      )
+        if (!application) {
+          throw new NotFoundException(
+            partnerClientMessages.applicationNotFound(),
+          )
+        }
 
-      return application
-    })
+        if (application.status !== PartnerClientApplicationStatusEnum.PENDING) {
+          throw new ConflictException(
+            partnerClientMessages.applicationAlreadyDecided(),
+          )
+        }
+
+        const client = await this.partnerClientService.create({
+          nationalId: application.nationalId,
+          name: application.name,
+          payrollSystemName: application.payrollSystemName,
+          actorUserId: input.actorUserId,
+          transaction,
+          fromApplicationId: application.id,
+        })
+
+        await application.update(
+          {
+            status: PartnerClientApplicationStatusEnum.APPROVED,
+            decidedAt: new Date(),
+            decidedByUserId: input.actorUserId,
+            partnerClientId: client.id,
+          },
+          { transaction },
+        )
+
+        return application
+      },
+    )
 
     this.logger.info(`Partner client application ${approved.id} approved`, {
       context: LOGGING_CONTEXT,

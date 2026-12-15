@@ -4087,7 +4087,7 @@
     },
     "/api/v1/partner-clients": {
       "post": {
-        "description": "Approves a firm as an intermediary, for every scope — approval is all or nothing. Requires the ADMIN role. `409` if the kennitala is already an active partner client. The firm can file for no one until companies delegate to it.",
+        "description": "Approves a firm as an intermediary, for every scope — approval is all or nothing. Requires the ADMIN role. `409` if the kennitala is already an active partner client, or has an application waiting (approve the application instead). The firm can file for no one until companies delegate to it.",
         "operationId": "createPartnerClient",
         "parameters": [],
         "requestBody": {
@@ -10044,7 +10044,7 @@
           },
           "name": {
             "type": "string",
-            "description": "The applying organisation’s name, as island.is gave it at submission."
+            "description": "The applying organisation’s name at submission: from the login token, or from the RSK company registry when the token carried none."
           },
           "payrollSystemName": {
             "type": "string",

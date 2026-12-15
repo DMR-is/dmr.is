@@ -89,7 +89,7 @@ export const PartnerClientsContainer = () => {
           <Stack space={3}>
             <PartnerClientApplications isAdmin={isAdmin} />
 
-            <Text variant="h3">{t.heroTitle}</Text>
+            <Text variant="h3">{t.listTitle}</Text>
 
             {isAdmin && (
               <Inline justifyContent="flexEnd">

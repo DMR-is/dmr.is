@@ -75,6 +75,11 @@ module.exports = {
       ON doe_partner_client_application (national_id)
       WHERE status = 'PENDING';
 
+    -- An approval creates one firm, so a firm comes from at most one
+    -- application. Also indexes the foreign key.
+    CREATE UNIQUE INDEX doe_partner_client_application_partner_client_uq
+      ON doe_partner_client_application (partner_client_id);
+
     -- The admin list reads newest first.
     CREATE INDEX doe_partner_client_application_created_at_idx
       ON doe_partner_client_application (created_at DESC);

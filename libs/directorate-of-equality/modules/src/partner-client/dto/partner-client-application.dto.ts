@@ -10,8 +10,10 @@ import {
 import { PartnerClientApplicationStatusEnum } from '../models/partner-client-application.enums'
 
 /**
- * An application to become a partner client, with its decision once made.
- * The same shape serves the applicant on My Pages and the admin list.
+ * An application to become a partner client, with its decision once made:
+ * the admin record. My Pages gets `PartnerClientApplicationApplicantDto`
+ * (`toApplicantView`) instead, which leaves out the submitter's kennitala and
+ * the deciding admin.
  */
 export class PartnerClientApplicationDto {
   @ApiUUId()
@@ -22,7 +24,7 @@ export class PartnerClientApplicationDto {
 
   @ApiString({
     description:
-      'The applying organisation’s name, as island.is gave it at submission.',
+      'The applying organisation’s name at submission: from the login token, or from the RSK company registry when the token carried none.',
   })
   name!: string
 

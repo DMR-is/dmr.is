@@ -32,6 +32,10 @@ import {
   PartnerClientKeyDto,
 } from './dto/partner-client-key.dto'
 import { PartnerProviderDto } from './dto/partner-provider.dto'
+import {
+  inRequestTransaction,
+  rootTransaction,
+} from './lib/in-request-transaction'
 import { lockPartnerNationalId } from './lib/lock-partner-national-id'
 import { PartnerClientModel } from './models/partner-client.model'
 import { PartnerClientApplicationStatusEnum } from './models/partner-client-application.enums'
@@ -87,12 +91,13 @@ export class PartnerClientService implements IPartnerClientService {
     }
 
     // Inside the caller's transaction when approving an application, else in
-    // one of its own: the lock below needs a transaction to be scoped to.
+    // a savepoint on the request's: the lock below needs a transaction to be
+    // scoped to, and the write commits with the request.
     if (input.transaction) {
       return this.createLocked(input, name, input.transaction)
     }
 
-    return this.sequelize.transaction((transaction) =>
+    return inRequestTransaction(this.sequelize, (transaction) =>
       this.createLocked(input, name, transaction),
     )
   }
@@ -108,7 +113,10 @@ export class PartnerClientService implements IPartnerClientService {
     // that application unapprovable — the firm would already exist — and
     // rejecting it to clear the queue would record a refusal nobody made.
     // The admin approves the application instead, which carries the payroll
-    // system with it.
+    // system with it. `fromApplicationId` is trusted, not checked: only
+    // `PartnerClientApplicationService.approve` passes it, for the
+    // application it has just locked and verified as PENDING for this
+    // kennitala. No controller sets it.
     if (!input.fromApplicationId) {
       const pending = await this.applicationModel.findOne({
         where: {
@@ -162,9 +170,10 @@ export class PartnerClientService implements IPartnerClientService {
       throw error
     }
 
-    // After commit, so a rollback (an approval failing later in its own
-    // transaction) leaves no success line behind.
-    transaction.afterCommit(() => {
+    // On the top-level transaction, so a rollback leaves no success line
+    // behind. Sequelize also runs these hooks when the COMMIT itself fails, so
+    // the line means the commit was attempted, not that it landed.
+    rootTransaction(transaction).afterCommit(() => {
       this.logger.info(`Approved partner client ${created.id}`, {
         context: LOGGING_CONTEXT,
         partnerClientId: created.id,
