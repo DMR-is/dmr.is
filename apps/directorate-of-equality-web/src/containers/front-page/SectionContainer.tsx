@@ -6,11 +6,11 @@ import { useState } from 'react'
 
 import { theme } from '@dmr.is/island-ui-theme'
 import { AlertMessage } from '@dmr.is/ui/components/island-is/AlertMessage'
+import { ArrowLink } from '@dmr.is/ui/components/island-is/ArrowLink'
 import { Box } from '@dmr.is/ui/components/island-is/Box'
 import { GridColumn } from '@dmr.is/ui/components/island-is/GridColumn'
 import { GridContainer } from '@dmr.is/ui/components/island-is/GridContainer'
 import { GridRow } from '@dmr.is/ui/components/island-is/GridRow'
-import { Stack } from '@dmr.is/ui/components/island-is/Stack'
 import { Tabs } from '@dmr.is/ui/components/island-is/Tabs'
 import { Tag } from '@dmr.is/ui/components/island-is/Tag'
 import { Text } from '@dmr.is/ui/components/island-is/Text'
@@ -19,6 +19,7 @@ import { TrackerTable } from '@dmr.is/ui/components/Tables/TrackerTable'
 import { Wrapper } from '@dmr.is/ui/components/Wrapper/Wrapper'
 
 import { ReportStatusEnum } from '../../gen/fetch/types.gen'
+import { NAV_PATHS } from '../../lib/constants'
 import {
   frontPageText,
   overviewText,
@@ -112,6 +113,16 @@ export const SectionContainer = ({ userId }: Props) => {
   const { data: statistics, isError: statisticsError } = useQuery(
     trpc.reports.overviewStatistics.queryOptions(),
   )
+  // A nudge, not a view of its own: hidden until the first load succeeds (the
+  // Þjónustuaðilar page reports load errors), and a failed refetch keeps the
+  // last count. Same query as that page's list, so a decision there refreshes
+  // this count too.
+  const { data: partnerApplications } = useQuery(
+    trpc.partnerClientApplication.list.queryOptions(),
+  )
+  const pendingPartnerApplications =
+    partnerApplications?.applications.filter((a) => a.status === 'PENDING')
+      .length ?? 0
 
   const pieItems = statistics
     ? CHART_STATUSES.map((status) => {
@@ -135,72 +146,88 @@ export const SectionContainer = ({ userId }: Props) => {
         </Text>
         <GridRow>
           <GridColumn span={['12/12', '7/12']}>
-            <Stack space={3}>
-              <Wrapper
-                title={overviewText.heroTitle}
-                link={
-                  selectedTab === 'min-mal'
-                    ? `/yfirlit?tab=i-vinnslu${userId ? `&reviewerUserId=${userId}` : ''}`
-                    : '/yfirlit'
-                }
-                linkText={overviewText.openAdmin}
-              >
-                {overviewError ? (
-                  <AlertMessage
-                    type="error"
-                    title={serverErrorText.title}
-                    message={serverErrorText.message}
-                  />
-                ) : (
-                  <Tabs
-                    label="Mál flokkar"
-                    selected={selectedTab}
-                    onChange={setSelectedTab}
-                    contentBackground="white"
-                    tabs={[
-                      {
-                        id: 'almennt',
-                        label: frontPageText.tabGeneral,
-                        content: (
-                          <TrackerTable
-                            rows={[
-                              {
-                                text: `${overview?.general.submittedToday ?? 0} ný mál hafa borist í dag`,
-                              },
-                              {
-                                text: `${overview?.general.inProgress ?? 0} mál eru til skoðunar hjá starfsmönnum`,
-                              },
-                              {
-                                text: `${overview?.general.reportsWithComments ?? 0} opin mál eru með skráðar athugasemdir`,
-                              },
-                              {
-                                text: `${overview?.general.reportsWithoutEmployee ?? 0} opin mál eru án úthlutaðs starfsmanns`,
-                              },
-                            ]}
-                          />
-                        ),
-                      },
-                      {
-                        id: 'min-mal',
-                        label: frontPageText.tabMine,
-                        content: (
-                          <TrackerTable
-                            rows={[
-                              {
-                                text: `${overview?.assigned.totalAssigned ?? 0} opin mál eru úthlutað til mín`,
-                              },
-                              {
-                                text: `${overview?.assigned.assignedWithComments ?? 0} af mínum málum eru með skráðar athugasemdir`,
-                              },
-                            ]}
-                          />
-                        ),
-                      },
-                    ]}
-                  />
-                )}
-              </Wrapper>
-            </Stack>
+            <Wrapper
+              title={overviewText.heroTitle}
+              link={
+                selectedTab === 'min-mal'
+                  ? `/yfirlit?tab=i-vinnslu${userId ? `&reviewerUserId=${userId}` : ''}`
+                  : '/yfirlit'
+              }
+              linkText={overviewText.openAdmin}
+            >
+              {overviewError ? (
+                <AlertMessage
+                  type="error"
+                  title={serverErrorText.title}
+                  message={serverErrorText.message}
+                />
+              ) : (
+                <Tabs
+                  label="Mál flokkar"
+                  selected={selectedTab}
+                  onChange={setSelectedTab}
+                  contentBackground="white"
+                  tabs={[
+                    {
+                      id: 'almennt',
+                      label: frontPageText.tabGeneral,
+                      content: (
+                        <TrackerTable
+                          rows={[
+                            {
+                              text: `${overview?.general.submittedToday ?? 0} ný mál hafa borist í dag`,
+                            },
+                            {
+                              text: `${overview?.general.inProgress ?? 0} mál eru til skoðunar hjá starfsmönnum`,
+                            },
+                            {
+                              text: `${overview?.general.reportsWithComments ?? 0} opin mál eru með skráðar athugasemdir`,
+                            },
+                            {
+                              text: `${overview?.general.reportsWithoutEmployee ?? 0} opin mál eru án úthlutaðs starfsmanns`,
+                            },
+                          ]}
+                        />
+                      ),
+                    },
+                    {
+                      id: 'min-mal',
+                      label: frontPageText.tabMine,
+                      content: (
+                        <TrackerTable
+                          rows={[
+                            {
+                              text: `${overview?.assigned.totalAssigned ?? 0} opin mál eru úthlutað til mín`,
+                            },
+                            {
+                              text: `${overview?.assigned.assignedWithComments ?? 0} af mínum málum eru með skráðar athugasemdir`,
+                            },
+                          ]}
+                        />
+                      ),
+                    },
+                  ]}
+                />
+              )}
+            </Wrapper>
+            {/* Wrapper already brings marginBottom={4}; match it below so the
+                  stacked statistics card on phones doesn't sit flush on the box. */}
+            {pendingPartnerApplications > 0 && (
+              <Box marginBottom={4}>
+                <AlertMessage
+                  type="info"
+                  title={frontPageText.partnerApplications.title}
+                  message={frontPageText.partnerApplications.message(
+                    pendingPartnerApplications,
+                  )}
+                  action={
+                    <ArrowLink href={NAV_PATHS.thjonustuadilar.href}>
+                      {frontPageText.partnerApplications.linkText}
+                    </ArrowLink>
+                  }
+                />
+              </Box>
+            )}
           </GridColumn>
           <GridColumn span={['12/12', '5/12']}>
             <Wrapper title={frontPageText.statsTitle}>

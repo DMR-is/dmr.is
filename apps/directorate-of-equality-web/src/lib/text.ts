@@ -41,6 +41,16 @@ export const frontPageText = {
     thisYear: 'Hlutfall mála eftir stöðu á þessu ári.',
     allTime: 'Hlutfall mála eftir stöðu frá upphafi.',
   },
+  partnerApplications: {
+    title: 'Umsóknir þjónustuaðila',
+    message: (count: number) =>
+      count === 1
+        ? 'Ein umsókn um að gerast þjónustuaðili bíður afgreiðslu.'
+        : count % 10 === 1 && count % 100 !== 11
+          ? `${count} umsókn um að gerast þjónustuaðili bíður afgreiðslu.`
+          : `${count} umsóknir um að gerast þjónustuaðili bíða afgreiðslu.`,
+    linkText: 'Skoða umsóknir',
+  },
   panelExport: {
     title: 'Gagnaútdráttur',
     description:
