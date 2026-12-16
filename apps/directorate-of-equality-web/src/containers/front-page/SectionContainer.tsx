@@ -6,6 +6,7 @@ import { useState } from 'react'
 
 import { theme } from '@dmr.is/island-ui-theme'
 import { AlertMessage } from '@dmr.is/ui/components/island-is/AlertMessage'
+import { ArrowLink } from '@dmr.is/ui/components/island-is/ArrowLink'
 import { Box } from '@dmr.is/ui/components/island-is/Box'
 import { GridColumn } from '@dmr.is/ui/components/island-is/GridColumn'
 import { GridContainer } from '@dmr.is/ui/components/island-is/GridContainer'
@@ -19,6 +20,7 @@ import { TrackerTable } from '@dmr.is/ui/components/Tables/TrackerTable'
 import { Wrapper } from '@dmr.is/ui/components/Wrapper/Wrapper'
 
 import { ReportStatusEnum } from '../../gen/fetch/types.gen'
+import { NAV_PATHS } from '../../lib/constants'
 import {
   frontPageText,
   overviewText,
@@ -112,6 +114,15 @@ export const SectionContainer = ({ userId }: Props) => {
   const { data: statistics, isError: statisticsError } = useQuery(
     trpc.reports.overviewStatistics.queryOptions(),
   )
+  // A nudge, not a view of its own: on error it stays hidden and the
+  // Þjónustuaðilar page reports the failure. Same query as that page's list,
+  // so a decision there refreshes this count too.
+  const { data: partnerApplications } = useQuery(
+    trpc.partnerClientApplication.list.queryOptions(),
+  )
+  const pendingPartnerApplications =
+    partnerApplications?.applications.filter((a) => a.status === 'PENDING')
+      .length ?? 0
 
   const pieItems = statistics
     ? CHART_STATUSES.map((status) => {
@@ -200,6 +211,20 @@ export const SectionContainer = ({ userId }: Props) => {
                   />
                 )}
               </Wrapper>
+              {pendingPartnerApplications > 0 && (
+                <AlertMessage
+                  type="info"
+                  title={frontPageText.partnerApplications.title}
+                  message={frontPageText.partnerApplications.message(
+                    pendingPartnerApplications,
+                  )}
+                  action={
+                    <ArrowLink href={NAV_PATHS.thjonustuadilar.href}>
+                      {frontPageText.partnerApplications.linkText}
+                    </ArrowLink>
+                  }
+                />
+              )}
             </Stack>
           </GridColumn>
           <GridColumn span={['12/12', '5/12']}>

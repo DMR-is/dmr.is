@@ -11,27 +11,32 @@ export default async function ThjonustuadilarPage() {
 
   return (
     <Box height="full">
-      <Hero
-        title={partnerClientsText.heroTitle}
-        description={partnerClientsText.heroDescription}
-        image={{
-          src: '/assets/shaking-hands.svg',
-          alt: partnerClientsText.heroTitle,
-        }}
-        breadcrumbs={{
-          items: [
-            {
-              title: headerText.brand,
-              href: NAV_PATHS.frontpage.href,
-            },
-            { title: sharedText.admin },
-          ],
-        }}
-        variant="default"
-        reverse
-        imageSpan={'3/12'}
-        withOffset={false}
-      />
+      {/* The longest intro of the admin pages: it fills the image's height on
+          desktop, where the Hero has no bottom margin, and would sit on the
+          blue section without this. */}
+      <Box paddingBottom={[0, 0, 0, 4]}>
+        <Hero
+          title={partnerClientsText.heroTitle}
+          description={partnerClientsText.heroDescription}
+          image={{
+            src: '/assets/shaking-hands.svg',
+            alt: partnerClientsText.heroTitle,
+          }}
+          breadcrumbs={{
+            items: [
+              {
+                title: headerText.brand,
+                href: NAV_PATHS.frontpage.href,
+              },
+              { title: sharedText.admin },
+            ],
+          }}
+          variant="default"
+          reverse
+          imageSpan={'3/12'}
+          withOffset={false}
+        />
+      </Box>
       <Box background="blue100" paddingY={5} style={{ minHeight: '100%' }}>
         <PartnerClientsContainer />
       </Box>
