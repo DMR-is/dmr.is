@@ -4599,7 +4599,7 @@ __metadata:
     "@dmr.is/island-regulations": "npm:*"
     "@dmr.is/island-ui-theme": "npm:*"
     "@dmr.is/logging-next": "npm:*"
-    "@dmr.is/regulations-tools": "npm:1.0.0-next.11"
+    "@dmr.is/regulations-tools": "npm:1.0.0-next.14"
     "@dmr.is/shared-dto": "npm:*"
     "@dmr.is/trpc": "npm:*"
     "@dmr.is/ui": "npm:*"
@@ -4658,7 +4658,7 @@ __metadata:
     "@dmr.is/logging": "npm:*"
     "@dmr.is/mocks": "npm:*"
     "@dmr.is/pipelines": "npm:*"
-    "@dmr.is/regulations-tools": "npm:1.0.0-next.11"
+    "@dmr.is/regulations-tools": "npm:1.0.0-next.14"
     "@dmr.is/shared-dto": "npm:*"
     "@dmr.is/shared-modules": "npm:*"
     "@dmr.is/types": "npm:*"
@@ -4712,7 +4712,7 @@ __metadata:
     "@aws-sdk/client-s3": "npm:3.744.0"
     "@aws-sdk/lib-storage": "npm:3.744.0"
     "@aws-sdk/s3-presigned-post": "npm:3.744.0"
-    "@dmr.is/regulations-tools": "npm:1.0.0-next.11"
+    "@dmr.is/regulations-tools": "npm:1.0.0-next.14"
     "@fastify/basic-auth": "npm:6.3.0"
     "@fastify/compress": "npm:9.2.0"
     "@fastify/multipart": "npm:10.1.0"
@@ -4736,9 +4736,9 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@dmr.is/regulations-tools@npm:1.0.0-next.11":
-  version: 1.0.0-next.11
-  resolution: "@dmr.is/regulations-tools@npm:1.0.0-next.11"
+"@dmr.is/regulations-tools@npm:1.0.0-next.14":
+  version: 1.0.0-next.14
+  resolution: "@dmr.is/regulations-tools@npm:1.0.0-next.14"
   dependencies:
     "@hugsmidjan/htmldiff-js": "npm:^1.3.0"
     "@hugsmidjan/qj": "npm:^4.10.2"
@@ -4773,7 +4773,7 @@ __metadata:
   peerDependencies:
     react: ^18 || ^19
     react-dom: ^18 || ^19
-  checksum: 10c0/c50993cf4c1ec11544c3b0cd13502ccd4024f0ae1951dac98201b21ebb0f392f52eddc0fdb19c20c72e490f39b4a230d088b6a9df958fd3864e9f6aa26787b83
+  checksum: 10c0/81f31ba264bd127851e0b8bf2456ba33e5fbb68b5505d805068a9d530fe7c88915bac1bf44f92ead51055b02145950c4a5cc8270f7ebfb78e2a4fea8e6956982
   languageName: node
   linkType: hard
 
@@ -4917,7 +4917,7 @@ __metadata:
     "@dmr.is/constants": "npm:*"
     "@dmr.is/island-regulations": "npm:*"
     "@dmr.is/island-ui-theme": "npm:*"
-    "@dmr.is/regulations-tools": "npm:1.0.0-next.11"
+    "@dmr.is/regulations-tools": "npm:1.0.0-next.14"
     "@dmr.is/shared-dto": "npm:*"
     "@dmr.is/utils-server": "npm:*"
     "@dmr.is/utils-shared": "npm:*"
@@ -4958,7 +4958,7 @@ __metadata:
   dependencies:
     "@dmr.is/constants": "npm:*"
     "@dmr.is/logging": "npm:*"
-    "@dmr.is/regulations-tools": "npm:1.0.0-next.11"
+    "@dmr.is/regulations-tools": "npm:1.0.0-next.14"
     "@dmr.is/shared-dto": "npm:*"
     "@dmr.is/types": "npm:*"
     "@keyv/redis": "npm:5.1.3"
