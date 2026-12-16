@@ -113,9 +113,10 @@ export const SectionContainer = ({ userId }: Props) => {
   const { data: statistics, isError: statisticsError } = useQuery(
     trpc.reports.overviewStatistics.queryOptions(),
   )
-  // A nudge, not a view of its own: on error it stays hidden and the
-  // Þjónustuaðilar page reports the failure. Same query as that page's list,
-  // so a decision there refreshes this count too.
+  // A nudge, not a view of its own: hidden until the first load succeeds (the
+  // Þjónustuaðilar page reports load errors), and a failed refetch keeps the
+  // last count. Same query as that page's list, so a decision there refreshes
+  // this count too.
   const { data: partnerApplications } = useQuery(
     trpc.partnerClientApplication.list.queryOptions(),
   )
