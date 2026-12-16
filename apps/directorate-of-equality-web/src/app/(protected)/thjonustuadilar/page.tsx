@@ -11,9 +11,9 @@ export default async function ThjonustuadilarPage() {
 
   return (
     <Box height="full">
-      {/* The longest intro of the admin pages: it fills the image's height on
-          desktop, where the Hero has no bottom margin, and would sit on the
-          blue section without this. */}
+      {/* On desktop the Hero row has no bottom margin, so its tallest column
+          sits flush on the blue section. This page's image is tall and narrow
+          (the others are square), so that column runs right to the edge here. */}
       <Box paddingBottom={[0, 0, 0, 4]}>
         <Hero
           title={partnerClientsText.heroTitle}

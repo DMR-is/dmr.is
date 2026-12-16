@@ -46,7 +46,9 @@ export const frontPageText = {
     message: (count: number) =>
       count === 1
         ? 'Ein umsókn um að gerast þjónustuaðili bíður afgreiðslu.'
-        : `${count} umsóknir um að gerast þjónustuaðili bíða afgreiðslu.`,
+        : count % 10 === 1 && count % 100 !== 11
+          ? `${count} umsókn um að gerast þjónustuaðili bíður afgreiðslu.`
+          : `${count} umsóknir um að gerast þjónustuaðili bíða afgreiðslu.`,
     linkText: 'Skoða umsóknir',
   },
   panelExport: {
