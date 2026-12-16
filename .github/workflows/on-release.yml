@@ -37,7 +37,7 @@ jobs:
           ]
     steps:
       - name: 📁 Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: 🔖 Re-tag images
         uses: ./.github/actions/deploy/version-tag
         with:
@@ -69,7 +69,7 @@ jobs:
     needs: approve-prod
     steps:
       - name: 📁 Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: 🚀 Deploy to Prod
         uses: ./.github/actions/deploy/update-terragrunt-jafnrettisstofa
         with:
@@ -87,7 +87,7 @@ jobs:
     needs: deploy-jafnrettisstofa
     steps:
       - name: 📁 Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: ⏳ Wait for services
         uses: ./.github/actions/deploy/wait-for-services
         with:
@@ -114,7 +114,7 @@ jobs:
     if: ${{ !cancelled() && needs.approve-prod.result == 'success' }}
     steps:
       - name: 📁 Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: 🚀 Deploy to Prod
         uses: ./.github/actions/deploy/deploy
         with:
@@ -129,7 +129,7 @@ jobs:
     needs: deploy
     steps:
       - name: 📁 Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: ⏳ Wait for services
         uses: ./.github/actions/deploy/wait-for-services
         with:

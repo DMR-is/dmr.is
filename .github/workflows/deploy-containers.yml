@@ -47,12 +47,12 @@ jobs:
       has_unaffected: ${{ steps.set-affected.outputs.has_unaffected }}
       base_sha: ${{ steps.set-affected.outputs.base_sha }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
       - name: Use Node.js 24
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
 
@@ -249,7 +249,7 @@ jobs:
     name: 'Build: ${{ matrix.container.name }}'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
           submodules: 'true'
@@ -258,7 +258,7 @@ jobs:
         run: ./.gitscripts/checkout-submodules.sh
 
       - name: Use Node.js 24
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
 
@@ -266,7 +266,7 @@ jobs:
         uses: ./.github/actions/yarn-install
 
       - name: Configure AWS credentials
-        uses: aws-actions/configure-aws-credentials@v4
+        uses: aws-actions/configure-aws-credentials@v6
         with:
           role-to-assume: arn:aws:iam::${{ env.AWS_SHARED_ACCOUNT_ID }}:role/shared-github-ci-role
           role-session-name: GitHub-Action-Role
@@ -277,7 +277,7 @@ jobs:
         uses: aws-actions/amazon-ecr-login@v2
 
       - name: Docker Metadata
-        uses: docker/metadata-action@v4
+        uses: docker/metadata-action@v6
         id: meta
         with:
           images: '${{ steps.login-ecr.outputs.registry }}/${{ matrix.container.name }}'
@@ -306,7 +306,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Configure AWS credentials
-        uses: aws-actions/configure-aws-credentials@v4
+        uses: aws-actions/configure-aws-credentials@v6
         with:
           role-to-assume: arn:aws:iam::${{ env.AWS_SHARED_ACCOUNT_ID }}:role/shared-github-ci-role
           role-session-name: GitHub-Action-Role
@@ -387,10 +387,10 @@ jobs:
     name: Deploy to ${{ matrix.container.name }} - dev
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Configure AWS credentials
-        uses: aws-actions/configure-aws-credentials@v4
+        uses: aws-actions/configure-aws-credentials@v6
         with:
           role-to-assume: arn:aws:iam::${{ matrix.container.account_id }}:role/dev-github-ci-role
           role-session-name: GitHub-Action-Role
