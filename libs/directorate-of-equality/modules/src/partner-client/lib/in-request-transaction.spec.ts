@@ -2,7 +2,11 @@ import { createNamespace, getNamespace } from 'cls-hooked'
 
 import { CLS_NAMESPACE } from '@dmr.is/constants'
 
-import { inRequestTransaction, rootTransaction } from './in-request-transaction'
+import {
+  afterRequestCommit,
+  inRequestTransaction,
+  rootTransaction,
+} from './in-request-transaction'
 
 describe('inRequestTransaction', () => {
   const namespace =
@@ -47,5 +51,27 @@ describe('rootTransaction', () => {
 
     expect(rootTransaction(savepoint as never)).toBe(root)
     expect(rootTransaction(root as never)).toBe(root)
+  })
+})
+
+describe('afterRequestCommit', () => {
+  it('waits for the top-level commit, not the savepoint release', () => {
+    const root = { afterCommit: jest.fn() }
+    const savepoint = { parent: root, afterCommit: jest.fn() }
+    const hook = jest.fn()
+
+    afterRequestCommit(savepoint as never, hook)
+
+    expect(savepoint.afterCommit).not.toHaveBeenCalled()
+    expect(root.afterCommit).toHaveBeenCalledWith(hook)
+    expect(hook).not.toHaveBeenCalled()
+  })
+
+  it('runs at once when there is no transaction', () => {
+    const hook = jest.fn()
+
+    afterRequestCommit(undefined, hook)
+
+    expect(hook).toHaveBeenCalledTimes(1)
   })
 })

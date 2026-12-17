@@ -39,12 +39,14 @@ describe('CreatePartnerClientApplicationDto', () => {
     expect(dto.contactEmail).toBeUndefined()
   })
 
-  it.each(['laun', 'a@example.is, b@example.is', 'laun@stofa'])(
-    'refuses %p as a contact email',
-    (contactEmail) => {
-      expect(
-        errorsFor({ payrollSystemName: 'Kjarni', contactEmail }).errors,
-      ).toEqual(['contactEmail'])
-    },
-  )
+  it.each([
+    'laun',
+    'a@example.is, b@example.is',
+    'laun@stofa',
+    'jón@example.is',
+  ])('refuses %p as a contact email', (contactEmail) => {
+    expect(
+      errorsFor({ payrollSystemName: 'Kjarni', contactEmail }).errors,
+    ).toEqual(['contactEmail'])
+  })
 })

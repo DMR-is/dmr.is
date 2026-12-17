@@ -544,6 +544,13 @@ is stamped once, conditionally on the row still being `PENDING`, and never rewri
 Applying again after a rejection inserts a new row. One `PENDING` row per kennitala, by
 partial unique index; a kennitala that is already a live client is refused.
 
+**Decision email.** The firm may also give a `contact_email` when it applies. Once a
+decision commits, the decision is emailed there, with the rejection reason if there is
+one. The email is best effort: it is sent after the commit, only if the stored decision is
+the one that request made, and a failed send is logged with the application id, never
+retried and never undoes the decision. The firm also sees the decision on My Pages.
+Without an address nothing is sent.
+
 **Provenance.** `report.partner_client_id` names the firm whose credential filed a report.
 `(provider_type, provider_id)` records the channel and the caller's id but not the firm,
 and "who actually submitted this" is the audit question. Null for every report not filed

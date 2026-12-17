@@ -27,6 +27,8 @@ export class CreatePartnerClientApplicationDto {
     description:
       'Where the decision is emailed. Optional: without it no email is sent.',
   })
-  @IsEmail()
+  // SES takes only ASCII before the @, so refuse what it could not deliver
+  // rather than tell the admin an email will go out.
+  @IsEmail({ allow_utf8_local_part: false })
   contactEmail?: string | null
 }

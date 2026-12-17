@@ -360,11 +360,19 @@ export class PartnerClientApplicationService
    */
   private notifyDecision(applicationId: string, decision: DecisionStamp): void {
     this.sendDecision(applicationId, decision).catch((error: unknown) => {
-      this.logger.error('Could not email partner client application decision', {
-        context: LOGGING_CONTEXT,
+      this.logDecisionMailFailure(
         applicationId,
-        error,
-      })
+        error instanceof Error ? error.message : String(error),
+      )
+    })
+  }
+
+  // Never retried: the applicant also sees the decision on My Pages.
+  private logDecisionMailFailure(applicationId: string, error: string): void {
+    this.logger.error('Could not email partner client application decision', {
+      context: LOGGING_CONTEXT,
+      applicationId,
+      error,
     })
   }
 
@@ -390,7 +398,7 @@ export class PartnerClientApplicationService
       return
     }
 
-    await this.mailService.sendPartnerClientApplicationDecision(
+    const sent = await this.mailService.sendPartnerClientApplicationDecision(
       application.contactEmail,
       application.status === PartnerClientApplicationStatusEnum.APPROVED
         ? { decision: 'APPROVED', organisationName: application.name }
@@ -400,5 +408,10 @@ export class PartnerClientApplicationService
             rejectionReason: application.rejectionReason,
           },
     )
+
+    // The mail service resolves a failure rather than throwing it.
+    if (!sent.ok) {
+      this.logDecisionMailFailure(applicationId, sent.error)
+    }
   }
 }

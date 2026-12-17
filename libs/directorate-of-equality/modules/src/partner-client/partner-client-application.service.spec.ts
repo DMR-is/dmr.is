@@ -1,3 +1,4 @@
+import { createNamespace, getNamespace } from 'cls-hooked'
 import { UniqueConstraintError } from 'sequelize'
 
 import {
@@ -5,6 +6,8 @@ import {
   ConflictException,
   NotFoundException,
 } from '@nestjs/common'
+
+import { CLS_NAMESPACE } from '@dmr.is/constants'
 
 import { validKennitala } from '../company/utils/valid-kennitala.testing'
 import { PartnerClientApplicationStatusEnum } from './models/partner-client-application.enums'
@@ -542,6 +545,50 @@ describe('PartnerClientApplicationService', () => {
       })
     })
 
+    it('waits for the request transaction before emailing a rejection', async () => {
+      const namespace =
+        getNamespace(CLS_NAMESPACE) ?? createNamespace(CLS_NAMESPACE)
+      const row = decided({})
+      applications.findByPk.mockResolvedValue(row)
+      rejectInto(row)
+
+      await namespace.runPromise(async () => {
+        namespace.set('transaction', transaction)
+        await service.reject({ id: APPLICATION_ID, actorUserId: ADMIN_ID })
+      })
+      await flushPromises()
+      expect(
+        mailService.sendPartnerClientApplicationDecision,
+      ).not.toHaveBeenCalled()
+
+      await commit()
+
+      expect(
+        mailService.sendPartnerClientApplicationDecision,
+      ).toHaveBeenCalledTimes(1)
+    })
+
+    it('logs the application when the mail service reports a failure', async () => {
+      const row = decided({})
+      applications.findByPk.mockResolvedValue(row)
+      rejectInto(row)
+      mailService.sendPartnerClientApplicationDecision.mockResolvedValue({
+        ok: false,
+        error: 'Throttling',
+      })
+
+      await service.reject({ id: APPLICATION_ID, actorUserId: ADMIN_ID })
+      await flushPromises()
+
+      expect(mockLogger.error).toHaveBeenCalledWith(
+        'Could not email partner client application decision',
+        expect.objectContaining({
+          applicationId: APPLICATION_ID,
+          error: 'Throttling',
+        }),
+      )
+    })
+
     it('keeps the decision when the mail cannot be sent', async () => {
       const row = decided({})
       applications.findByPk.mockResolvedValue(row)
@@ -559,7 +606,10 @@ describe('PartnerClientApplicationService', () => {
 
       expect(mockLogger.error).toHaveBeenCalledWith(
         'Could not email partner client application decision',
-        expect.objectContaining({ applicationId: APPLICATION_ID }),
+        expect.objectContaining({
+          applicationId: APPLICATION_ID,
+          error: 'SES down',
+        }),
       )
     })
 
