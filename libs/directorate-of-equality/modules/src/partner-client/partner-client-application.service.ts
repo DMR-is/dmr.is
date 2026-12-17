@@ -35,6 +35,18 @@ import {
   SubmitPartnerClientApplicationInput,
 } from './partner-client-application.service.interface'
 
+/**
+ * What one request decided, kept so the decision email goes out only for the
+ * decision that request stored.
+ */
+type DecisionStamp = {
+  status:
+    | PartnerClientApplicationStatusEnum.APPROVED
+    | PartnerClientApplicationStatusEnum.REJECTED
+  decidedAt: Date
+  decidedByUserId: string
+}
+
 const LOGGING_CONTEXT = 'PartnerClientApplicationService'
 
 /**
@@ -264,18 +276,19 @@ export class PartnerClientApplicationService
           fromApplicationId: application.id,
         })
 
+        const decision: DecisionStamp = {
+          status: PartnerClientApplicationStatusEnum.APPROVED,
+          decidedAt: new Date(),
+          decidedByUserId: input.actorUserId,
+        }
+
         await application.update(
-          {
-            status: PartnerClientApplicationStatusEnum.APPROVED,
-            decidedAt: new Date(),
-            decidedByUserId: input.actorUserId,
-            partnerClientId: client.id,
-          },
+          { ...decision, partnerClientId: client.id },
           { transaction },
         )
 
         afterRequestCommit(transaction, () =>
-          this.notifyDecision(application.id),
+          this.notifyDecision(application.id, decision),
         )
 
         return application
@@ -300,13 +313,13 @@ export class PartnerClientApplicationService
     // Conditional on still being pending, not on an earlier read: two admins
     // deciding at once both read PENDING, and an unconditional UPDATE would
     // let the second overwrite the first's decision.
+    const decision: DecisionStamp = {
+      status: PartnerClientApplicationStatusEnum.REJECTED,
+      decidedAt: new Date(),
+      decidedByUserId: input.actorUserId,
+    }
     const [stamped] = await this.applicationModel.update(
-      {
-        status: PartnerClientApplicationStatusEnum.REJECTED,
-        decidedAt: new Date(),
-        decidedByUserId: input.actorUserId,
-        rejectionReason: reason,
-      },
+      { ...decision, rejectionReason: reason },
       {
         where: {
           id: input.id,
@@ -328,7 +341,7 @@ export class PartnerClientApplicationService
     }
 
     afterRequestCommit(requestTransaction(), () =>
-      this.notifyDecision(application.id),
+      this.notifyDecision(application.id, decision),
     )
 
     this.logger.info(`Partner client application ${application.id} rejected`, {
@@ -345,8 +358,8 @@ export class PartnerClientApplicationService
    * after the decision commits; never throws and does not hold up the request,
    * since the decision stands whether or not the mail goes out.
    */
-  private notifyDecision(applicationId: string): void {
-    this.sendDecision(applicationId).catch((error: unknown) => {
+  private notifyDecision(applicationId: string, decision: DecisionStamp): void {
+    this.sendDecision(applicationId, decision).catch((error: unknown) => {
       this.logger.error('Could not email partner client application decision', {
         context: LOGGING_CONTEXT,
         applicationId,
@@ -355,16 +368,24 @@ export class PartnerClientApplicationService
     })
   }
 
-  private async sendDecision(applicationId: string): Promise<void> {
+  private async sendDecision(
+    applicationId: string,
+    decision: DecisionStamp,
+  ): Promise<void> {
     // Read back outside any transaction: the hook also runs when the COMMIT
-    // failed, and only a decision that was stored may be announced.
+    // failed, and only this request's own stored decision may be announced.
+    // Matching on status alone is not enough: if this COMMIT failed and
+    // another admin's decision committed before the read-back, both hooks
+    // would see that decision and the applicant would get it twice.
     const application = await this.applicationModel.findByPk(applicationId, {
       transaction: null,
     })
 
     if (
       !application?.contactEmail ||
-      application.status === PartnerClientApplicationStatusEnum.PENDING
+      application.status !== decision.status ||
+      application.decidedByUserId !== decision.decidedByUserId ||
+      application.decidedAt?.getTime() !== decision.decidedAt.getTime()
     ) {
       return
     }

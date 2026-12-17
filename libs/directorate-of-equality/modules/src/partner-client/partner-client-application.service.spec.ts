@@ -420,6 +420,13 @@ describe('PartnerClientApplicationService', () => {
         ...attrs,
       })
 
+    // The conditional UPDATE in reject, stamping the row the read-back returns.
+    const rejectInto = (row: Record<string, unknown>) =>
+      applications.update.mockImplementation(async (changes) => {
+        Object.assign(row, changes)
+        return [1]
+      })
+
     it('emails an approval only once the decision has committed', async () => {
       const row = decided({})
       applications.findByPk.mockResolvedValue(row)
@@ -468,16 +475,62 @@ describe('PartnerClientApplicationService', () => {
       ).not.toHaveBeenCalled()
     })
 
+    // A failed COMMIT still runs the hook. If another admin's decision has
+    // committed by the read-back, that admin's own hook announces it: this one
+    // must not announce it a second time.
+    it('sends nothing when another admin decided the same way', async () => {
+      const row = decided({})
+      applications.findByPk.mockResolvedValue(row)
+
+      await service.approve({ id: APPLICATION_ID, actorUserId: ADMIN_ID })
+      row.decidedByUserId = 'another-admin'
+      await commit()
+
+      expect(
+        mailService.sendPartnerClientApplicationDecision,
+      ).not.toHaveBeenCalled()
+    })
+
+    it('sends nothing when another admin decided the other way', async () => {
+      const row = decided({})
+      applications.findByPk.mockResolvedValue(row)
+
+      await service.approve({ id: APPLICATION_ID, actorUserId: ADMIN_ID })
+      Object.assign(row, {
+        status: PartnerClientApplicationStatusEnum.REJECTED,
+        decidedByUserId: 'another-admin',
+      })
+      await commit()
+
+      expect(
+        mailService.sendPartnerClientApplicationDecision,
+      ).not.toHaveBeenCalled()
+    })
+
+    it('sends nothing when the stored decision is a later one by the same admin', async () => {
+      const row = decided({})
+      applications.findByPk.mockResolvedValue(row)
+
+      await service.approve({ id: APPLICATION_ID, actorUserId: ADMIN_ID })
+      row.decidedAt = new Date((row.decidedAt as Date).getTime() + 1000)
+      await commit()
+
+      expect(
+        mailService.sendPartnerClientApplicationDecision,
+      ).not.toHaveBeenCalled()
+    })
+
     it('emails a rejection with its reason', async () => {
-      applications.findByPk.mockResolvedValue(
-        decided({
-          status: PartnerClientApplicationStatusEnum.REJECTED,
-          rejectionReason: 'Vantar upplýsingar',
-        }),
-      )
+      const row = decided({})
+      applications.findByPk.mockResolvedValue(row)
+      rejectInto(row)
 
       // No request transaction in a unit test, so the mail goes at once.
-      await service.reject({ id: APPLICATION_ID, actorUserId: ADMIN_ID })
+      await service.reject({
+        id: APPLICATION_ID,
+        actorUserId: ADMIN_ID,
+        reason: 'Vantar upplýsingar',
+      })
       await flushPromises()
 
       expect(
@@ -490,9 +543,9 @@ describe('PartnerClientApplicationService', () => {
     })
 
     it('keeps the decision when the mail cannot be sent', async () => {
-      applications.findByPk.mockResolvedValue(
-        decided({ status: PartnerClientApplicationStatusEnum.REJECTED }),
-      )
+      const row = decided({})
+      applications.findByPk.mockResolvedValue(row)
+      rejectInto(row)
       mailService.sendPartnerClientApplicationDecision.mockRejectedValue(
         new Error('SES down'),
       )
