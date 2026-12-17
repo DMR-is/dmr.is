@@ -30,6 +30,7 @@ const FIRM = {
   id: 'client-a',
   name: 'Kjarni',
   nationalId: '9999999999',
+  payrollSystemName: 'Kjarni laun',
   scopes: [
     ApiKeyScopeEnum.REPORT_READ,
     ApiKeyScopeEnum.SALARY_SUBMIT,
@@ -161,6 +162,7 @@ describe('PartnerDelegationService', () => {
         id: FIRM.id,
         name: FIRM.name,
         nationalId: FIRM.nationalId,
+        payrollSystemName: FIRM.payrollSystemName,
       })
     })
   })

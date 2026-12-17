@@ -3,13 +3,23 @@ import {
   ApiDtoArray,
   ApiEnum,
   ApiNumber,
+  ApiOptionalDto,
+  ApiOptionalDtoArray,
   ApiOptionalNumber,
   ApiOptionalString,
 } from '@dmr.is/decorators'
 
 import { PayStatusEnum } from '../../report/lib/wage-gap-decomposition'
 import { GenderEnum } from '../../report/models/report.model'
-import { WageGapDecompositionDto } from '../../report-result/dto/report-result.dto'
+import {
+  CHART_POINTS_DESCRIPTION,
+  NEUTRAL_COMPARISON_DESCRIPTION,
+  NeutralComparisonDto,
+  PAY_DISPERSION_WITHOUT_NEUTRAL_DESCRIPTION,
+  SalaryChartPointDto,
+  WageGapDecompositionDto,
+} from '../../report-result/dto/report-result.dto'
+import { BenefitsBreakdownDto } from './benefits-breakdown.dto'
 import { PayDispersionDto } from './pay-dispersion.dto'
 import { SalaryByGenderAndScoreDto } from './salary-by-gender-and-score.dto'
 
@@ -95,6 +105,29 @@ export class SalaryAnalysisResponseDto {
   @ApiDto(WageGapDecompositionDto)
   wageGapDecomposition!: WageGapDecompositionDto
 
+  /** Men vs kynsegin, for information only. Same as on `ReportResultDto`. */
+  @ApiOptionalDto(NeutralComparisonDto, {
+    nullable: true,
+    description: NEUTRAL_COMPARISON_DESCRIPTION,
+  })
+  neutralComparison!: NeutralComparisonDto | null
+
+  /**
+   * Always present on a preview — a preview is computed now, so it is always
+   * `v5`. Nullable only to match `ReportResultDto`, where `v4` rows have none.
+   */
+  @ApiOptionalDtoArray(SalaryChartPointDto, {
+    nullable: true,
+    description: CHART_POINTS_DESCRIPTION,
+  })
+  chartPoints!: SalaryChartPointDto[] | null
+
+  @ApiDto(BenefitsBreakdownDto, {
+    description:
+      "Aukagreiðslur og viðbótarlaun by gender, as amounts. Averaged over ALL rows, including rows with a non-positive tímakaup, so its counts can exceed the decomposition's — intended. `neutral` is null whenever `neutralComparison` is null. The three gaps are men vs women.",
+  })
+  benefitsBreakdown!: BenefitsBreakdownDto
+
   /**
    * **Ábendingar** — a SECOND instrument over the same data, and a different
    * question: not *who carries the company's gender pay gap* (that is `outliers`
@@ -113,4 +146,11 @@ export class SalaryAnalysisResponseDto {
       'ÁBENDINGAR um launadreifingu — a SECOND, informational list over the same data, answering a different question from `outliers` above. `outliers` (the lágmarksmengi) is "who carries the company\'s gender pay gap"; ábendingar is "whose pay is far from what their starfsmatsstig imply". It exists because óskýrður launamunur is a difference between the cohorts MEAN deviations, so deviations that offset each other inside one cohort cancel exactly — a company can be well under 3,9% while individuals sit a long way off the fitted line. ⚠️ IT ASKS NOTHING: never render it with the reason/action/signature inputs the úrbótaáætlun uses, never require it to be filled in, never submit it. The employer owes no explanation for these rows and they cannot affect how the report is decided. ⚠️ Gate the LIST, not the section: render rows only for population = ALL_EMPLOYEES (EXCLUDING_MINIMUM_SET is shipped so the contract is ready but has not been requested yet), but when `available` is false there are no rows to withhold, so render the `blockers` reason whatever the population says — otherwise a company over the benchmark and under the 12-employee floor is shown nothing at all. Confirm with DMR before rendering those rows. Derived from wageGapDecomposition on read, never stored. See docs/launagreining.md §10.',
   })
   payDispersion!: PayDispersionDto
+
+  /** Same as on `ReportResultDto`: ábendingar without kynsegin. */
+  @ApiOptionalDto(PayDispersionDto, {
+    nullable: true,
+    description: PAY_DISPERSION_WITHOUT_NEUTRAL_DESCRIPTION,
+  })
+  payDispersionWithoutNeutral!: PayDispersionDto | null
 }

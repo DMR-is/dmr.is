@@ -14,8 +14,11 @@ import {
   type RegularHourlyWageInput,
 } from '../../report/lib/compensation-aggregates'
 import {
-  computeWageGapDecomposition,
-  roundWageGapDecompositionSnapshot,
+  computeSalaryAnalysisCore,
+  type SalaryAnalysisCore,
+  toSalaryChartPoints,
+} from '../../report/lib/salary-analysis-core'
+import {
   type WageGapDecompositionSnapshot,
   type WageGapEmployeeInput,
 } from '../../report/lib/wage-gap-decomposition'
@@ -29,6 +32,7 @@ import { ReportEmployeePersonalCriterionStepModel } from '../../report-employee/
 import { ReportEmployeeRoleModel } from '../../report-employee/models/report-employee-role.model'
 import { ReportEmployeeRoleCriterionStepModel } from '../../report-employee/models/report-employee-role-criterion-step.model'
 import { SalaryAnalysisResponseDto } from '../../report-statistics/dto/salary-analysis.response.dto'
+import { computeBenefitsBreakdown } from '../../report-statistics/lib/benefits-breakdown'
 import {
   buildChartFromEmployeePoints,
   type EmployeeDataPoint,
@@ -38,6 +42,7 @@ import {
   toMinimumSetDtos,
 } from '../../report-statistics/lib/minimum-set'
 import { computePayDispersion } from '../../report-statistics/lib/pay-dispersion'
+import { computePayDispersionWithoutNeutral } from '../../report-statistics/lib/pay-dispersion-without-neutral'
 import { IReportDraftService } from '../draft/report-draft.service.interface'
 import { IReportDraftAnalysisService } from './report-draft-analysis.service.interface'
 
@@ -50,6 +55,8 @@ export type ScoredEmployee = {
   gender: GenderEnum
   /** Starf. Null when the row's role association was not loaded or is missing. */
   roleTitle: string | null
+  /** Aukagreiðslur (kr.) — not part of tímakaup; for the pay-components split. */
+  bonusSalary: number
 } & RegularHourlyWageInput
 
 /** The salary fields the scoring needs off each employee row. */
@@ -60,6 +67,8 @@ type ScorableEmployee = {
   reportEmployeeRoleId: string
   /** Loaded `role` association, when the caller eager-loaded it. */
   role?: { title: string } | null
+  /** Aukagreiðslur. Optional so callers that never read it need not supply it. */
+  bonusSalary?: number | null
 } & RegularHourlyWageInput
 
 /**
@@ -94,6 +103,7 @@ export function deriveEmployeeScores(
       paidHours: employee.paidHours,
       baseSalary: employee.baseSalary,
       additionalSalary: employee.additionalSalary,
+      bonusSalary: employee.bonusSalary ?? 0,
     }
   })
 }
@@ -139,7 +149,7 @@ export class ReportDraftAnalysisService implements IReportDraftAnalysisService {
       reportId: report.id,
     })
 
-    const { scored, decomposition } = await this.decomposeDraft(report.id)
+    const { scored, decomposition, core } = await this.decomposeDraft(report.id)
 
     // The chart, from the same rows. Descriptive only — no tolerance band,
     // because no per-employee band decides anything now.
@@ -153,13 +163,32 @@ export class ReportDraftAnalysisService implements IReportDraftAnalysisService {
       scored.map((e) => [e.ordinal, e.roleTitle]),
     )
 
+    const salaryChartPoints = toSalaryChartPoints(core.payDispersionBasis)
+
     return {
       outliers: toMinimumSetDtos(decomposition, roleTitleByOrdinal),
       regularHourlyWageByScoreAll: buildChartFromEmployeePoints(chartPoints),
       wageGapDecomposition: decomposition,
-      // Ábendingar — informational, no obligation. Derived from the same
-      // decomposition, so a draft preview and the frozen result cannot disagree.
-      payDispersion: computePayDispersion(decomposition),
+      neutralComparison: core.neutralComparison,
+      chartPoints: salaryChartPoints,
+      benefitsBreakdown: computeBenefitsBreakdown(
+        scored.map((e) => ({
+          gender: e.gender,
+          bonus: e.bonusSalary,
+          additional: e.additionalSalary,
+        })),
+      ),
+      // Ábendingar — informational, no obligation. Derived from the same core
+      // as the frozen result, so a draft preview and it cannot disagree.
+      payDispersion: computePayDispersion(
+        decomposition,
+        core.payDispersionBasis,
+      ),
+      // The "Karlar og konur" view, and what the PDF prints. Only when there
+      // are kynsegin to leave out — otherwise it would equal `payDispersion`.
+      payDispersionWithoutNeutral: core.neutralComparison
+        ? computePayDispersionWithoutNeutral(decomposition)
+        : null,
     }
   }
 
@@ -218,6 +247,7 @@ export class ReportDraftAnalysisService implements IReportDraftAnalysisService {
   private async decomposeDraft(reportId: string): Promise<{
     scored: ScoredEmployee[]
     decomposition: WageGapDecompositionSnapshot
+    core: SalaryAnalysisCore
   }> {
     const scored = await this.deriveScoredEmployees(reportId)
     const benchmarkPercent = await this.getSalaryDifferenceThresholdPercent()
@@ -229,12 +259,9 @@ export class ReportDraftAnalysisService implements IReportDraftAnalysisService {
       hourlyWage: getRegularHourlyWage(e),
     }))
 
-    return {
-      scored,
-      decomposition: roundWageGapDecompositionSnapshot(
-        computeWageGapDecomposition({ employees, benchmarkPercent }),
-      ),
-    }
+    const core = computeSalaryAnalysisCore({ employees, benchmarkPercent })
+
+    return { scored, decomposition: core.decomposition, core }
   }
 
   /**

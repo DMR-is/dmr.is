@@ -2193,6 +2193,70 @@
         "tags": ["Company Emails"]
       }
     },
+    "/api/v1/company-emails/candidates": {
+      "post": {
+        "description": "The companies the message modal lists: every match of the register filter as the list shows it (a search lifts the default hides), or the named companies. Each carries its stored address, quarantine and whether the island.is mailbox is open, so the modal can warn about the companies the chosen channel cannot reach before anything is sent. A POST because it takes the filter as a body.",
+        "operationId": "getCompanyEmailCandidates",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompanyEmailCandidatesQueryDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompanyEmailCandidatesDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorDto" }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorDto" }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorDto" }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorDto" }
+              }
+            }
+          }
+        },
+        "security": [{ "bearer": [] }],
+        "summary": "",
+        "tags": ["Company Emails"]
+      }
+    },
     "/api/v1/company-emails/preview": {
       "post": {
         "description": "Resolve the recipients without writing or sending anything. Returns both the companies that will receive the message and the ones excluded, with the reason — the excluded list is what explains any gap between the count on the button and the count actually written to.",
@@ -4087,7 +4151,7 @@
     },
     "/api/v1/partner-clients": {
       "post": {
-        "description": "Approves a firm as an intermediary, for every scope — approval is all or nothing. Requires the ADMIN role. `409` if the kennitala is already an active partner client. The firm can file for no one until companies delegate to it.",
+        "description": "Approves a firm as an intermediary, for every scope — approval is all or nothing. Requires the ADMIN role. `409` if the kennitala is already an active partner client, or has an application waiting (approve the application instead). The firm can file for no one until companies delegate to it.",
         "operationId": "createPartnerClient",
         "parameters": [],
         "requestBody": {
@@ -4481,6 +4545,224 @@
             }
           },
           "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorDto" }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorDto" }
+              }
+            }
+          }
+        },
+        "security": [{ "bearer": [] }],
+        "summary": "",
+        "tags": ["Partner clients"]
+      }
+    },
+    "/api/v1/partner-client-applications": {
+      "get": {
+        "description": "Every application, newest first. Decided ones are included, with who decided and why, so the list doubles as the audit view.",
+        "operationId": "getPartnerClientApplications",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetPartnerClientApplicationsResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorDto" }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorDto" }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorDto" }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorDto" }
+              }
+            }
+          }
+        },
+        "security": [{ "bearer": [] }],
+        "summary": "",
+        "tags": ["Partner clients"]
+      }
+    },
+    "/api/v1/partner-client-applications/{id}/approve": {
+      "post": {
+        "description": "Approves an application and creates the partner client from it, for every scope. Requires the ADMIN role. `409` if it has already been decided, or the organisation is meanwhile an active partner client.",
+        "operationId": "approvePartnerClientApplication",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": { "format": "uuid", "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartnerClientApplicationDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorDto" }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorDto" }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorDto" }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorDto" }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorDto" }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorDto" }
+              }
+            }
+          }
+        },
+        "security": [{ "bearer": [] }],
+        "summary": "",
+        "tags": ["Partner clients"]
+      }
+    },
+    "/api/v1/partner-client-applications/{id}/reject": {
+      "post": {
+        "description": "Rejects an application, with an optional reason shown to the applicant. Requires the ADMIN role. `409` if it has already been decided. The organisation may apply again.",
+        "operationId": "rejectPartnerClientApplication",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": { "format": "uuid", "type": "string" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RejectPartnerClientApplicationDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartnerClientApplicationDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorDto" }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorDto" }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorDto" }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorDto" }
+              }
+            }
+          },
+          "409": {
             "description": "",
             "content": {
               "application/json": {
@@ -6726,14 +7008,35 @@
           "rangeFrom": { "type": "number" },
           "rangeTo": { "type": "number" },
           "maleAverageSalary": { "type": "number", "nullable": true },
-          "femaleAverageSalary": { "type": "number", "nullable": true },
+          "femaleAverageSalary": {
+            "type": "number",
+            "nullable": true,
+            "description": "Women only from calculation v5; add the `neutral*` fields for kynsegin. A pre-v5 report (`calculationVersion` v1–v4) counts kynsegin here."
+          },
           "overallAverageSalary": { "type": "number" },
           "maleMedianSalary": { "type": "number", "nullable": true },
-          "femaleMedianSalary": { "type": "number", "nullable": true },
+          "femaleMedianSalary": {
+            "type": "number",
+            "nullable": true,
+            "description": "Women only from calculation v5; add the `neutral*` fields for kynsegin. A pre-v5 report (`calculationVersion` v1–v4) counts kynsegin here."
+          },
           "overallMedianSalary": { "type": "number" },
           "wageGapPercent": { "type": "number", "nullable": true },
           "maleCount": { "type": "number" },
-          "femaleCount": { "type": "number" }
+          "femaleCount": {
+            "type": "number",
+            "description": "Women only from calculation v5; add the `neutral*` fields for kynsegin. A pre-v5 report (`calculationVersion` v1–v4) counts kynsegin here."
+          },
+          "neutralAverageSalary": {
+            "type": "number",
+            "nullable": true,
+            "description": "Meðaltímakaup kynsegin (v5). Null when there are none. `female*` is women only."
+          },
+          "neutralMedianSalary": { "type": "number", "nullable": true },
+          "neutralCount": {
+            "type": "number",
+            "description": "Kynsegin headcount. `femaleCount` is women only."
+          }
         },
         "required": [
           "rangeFrom",
@@ -6741,21 +7044,41 @@
           "overallAverageSalary",
           "overallMedianSalary",
           "maleCount",
-          "femaleCount"
+          "femaleCount",
+          "neutralCount"
         ]
       },
       "SalaryTotalsDto": {
         "type": "object",
         "properties": {
           "maleAverageSalary": { "type": "number" },
-          "femaleAverageSalary": { "type": "number" },
+          "femaleAverageSalary": {
+            "type": "number",
+            "description": "Women only from calculation v5; add the `neutral*` fields for kynsegin. A pre-v5 report (`calculationVersion` v1–v4) counts kynsegin here."
+          },
           "overallAverageSalary": { "type": "number" },
           "maleMedianSalary": { "type": "number" },
-          "femaleMedianSalary": { "type": "number" },
+          "femaleMedianSalary": {
+            "type": "number",
+            "description": "Women only from calculation v5; add the `neutral*` fields for kynsegin. A pre-v5 report (`calculationVersion` v1–v4) counts kynsegin here."
+          },
           "overallMedianSalary": { "type": "number" },
           "wageGapPercent": { "type": "number", "nullable": true },
           "maleCount": { "type": "number" },
-          "femaleCount": { "type": "number" }
+          "femaleCount": {
+            "type": "number",
+            "description": "Women only from calculation v5; add the `neutral*` fields for kynsegin. A pre-v5 report (`calculationVersion` v1–v4) counts kynsegin here."
+          },
+          "neutralAverageSalary": {
+            "type": "number",
+            "nullable": true,
+            "description": "Meðaltímakaup kynsegin (v5). Null when there are none. `female*` is women only."
+          },
+          "neutralMedianSalary": { "type": "number", "nullable": true },
+          "neutralCount": {
+            "type": "number",
+            "description": "Kynsegin headcount. `femaleCount` is women only."
+          }
         },
         "required": [
           "maleAverageSalary",
@@ -6765,7 +7088,8 @@
           "femaleMedianSalary",
           "overallMedianSalary",
           "maleCount",
-          "femaleCount"
+          "femaleCount",
+          "neutralCount"
         ]
       },
       "SalaryByGenderAndScoreDto": {
@@ -6790,10 +7114,17 @@
         "type": "object",
         "properties": {
           "male": { "type": "number" },
-          "female": { "type": "number" },
+          "female": {
+            "type": "number",
+            "description": "Women only from calculation v5; kynsegin are outside this gap and counted in `neutral`. A pre-v5 result counts kynsegin here."
+          },
+          "neutral": {
+            "type": "number",
+            "description": "Full kynsegin headcount (calculation v5), non-positive wages included. None of them are in this men vs women calculation — use it for the \"N kynsegin not part of this figure\" line. Absent on v4 reports, where kynsegin were counted in `female`."
+          },
           "excluded": {
             "type": "number",
-            "description": "Rows excluded for a non-positive hourly wage."
+            "description": "Men and women excluded for a non-positive hourly wage. (Before v5 this also counted kynsegin rows.)"
           }
         },
         "required": ["male", "female", "excluded"]
@@ -6923,7 +7254,8 @@
               "enum": [
                 "ROWS_EXCLUDED_NON_POSITIVE_WAGE",
                 "NO_SCORE_OVERLAP",
-                "NO_SCORE_VARIATION"
+                "NO_SCORE_VARIATION",
+                "NEUTRAL_EXCLUDED_FROM_GAP"
               ]
             }
           },
@@ -7051,6 +7383,166 @@
           "benchmarkPercent"
         ]
       },
+      "NeutralComparisonBlockerEnum": {
+        "type": "string",
+        "enum": ["EMPTY_MALE_COHORT", "EMPTY_NEUTRAL_COHORT"]
+      },
+      "NeutralComparisonCountsDto": {
+        "type": "object",
+        "properties": {
+          "male": {
+            "type": "number",
+            "description": "Men with a usable hourly wage."
+          },
+          "neutral": {
+            "type": "number",
+            "description": "Kynsegin with a usable hourly wage. The full kynsegin headcount is `wageGapDecomposition.counts.neutral`."
+          },
+          "excluded": {
+            "type": "number",
+            "description": "Kynsegin rows excluded for a non-positive hourly wage."
+          }
+        },
+        "required": ["male", "neutral", "excluded"]
+      },
+      "NeutralGapDirectionEnum": {
+        "type": "string",
+        "enum": ["NEUTRAL", "MALE", "NONE"]
+      },
+      "NeutralComparisonDto": {
+        "type": "object",
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "description": "False when the comparison cannot be computed; `blockers` says why and the percent fields are null."
+          },
+          "blockers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NeutralComparisonBlockerEnum"
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "description": "ROWS_EXCLUDED_NON_POSITIVE_WAGE (kynsegin rows only), NO_SCORE_VARIATION, NO_SCORE_OVERLAP.",
+            "items": {
+              "type": "string",
+              "enum": [
+                "ROWS_EXCLUDED_NON_POSITIVE_WAGE",
+                "NO_SCORE_OVERLAP",
+                "NO_SCORE_VARIATION",
+                "NEUTRAL_EXCLUDED_FROM_GAP"
+              ]
+            }
+          },
+          "counts": {
+            "$ref": "#/components/schemas/NeutralComparisonCountsDto"
+          },
+          "pooledFit": {
+            "nullable": true,
+            "description": "The pairwise men + kynsegin pooled fit on log(tímakaup). Stored for reproducibility; not the chart curve.",
+            "type": "object",
+            "allOf": [{ "$ref": "#/components/schemas/WageGapPooledFitDto" }]
+          },
+          "rawGapLog": { "type": "number", "nullable": true },
+          "explainedLog": { "type": "number", "nullable": true },
+          "oskyrtLog": { "type": "number", "nullable": true },
+          "meanHourlyWageMale": {
+            "type": "number",
+            "nullable": true,
+            "description": "Meðaltímakaup karla. Same men as the binding decomposition, so it equals `wageGapDecomposition.meanHourlyWageMale`."
+          },
+          "meanHourlyWageNeutral": {
+            "type": "number",
+            "nullable": true,
+            "description": "Meðaltímakaup kynsegin. Filled whenever a kynsegin row has a usable wage, even when the comparison is blocked."
+          },
+          "rawGapPercent": {
+            "type": "number",
+            "nullable": true,
+            "description": "Óleiðréttur launamunur karla og kynsegin: arithmetic means, higher-paid denominator."
+          },
+          "rawGapDirection": {
+            "nullable": true,
+            "allOf": [
+              { "$ref": "#/components/schemas/NeutralGapDirectionEnum" }
+            ]
+          },
+          "oskyrtPercent": {
+            "type": "number",
+            "nullable": true,
+            "description": "Leiðréttur launamunur karla og kynsegin (óskýrt). For information only — never tested against the benchmark."
+          },
+          "oskyrtDirection": {
+            "nullable": true,
+            "allOf": [
+              { "$ref": "#/components/schemas/NeutralGapDirectionEnum" }
+            ]
+          }
+        },
+        "required": ["available", "blockers", "warnings", "counts"]
+      },
+      "SalaryChartPointDto": {
+        "type": "object",
+        "properties": {
+          "ordinal": { "type": "number" },
+          "gender": { "type": "string", "enum": ["MALE", "FEMALE", "NEUTRAL"] },
+          "score": { "type": "number" },
+          "hourlyWage": {
+            "type": "number",
+            "description": "Reglulegt tímakaup (kr./klst.)."
+          }
+        },
+        "required": ["ordinal", "gender", "score", "hourlyWage"]
+      },
+      "GenderBenefitsDto": {
+        "type": "object",
+        "properties": {
+          "averageBonusSalary": { "type": "number" },
+          "averageAdditionalSalary": { "type": "number" },
+          "averageTotal": { "type": "number" },
+          "medianBonusSalary": { "type": "number" },
+          "medianAdditionalSalary": { "type": "number" },
+          "medianTotal": { "type": "number" },
+          "count": { "type": "number" }
+        },
+        "required": [
+          "averageBonusSalary",
+          "averageAdditionalSalary",
+          "averageTotal",
+          "medianBonusSalary",
+          "medianAdditionalSalary",
+          "medianTotal",
+          "count"
+        ]
+      },
+      "BenefitsBreakdownDto": {
+        "type": "object",
+        "properties": {
+          "male": { "$ref": "#/components/schemas/GenderBenefitsDto" },
+          "female": {
+            "description": "Women only from calculation v5; `neutral` holds kynsegin. A pre-v5 report (`calculationVersion` v1–v4) counts kynsegin here.",
+            "allOf": [{ "$ref": "#/components/schemas/GenderBenefitsDto" }]
+          },
+          "neutral": {
+            "nullable": true,
+            "description": "Kynsegin (calculation v5). Null when there are no kynsegin — the same switch as `neutralComparison`. `female` is women only. The three gaps below stay men vs women.",
+            "type": "object",
+            "allOf": [{ "$ref": "#/components/schemas/GenderBenefitsDto" }]
+          },
+          "overall": { "$ref": "#/components/schemas/GenderBenefitsDto" },
+          "overallWithoutNeutral": {
+            "nullable": true,
+            "description": "Samtals for men and women only — the \"Karlar og konur\" view, and what the salary PDF prints. Null when there are no kynsegin (then it would equal `overall`): the same switch as `neutral` and `neutralComparison`.",
+            "type": "object",
+            "allOf": [{ "$ref": "#/components/schemas/GenderBenefitsDto" }]
+          },
+          "bonusWageGapPercent": { "type": "number", "nullable": true },
+          "additionalWageGapPercent": { "type": "number", "nullable": true },
+          "totalWageGapPercent": { "type": "number", "nullable": true }
+        },
+        "required": ["male", "female", "overall"]
+      },
       "PayDispersionEmployeeDto": {
         "type": "object",
         "properties": {
@@ -7168,8 +7660,30 @@
           "wageGapDecomposition": {
             "$ref": "#/components/schemas/WageGapDecompositionDto"
           },
+          "neutralComparison": {
+            "nullable": true,
+            "description": "Karlar og kynsegin — FOR INFORMATION ONLY (calculation v5). Same method as the binding decomposition, over a pairwise men + kynsegin fit; no benchmark verdict, no lágmarksmengi. ⚠️ THE SINGLE GATE for every kynsegin element on a surface (card, chart series, comparison block, pay-component group): null for a v4 report and when the data has no kynsegin; non-null whenever any kynsegin row exists, including when the comparison is blocked (blockers say why).",
+            "type": "object",
+            "allOf": [{ "$ref": "#/components/schemas/NeutralComparisonDto" }]
+          },
+          "chartPoints": {
+            "nullable": true,
+            "description": "Every employee with a usable hourly wage, with raw gender — the ONLY chart source on a v5 report (men, women and kynsegin). Mark the lágmarksmengi by matching `ordinal` against `wageGapDecomposition.employees`, ábendingar against `payDispersion.employees[].employeeOrdinal`. Null on a v4 report: keep the old chart path there.",
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/SalaryChartPointDto" }
+          },
+          "benefitsBreakdown": {
+            "description": "Aukagreiðslur og viðbótarlaun by gender, as amounts. Averaged over ALL rows, including rows with a non-positive tímakaup, so its counts can exceed the decomposition's — intended. `neutral` is null whenever `neutralComparison` is null. The three gaps are men vs women.",
+            "allOf": [{ "$ref": "#/components/schemas/BenefitsBreakdownDto" }]
+          },
           "payDispersion": {
             "description": "ÁBENDINGAR um launadreifingu — a SECOND, informational list over the same data, answering a different question from `outliers` above. `outliers` (the lágmarksmengi) is \"who carries the company's gender pay gap\"; ábendingar is \"whose pay is far from what their starfsmatsstig imply\". It exists because óskýrður launamunur is a difference between the cohorts MEAN deviations, so deviations that offset each other inside one cohort cancel exactly — a company can be well under 3,9% while individuals sit a long way off the fitted line. ⚠️ IT ASKS NOTHING: never render it with the reason/action/signature inputs the úrbótaáætlun uses, never require it to be filled in, never submit it. The employer owes no explanation for these rows and they cannot affect how the report is decided. ⚠️ Gate the LIST, not the section: render rows only for population = ALL_EMPLOYEES (EXCLUDING_MINIMUM_SET is shipped so the contract is ready but has not been requested yet), but when `available` is false there are no rows to withhold, so render the `blockers` reason whatever the population says — otherwise a company over the benchmark and under the 12-employee floor is shown nothing at all. Confirm with DMR before rendering those rows. Derived from wageGapDecomposition on read, never stored. See docs/launagreining.md §10.",
+            "allOf": [{ "$ref": "#/components/schemas/PayDispersionDto" }]
+          },
+          "payDispersionWithoutNeutral": {
+            "nullable": true,
+            "description": "Ábendingar as if kynsegin did not exist — the \"Karlar og konur\" view, and exactly what the salary PDF prints. Same shape and the same rendering rules as `payDispersion`; it never contains a kynsegin row. On a v5 report it is null when `neutralComparison` is null, and `payDispersion` then has no kynsegin row either. It is always null before v5 (`calculationVersion` v1–v4), where `payDispersion` can hold `NEUTRAL` rows: kynsegin were counted with women then, so show such a row as a woman, as the PDF does.",
+            "type": "object",
             "allOf": [{ "$ref": "#/components/schemas/PayDispersionDto" }]
           }
         },
@@ -7177,6 +7691,7 @@
           "outliers",
           "regularHourlyWageByScoreAll",
           "wageGapDecomposition",
+          "benefitsBreakdown",
           "payDispersion"
         ]
       },
@@ -7981,14 +8496,30 @@
           "CUSTOM_EMAIL_SENT",
           "CUSTOM_EMAIL_FAILED",
           "CUSTOM_EMAIL_SKIPPED",
+          "CUSTOM_EMAIL_UNCONFIRMED",
           "EQUALITY_REPORT_DUE_DATE_CHANGED",
           "SALARY_REPORT_DUE_DATE_CHANGED",
-          "SECTOR_CHANGED"
+          "SECTOR_CHANGED",
+          "REPORT_NOTICE_SENT",
+          "REPORT_NOTICE_FAILED",
+          "COMMENT_NOTIFICATION_SENT",
+          "COMMENT_NOTIFICATION_FAILED",
+          "COMMENT_NOTIFICATION_SKIPPED"
         ]
       },
       "CompanyReminderTierEnum": {
         "type": "string",
         "enum": ["SIX_MONTHS", "TWO_MONTHS", "TWO_WEEKS", "DUE"]
+      },
+      "NoticeOutboxKindEnum": {
+        "type": "string",
+        "enum": ["REPORT_SUBMITTED", "REPORT_APPROVED", "REPORT_DENIED"],
+        "description": "Which notice a REPORT_NOTICE_* event records (receipt, approval, denial); null otherwise."
+      },
+      "NoticeOutboxChannelEnum": {
+        "type": "string",
+        "enum": ["EMAIL", "MAILBOX"],
+        "description": "Delivery channel for confirmed notices, comment notifications and company messages. Null for failed, skipped or unconfirmed messages. Older events may omit it."
       },
       "CompanyEventDto": {
         "type": "object",
@@ -8051,6 +8582,29 @@
             "nullable": true,
             "description": "The sector after the change, on SECTOR_CHANGED events only; null otherwise.",
             "allOf": [{ "$ref": "#/components/schemas/CompanySectorEnum" }]
+          },
+          "reportId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The report a REPORT_NOTICE_* or COMMENT_NOTIFICATION_* event is about; null otherwise."
+          },
+          "noticeKind": {
+            "nullable": true,
+            "description": "Which notice a REPORT_NOTICE_* event records (receipt, approval, denial); null otherwise.",
+            "allOf": [{ "$ref": "#/components/schemas/NoticeOutboxKindEnum" }]
+          },
+          "channel": {
+            "nullable": true,
+            "description": "Delivery channel for confirmed notices, comment notifications and company messages. Null for failed, skipped or unconfirmed messages. Older events may omit it.",
+            "allOf": [
+              { "$ref": "#/components/schemas/NoticeOutboxChannelEnum" }
+            ]
+          },
+          "reportType": {
+            "nullable": true,
+            "description": "The type of the report a REPORT_NOTICE_* or COMMENT_NOTIFICATION_* event is about, so it reads as e.g. a denied equality report. Null on other events, and once the report is gone.",
+            "allOf": [{ "$ref": "#/components/schemas/ReportTypeEnum" }]
           },
           "createdAt": {
             "type": "string",
@@ -8517,6 +9071,56 @@
           }
         }
       },
+      "CompanyEmailCandidatesQueryDto": {
+        "type": "object",
+        "properties": {
+          "filter": {
+            "description": "Every company the register list shows for this filter, unpaged — a search lifts the default hides exactly as it does on the list. Mutually exclusive with `companyIds`.",
+            "allOf": [{ "$ref": "#/components/schemas/GetCompaniesQueryDto" }]
+          },
+          "companyIds": {
+            "description": "These companies, as the admin adds them to the list by hand. Ids that match nothing are absent from the result. Mutually exclusive with `filter`.",
+            "type": "array",
+            "items": { "type": "string" }
+          }
+        }
+      },
+      "CompanyEmailCandidateDto": {
+        "type": "object",
+        "properties": {
+          "companyId": { "type": "string", "format": "uuid" },
+          "companyName": { "type": "string" },
+          "email": {
+            "type": "string",
+            "nullable": true,
+            "description": "Usable contact email, or null."
+          },
+          "quarantined": {
+            "type": "boolean",
+            "description": "Quarantined: skipped on either channel."
+          },
+          "mailboxOpen": {
+            "type": "boolean",
+            "description": "Whether this environment permits mailbox delivery to the company."
+          }
+        },
+        "required": ["companyId", "companyName", "quarantined", "mailboxOpen"]
+      },
+      "CompanyEmailCandidatesDto": {
+        "type": "object",
+        "properties": {
+          "candidates": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/CompanyEmailCandidateDto" }
+          }
+        },
+        "required": ["candidates"]
+      },
+      "CompanyEmailChannelEnum": {
+        "type": "string",
+        "enum": ["EMAIL", "MAILBOX"],
+        "description": "How every recipient is reached, chosen by the admin. MAILBOX: the company's island.is mailbox, by kennitala; requires mailbox delivery to be enabled for all recipients. No email fallback. EMAIL: the company's stored address, or `recipientEmails` for a single-company send; a company with none is skipped (SKIPPED_NO_EMAIL)."
+      },
       "CompanyEmailAttachmentInputDto": {
         "type": "object",
         "properties": {
@@ -8542,17 +9146,23 @@
             "type": "string",
             "description": "Message body as HTML from the admin editor. Sanitised server-side before it is stored, previewed or sent."
           },
+          "channel": {
+            "description": "How every recipient is reached, chosen by the admin. MAILBOX: the company's island.is mailbox, by kennitala; requires mailbox delivery to be enabled for all recipients. No email fallback. EMAIL: the company's stored address, or `recipientEmails` for a single-company send; a company with none is skipped (SKIPPED_NO_EMAIL).",
+            "allOf": [
+              { "$ref": "#/components/schemas/CompanyEmailChannelEnum" }
+            ]
+          },
           "companyIds": {
-            "description": "Send to these companies explicitly. Mutually exclusive with `filter`.",
+            "description": "Send to these companies explicitly, whatever the register would hide by default — the admin chose each one. Quarantined companies are still skipped. Mutually exclusive with `filter`.",
             "type": "array",
             "items": { "type": "string" }
           },
           "filter": {
-            "description": "Send to every company matching this company-list filter. Resolved with the identical query the list itself runs, and deliberately unpaged — `page`/`pageSize` are ignored. Mutually exclusive with `companyIds`.",
+            "description": "Send to every company matching this company-list filter, deliberately unpaged — `page`/`pageSize` are ignored. Unlike the register list, a search (`q`) does not lift the default hides here. The admin web sends `companyIds` instead, resolved through the candidates endpoint, so what is shown is what is sent. Mutually exclusive with `companyIds`.",
             "allOf": [{ "$ref": "#/components/schemas/GetCompaniesQueryDto" }]
           },
           "recipientEmails": {
-            "description": "Addresses for a single-company send, replacing the company's stored contact email. Each one gets its own message — they are not a joint To line and no recipient sees the others — and each gets its own recipient row and timeline entry, so `recipientCount` counts addresses here rather than companies. Ignored when more than one company is addressed: there is no one company whose address these could be. An entry that is not a single address is a 400, not a silent skip.",
+            "description": "EMAIL only. Addresses for a single-company send, replacing the company's stored contact email. Each one gets its own message — they are not a joint To line and no recipient sees the others — and each gets its own recipient row and timeline entry, so `recipientCount` counts addresses here rather than companies. Ignored when more than one company is addressed: there is no one company whose address these could be. An entry that is not a single address is a 400, not a silent skip.",
             "type": "array",
             "items": { "type": "string" }
           },
@@ -8569,9 +9179,9 @@
             }
           }
         },
-        "required": ["subject", "bodyHtml"]
+        "required": ["subject", "bodyHtml", "channel"]
       },
-      "CompanyEmailRecipientPreviewDto": {
+      "CompanyEmailDeliverablePreviewDto": {
         "type": "object",
         "properties": {
           "companyId": { "type": "string", "format": "uuid" },
@@ -8583,9 +9193,15 @@
             "type": "string",
             "nullable": true,
             "description": "Address the message will go to, revealed when the recipient row is expanded. Null when no address could be resolved — the company has none on file, or was skipped for quarantine and happens to have none either. `reason` says which."
+          },
+          "channel": {
+            "description": "The channel the admin chose. MAILBOX: the company's island.is mailbox, by kennitala (`email` is null). EMAIL: an email to `email`.",
+            "allOf": [
+              { "$ref": "#/components/schemas/CompanyEmailChannelEnum" }
+            ]
           }
         },
-        "required": ["companyId", "companyName"]
+        "required": ["companyId", "companyName", "channel"]
       },
       "CompanyEmailRecipientStatusEnum": {
         "type": "string",
@@ -8594,9 +9210,10 @@
           "SENT",
           "FAILED",
           "SKIPPED_NO_EMAIL",
-          "SKIPPED_QUARANTINED"
+          "SKIPPED_QUARANTINED",
+          "MAILBOX_UNCONFIRMED"
         ],
-        "description": "Why this company is excluded — SKIPPED_NO_EMAIL or SKIPPED_QUARANTINED."
+        "description": "Why this company is excluded — SKIPPED_NO_EMAIL (email, no address on file) or SKIPPED_QUARANTINED."
       },
       "CompanyEmailSkippedPreviewDto": {
         "type": "object",
@@ -8612,7 +9229,7 @@
             "description": "Address the message will go to, revealed when the recipient row is expanded. Null when no address could be resolved — the company has none on file, or was skipped for quarantine and happens to have none either. `reason` says which."
           },
           "reason": {
-            "description": "Why this company is excluded — SKIPPED_NO_EMAIL or SKIPPED_QUARANTINED.",
+            "description": "Why this company is excluded — SKIPPED_NO_EMAIL (email, no address on file) or SKIPPED_QUARANTINED.",
             "allOf": [
               { "$ref": "#/components/schemas/CompanyEmailRecipientStatusEnum" }
             ]
@@ -8630,7 +9247,7 @@
           "recipients": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/CompanyEmailRecipientPreviewDto"
+              "$ref": "#/components/schemas/CompanyEmailDeliverablePreviewDto"
             }
           },
           "skipped": {
@@ -8641,7 +9258,7 @@
           },
           "recipientCount": {
             "type": "number",
-            "description": "Messages that will be sent. One per company as a rule — but a single-company send may name several addresses, and each of those is its own message, so this counts addresses rather than companies."
+            "description": "Messages that will be sent, to the mailbox or by email. One per company as a rule — but a single-company send may name several addresses, and each of those is its own message, so this counts addresses rather than companies."
           },
           "skippedCount": {
             "type": "number",
@@ -8668,12 +9285,16 @@
             "type": "number",
             "description": "Messages queued. One per company as a rule — but a single-company send may name several addresses, and each is queued as its own message."
           },
+          "mailboxCount": {
+            "type": "number",
+            "description": "Of `recipientCount`, the messages queued for the island.is mailbox; the rest go by email."
+          },
           "skippedCount": {
             "type": "number",
             "description": "Companies excluded before sending — no address on file, or quarantined."
           }
         },
-        "required": ["id", "recipientCount", "skippedCount"]
+        "required": ["id", "recipientCount", "mailboxCount", "skippedCount"]
       },
       "CompanyEmailStatusEnum": {
         "type": "string",
@@ -8714,7 +9335,11 @@
           },
           "failedCount": {
             "type": "number",
-            "description": "Recipients whose send failed."
+            "description": "Recipients whose send failed. Safe to send to again."
+          },
+          "unconfirmedCount": {
+            "type": "number",
+            "description": "Mailbox letters One did not confirm. It may hold or have sent them, so check One before sending again."
           },
           "skippedCount": {
             "type": "number",
@@ -8754,6 +9379,7 @@
           "status",
           "sentCount",
           "failedCount",
+          "unconfirmedCount",
           "skippedCount",
           "pendingCount",
           "attachments",
@@ -9037,13 +9663,51 @@
         },
         "required": ["id", "code", "place", "regionId"]
       },
-      "NoticeOutboxKindEnum": {
+      "NoticeIssueStatusEnum": {
         "type": "string",
-        "enum": ["REPORT_SUBMITTED", "REPORT_APPROVED", "REPORT_DENIED"]
+        "enum": ["UNCERTAIN", "FAILED", "STOPPED", "IN_PROGRESS", "HELD"]
       },
-      "NoticeOutboxStatusEnum": {
+      "NoticeIssueActionEnum": {
         "type": "string",
-        "enum": ["PENDING", "DONE", "SKIPPED", "FAILED"]
+        "enum": ["RETRY", "RECONCILE"]
+      },
+      "NoticeIssueChannelEnum": {
+        "type": "string",
+        "enum": ["EMAIL", "MAILBOX"],
+        "description": "MAILBOX once its mailbox delivery got past CreateCase, and for a reminder; EMAIL for a failed notice that never reached One. A held notice shows the way it would go now."
+      },
+      "NoticeIssueKindEnum": {
+        "type": "string",
+        "enum": [
+          "REPORT_SUBMITTED",
+          "REPORT_APPROVED",
+          "REPORT_DENIED",
+          "SALARY_REPORT_DEADLINE_REMINDER",
+          "EQUALITY_REPORT_DEADLINE_REMINDER"
+        ]
+      },
+      "NoticeReasonEnum": {
+        "type": "string",
+        "enum": [
+          "NO_RECIPIENT",
+          "SEND_FAILED",
+          "MAILBOX_UNCERTAIN",
+          "MAILBOX_IN_PROGRESS",
+          "MAILBOX_ATTEMPTS_USED",
+          "MAILBOX_OFF",
+          "WAITING_FOR_ONE",
+          "ONE_UNAVAILABLE",
+          "KIND_UNCONFIGURED",
+          "QUARANTINED",
+          "REPORT_NOT_FOUND",
+          "COMPANY_NOT_FOUND",
+          "DENIAL_REASON_NOT_FOUND",
+          "UNKNOWN_KIND",
+          "NOT_OWED",
+          "NOT_OWED_IN_ONE",
+          "OTHER"
+        ],
+        "description": "Why the notice stopped, read off the dispatcher's own text (`classifyNoticeReason`). Null for a reminder, or a notice with no reason."
       },
       "MailboxDeliveryKindEnum": {
         "type": "string",
@@ -9057,7 +9721,19 @@
           "SALARY_REPORT_DENIED",
           "EQUALITY_REPORT_DENIED",
           "SALARY_REPORT_DEADLINE_REMINDER",
-          "EQUALITY_REPORT_DEADLINE_REMINDER"
+          "EQUALITY_REPORT_DEADLINE_REMINDER",
+          "COMPANY_MESSAGE"
+        ]
+      },
+      "MailboxDeliveryStatusEnum": {
+        "type": "string",
+        "enum": [
+          "PENDING",
+          "CASE_CREATED",
+          "DOCUMENT_CREATED",
+          "SENT",
+          "FAILED",
+          "UNCERTAIN"
         ]
       },
       "MailboxDeliveryStepEnum": {
@@ -9075,8 +9751,9 @@
             ]
           },
           "status": {
-            "type": "string",
-            "description": "PENDING, CASE_CREATED, DOCUMENT_CREATED, SENT, FAILED or UNCERTAIN."
+            "allOf": [
+              { "$ref": "#/components/schemas/MailboxDeliveryStatusEnum" }
+            ]
           },
           "attempts": { "type": "number" },
           "exhausted": {
@@ -9136,100 +9813,94 @@
           "inProgress"
         ]
       },
-      "NoticeIssueDto": {
+      "NoticeIssueRowDto": {
         "type": "object",
         "properties": {
-          "id": { "type": "string", "format": "uuid" },
-          "kind": {
-            "allOf": [{ "$ref": "#/components/schemas/NoticeOutboxKindEnum" }]
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The notice id, or the delivery id for a reminder."
           },
           "status": {
-            "allOf": [{ "$ref": "#/components/schemas/NoticeOutboxStatusEnum" }]
+            "allOf": [{ "$ref": "#/components/schemas/NoticeIssueStatusEnum" }]
           },
-          "reportId": { "type": "string", "format": "uuid" },
-          "reportIdentifier": { "type": "string", "nullable": true },
-          "companyName": { "type": "string", "nullable": true },
-          "attempts": { "type": "number" },
-          "lastError": {
+          "action": {
+            "nullable": true,
+            "allOf": [{ "$ref": "#/components/schemas/NoticeIssueActionEnum" }]
+          },
+          "channel": {
+            "description": "MAILBOX once its mailbox delivery got past CreateCase, and for a reminder; EMAIL for a failed notice that never reached One. A held notice shows the way it would go now.",
+            "allOf": [{ "$ref": "#/components/schemas/NoticeIssueChannelEnum" }]
+          },
+          "kind": {
+            "allOf": [{ "$ref": "#/components/schemas/NoticeIssueKindEnum" }]
+          },
+          "reason": {
+            "nullable": true,
+            "description": "Why the notice stopped, read off the dispatcher's own text (`classifyNoticeReason`). Null for a reminder, or a notice with no reason.",
+            "allOf": [{ "$ref": "#/components/schemas/NoticeReasonEnum" }]
+          },
+          "noticeId": {
             "type": "string",
             "nullable": true,
-            "description": "The dispatcher's own reason, which holds nothing personal."
+            "description": "Null for a reminder."
           },
-          "createdAt": {
+          "reportId": {
             "type": "string",
-            "format": "date-time",
-            "example": "2026-02-19T10:30:00.000Z"
+            "nullable": true,
+            "description": "Null for a reminder."
           },
-          "processedAt": {
+          "reportIdentifier": { "type": "string", "nullable": true },
+          "reportType": {
+            "nullable": true,
+            "description": "The report's type, so a notice reads as e.g. a denied equality report. Null for a reminder, whose kind already names it.",
+            "allOf": [{ "$ref": "#/components/schemas/ReportTypeEnum" }]
+          },
+          "companyName": { "type": "string", "nullable": true },
+          "date": {
             "type": "string",
             "format": "date-time",
             "example": "2026-02-19T10:30:00.000Z",
             "nullable": true,
-            "description": "When it was given up, for a FAILED notice."
+            "description": "When it was given up (FAILED), queued (overdue), or last attempted (reminder)."
           },
           "delivery": {
             "nullable": true,
             "type": "object",
             "allOf": [{ "$ref": "#/components/schemas/NoticeIssueDeliveryDto" }]
+          },
+          "mailboxOpen": {
+            "type": "boolean",
+            "description": "Whether the company's island.is mailbox is open now: ONESYSTEMS_ENABLED on and the company on the mailbox allowlist. While it is closed, a notice with no email address has nowhere to go and a mailbox delivery cannot finish."
+          },
+          "mailboxOnly": {
+            "type": "boolean",
+            "description": "The letter can only go through the mailbox: a receipt, a reminder, or a notice whose document is filed in One and not sent. Sending it waits while the mailbox is closed."
           }
         },
         "required": [
           "id",
-          "kind",
           "status",
-          "reportId",
-          "attempts",
-          "createdAt"
+          "channel",
+          "kind",
+          "mailboxOpen",
+          "mailboxOnly"
         ]
-      },
-      "ReminderDeliveryIssueDto": {
-        "type": "object",
-        "properties": {
-          "delivery": { "$ref": "#/components/schemas/NoticeIssueDeliveryDto" },
-          "companyId": { "type": "string", "format": "uuid" },
-          "companyName": { "type": "string", "nullable": true }
-        },
-        "required": ["delivery", "companyId"]
       },
       "NoticeIssuesDto": {
         "type": "object",
         "properties": {
-          "failed": {
-            "description": "Notices given up as FAILED: the company was not told until someone acts.",
+          "items": {
+            "description": "Rows needing a person first (UNCERTAIN, FAILED), then STOPPED, IN_PROGRESS and HELD; oldest first within each. At most 100 of each source.",
             "type": "array",
-            "items": { "$ref": "#/components/schemas/NoticeIssueDto" }
+            "items": { "$ref": "#/components/schemas/NoticeIssueRowDto" }
           },
-          "failedTotal": {
+          "total": {
             "type": "number",
-            "description": "All FAILED notices; `failed` holds at most 100."
-          },
-          "overdue": {
-            "description": "Notices still PENDING past the overdue limit: held, for the reason in lastError. They go by themselves once the cause is fixed.",
-            "type": "array",
-            "items": { "$ref": "#/components/schemas/NoticeIssueDto" }
-          },
-          "overdueTotal": {
-            "type": "number",
-            "description": "All overdue notices; `overdue` holds at most 100."
-          },
-          "reminders": {
-            "description": "Deadline reminder deliveries that stopped: uncertain, interrupted or out of attempts.",
-            "type": "array",
-            "items": { "$ref": "#/components/schemas/ReminderDeliveryIssueDto" }
-          },
-          "remindersTotal": {
-            "type": "number",
-            "description": "All stopped reminder deliveries; `reminders` holds at most 100."
+            "description": "All FAILED notices, overdue notices and stopped reminder deliveries; `items` may hold fewer."
           }
         },
-        "required": [
-          "failed",
-          "failedTotal",
-          "overdue",
-          "overdueTotal",
-          "reminders",
-          "remindersTotal"
-        ]
+        "required": ["items", "total"]
       },
       "RecentDeliveryDto": {
         "type": "object",
@@ -9298,6 +9969,11 @@
             "description": "The firm’s kennitala."
           },
           "name": { "type": "string" },
+          "payrollSystemName": {
+            "type": "string",
+            "nullable": true,
+            "description": "The payroll system the firm runs, from its approved application. Null for firms an admin created directly."
+          },
           "scopes": {
             "type": "array",
             "description": "The ceiling on what the firm may ever do. What it may do for a given company is this intersected with that company’s delegation.",
@@ -9468,6 +10144,104 @@
           }
         },
         "required": ["keys"]
+      },
+      "PartnerClientApplicationStatusEnum": {
+        "type": "string",
+        "enum": ["PENDING", "APPROVED", "REJECTED"]
+      },
+      "PartnerClientApplicationDto": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "nationalId": {
+            "type": "string",
+            "description": "The applying organisation’s kennitala."
+          },
+          "name": {
+            "type": "string",
+            "description": "The applying organisation’s name at submission: from the login token, or from the RSK company registry when the token carried none."
+          },
+          "payrollSystemName": {
+            "type": "string",
+            "description": "The payroll system the organisation runs."
+          },
+          "submittedByNationalId": {
+            "type": "string",
+            "description": "Kennitala of the person who submitted: the actor under procuration, else the organisation itself."
+          },
+          "submittedByName": { "type": "string", "nullable": true },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PartnerClientApplicationStatusEnum"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-02-19T10:30:00.000Z",
+            "description": "When the application was submitted."
+          },
+          "decidedAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-02-19T10:30:00.000Z",
+            "nullable": true
+          },
+          "decidedByUserId": {
+            "type": "string",
+            "nullable": true,
+            "description": "The DoE admin who approved or rejected it."
+          },
+          "decidedByName": {
+            "type": "string",
+            "nullable": true,
+            "description": "That admin’s name, resolved for the list. Null on writes and while undecided."
+          },
+          "rejectionReason": {
+            "type": "string",
+            "nullable": true,
+            "description": "Why it was rejected, when the admin gave a reason."
+          },
+          "partnerClientId": {
+            "type": "string",
+            "nullable": true,
+            "description": "The partner client an approval created."
+          }
+        },
+        "required": [
+          "id",
+          "nationalId",
+          "name",
+          "payrollSystemName",
+          "submittedByNationalId",
+          "status",
+          "createdAt"
+        ]
+      },
+      "GetPartnerClientApplicationsResponseDto": {
+        "type": "object",
+        "properties": {
+          "applications": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PartnerClientApplicationDto"
+            }
+          }
+        },
+        "required": ["applications"]
+      },
+      "RejectPartnerClientApplicationDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "nullable": true,
+            "description": "Why the application was rejected. Shown to the applicant.",
+            "maxLength": 2000
+          }
+        }
       },
       "ReportOverviewGeneralDto": {
         "type": "object",
@@ -10078,8 +10852,26 @@
           "wageGapDecomposition": {
             "$ref": "#/components/schemas/WageGapDecompositionDto"
           },
+          "neutralComparison": {
+            "nullable": true,
+            "description": "Karlar og kynsegin — FOR INFORMATION ONLY (calculation v5). Same method as the binding decomposition, over a pairwise men + kynsegin fit; no benchmark verdict, no lágmarksmengi. ⚠️ THE SINGLE GATE for every kynsegin element on a surface (card, chart series, comparison block, pay-component group): null for a v4 report and when the data has no kynsegin; non-null whenever any kynsegin row exists, including when the comparison is blocked (blockers say why).",
+            "type": "object",
+            "allOf": [{ "$ref": "#/components/schemas/NeutralComparisonDto" }]
+          },
+          "chartPoints": {
+            "nullable": true,
+            "description": "Every employee with a usable hourly wage, with raw gender — the ONLY chart source on a v5 report (men, women and kynsegin). Mark the lágmarksmengi by matching `ordinal` against `wageGapDecomposition.employees`, ábendingar against `payDispersion.employees[].employeeOrdinal`. Null on a v4 report: keep the old chart path there.",
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/SalaryChartPointDto" }
+          },
           "payDispersion": {
             "description": "ÁBENDINGAR um launadreifingu — the informational counterpart to the lágmarksmengi, asking whose pay is far from what their starfsmatsstig imply rather than who carries the gender gap. Carries NO obligation: no reason, no action, no signature, no reviewer step, never a basis for rejection, and invisible to auto-review. ⚠️ DERIVED ON READ from wageGapDecomposition, not part of the frozen snapshot — an advisory rule must stay tunable without rewriting published history, which is also why it is a sibling of wageGapDecomposition rather than a field inside it. ⚠️ Gate the LIST, not the section: render rows only for population = ALL_EMPLOYEES (EXCLUDING_MINIMUM_SET is shipped so the contract is ready but has not been requested yet), but when `available` is false there are no rows to withhold, so render the `blockers` reason whatever the population says — otherwise a company over the benchmark and under the 12-employee floor is shown nothing at all. See docs/launagreining.md §10.",
+            "allOf": [{ "$ref": "#/components/schemas/PayDispersionDto" }]
+          },
+          "payDispersionWithoutNeutral": {
+            "nullable": true,
+            "description": "Ábendingar as if kynsegin did not exist — the \"Karlar og konur\" view, and exactly what the salary PDF prints. Same shape and the same rendering rules as `payDispersion`; it never contains a kynsegin row. On a v5 report it is null when `neutralComparison` is null, and `payDispersion` then has no kynsegin row either. It is always null before v5 (`calculationVersion` v1–v4), where `payDispersion` can hold `NEUTRAL` rows: kynsegin were counted with women then, so show such a row as a woman, as the PDF does.",
+            "type": "object",
             "allOf": [{ "$ref": "#/components/schemas/PayDispersionDto" }]
           }
         },
@@ -10465,7 +11257,17 @@
           "overallMedianSalary": { "type": "number" },
           "averageWageGapPercent": { "type": "number", "nullable": true },
           "maleCount": { "type": "number" },
-          "femaleCount": { "type": "number" }
+          "femaleCount": { "type": "number" },
+          "neutralAverageSalary": {
+            "type": "number",
+            "nullable": true,
+            "description": "Kynsegin (v5). Null when there are no kynsegin."
+          },
+          "neutralMedianSalary": { "type": "number", "nullable": true },
+          "neutralCount": {
+            "type": "number",
+            "description": "Kynsegin headcount. `femaleCount` is women only."
+          }
         },
         "required": [
           "maleAverageSalary",
@@ -10475,41 +11277,9 @@
           "femaleMedianSalary",
           "overallMedianSalary",
           "maleCount",
-          "femaleCount"
+          "femaleCount",
+          "neutralCount"
         ]
-      },
-      "GenderBenefitsDto": {
-        "type": "object",
-        "properties": {
-          "averageBonusSalary": { "type": "number" },
-          "averageAdditionalSalary": { "type": "number" },
-          "averageTotal": { "type": "number" },
-          "medianBonusSalary": { "type": "number" },
-          "medianAdditionalSalary": { "type": "number" },
-          "medianTotal": { "type": "number" },
-          "count": { "type": "number" }
-        },
-        "required": [
-          "averageBonusSalary",
-          "averageAdditionalSalary",
-          "averageTotal",
-          "medianBonusSalary",
-          "medianAdditionalSalary",
-          "medianTotal",
-          "count"
-        ]
-      },
-      "BenefitsBreakdownDto": {
-        "type": "object",
-        "properties": {
-          "male": { "$ref": "#/components/schemas/GenderBenefitsDto" },
-          "female": { "$ref": "#/components/schemas/GenderBenefitsDto" },
-          "overall": { "$ref": "#/components/schemas/GenderBenefitsDto" },
-          "bonusWageGapPercent": { "type": "number", "nullable": true },
-          "additionalWageGapPercent": { "type": "number", "nullable": true },
-          "totalWageGapPercent": { "type": "number", "nullable": true }
-        },
-        "required": ["male", "female", "overall"]
       },
       "WithholdingTaxCheckDto": {
         "type": "object",

@@ -55,8 +55,16 @@ export class CompanyEmailDto {
   @ApiNumber({ description: 'Recipients delivered to.' })
   sentCount!: number
 
-  @ApiNumber({ description: 'Recipients whose send failed.' })
+  @ApiNumber({
+    description: 'Recipients whose send failed. Safe to send to again.',
+  })
   failedCount!: number
+
+  @ApiNumber({
+    description:
+      'Mailbox letters One did not confirm. It may hold or have sent them, so check One before sending again.',
+  })
+  unconfirmedCount!: number
 
   @ApiNumber({ description: 'Recipients skipped before any attempt.' })
   skippedCount!: number

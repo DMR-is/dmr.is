@@ -12,8 +12,12 @@
  * populated ábendingar list. Those outcomes come out of a log-space
  * Oaxaca-Blinder fit; you cannot type cells until they happen. So the cohort is
  * built from a wage model, calibrated against the REAL engine
- * (`computeWageGapDecomposition` / `computePayDispersion`) by bisection, and
+ * (`computeSalaryAnalysisCore` / `computePayDispersion`) by bisection, and
  * only then written to a workbook.
+ *
+ * Kynsegin are a third gender (calculation v5): outside the binding men vs
+ * women gap, compared with men for information only, and in the gender-blind
+ * fit that ábendingar are measured against whenever a report has any.
  *
  * Every file is then round-tripped through the REAL importer
  * (`parseWorkbook` → `assertParsedPayloadIntegrity` → `computeEmployeeScores`)
@@ -44,11 +48,11 @@ import {
   computeEmployeeScores,
 } from '@dmr.is/doe-modules/report'
 import {
-  computeWageGapDecomposition,
+  computeSalaryAnalysisCore,
   gapPercentFromLog,
-  roundWageGapDecompositionSnapshot,
-  type WageGapDecompositionSnapshot,
+  type SalaryAnalysisCore,
   WageGapDirectionEnum,
+  type WageGapEmployeeInput,
 } from '@dmr.is/doe-modules/report'
 import { GenderEnum } from '@dmr.is/doe-modules/report'
 import { parseWorkbook } from '@dmr.is/doe-modules/report-excel'
@@ -695,11 +699,7 @@ const injectionTargets = (
   injection: InjectionSpec,
 ): number[] => {
   const group = skeleton
-    .filter(
-      (e) =>
-        (e.gender === GenderEnum.NEUTRAL ? GenderEnum.FEMALE : e.gender) ===
-        injection.gender,
-    )
+    .filter((e) => e.gender === injection.gender)
     .sort((a, b) => b.score - a.score || a.ordinal - b.ordinal)
 
   if (injection.from === 'top') {
@@ -812,14 +812,14 @@ const buildCohort = (
   }
 
   return skeleton.map((row, index) => {
-    // NEUTRAL is bundled with FEMALE everywhere the engine looks, so the model
-    // shifts it the same way — otherwise the planted gap would not be the gap
-    // the engine measures.
-    const isFemaleSide = row.gender !== GenderEnum.MALE
+    // Kynsegin are outside the binding gap, so their shift does not move the
+    // calibrated figure. They get the women's shift so the men vs kynsegin
+    // comparison shows a gap too, rather than reading as all-clear.
+    const isShifted = row.gender !== GenderEnum.MALE
     const logWage =
       A_INTERCEPT +
       B_SLOPE * row.score +
-      (isFemaleSide ? -genderShift : 0) +
+      (isShifted ? -genderShift : 0) +
       residuals[index] +
       (shiftByOrdinal.get(row.ordinal) ?? 0)
 
@@ -827,17 +827,18 @@ const buildCohort = (
   })
 }
 
-const decompositionOf = (cohort: Employee[]): WageGapDecompositionSnapshot =>
-  roundWageGapDecompositionSnapshot(
-    computeWageGapDecomposition({
-      employees: cohort.map((e) => ({
-        ordinal: e.ordinal,
-        gender: e.gender,
-        score: e.score,
-        hourlyWage: e.hourlyWage,
-      })),
-      benchmarkPercent: BENCHMARK_PERCENT,
-    }),
+/** The same entry point the previews and the frozen result call. */
+const analyse = (employees: WageGapEmployeeInput[]): SalaryAnalysisCore =>
+  computeSalaryAnalysisCore({ employees, benchmarkPercent: BENCHMARK_PERCENT })
+
+const analysisOf = (cohort: Employee[]): SalaryAnalysisCore =>
+  analyse(
+    cohort.map((e) => ({
+      ordinal: e.ordinal,
+      gender: e.gender,
+      score: e.score,
+      hourlyWage: e.hourlyWage,
+    })),
   )
 
 /**
@@ -850,7 +851,9 @@ const decompositionOf = (cohort: Employee[]): WageGapDecompositionSnapshot =>
  */
 const calibrate = (company: CompanySpec, skeleton: Skeleton[]): number => {
   const signedOskyrt = (knob: number): number => {
-    const snapshot = decompositionOf(buildCohort(company, skeleton, knob))
+    const snapshot = analysisOf(
+      buildCohort(company, skeleton, knob),
+    ).decomposition
     const percent = snapshot.oskyrtPercent ?? 0
     return snapshot.oskyrtDirection === WageGapDirectionEnum.MALE
       ? -percent
@@ -1065,17 +1068,29 @@ const fmt = (n: number | null | undefined, digits = 2): string =>
 const summarise = (
   company: CompanySpec,
   cohort: Employee[],
-  snapshot: WageGapDecompositionSnapshot,
+  analysis: SalaryAnalysisCore,
 ): string[] => {
-  const dispersion = computePayDispersion(snapshot)
+  const {
+    decomposition: snapshot,
+    neutralComparison,
+    payDispersionBasis,
+  } = analysis
+  const dispersion = computePayDispersion(snapshot, payDispersionBasis)
   const scores = cohort.map((e) => e.score)
   const wages = cohort.map((e) => e.hourlyWage)
   const minimumSet = snapshot.employees.filter((e) => e.inMinimumSet)
+  // The fit `computePayDispersion` measures against: the gender-blind basis
+  // when the report has kynsegin, the binding fit otherwise.
+  const dispersionSource = payDispersionBasis.employees.some(
+    (e) => e.gender === GenderEnum.NEUTRAL,
+  )
+    ? payDispersionBasis
+    : snapshot
   // Printed even when nothing is listed: on company 1 the whole design rests
   // on the margin between the largest |t| and the threshold, and a run that
   // silently crept over 2 would change what that file demonstrates.
   const maxT = Math.max(
-    ...studentizedResiduals(snapshot).map((r) =>
+    ...studentizedResiduals(dispersionSource).map((r) =>
       Math.abs(r.studentizedResidual),
     ),
   )
@@ -1089,7 +1104,7 @@ const summarise = (
   )
 
   return [
-    `  starfsmenn        ${cohort.length} (karlar ${snapshot.counts.male} / konur+kynsegin ${snapshot.counts.female})`,
+    `  starfsmenn        ${cohort.length} (karlar ${snapshot.counts.male} / konur ${snapshot.counts.female} / kynsegin ${snapshot.counts.neutral})`,
     `  stig              ${fmt(Math.min(...scores), 1)} – ${fmt(Math.max(...scores), 1)}`,
     `  tímakaup          ${Math.round(Math.min(...wages))} – ${Math.round(Math.max(...wages))} kr/klst`,
     `  regluleg laun     ${Math.round(Math.min(...monthly) / 1000)} – ${Math.round(Math.max(...monthly) / 1000)} þ.kr/mán (fullt starf)`,
@@ -1100,6 +1115,7 @@ const summarise = (
     `  lágmarksmengi     ${snapshot.minimumSetSize} af ${snapshot.gapCarrierCount} berendum, lokar bili: ${snapshot.minimumSetClosesGap}`,
     `    → raðnúmer      ${minimumSet.map((e) => `#${e.ordinal} (${e.gender === GenderEnum.MALE ? 'karl' : 'kona'}, ${e.deviationPercent > 0 ? '+' : ''}${fmt(e.deviationPercent, 1)}%)`).join(', ') || '—'}`,
     `  óskýrt eftir      ${fmt(gapPercentFromLog(snapshot.oskyrtLogAfterMinimumSet).percent)}%`,
+    `  karlar/kynsegin   ${neutralComparison ? `óleiðréttur ${fmt(neutralComparison.rawGapPercent)}% ${neutralComparison.rawGapDirection ?? ''}, leiðréttur ${fmt(neutralComparison.oskyrtPercent)}% ${neutralComparison.oskyrtDirection ?? ''} (til upplýsinga)` : '— (engir kynsegin)'}`,
     `  ábendingar        available: ${dispersion.available}, blockers: ${dispersion.blockers.join(',') || '—'}, population: ${dispersion.population}`,
     `    → skráðar       ${dispersion.employees.length} (pollur: ${dispersion.countBelowExpected} undir / ${dispersion.countAboveExpected} yfir)`,
     `    → raðnúmer      ${dispersion.employees.map((e) => `#${e.employeeOrdinal} (t=${fmt(e.studentizedResidual)}, ${e.deviationPercent > 0 ? '+' : ''}${fmt(e.deviationPercent, 1)}%)`).join(', ') || '—'}`,
@@ -1118,7 +1134,7 @@ void (async () => {
     const skeleton = buildSkeleton(company)
     const knob = calibrate(company, skeleton)
     const cohort = buildCohort(company, skeleton, knob)
-    const modelled = decompositionOf(cohort)
+    const modelled = analysisOf(cohort).decomposition
 
     const wb = await loadTemplate()
     fillWorkbook(wb, company, cohort)
@@ -1129,24 +1145,22 @@ void (async () => {
     const parsed = await parseWorkbook(buffer)
     const stepScoreByKey = assertParsedPayloadIntegrity(parsed)
     const parsedScores = computeEmployeeScores(parsed, stepScoreByKey)
-    const reparsed = roundWageGapDecompositionSnapshot(
-      computeWageGapDecomposition({
-        employees: parsed.employees.map((e, i) => ({
-          ordinal: e.ordinal,
-          gender: e.gender,
-          score: parsedScores[i],
-          hourlyWage: getRegularHourlyWage({
-            paidHours: e.paidHours,
-            baseSalary: e.baseSalary,
-            additionalSalary:
-              (e.additionalFixedOvertime ?? 0) +
-              (e.additionalFixedCarAllowance ?? 0) +
-              (e.additionalFixedOther ?? 0),
-          }),
-        })),
-        benchmarkPercent: BENCHMARK_PERCENT,
-      }),
+    const reparsedAnalysis = analyse(
+      parsed.employees.map((e, i) => ({
+        ordinal: e.ordinal,
+        gender: e.gender,
+        score: parsedScores[i],
+        hourlyWage: getRegularHourlyWage({
+          paidHours: e.paidHours,
+          baseSalary: e.baseSalary,
+          additionalSalary:
+            (e.additionalFixedOvertime ?? 0) +
+            (e.additionalFixedCarAllowance ?? 0) +
+            (e.additionalFixedOther ?? 0),
+        }),
+      })),
     )
+    const reparsed = reparsedAnalysis.decomposition
 
     // The whole point of round-tripping: the figures printed below must be the
     // ones the API will compute off this file, not the ones the model intended.
@@ -1169,7 +1183,7 @@ void (async () => {
       `${company.label}`,
       `  skrá              ${path}`,
       `  stilliþáttur      ${company.tune} = ${knob.toFixed(6)}`,
-      ...summarise(company, cohort, reparsed),
+      ...summarise(company, cohort, reparsedAnalysis),
     )
   }
 

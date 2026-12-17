@@ -45,7 +45,7 @@ import {
 const LOGGING_CONTEXT = 'OneSystemsService'
 const LOGGING_CATEGORY = 'onesystems-service'
 
-const DEFAULT_EXTENSION = 'PDF'
+const DEFAULT_EXTENSION = 'pdf'
 const DEFAULT_CLOSE_STATUS = 'Lokið'
 
 type ActionOperation = Exclude<OneSystemsOperation, 'Login'>

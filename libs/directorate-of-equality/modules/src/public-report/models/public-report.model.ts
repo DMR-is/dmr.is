@@ -30,17 +30,17 @@ import type { PublicReportDto } from '../dto/public-report.dto'
  *   (`averageMaleHourlyWage`, …). Reusing the old names would re-declare the
  *   monthly world in the one place designed to publish numbers publicly.
  * - The six `salaryDifference*` fields were a 3×3 gender matrix (M→F, M→N, F→M,
- *   F→N, N→M, N→F). NEUTRAL is bundled into FEMALE for every computation and
- *   display, so **four of the six were permanently null** — six columns to carry
- *   one number. Publish the M-vs-(F+N) figure the product actually measures.
+ *   F→N, N→M, N→F) — six columns to carry what is now one binding number (men
+ *   vs women) and one informational one (men vs kynsegin).
  *
- *   ⚠️ That is a statement about the CURRENT product goal, not a closed door.
- *   `report_employee.gender` keeps the raw `NEUTRAL` value, the DB enum still
- *   accepts all three, and `wage_gap_decomposition_snapshot.employees[]` stores
- *   each employee's raw gender beside their score and tímakaup — so a genuine
- *   three-way analysis remains derivable from any submitted report. If the
- *   Directorate ever wants a standalone neutral category, the data is there;
- *   what should not be resurrected is six columns where four are always null.
+ *   ⚠️ **Publish NOTHING about kynsegin** (calculation `v5`). They are
+ *   usually one or two people in a
+ *   company, so any kynsegin figure identifies individuals. That includes
+ *   totals and headcounts printed beside the men's and women's, which give
+ *   kynsegin pay away by subtraction: compute every published figure as if
+ *   kynsegin did not exist, as the salary PDF does
+ *   (`StatisticsOptions.excludeNeutral`). The binding men vs women figure is
+ *   already kynsegin-free by construction.
  * - The figure with regulatory meaning is now **óskýrður (leiðréttur)
  *   launamunur** from `report_result.wage_gap_decomposition_snapshot`, not a
  *   difference of raw averages. Decide deliberately which of the two a public

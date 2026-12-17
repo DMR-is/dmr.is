@@ -309,7 +309,7 @@ describe('ReportDraftAnalysisService', () => {
       ]),
     )
     expect(gap.oskyrtPercent).toBeNull()
-    expect(gap.counts).toEqual({ male: 0, female: 0, excluded: 0 })
+    expect(gap.counts).toEqual({ male: 0, female: 0, neutral: 0, excluded: 0 })
     expect(gap.benchmarkPercent).toBe(3.9)
   })
 })

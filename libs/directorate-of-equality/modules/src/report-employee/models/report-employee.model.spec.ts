@@ -2,6 +2,7 @@ import {
   computeAdditionalSalary,
   computeBonusSalary,
   computeRegularWages,
+  parsedPayComponents,
   parsedRegularHourlyWage,
 } from './report-employee.model'
 
@@ -181,6 +182,24 @@ describe('report-employee salary derivation', () => {
 
       expect(Number.isFinite(wage)).toBe(true)
       expect(wage).toBe(3750)
+    })
+  })
+
+  describe('parsedPayComponents', () => {
+    // A stored DECIMAL(_, 2) keeps 100.50, which rounds to 101 kr. on screen;
+    // the raw 100.496 would round to 100. The preview must print what the
+    // stored row will.
+    it('quantizes each component to storage precision before summing', () => {
+      expect(
+        parsedPayComponents({
+          bonusOther: 100.496,
+          additionalFixedOther: 100.496,
+        }),
+      ).toEqual({ additional: 100.5, bonus: 100.5 })
+    })
+
+    it('treats missing components as zero', () => {
+      expect(parsedPayComponents({})).toEqual({ additional: 0, bonus: 0 })
     })
   })
 })

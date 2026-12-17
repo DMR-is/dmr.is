@@ -103,7 +103,6 @@ const dedupeUrls = (urls: Array<FileUrlMapping>) => {
 
 // ---------------------------------------------------------------------------
 
-// FIXME: Add tests!
 // Export for testing
 export const _fileUrlsMapper = (
   links: ReadonlyArray<string>,

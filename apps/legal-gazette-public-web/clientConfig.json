@@ -269,6 +269,64 @@
         "tags": ["Legal gazette - public API"]
       }
     },
+    "/api/v1/subscription-fee": {
+      "get": {
+        "operationId": "getSubscriptionFee",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SubscriptionFeeDto" }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorDto" }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorDto" }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorDto" }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorDto" }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorDto" }
+              }
+            }
+          }
+        },
+        "summary": "",
+        "tags": ["Legal gazette - public API"]
+      }
+    },
     "/api/v1/publications": {
       "get": {
         "operationId": "getPublications",
@@ -1211,6 +1269,16 @@
         "type": "object",
         "properties": { "success": { "type": "boolean" } },
         "required": ["success"]
+      },
+      "SubscriptionFeeDto": {
+        "type": "object",
+        "properties": {
+          "amount": {
+            "type": "number",
+            "description": "The annual subscription fee in ISK, as billed"
+          }
+        },
+        "required": ["amount"]
       },
       "AdvertVersionEnum": { "type": "string", "enum": ["A", "B", "C"] },
       "PublishedPublicationDto": {

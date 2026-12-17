@@ -19,6 +19,13 @@ export class PartnerClientDto {
   @ApiString()
   name!: string
 
+  @ApiOptionalString({
+    nullable: true,
+    description:
+      'The payroll system the firm runs, from its approved application. Null for firms an admin created directly.',
+  })
+  payrollSystemName!: string | null
+
   @ApiArray({
     type: String,
     enum: ApiKeyScopeEnum,

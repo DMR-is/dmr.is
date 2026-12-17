@@ -8,7 +8,10 @@ import {
   ApiUUId,
 } from '@dmr.is/decorators'
 
-import { CompanyEmailRecipientStatusEnum } from '../models/company-email.enums'
+import {
+  CompanyEmailChannelEnum,
+  CompanyEmailRecipientStatusEnum,
+} from '../models/company-email.enums'
 
 export class CompanyEmailRecipientPreviewDto {
   @ApiUUId()
@@ -25,11 +28,20 @@ export class CompanyEmailRecipientPreviewDto {
   email!: string | null
 }
 
+export class CompanyEmailDeliverablePreviewDto extends CompanyEmailRecipientPreviewDto {
+  @ApiEnum(CompanyEmailChannelEnum, {
+    enumName: 'CompanyEmailChannelEnum',
+    description:
+      "The channel the admin chose. MAILBOX: the company's island.is mailbox, by kennitala (`email` is null). EMAIL: an email to `email`.",
+  })
+  channel!: CompanyEmailChannelEnum
+}
+
 export class CompanyEmailSkippedPreviewDto extends CompanyEmailRecipientPreviewDto {
   @ApiEnum(CompanyEmailRecipientStatusEnum, {
     enumName: 'CompanyEmailRecipientStatusEnum',
     description:
-      'Why this company is excluded — SKIPPED_NO_EMAIL or SKIPPED_QUARANTINED.',
+      'Why this company is excluded — SKIPPED_NO_EMAIL (email, no address on file) or SKIPPED_QUARANTINED.',
   })
   reason!: CompanyEmailRecipientStatusEnum
 }
@@ -48,15 +60,15 @@ export class CompanyEmailPreviewDto {
   })
   bodyHtml!: string
 
-  @ApiProperty({ type: CompanyEmailRecipientPreviewDto, isArray: true })
-  recipients!: CompanyEmailRecipientPreviewDto[]
+  @ApiProperty({ type: CompanyEmailDeliverablePreviewDto, isArray: true })
+  recipients!: CompanyEmailDeliverablePreviewDto[]
 
   @ApiProperty({ type: CompanyEmailSkippedPreviewDto, isArray: true })
   skipped!: CompanyEmailSkippedPreviewDto[]
 
   @ApiNumber({
     description:
-      'Messages that will be sent. One per company as a rule — but a single-company send may name several addresses, and each of those is its own message, so this counts addresses rather than companies.',
+      'Messages that will be sent, to the mailbox or by email. One per company as a rule — but a single-company send may name several addresses, and each of those is its own message, so this counts addresses rather than companies.',
   })
   recipientCount!: number
 

@@ -1,3 +1,5 @@
+import { Op } from 'sequelize'
+
 import { Inject, Injectable, NotFoundException } from '@nestjs/common'
 import { EventEmitter2 } from '@nestjs/event-emitter'
 import { InjectModel } from '@nestjs/sequelize'
@@ -29,24 +31,42 @@ export class SubscriberService implements ISubscriberService {
   private async handleSubscriptionExpiry(
     subscriber: SubscriberDto,
   ): Promise<SubscriberDto> {
-    if (!subscriber.subscribedTo) {
+    if (!subscriber.isActive || !subscriber.subscribedTo) {
       return subscriber
     }
     const now = new Date()
     const subscriptionExpiry = new Date(subscriber.subscribedTo)
 
     if (subscriptionExpiry.valueOf() < now.valueOf()) {
+      // Keep subscribedTo: the renewal page shows when the subscription ran
+      // out, and an inactive subscriber with a past end date reads as expired.
+      // The where clause re-checks the row, so a renewal paid since the read
+      // above is not deactivated.
+      const [expired] = await this.subscriberModel.update(
+        { isActive: false },
+        {
+          where: {
+            id: subscriber.id,
+            isActive: true,
+            subscribedTo: { [Op.lt]: now },
+          },
+        },
+      )
+      if (expired === 0) {
+        const current = await this.subscriberModel.findOne({
+          where: { id: subscriber.id },
+        })
+        if (!current) {
+          throw new NotFoundException('Subscriber not found')
+        }
+        return current.fromModel()
+      }
       this.logger.info('Subscriber subscription has expired', {
         subscriberId: subscriber.id,
         subscribedTo: subscriber.subscribedTo,
         context: LOGGING_CONTEXT,
       })
-      // Subscription has expired, update subscriber
-      const updatedSubscriber = await this.subscriberModel.update(
-        { isActive: false, subscribedTo: null },
-        { where: { id: subscriber.id }, returning: true },
-      )
-      return updatedSubscriber[1][0].fromModel()
+      return { ...subscriber, isActive: false }
     }
     return subscriber
   }

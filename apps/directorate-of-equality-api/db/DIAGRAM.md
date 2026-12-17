@@ -118,9 +118,11 @@ erDiagram
         uuid id PK
         uuid report_id FK
         decimal salary_difference_threshold_percent
-        text calculation_version "v2 = reglulegt tímakaup"
+        text calculation_version "v5 = three genders"
         jsonb salary_snapshot
-        jsonb wage_gap_decomposition_snapshot
+        jsonb wage_gap_decomposition_snapshot "men vs women, binding"
+        jsonb neutral_comparison_snapshot "men vs kynsegin, nullable"
+        jsonb pay_dispersion_basis_snapshot "abendingar fit, nullable"
     }
     public_report {
         uuid id PK
@@ -181,9 +183,23 @@ erDiagram
         uuid id PK
         text national_id "unique among live rows"
         text name
+        text payroll_system_name "nullable, from the approved application"
         text_array scopes "ceiling"
         uuid created_by_user_id FK
         timestamptz revoked_at "nullable"
+    }
+    doe_partner_client_application {
+        uuid id PK
+        text national_id "one PENDING per kennitala"
+        text name "snapshot from token or RSK"
+        text payroll_system_name
+        text submitted_by_national_id
+        text submitted_by_name "nullable, snapshot from token"
+        PartnerClientApplicationStatusEnum status
+        timestamptz decided_at "nullable"
+        uuid decided_by_user_id FK "nullable"
+        text rejection_reason "nullable, REJECTED only"
+        uuid partner_client_id FK "nullable, APPROVED only"
     }
     doe_partner_client_key {
         uuid id PK
@@ -219,6 +235,9 @@ erDiagram
         CompanyStatusEnum to_status "nullable, on STATUS_CHANGED"
         text reason "nullable; ISO due date on reminder events"
         CompanyReminderTierEnum reminder_tier "nullable, on reminder events"
+        uuid report_id FK "nullable, on report notice and comment mail events"
+        NoticeOutboxKindEnum notice_kind "nullable; required on REPORT_NOTICE_* (CHECK)"
+        NoticeOutboxChannelEnum channel "nullable, how a send went out"
     }
     company_comment {
         uuid id PK
@@ -295,6 +314,7 @@ erDiagram
 
     company ||--o{ company_report : "company_id"
     report ||--o{ company_report : "report_id"
+    report |o--o{ company_event : "report_id"
     company |o--o{ company_report : "parent_company_id"
 
     doe_user |o--o{ report : "reviewer_user_id"
@@ -339,6 +359,8 @@ erDiagram
     company ||--o{ doe_partner_delegation : "company_id"
     doe_partner_client |o--o{ report : "partner_client_id"
     doe_user ||--o{ doe_partner_client : "created_by_user_id"
+    doe_user |o--o{ doe_partner_client_application : "decided_by_user_id"
+    doe_partner_client |o--o| doe_partner_client_application : "partner_client_id"
     doe_user |o--o{ doe_partner_client_key : "created_by_user_id"
     doe_user |o--o{ doe_partner_delegation : "revoked_by_user_id"
     company ||--o{ company_event : "company_id"

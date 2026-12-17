@@ -1,3 +1,5 @@
+import { literal } from 'sequelize'
+
 import {
   BadRequestException,
   Inject,
@@ -185,9 +187,22 @@ export class SubscriberAdminService implements ISubscriberAdminService {
   ): Promise<SubscriberDto> {
     const subscriber = await this.findSubscriberOrThrow(subscriberId)
 
-    await subscriber.update({
-      isActive: true,
-    })
+    // Expiry keeps a past end date, and the next sign-in would expire the
+    // subscriber again. Clearing it keeps activation open-ended, as it was
+    // when expiry cleared the date itself. One statement, with the date
+    // checked on the row as it is written, not as read above: a renewal paid
+    // in between keeps its date, and the date is never cleared without the
+    // activation.
+    await this.subscriberModel.update(
+      {
+        isActive: true,
+        subscribedTo: literal(
+          'CASE WHEN subscribed_to < NOW() THEN NULL ELSE subscribed_to END',
+        ),
+      },
+      { where: { id: subscriberId } },
+    )
+    await subscriber.reload()
 
     this.logger.info('Subscriber activated by admin', {
       activatedByAdminUserId: user.adminUserId,

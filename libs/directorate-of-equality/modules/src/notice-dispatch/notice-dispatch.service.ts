@@ -7,8 +7,10 @@ import { InjectConnection, InjectModel } from '@nestjs/sequelize'
 import { Logger, LOGGER_PROVIDER } from '@dmr.is/logging'
 
 import { CompanyModel } from '../company/models/company.model'
+import { CompanyEventTypeEnum } from '../company/models/company-event.model'
 import { CompanyReportModel } from '../company/models/company-report.model'
 import { owesSalaryReport } from '../company/utils/report-status'
+import { ICompanyEventService } from '../company-event/company-event.service.interface'
 import { ICompanyFileService } from '../company-file/company-file.service.interface'
 import {
   IDoeMailService,
@@ -50,6 +52,7 @@ import {
   IReportPdfService,
   ReportPdfResult,
 } from '../report-pdf/report-pdf.service.interface'
+import { classifyNoticeReason, NOTICE_REASON } from './notice-dispatch.reasons'
 import {
   FailedNotice,
   INoticeDispatchService,
@@ -323,6 +326,8 @@ export class NoticeDispatchService implements INoticeDispatchService {
     private readonly mailboxDeliveryService: IMailboxDeliveryService,
     @Inject(IPdfRenderService)
     private readonly pdfRenderService: IPdfRenderService,
+    @Inject(ICompanyEventService)
+    private readonly companyEventService: ICompanyEventService,
     @InjectModel(NoticeOutboxModel)
     private readonly noticeOutboxModel: typeof NoticeOutboxModel,
     @InjectModel(ReportModel)
@@ -655,7 +660,7 @@ export class NoticeDispatchService implements INoticeDispatchService {
         // only through the mailbox, so it waits for the flag and the
         // allowlist. Not picked while either is closed to it; this covers one
         // closing mid-run.
-        return { outcome: 'HELD', reason: 'mailbox delivery is off' }
+        return { outcome: 'HELD', reason: NOTICE_REASON.mailboxOff }
       case NoticeOutboxKindEnum.REPORT_APPROVED:
         return (
           (await this.startedInMailbox(row, lockTransaction)) ??
@@ -667,7 +672,7 @@ export class NoticeDispatchService implements INoticeDispatchService {
           this.sendDenied(row.reportId)
         )
       default:
-        return { outcome: 'GONE', reason: `unknown kind ${row.kind}` }
+        return { outcome: 'GONE', reason: NOTICE_REASON.unknownKind(row.kind) }
     }
   }
 
@@ -728,14 +733,14 @@ export class NoticeDispatchService implements INoticeDispatchService {
     if (delivery.status === MailboxDeliveryStatusEnum.UNCERTAIN) {
       return {
         outcome: 'GONE',
-        reason: `mailbox delivery ${delivery.deliveryId} is UNCERTAIN; check One before repeating anything`,
+        reason: NOTICE_REASON.deliveryUncertain(delivery.deliveryId),
       }
     }
 
     if (delivery.interrupted) {
       return {
         outcome: 'GONE',
-        reason: `mailbox delivery ${delivery.deliveryId} was interrupted mid-call; check One before repeating anything`,
+        reason: NOTICE_REASON.deliveryInterrupted(delivery.deliveryId),
       }
     }
 
@@ -753,14 +758,14 @@ export class NoticeDispatchService implements INoticeDispatchService {
     if (delivery.inProgress) {
       return {
         outcome: 'HELD',
-        reason: `mailbox delivery ${delivery.deliveryId} is in progress`,
+        reason: NOTICE_REASON.deliveryInProgress(delivery.deliveryId),
       }
     }
 
     if (delivery.documentFiled) {
       return {
         outcome: 'HELD',
-        reason: `mailbox delivery ${delivery.deliveryId} has a document in One that is not sent; waiting for ONESYSTEMS_ENABLED`,
+        reason: NOTICE_REASON.deliveryFiledWaiting(delivery.deliveryId),
         alert: true,
       }
     }
@@ -804,7 +809,10 @@ export class NoticeDispatchService implements INoticeDispatchService {
       // Look again once it has finished, as `startedInMailbox` does.
       return {
         outcome: 'HELD',
-        reason: `${stale.reason}, but mailbox delivery ${delivery.deliveryId} is in progress`,
+        reason: NOTICE_REASON.staleButInProgress(
+          stale.reason,
+          delivery.deliveryId,
+        ),
       }
     }
     if (
@@ -814,7 +822,10 @@ export class NoticeDispatchService implements INoticeDispatchService {
     ) {
       return {
         outcome: 'GONE',
-        reason: `${stale.reason}, but mailbox delivery ${delivery.deliveryId} may have reached One; check One`,
+        reason: NOTICE_REASON.staleButMayHaveReachedOne(
+          stale.reason,
+          delivery.deliveryId,
+        ),
       }
     }
     return stale
@@ -841,7 +852,7 @@ export class NoticeDispatchService implements INoticeDispatchService {
     })
 
     if (!report) {
-      return { outcome: 'GONE', reason: 'report not found' }
+      return { outcome: 'GONE', reason: NOTICE_REASON.reportNotFound }
     }
 
     const company = await this.companyReportModel.findOne({
@@ -851,7 +862,7 @@ export class NoticeDispatchService implements INoticeDispatchService {
     })
 
     if (!company) {
-      return { outcome: 'GONE', reason: 'filing company not found' }
+      return { outcome: 'GONE', reason: NOTICE_REASON.companyNotFound }
     }
 
     const notOwed = await this.notOwed(row, report, company.companyId)
@@ -958,7 +969,7 @@ export class NoticeDispatchService implements INoticeDispatchService {
         const denied = await this.findDenial(report.id)
 
         if (!denied?.reason) {
-          return { outcome: 'GONE', reason: 'denial reason not found' }
+          return { outcome: 'GONE', reason: NOTICE_REASON.denialReasonNotFound }
         }
 
         const letter = buildDeniedLetter(
@@ -974,7 +985,7 @@ export class NoticeDispatchService implements INoticeDispatchService {
       }
 
       default:
-        return { outcome: 'GONE', reason: `unknown kind ${row.kind}` }
+        return { outcome: 'GONE', reason: NOTICE_REASON.unknownKind(row.kind) }
     }
   }
 
@@ -1000,7 +1011,7 @@ export class NoticeDispatchService implements INoticeDispatchService {
       case 'UNCERTAIN':
         return {
           outcome: 'GONE',
-          reason: `mailbox delivery ${result.deliveryId} is UNCERTAIN; check One before repeating anything`,
+          reason: NOTICE_REASON.deliveryUncertain(result.deliveryId),
         }
       case 'IN_PROGRESS':
         // Another worker holds a live lease and may be calling One right now,
@@ -1015,7 +1026,7 @@ export class NoticeDispatchService implements INoticeDispatchService {
         // stuck-deliveries alert as interrupted.
         return {
           outcome: 'HELD',
-          reason: `mailbox delivery ${result.deliveryId} is in progress`,
+          reason: NOTICE_REASON.deliveryInProgress(result.deliveryId),
         }
       case 'DISABLED':
         // The mailbox closed to this company between the check and the call:
@@ -1029,7 +1040,7 @@ export class NoticeDispatchService implements INoticeDispatchService {
       case 'QUARANTINED':
         // Quarantined between the pick and the call. Not an attempt: the row
         // waits, and is not picked again until the quarantine is lifted.
-        return { outcome: 'HELD', reason: 'the filing company is quarantined' }
+        return { outcome: 'HELD', reason: NOTICE_REASON.quarantined }
       case 'UNAVAILABLE':
         // One cannot be reached at all (Login fails, or the client is not
         // configured). Not an attempt: the fault is the environment's, and
@@ -1038,7 +1049,7 @@ export class NoticeDispatchService implements INoticeDispatchService {
         // alert names the row once it is overdue.
         return {
           outcome: 'HELD',
-          reason: `OneSystems is unavailable (${result.reason}); waiting for Login to succeed`,
+          reason: NOTICE_REASON.oneUnavailable(result.reason),
           alert: true,
         }
       case 'UNCONFIGURED':
@@ -1049,7 +1060,7 @@ export class NoticeDispatchService implements INoticeDispatchService {
         // the row.
         return {
           outcome: 'HELD',
-          reason: `mailbox kind ${result.kind} has no case template or island.is classification; waiting for them in mailbox-delivery.kinds.ts`,
+          reason: NOTICE_REASON.kindUnconfigured(result.kind),
           alert: true,
         }
       default:
@@ -1058,7 +1069,7 @@ export class NoticeDispatchService implements INoticeDispatchService {
           // resume from its saved ids. Uncounted, like top-level UNAVAILABLE.
           return {
             outcome: 'HELD',
-            reason: `mailbox delivery ${result.deliveryId} waits for OneSystems Login to succeed`,
+            reason: NOTICE_REASON.deliveryWaitsForLogin(result.deliveryId),
             alert: true,
           }
         }
@@ -1068,13 +1079,13 @@ export class NoticeDispatchService implements INoticeDispatchService {
           // its saved ids once the template is back.
           return {
             outcome: 'HELD',
-            reason: `mailbox delivery ${result.deliveryId} already reached One but its kind has no case template or island.is classification; waiting for them in mailbox-delivery.kinds.ts`,
+            reason: NOTICE_REASON.deliveryUnconfigured(result.deliveryId),
             alert: true,
           }
         }
         return {
           outcome: 'GONE',
-          reason: `mailbox delivery ${result.deliveryId} used all its attempts`,
+          reason: NOTICE_REASON.deliveryAttemptsUsed(result.deliveryId),
         }
     }
   }
@@ -1143,7 +1154,7 @@ export class NoticeDispatchService implements INoticeDispatchService {
         )
         return this.settle(row, NoticeOutboxStatusEnum.FAILED, now, {
           channel: null,
-          lastError: 'no usable contact or admin email',
+          lastError: NOTICE_REASON.noRecipient,
           attempts,
         })
 
@@ -1155,13 +1166,13 @@ export class NoticeDispatchService implements INoticeDispatchService {
           )
           return this.settle(row, NoticeOutboxStatusEnum.FAILED, now, {
             channel: null,
-            lastError: 'send failed',
+            lastError: NOTICE_REASON.sendFailed,
             attempts,
           })
         }
 
         await this.noticeOutboxModel.update(
-          { attempts, lastAttemptAt: now, lastError: 'send failed' },
+          { attempts, lastAttemptAt: now, lastError: NOTICE_REASON.sendFailed },
           // Same guard as `settle`: a row already settled is left alone.
           {
             where: { id: row.id, status: NoticeOutboxStatusEnum.PENDING },
@@ -1212,6 +1223,27 @@ export class NoticeDispatchService implements INoticeDispatchService {
       return false
     }
 
+    // Only on the transition this call made, so a notice is logged once
+    // however many dispatchers race for it. SKIPPED is left off: nothing was
+    // sent and nothing went wrong, the notice was simply no longer owed.
+    if (status === NoticeOutboxStatusEnum.DONE) {
+      await this.companyEventService.emitReportSend({
+        reportId: row.reportId,
+        eventType: CompanyEventTypeEnum.REPORT_NOTICE_SENT,
+        noticeKind: row.kind,
+        channel: fields.channel,
+      })
+    } else if (status === NoticeOutboxStatusEnum.FAILED) {
+      await this.companyEventService.emitReportSend({
+        reportId: row.reportId,
+        eventType: CompanyEventTypeEnum.REPORT_NOTICE_FAILED,
+        noticeKind: row.kind,
+        // The reason code, not the English text: the timeline translates it
+        // with the same labels Tilkynningar uses.
+        reason: classifyNoticeReason(fields.lastError),
+      })
+    }
+
     return true
   }
 
@@ -1244,7 +1276,7 @@ export class NoticeDispatchService implements INoticeDispatchService {
     })
 
     if (!report) {
-      return { outcome: 'GONE', reason: 'report not found' }
+      return { outcome: 'GONE', reason: NOTICE_REASON.reportNotFound }
     }
 
     // `startedInMailbox` has already found no delivery in One to finish.
@@ -1483,7 +1515,7 @@ export class NoticeDispatchService implements INoticeDispatchService {
     })
 
     if (!report) {
-      return { outcome: 'GONE', reason: 'report not found' }
+      return { outcome: 'GONE', reason: NOTICE_REASON.reportNotFound }
     }
 
     // `startedInMailbox` has already found no delivery in One to finish.
@@ -1498,7 +1530,7 @@ export class NoticeDispatchService implements INoticeDispatchService {
     // not that the reviewer gave none. Sending a denial with no reason would
     // tell the company nothing it can act on.
     if (!deniedEvent?.reason) {
-      return { outcome: 'GONE', reason: 'denial reason not found' }
+      return { outcome: 'GONE', reason: NOTICE_REASON.denialReasonNotFound }
     }
 
     const outcome = await this.mailService.sendReportDenied(
@@ -1532,6 +1564,6 @@ function notOwedByStatus(
     ? null
     : {
         outcome: 'NOT_OWED',
-        reason: `report is ${report.status}; a ${kind} notice is no longer owed`,
+        reason: NOTICE_REASON.notOwed(report.status, kind),
       }
 }

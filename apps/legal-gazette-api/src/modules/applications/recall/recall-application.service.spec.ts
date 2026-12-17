@@ -1,18 +1,23 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { Op } from 'sequelize'
 
+import { BadRequestException } from '@nestjs/common'
 import { getModelToken } from '@nestjs/sequelize'
 import { Test, TestingModule } from '@nestjs/testing'
 
 import {
   ApplicationTypeEnum,
+  DIVISION_MEETING_MIN_DATE_MESSAGE,
   DIVISION_MEETING_NOTICE_MESSAGE,
   PUBLISHING_DATE_CUTOFF_MESSAGE,
   SettlementType,
 } from '@dmr.is/legal-gazette-schemas'
 import { LOGGER_PROVIDER } from '@dmr.is/logging'
-import { addBusinessDays } from '@dmr.is/utils-server/dateUtils'
 
+import {
+  RECALL_BANKRUPTCY_ADVERT_TYPE_ID,
+  RECALL_DECEASED_ADVERT_TYPE_ID,
+} from '../../../core/constants'
 import { AdvertModel, AdvertTemplateType } from '../../../models/advert.model'
 import {
   ApplicationModel,
@@ -38,6 +43,7 @@ describe('RecallApplicationService', () => {
   let advertService: {
     createAdvert: jest.Mock
   }
+  let logger: { error: jest.Mock }
   const APPLICATION_ID = 'test-app-id-123'
   const mockUser = {
     name: 'Test User',
@@ -150,6 +156,7 @@ describe('RecallApplicationService', () => {
     advertModel = module.get(getModelToken(AdvertModel))
     applicationModel = module.get(getModelToken(ApplicationModel))
     advertService = module.get(IAdvertService)
+    logger = module.get(LOGGER_PROVIDER)
   })
 
   afterEach(() => {
@@ -173,138 +180,158 @@ describe('RecallApplicationService', () => {
       advertModel.findOne.mock.calls.forEach(excludesTerminatedAdverts)
     })
 
-    // Both look for the most recent skiptafundur advert, and only skiptafundur
-    // adverts: an innköllun with an embedded meeting is handled further down.
-    const findsLatestDivisionMeeting = (call: any) => {
-      expect(call[0].where.typeId).toBe(TypeIdEnum.DIVISION_MEETING)
-      expect(call[0].order).toEqual([
-        ['divisionMeetingDate', 'DESC NULLS LAST'],
-        ['createdAt', 'DESC'],
-      ])
-    }
-
-    it('should look for the latest division meeting for the next meeting date', async () => {
+    // Every meeting counts from the recall's first publication, so that is
+    // the only advert looked up.
+    it('should look up only the recall adverts', async () => {
       advertModel.findOne.mockResolvedValue(null)
 
       await service.getMinDateForDivisionMeeting(APPLICATION_ID)
 
-      findsLatestDivisionMeeting(advertModel.findOne.mock.calls[0])
+      expect(advertModel.findOne).toHaveBeenCalledTimes(1)
+      expect(advertModel.findOne.mock.calls[0][0].where.typeId).toEqual({
+        [Op.in]: [
+          RECALL_BANKRUPTCY_ADVERT_TYPE_ID,
+          RECALL_DECEASED_ADVERT_TYPE_ID,
+        ],
+      })
     })
   })
 
+  // The recall types are queried with Op.in, a skiptafundur or a skiptalok by
+  // its own type id.
+  const mockAdvertLookups = ({
+    divisionMeeting = null,
+    recall = null,
+  }: {
+    divisionMeeting?: Record<string, unknown> | null
+    recall?: Record<string, unknown> | null
+  }) =>
+    advertModel.findOne.mockImplementation(async (options: any) => {
+      const typeId = options.where.typeId
+
+      if (typeId === TypeIdEnum.DIVISION_MEETING) {
+        return divisionMeeting
+      }
+
+      if (typeId === TypeIdEnum.DIVISION_ENDING) {
+        return null
+      }
+
+      return recall
+    })
+
+  const recallAdvert = ({
+    firstPublication,
+    divisionMeetingDate = null,
+  }: {
+    firstPublication: string
+    divisionMeetingDate?: string | null
+  }) => ({
+    id: 'recall-advert-123',
+    createdAt: new Date('2026-11-25'),
+    divisionMeetingDate: divisionMeetingDate
+      ? new Date(divisionMeetingDate)
+      : null,
+    publications: [
+      {
+        id: 'pub-123',
+        scheduledAt: new Date(firstPublication),
+        publishedAt: new Date(firstPublication),
+      },
+    ],
+  })
+
+  const divisionMeetingAdvert = ({
+    meetingDate,
+    publishedAt,
+  }: {
+    meetingDate: string
+    publishedAt: string
+  }) => ({
+    id: 'division-meeting-123',
+    createdAt: new Date(publishedAt),
+    divisionMeetingDate: new Date(meetingDate),
+    publications: [
+      {
+        id: 'pub-456',
+        scheduledAt: new Date(publishedAt),
+        publishedAt: new Date(publishedAt),
+      },
+    ],
+  })
+
   describe('getMinDateForDivisionMeeting', () => {
-    it('should return next valid publishing date when no adverts exist', async () => {
-      // Arrange - No division meeting found
-      jest.spyOn(advertModel, 'findOne').mockResolvedValue(null)
-      // Act
-      const result = await service.getMinDateForDivisionMeeting(APPLICATION_ID)
-      // Assert
-      expect(result).toBeDefined()
-      expect(result.minDate).toBeDefined()
-      expect(result.minDate).toBeInstanceOf(Date)
+    afterEach(() => {
+      jest.useRealTimers()
     })
-    it('should return 5 business days after previous division meeting when one exists', async () => {
-      // Arrange - Previous division meeting found
-      const mockDivisionMeeting = {
-        id: 'advert-123',
-        createdAt: new Date('2026-01-01'),
-        publications: [
-          {
-            id: 'pub-123',
-            scheduledAt: new Date('2026-01-10'),
-            publishedAt: new Date('2026-01-10'),
-          },
-        ],
-      }
-      jest
-        .spyOn(advertModel, 'findOne')
-        .mockResolvedValueOnce(mockDivisionMeeting as any)
-      // Act
-      const result = await service.getMinDateForDivisionMeeting(APPLICATION_ID)
-      // Assert
-      expect(result).toBeDefined()
-      expect(result.minDate).toBeDefined()
-      // Should be 5 business days after 2026-01-10
-      expect(new Date(result.minDate).getTime()).toBeGreaterThan(
-        new Date('2026-01-10').getTime(),
-      )
-    })
-    it('should count from the previous meeting date, not its publication', async () => {
-      // Published a week and a half before the meeting it announced.
-      const meetingDate = new Date('2026-03-02T14:00:00.000Z')
-      const publishedAt = new Date('2026-02-20T00:00:00.000Z')
 
-      advertModel.findOne.mockResolvedValueOnce({
-        id: 'advert-123',
-        createdAt: new Date('2026-02-10'),
-        divisionMeetingDate: meetingDate,
-        publications: [
-          { id: 'pub-123', scheduledAt: publishedAt, publishedAt: publishedAt },
-        ],
-      } as any)
+    it('should return the next valid publishing date when no adverts exist', async () => {
+      pinClock('2026-12-02T10:00:00.000Z')
+      mockAdvertLookups({})
 
       const result = await service.getMinDateForDivisionMeeting(APPLICATION_ID)
 
-      expect(result.minDate).toEqual(addBusinessDays(meetingDate, 5))
-      expect(advertModel.findOne.mock.calls[0][0].attributes).toContain(
-        'divisionMeetingDate',
-      )
+      expect(result.minDate).toEqual(new Date('2026-12-02T10:00:00.000Z'))
     })
-    it('should return 63 days after first recall publication when no division meeting date exists', async () => {
-      // Arrange - No division meeting, but recall advert exists
-      jest.spyOn(advertModel, 'findOne').mockResolvedValueOnce(null) // No division meeting
-      const mockRecallAdvert = {
-        id: 'recall-advert-123',
-        divisionMeetingDate: null,
-        createdAt: new Date('2026-01-01'),
-        publications: [
-          {
-            id: 'pub-123',
-            scheduledAt: new Date('2026-01-05'),
-            publishedAt: new Date('2026-01-05'),
-          },
-        ],
-      }
-      jest
-        .spyOn(advertModel, 'findOne')
-        .mockResolvedValueOnce(mockRecallAdvert as any)
-      // Act
+
+    it('should give two months and a week after the first publication', async () => {
+      // 1 Dec + 2 months + 7 days = Monday 8 Feb, not 63 days on (2 Feb).
+      pinClock('2026-12-02T10:00:00.000Z')
+      mockAdvertLookups({
+        recall: recallAdvert({ firstPublication: '2026-12-01T00:00:00.000Z' }),
+      })
+
       const result = await service.getMinDateForDivisionMeeting(APPLICATION_ID)
-      // Assert
-      expect(result).toBeDefined()
-      expect(result.minDate).toBeDefined()
-      // Should be approximately 63 days after 2026-01-05
-      expect(new Date(result.minDate).getTime()).toBeGreaterThanOrEqual(
-        new Date('2026-01-05').getTime(),
-      )
+
+      expect(result.minDate).toEqual(new Date('2027-02-08T00:00:00.000Z'))
     })
-    it('should return 5 business days after division meeting date from first recall advert', async () => {
-      // Arrange - No separate division meeting, but recall advert has division meeting date
-      jest.spyOn(advertModel, 'findOne').mockResolvedValueOnce(null) // No separate division meeting
-      const mockRecallAdvert = {
-        id: 'recall-advert-123',
-        divisionMeetingDate: new Date('2026-02-01'),
-        createdAt: new Date('2026-01-01'),
-        publications: [
-          {
-            id: 'pub-123',
-            scheduledAt: new Date('2026-01-05'),
-            publishedAt: new Date('2026-01-05'),
-          },
-        ],
-      }
-      jest
-        .spyOn(advertModel, 'findOne')
-        .mockResolvedValueOnce(mockRecallAdvert as any)
-      // Act
+
+    it('should move a minimum on a weekend to the next weekday', async () => {
+      // 31 Dec + 2 months = 28 Feb, + 7 days = Sunday 7 March.
+      pinClock('2027-01-04T10:00:00.000Z')
+      mockAdvertLookups({
+        recall: recallAdvert({ firstPublication: '2026-12-31T00:00:00.000Z' }),
+      })
+
       const result = await service.getMinDateForDivisionMeeting(APPLICATION_ID)
-      // Assert
-      expect(result).toBeDefined()
-      expect(result.minDate).toBeDefined()
-      // Should be 5 business days after 2026-02-01
-      expect(new Date(result.minDate).getTime()).toBeGreaterThan(
-        new Date('2026-02-01').getTime(),
-      )
+
+      expect(result.minDate).toEqual(new Date('2027-03-08T00:00:00.000Z'))
+    })
+
+    it('should keep the minimum when a meeting is already set', async () => {
+      pinClock('2026-12-02T10:00:00.000Z')
+      mockAdvertLookups({
+        divisionMeeting: divisionMeetingAdvert({
+          meetingDate: '2027-02-22T14:00:00.000Z',
+          publishedAt: '2026-12-02T00:00:00.000Z',
+        }),
+        recall: recallAdvert({
+          firstPublication: '2026-12-01T00:00:00.000Z',
+          divisionMeetingDate: '2027-02-15T13:00:00.000Z',
+        }),
+      })
+
+      const result = await service.getMinDateForDivisionMeeting(APPLICATION_ID)
+
+      expect(result.minDate).toEqual(new Date('2027-02-08T00:00:00.000Z'))
+    })
+
+    // A meeting advertised on its own needs only a week from its own
+    // publication, which the publishing date picker enforces; the previous
+    // meeting sets no floor.
+    it('should give the next publishing day once the minimum has passed', async () => {
+      pinClock('2026-04-14T09:00:00.000Z')
+      mockAdvertLookups({
+        divisionMeeting: divisionMeetingAdvert({
+          meetingDate: '2026-04-13T14:00:00.000Z',
+          publishedAt: '2026-04-03T00:00:00.000Z',
+        }),
+        recall: recallAdvert({ firstPublication: '2026-01-05T00:00:00.000Z' }),
+      })
+
+      const result = await service.getMinDateForDivisionMeeting(APPLICATION_ID)
+
+      expect(result.minDate).toEqual(new Date('2026-04-14T09:00:00.000Z'))
     })
   })
 
@@ -417,6 +444,155 @@ describe('RecallApplicationService', () => {
       )
     })
 
+    describe('minimum after the recall', () => {
+      const allowCreateWith = (
+        lookups: Parameters<typeof mockAdvertLookups>[0],
+      ) => {
+        applicationModel.findOneOrThrow.mockResolvedValue(
+          createMockApplication() as any,
+        )
+        mockAdvertLookups(lookups)
+        advertService.createAdvert.mockResolvedValue({
+          id: 'advert-456',
+          settlement: { id: 'settlement-456' },
+        })
+      }
+
+      // First published 1 December 2026, so no meeting may be held before
+      // Monday 8 February 2027.
+      const recall = recallAdvert({
+        firstPublication: '2026-12-01T00:00:00.000Z',
+      })
+
+      const meetingOn = (meetingDate: string) =>
+        service.addDivisionMeeting(
+          APPLICATION_ID,
+          createDivisionMeetingBody({
+            meetingDate,
+            scheduledAt: '2027-01-26T00:00:00.000Z',
+          }),
+          mockUser,
+        )
+
+      beforeEach(() => {
+        pinClock('2027-01-25T10:00:00.000Z')
+      })
+
+      it('should reject a meeting before two months and a week from the first publication', async () => {
+        allowCreateWith({ recall })
+
+        const attempt = meetingOn('2027-02-07T14:00:00.000Z')
+
+        await expect(attempt).rejects.toBeInstanceOf(BadRequestException)
+        await expect(attempt).rejects.toThrow(DIVISION_MEETING_MIN_DATE_MESSAGE)
+        expect(advertService.createAdvert).not.toHaveBeenCalled()
+      })
+
+      it('should accept a meeting on that day', async () => {
+        allowCreateWith({ recall })
+
+        await meetingOn('2027-02-08T09:00:00.000Z')
+
+        expect(advertService.createAdvert).toHaveBeenCalled()
+      })
+
+      // An extra meeting dated before the one already set would be held
+      // first, so it is held to the same minimum.
+      it('should reject an extra meeting before the minimum when one is set in the recall', async () => {
+        allowCreateWith({
+          recall: recallAdvert({
+            firstPublication: '2026-12-01T00:00:00.000Z',
+            divisionMeetingDate: '2027-02-15T13:00:00.000Z',
+          }),
+        })
+
+        await expect(meetingOn('2027-02-07T14:00:00.000Z')).rejects.toThrow(
+          DIVISION_MEETING_MIN_DATE_MESSAGE,
+        )
+        expect(advertService.createAdvert).not.toHaveBeenCalled()
+      })
+
+      it('should reject an extra meeting before the minimum when one is already advertised', async () => {
+        allowCreateWith({
+          divisionMeeting: divisionMeetingAdvert({
+            meetingDate: '2027-02-22T14:00:00.000Z',
+            publishedAt: '2027-01-20T00:00:00.000Z',
+          }),
+          recall,
+        })
+
+        await expect(meetingOn('2027-02-07T14:00:00.000Z')).rejects.toThrow(
+          DIVISION_MEETING_MIN_DATE_MESSAGE,
+        )
+        expect(advertService.createAdvert).not.toHaveBeenCalled()
+      })
+
+      it('should skip the check when no recall has been published', async () => {
+        allowCreateWith({})
+
+        await meetingOn('2027-02-02T14:00:00.000Z')
+
+        expect(advertService.createAdvert).toHaveBeenCalled()
+      })
+    })
+
+    describe('later meetings', () => {
+      const allowCreateAfter = (previousMeetingDate: string) => {
+        applicationModel.findOneOrThrow.mockResolvedValue(
+          createMockApplication() as any,
+        )
+        mockAdvertLookups({
+          divisionMeeting: divisionMeetingAdvert({
+            meetingDate: previousMeetingDate,
+            publishedAt: '2026-04-01T00:00:00.000Z',
+          }),
+          recall: recallAdvert({
+            firstPublication: '2026-01-05T00:00:00.000Z',
+          }),
+        })
+        advertService.createAdvert.mockResolvedValue({
+          id: 'advert-456',
+          settlement: { id: 'settlement-456' },
+        })
+      }
+
+      beforeEach(() => {
+        pinClock('2026-04-20T09:00:00.000Z')
+      })
+
+      // The client's example: last meeting 13 April, advert published 20
+      // April, next meeting 27 April.
+      it('should accept a meeting a week after its own publication', async () => {
+        allowCreateAfter('2026-04-13T14:00:00.000Z')
+
+        await service.addDivisionMeeting(
+          APPLICATION_ID,
+          createDivisionMeetingBody({
+            meetingDate: '2026-04-27T14:00:00.000Z',
+            scheduledAt: '2026-04-20T00:00:00.000Z',
+          }),
+          mockUser,
+        )
+
+        expect(advertService.createAdvert).toHaveBeenCalled()
+      })
+
+      it('should accept a meeting less than a week after the previous one', async () => {
+        allowCreateAfter('2026-04-24T14:00:00.000Z')
+
+        await service.addDivisionMeeting(
+          APPLICATION_ID,
+          createDivisionMeetingBody({
+            meetingDate: '2026-04-27T14:00:00.000Z',
+            scheduledAt: '2026-04-20T00:00:00.000Z',
+          }),
+          mockUser,
+        )
+
+        expect(advertService.createAdvert).toHaveBeenCalled()
+      })
+    })
+
     it('should clone the current settlement into a new advert settlement', async () => {
       const application = createMockApplication()
 
@@ -474,6 +650,67 @@ describe('RecallApplicationService', () => {
       expect(application.update).toHaveBeenCalledWith({
         settlementId: 'settlement-456',
       })
+    })
+  })
+
+  describe('submitRecallApplication', () => {
+    // First published 1 December 2026, so a meeting set in the recall may be
+    // held from Monday 8 February 2027.
+    beforeEach(() => {
+      pinClock('2026-12-01T08:00:00.000Z')
+    })
+
+    afterEach(() => {
+      jest.useRealTimers()
+    })
+
+    const bankruptcyAnswers = (meetingDate: string) => ({
+      prequisitesAccepted: true,
+      publishingDates: ['2026-12-01T00:00:00.000Z', '2026-12-08T00:00:00.000Z'],
+      signature: { name: 'Skiptastjóri' },
+      communicationChannels: [{ email: 'skiptastjori@example.com' }],
+      fields: {
+        courtAndJudgmentFields: {
+          courtDistrict: {
+            id: '00000000-0000-4000-8000-000000000000',
+            title: 'Héraðsdómur Reykjavíkur',
+            slug: 'heradsdomur-reykjavikur',
+          },
+          judgmentDate: '2026-11-20T00:00:00.000Z',
+        },
+        divisionMeetingFields: {
+          meetingDate,
+          meetingLocation: 'Skrifstofa skiptastjóra',
+        },
+        settlementFields: {
+          name: 'Jón Jónsson',
+          nationalId: '0101302399',
+          address: 'Gata 1',
+          liquidatorName: 'Skiptastjóri',
+          liquidatorLocation: 'Reykjavík',
+          recallRequirementStatementType: 'LIQUIDATOR_LOCATION',
+          recallRequirementStatementLocation: 'Reykjavík',
+          deadlineDate: '2026-11-15T00:00:00.000Z',
+        },
+      },
+    })
+
+    it('should reject a meeting before two months and a week from the first publication', async () => {
+      applicationModel.findOneOrThrow.mockResolvedValue(
+        createMockApplication({
+          answers: bankruptcyAnswers('2027-02-07T13:00:00.000Z'),
+        }) as any,
+      )
+
+      await expect(
+        service.submitRecallApplication(APPLICATION_ID, mockUser),
+      ).rejects.toBeInstanceOf(BadRequestException)
+
+      expect(
+        logger.error.mock.calls[0][1].error.properties.fields.properties
+          .divisionMeetingFields.properties.meetingDate.errors,
+      ).toEqual([DIVISION_MEETING_MIN_DATE_MESSAGE])
+      expect(advertService.createAdvert).not.toHaveBeenCalled()
     })
   })
 

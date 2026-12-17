@@ -4,7 +4,11 @@ import { GridContainer } from '@dmr.is/ui/components/island-is/GridContainer'
 import { GridRow } from '@dmr.is/ui/components/island-is/GridRow'
 import { Text } from '@dmr.is/ui/components/island-is/Text'
 
-export default function Page() {
+import { getSubscriptionFee } from '../../../lib/subscription-fee'
+
+export default async function Page() {
+  const fee = await getSubscriptionFee()
+
   return (
     <GridContainer>
       <GridRow>
@@ -220,7 +224,7 @@ export default function Page() {
                         }}
                       >
                         <p>
-                          1. Verð fyrir netáskrift er kr. 4.500 fyrir árið.{' '}
+                          1. Verð fyrir netáskrift er kr. {fee} fyrir árið.{' '}
                           <br />
                           2. Fyrir Lögbirtingablað í prentuðu formi skal
                           greiddur kostnaður við prentun og sendingu, hvort

@@ -7,7 +7,7 @@ import {
   InternalServerErrorException,
   NotFoundException,
 } from '@nestjs/common'
-import { getModelToken } from '@nestjs/sequelize'
+import { getConnectionToken, getModelToken } from '@nestjs/sequelize'
 import { Test } from '@nestjs/testing'
 
 import {
@@ -20,30 +20,16 @@ import {
 } from '@dmr.is/doe-shared'
 import { LOGGER_PROVIDER } from '@dmr.is/logging'
 
+import { validKennitala } from '../company/utils/valid-kennitala.testing'
 import { PartnerClientModel } from './models/partner-client.model'
+import { PartnerClientApplicationStatusEnum } from './models/partner-client-application.enums'
+import { PartnerClientApplicationModel } from './models/partner-client-application.model'
 import { PartnerClientKeyModel } from './models/partner-client-key.model'
 import { PartnerClientService } from './partner-client.service'
 
 const PEPPER = 'spec-pepper-not-a-real-secret-but-long-enough'
 const ADMIN_ID = '22222222-2222-2222-2222-222222222222'
 const CLIENT_ID = '33333333-3333-3333-3333-333333333333'
-
-/**
- * A checksum-valid kennitala, computed rather than written out so the source
- * carries no real-looking ID (`disallow-kennitalas`).
- */
-const validKennitala = (first8: string): string => {
-  const weights = [3, 2, 7, 6, 5, 4, 3, 2]
-  const sum = weights.reduce(
-    (acc, weight, index) => acc + weight * Number(first8[index]),
-    0,
-  )
-  const check = (11 - (sum % 11)) % 11
-  if (check === 10) {
-    throw new Error(`no valid check digit for ${first8}`)
-  }
-  return `${first8}${check}0`
-}
 
 const FIRM_NATIONAL_ID = validKennitala('55010121')
 
@@ -87,6 +73,10 @@ describe('PartnerClientService', () => {
     count: jest.Mock
     update: jest.Mock
   }
+  let applications: { findOne: jest.Mock }
+  /** The transaction create opens for itself when the caller passes none. */
+  let ownTransaction: { afterCommit: jest.Mock }
+  let sequelize: { transaction: jest.Mock; query: jest.Mock }
 
   beforeEach(async () => {
     jest.clearAllMocks()
@@ -110,12 +100,26 @@ describe('PartnerClientService', () => {
       update: jest.fn().mockResolvedValue([1]),
     }
 
+    applications = { findOne: jest.fn().mockResolvedValue(null) }
+    ownTransaction = { afterCommit: jest.fn((fn) => fn()) }
+    sequelize = {
+      transaction: jest
+        .fn()
+        .mockImplementation(async (_options, fn) => fn(ownTransaction)),
+      query: jest.fn().mockResolvedValue([]),
+    }
+
     const module = await Test.createTestingModule({
       providers: [
         PartnerClientService,
         { provide: LOGGER_PROVIDER, useValue: mockLogger },
         { provide: getModelToken(PartnerClientModel), useValue: clients },
         { provide: getModelToken(PartnerClientKeyModel), useValue: keys },
+        {
+          provide: getModelToken(PartnerClientApplicationModel),
+          useValue: applications,
+        },
+        { provide: getConnectionToken(), useValue: sequelize },
       ],
     }).compile()
 
@@ -149,7 +153,102 @@ describe('PartnerClientService', () => {
           name: 'Kjarni',
           createdByUserId: ADMIN_ID,
         }),
+        { transaction: ownTransaction },
       )
+    })
+
+    it('stores the payroll system and runs inside a caller transaction', async () => {
+      const transaction = { afterCommit: jest.fn() } as never
+
+      await create({
+        payrollSystemName: '  Kjarni  ',
+        transaction,
+        fromApplicationId: 'application-1',
+      })
+
+      expect(sequelize.transaction).not.toHaveBeenCalled()
+
+      expect(clients.findOne).toHaveBeenCalledWith(
+        expect.objectContaining({ transaction }),
+      )
+      expect(clients.create).toHaveBeenCalledWith(
+        expect.objectContaining({ payrollSystemName: 'Kjarni' }),
+        { transaction },
+      )
+    })
+
+    it('takes the per-kennitala lock before reading anything', async () => {
+      await create()
+
+      expect(sequelize.query).toHaveBeenCalledWith(
+        'SELECT pg_advisory_xact_lock(hashtext(:key))',
+        expect.objectContaining({
+          replacements: { key: `doe_partner_client:${FIRM_NATIONAL_ID}` },
+          transaction: ownTransaction,
+        }),
+      )
+      const lockedAt = sequelize.query.mock.invocationCallOrder[0]
+      expect(lockedAt).toBeLessThan(
+        applications.findOne.mock.invocationCallOrder[0],
+      )
+      expect(lockedAt).toBeLessThan(clients.findOne.mock.invocationCallOrder[0])
+    })
+
+    /**
+     * Creating the firm directly would leave its waiting application
+     * unapprovable. The admin approves that application instead.
+     */
+    it('refuses a direct approval while an application is pending', async () => {
+      applications.findOne.mockResolvedValue({ id: 'application-1' })
+
+      const error = await create().catch((e) => e)
+
+      expect(error).toBeInstanceOf(ConflictException)
+      expect(error.getResponse()).toMatchObject({
+        translatedMessage: expect.any(String),
+      })
+      expect(applications.findOne).toHaveBeenCalledWith({
+        where: {
+          nationalId: FIRM_NATIONAL_ID,
+          status: PartnerClientApplicationStatusEnum.PENDING,
+        },
+        transaction: ownTransaction,
+      })
+      expect(clients.create).not.toHaveBeenCalled()
+    })
+
+    it('lets the approval of that very application through', async () => {
+      await create({
+        transaction: { afterCommit: jest.fn() } as never,
+        fromApplicationId: 'application-1',
+      })
+
+      expect(applications.findOne).not.toHaveBeenCalled()
+      expect(clients.create).toHaveBeenCalled()
+    })
+
+    it('logs the approval only once the transaction commits', async () => {
+      const transaction = { afterCommit: jest.fn() }
+
+      await create({ transaction, fromApplicationId: 'application-1' })
+
+      expect(mockLogger.info).not.toHaveBeenCalledWith(
+        expect.stringContaining('Approved partner client'),
+        expect.anything(),
+      )
+
+      transaction.afterCommit.mock.calls[0][0]()
+
+      expect(mockLogger.info).toHaveBeenCalledWith(
+        expect.stringContaining('Approved partner client'),
+        expect.anything(),
+      )
+    })
+
+    it('stores no payroll system when none is given', async () => {
+      await create()
+
+      expect(clients.create.mock.calls[0][0].payrollSystemName).toBeNull()
     })
 
     /**
@@ -194,6 +293,7 @@ describe('PartnerClientService', () => {
       await expect(create()).rejects.toBeInstanceOf(ConflictException)
       expect(clients.findOne).toHaveBeenCalledWith({
         where: { nationalId: FIRM_NATIONAL_ID, revokedAt: null },
+        transaction: ownTransaction,
       })
       expect(clients.create).not.toHaveBeenCalled()
     })
@@ -216,11 +316,17 @@ describe('PartnerClientService', () => {
           id: CLIENT_ID,
           name: 'Kjarni',
           nationalId: FIRM_NATIONAL_ID,
+          payrollSystemName: 'Kjarni laun',
         }),
       ])
 
       await expect(service.listProviders()).resolves.toEqual([
-        { id: CLIENT_ID, name: 'Kjarni', nationalId: FIRM_NATIONAL_ID },
+        {
+          id: CLIENT_ID,
+          name: 'Kjarni',
+          nationalId: FIRM_NATIONAL_ID,
+          payrollSystemName: 'Kjarni laun',
+        },
       ])
       expect(clients.findAll).toHaveBeenCalledWith({
         where: { revokedAt: null },

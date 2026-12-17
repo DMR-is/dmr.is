@@ -1,5 +1,4 @@
 import {
-  bundleNeutralIntoFemale,
   computeSalaryAggregateSnapshot,
   computeSalaryRegression,
   computeSalaryScoreBucketSnapshots,
@@ -123,24 +122,30 @@ function computeScoreBuckets(points: EmployeeDataPoint[]): ScoreBucketDto[] {
       wageGapPercent: roundNullable(snapshot.salaryDifferences.maleFemale, 1),
       maleCount: bucket.counts.male,
       femaleCount: bucket.counts.female,
+      neutralAverageSalary:
+        bucket.counts.neutral > 0
+          ? roundNullable(snapshot.neutral.average, 2)
+          : null,
+      neutralMedianSalary:
+        bucket.counts.neutral > 0
+          ? roundNullable(snapshot.neutral.median, 2)
+          : null,
+      neutralCount: bucket.counts.neutral,
     }
   })
 }
 
 function computeTotals(points: EmployeeDataPoint[]): SalaryTotalsDto {
-  const males = points.filter(
-    (point) => bundleNeutralIntoFemale(point.gender) === GenderEnum.MALE,
-  )
-  // NEUTRAL is bundled with FEMALE (M vs F+N).
-  const females = points.filter(
-    (point) => bundleNeutralIntoFemale(point.gender) === GenderEnum.FEMALE,
-  )
+  // Three cohorts since v5: `female` is women only, kynsegin have their own.
+  const count = (gender: GenderEnum) =>
+    points.filter((point) => point.gender === gender).length
   const snapshot = computeSalaryAggregateSnapshot(
     points.map((point) => ({
       gender: point.gender,
       salary: point.regularHourlyWage,
     })),
   )
+  const neutralCount = count(GenderEnum.NEUTRAL)
 
   return {
     maleAverageSalary: roundNullable(snapshot.male.average, 2) ?? 0,
@@ -150,7 +155,12 @@ function computeTotals(points: EmployeeDataPoint[]): SalaryTotalsDto {
     femaleMedianSalary: roundNullable(snapshot.female.median, 2) ?? 0,
     overallMedianSalary: roundNullable(snapshot.overall.median, 2) ?? 0,
     wageGapPercent: roundNullable(snapshot.salaryDifferences.maleFemale, 1),
-    maleCount: males.length,
-    femaleCount: females.length,
+    maleCount: count(GenderEnum.MALE),
+    femaleCount: count(GenderEnum.FEMALE),
+    neutralAverageSalary:
+      neutralCount > 0 ? roundNullable(snapshot.neutral.average, 2) : null,
+    neutralMedianSalary:
+      neutralCount > 0 ? roundNullable(snapshot.neutral.median, 2) : null,
+    neutralCount,
   }
 }

@@ -35,6 +35,12 @@ export type RegulationSearchResults = {
   totalItems: number
   /** ReguationListItems for this page */
   data: Array<RegulationListItem>
+  /**
+   * `true` when the search index could not be queried. The rest of the
+   * response is then an empty result, not a real "no hits" — clients can tell
+   * the two apart by this flag. Absent on a successful search.
+   */
+  searchUnavailable?: true
 }
 
 // ---------------------------------------------------------------------------

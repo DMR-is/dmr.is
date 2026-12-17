@@ -1,5 +1,15 @@
 import type { ReactNode } from 'react'
 
+import type {
+  MailboxDeliveryKindEnum,
+  MailboxDeliveryStatusEnum,
+  NoticeIssueChannelEnum,
+  NoticeIssueKindEnum,
+  NoticeIssueStatusEnum,
+  NoticeReasonEnum,
+  ReportTypeEnum,
+} from '../gen/fetch/types.gen'
+
 export const frontPageText = {
   heroTitle: 'Ritstjórn Jafnréttisstofu',
   heroImageAlt: 'Ritstjórn Jafnréttisstofu',
@@ -30,6 +40,16 @@ export const frontPageText = {
     last30: 'Hlutfall mála eftir stöðu síðustu 30 daga.',
     thisYear: 'Hlutfall mála eftir stöðu á þessu ári.',
     allTime: 'Hlutfall mála eftir stöðu frá upphafi.',
+  },
+  partnerApplications: {
+    title: 'Umsóknir þjónustuaðila',
+    message: (count: number) =>
+      count === 1
+        ? 'Ein umsókn um að gerast þjónustuaðili bíður afgreiðslu.'
+        : count % 10 === 1 && count % 100 !== 11
+          ? `${count} umsókn um að gerast þjónustuaðili bíður afgreiðslu.`
+          : `${count} umsóknir um að gerast þjónustuaðili bíða afgreiðslu.`,
+    linkText: 'Skoða umsóknir',
   },
   panelExport: {
     title: 'Gagnaútdráttur',
@@ -275,9 +295,9 @@ export const reportText = {
   breadcrumbOverview: 'Yfirlit',
   sidebarTitle: 'Upplýsingar',
   /**
-   * The two documents an approval emails to the company. Reviewers can open
-   * them at any status, which is the point: the document should be read before
-   * the approval that sends it, not after.
+   * The documents an approval emails to the company. Reviewers can open them at
+   * any status, which is the point: the document should be read before the
+   * approval that sends it, not after.
    */
   documents: {
     heading: 'Skjöl',
@@ -403,6 +423,21 @@ export const reportText = {
     attachmentDownload: 'Sækja',
   },
   salaryTab: {
+    /**
+     * Shown only on a v5 report with kynsegin. "Karlar og konur" is the
+     * default: the figures the regulation asks for, as the salary PDF prints
+     * them. "Með kynsegin" adds kynsegin to every descriptive figure. The
+     * binding men vs women gap and verdict read the same in both.
+     */
+    viewSwitch: {
+      legend: 'Sýna niðurstöður fyrir',
+      menAndWomen: 'Karlar og konur',
+      withNeutral: 'Með kynsegin',
+      menAndWomenHint:
+        'Niðurstöður karla og kvenna, eins og reglugerðin kveður á um. Kynsegin starfsfólk er ekki með í neinum tölum.',
+      withNeutralHint:
+        'Kynsegin starfsfólk bætist við meðaltímakaup, dreifingu, aukagreiðslur og viðbótarlaun, samtölur og ábendingar. Launamunur karla og kvenna og niðurstaða gagnvart viðmiði eru óbreytt.',
+    },
     emptyTitle: 'Engin skýrslugjöf ',
     emptyMessage:
       'Engin skýrslugjöf fannst. Vinsamlegast hafðu samband við fyrirtækið til að fá frekari upplýsingar.',
@@ -417,6 +452,9 @@ export const reportText = {
       'Munur á meðaltímakaupi karla og kvenna, án leiðréttingar. Ekki borið við viðmið.',
     avgSalaryMale: 'Meðaltímakaup karla',
     avgSalaryFemale: 'Meðaltímakaup kvenna',
+    // Rendered only when `result.neutralComparison` is non-null — the single
+    // gate for every kynsegin element on this page.
+    avgSalaryNeutral: 'Meðaltímakaup kynsegin',
     wageGapLabel: 'Óleiðréttur launamunur',
 
     /**
@@ -451,6 +489,13 @@ export const reportText = {
     cohortCountsLabel: 'Fjöldi í greiningu',
     cohortMale: 'karlar',
     cohortFemale: 'konur',
+    /**
+     * Calculation v5: kynsegin are outside the binding men vs women gap, so
+     * wherever its cohort counts are printed, the ones left out are named too —
+     * otherwise the counts silently stop adding up to the workforce.
+     */
+    cohortNeutralExcludedPrefix: 'Kynsegin starfsfólk',
+    cohortNeutralExcludedSuffix: 'er ekki með í þessum útreikningi.',
 
     /**
      * ── Unavailable states ───────────────────────────────────────────────────
@@ -476,6 +521,37 @@ export const reportText = {
         'Starfsmatsstig kynjanna skarast ekki. Það er raunveruleg niðurstaða — algjör kynjaskipting starfa — en leiðrétta talan byggir þá á framreikningi utan gagnasviðs.',
       NO_SCORE_VARIATION:
         'Öll starfsmatsstig eru eins, því er ekki unnt að greina hvað stig skýra.',
+      // "Með kynsegin" only. The PDF and the "Karlar og konur" view leave it
+      // out: they read as if kynsegin did not exist.
+      NEUTRAL_EXCLUDED_FROM_GAP:
+        'Launamunur er reiknaður milli karla og kvenna. Kynsegin starfsfólk er ekki með í þessum útreikningi; launamunur karla og kynsegin er sýndur sér, til upplýsinga.',
+    },
+
+    /**
+     * ── Karlar og kynsegin (calculation v5) ──────────────────────────────────
+     *
+     * FOR INFORMATION ONLY. Same method as the binding figures, over a men +
+     * kynsegin fit, but it decides nothing: no benchmark, no Yfir/Undir viðmiði,
+     * no úrbótaáætlun. The description says so first, because on screen it
+     * looks like the binding block above it. "Með kynsegin" only; the PDF
+     * never shows it.
+     */
+    neutralComparison: {
+      heading: 'Launamunur karla og kynsegin',
+      description:
+        'Til upplýsinga — ekki borið við viðmið og kallar ekki á úrbótaáætlun. Reiknaður með sömu aðferð, með karla sem samanburðarhóp.',
+      headcountLabel: 'Fjöldi kynsegin starfsfólks',
+      rawLabel: 'Óleiðréttur launamunur',
+      adjustedLabel: 'Leiðréttur launamunur',
+      disfavourNeutral: 'í óhag kynsegin',
+      disfavourMale: 'í óhag karla',
+      disfavourNone: 'engin átt',
+      blockers: {
+        EMPTY_MALE_COHORT:
+          'Engir karlar í skýrslunni, því er ekki unnt að bera laun kynsegin saman við laun karla.',
+        EMPTY_NEUTRAL_COHORT:
+          'Ekkert kynsegin starfsfólk með gilt tímakaup, því er ekki unnt að bera laun kynsegin saman við laun karla.',
+      },
     },
 
     /**
@@ -525,16 +601,28 @@ export const reportText = {
       label: 'Starfsmenn í greiningu',
       male: 'karlar',
       female: 'konur',
+      neutral: 'kynsegin',
       separator: ' · ',
-      // The counts split men against women-and-kynsegin, exactly as every
-      // figure on this page does. Stated rather than assumed: a reviewer
-      // counting heads against the company's own records needs to know which
-      // convention produced the two numbers.
-      hint: 'Kynsegin og hlutlaus skráning kyns eru talin með konum, eins og í öllum útreikningum á síðunni.',
+      // Which convention produced the counts, stated rather than assumed: a
+      // reviewer counting heads against the company's own records needs to
+      // know. Before calculation v5 the counts split men against
+      // women-and-kynsegin, exactly as every figure on such a report does.
+      hintLegacy:
+        'Kynsegin og hlutlaus skráning kyns eru talin með konum, eins og í öllum útreikningum á síðunni.',
+      // From v5, kynsegin are their own cohort and outside the binding gap.
+      hintNeutral:
+        'Kynsegin eru talin sér. Launamunur er reiknaður milli karla og kvenna; launamunur karla og kynsegin er sýndur sér, til upplýsinga.',
     },
     chartTitle: 'Stig á móti reglulegu tímakaupi',
     chartDescription:
       'Viðmiðslínan er væntanlegt tímakaup eftir stigum. Launafrávik hvers starfsmanns er mælt frá henni, og úrbótaáætlun getur tekið til starfsmanna á báða vegu — bæði undir línunni og yfir henni.',
+    /**
+     * "Með kynsegin" only. The drawn line stays the binding men vs women fit,
+     * but there ábendingar are measured against the gender-blind fit over every
+     * employee, so a marked point can sit on the other side of the line.
+     */
+    chartDescriptionWithNeutral:
+      'Ábendingar eru mældar frá línu yfir allt starfsfólk, ekki frá viðmiðslínunni.',
     chartScaleScore: 'stig',
     chartScaleCurrency: 'kr./klst.',
     chartRegressionSeries: 'Væntanlegt tímakaup',
@@ -570,6 +658,12 @@ export const reportText = {
        */
       inMinimumSet: 'Í úrbótaáætlun',
       isAbending: 'Ábending — engra skýringa krafist',
+      /**
+       * On a kynsegin dot (calculation v5): it has no Væntanlegt or
+       * Launafrávik, because those are measured from the men vs women curve
+       * drawn on the chart, which kynsegin are not part of.
+       */
+      notInGap: 'Ekki með í útreikningi launamunar karla og kvenna',
     },
     /**
      * The ring on a marked dot, named in the legend so the mark is never a
@@ -756,6 +850,7 @@ export const reportText = {
       totalHeader: 'Samtals',
       male: 'Karl',
       female: 'Kona',
+      neutral: 'Kynsegin',
       overall: 'Allir',
       /**
        * The screenshot's "Launamunur kynjanna" row. This is the ÓLEIÐRÉTTI
@@ -896,22 +991,58 @@ export const reportText = {
       'Ekki tókst við sendingu að staðfesta að áminning um skil jafnréttisáætlunar hefði borist í pósthólf á island.is',
     reminderUnconfirmedSalary:
       'Ekki tókst við sendingu að staðfesta að áminning um skil jafnlaunaskýrslu hefði borist í pósthólf á island.is',
-    // Admin-authored mail. All three outcomes are recorded, and the two
-    // non-deliveries are worded as such: an entry that read "sendi tölvupóst"
-    // for a message that never arrived is worse than no entry at all.
-    customEmailSent: 'sendi tölvupóst',
-    customEmailSentNoActor: 'Tölvupóstur sendur á fyrirtæki {company}',
-    customEmailFailed: 'sendi tölvupóst sem komst ekki til skila',
+    // A report's notices, logged by the notice outbox. The headline names the
+    // notice with Tilkynningar's own labels (noticeIssuesText.noticeKindLabels,
+    // per report type) and then the channel; a failure's reason is the
+    // entry's body. No actor: the system sends them.
+    //
+    // The labels below are only for an entry whose report has been deleted,
+    // so its type is unknown. Same noun-phrase shape as Tilkynningar's.
+    reportNoticeKindNoType: {
+      REPORT_SUBMITTED: 'Móttaka skýrslu',
+      REPORT_APPROVED: 'Samþykki skýrslu',
+      REPORT_DENIED: 'Synjun skýrslu',
+    },
+    reportNoticeSentMailbox: '{notice}: tilkynning send í pósthólf á island.is',
+    reportNoticeSentEmail: '{notice}: tilkynning send í tölvupósti',
+    reportNoticeFailed: '{notice}: tilkynning komst ekki til skila',
+    // The email that tells a report's contact about a reviewer's comment.
+    // The report's type is the entry's body, in sharedText.typeLabels' words
+    // so the timeline names it as the Skýrslur tab on the same page does.
+    commentNotificationSent: 'sendi athugasemd og tilkynningu í tölvupósti',
+    commentNotificationSentNoActor:
+      'Tilkynning um athugasemd send í tölvupósti',
+    commentNotificationFailed:
+      'sendi athugasemd en tilkynning í tölvupósti komst ekki til skila',
+    commentNotificationFailedNoActor:
+      'Tilkynning um athugasemd komst ekki til skila',
+    commentNotificationSkipped:
+      'sendi athugasemd en engin tilkynning fór út: ekkert netfang á skýrslunni',
+    commentNotificationSkippedNoActor:
+      'Tilkynning um athugasemd ekki send: ekkert netfang á skýrslunni',
+    // Admin-authored messages. Every outcome is recorded, and the
+    // non-deliveries are worded as such: an entry that read "sendi skilaboð"
+    // for a message that never arrived is worse than no entry at all. The
+    // channel (pósthólf or tölvupóstur) is in each entry's detail, after the
+    // subject, since one message reaches some companies each way.
+    customEmailSent: 'sendi skilaboð',
+    customEmailSentNoActor: 'Skilaboð send á fyrirtæki {company}',
+    customEmailFailed: 'sendi skilaboð sem komust ekki til skila',
     customEmailFailedNoActor:
-      'Tölvupóstur til fyrirtækis {company} komst ekki til skila',
-    customEmailSkipped: 'sendi tölvupóst sem var ekki sendur',
+      'Skilaboð til fyrirtækis {company} komust ekki til skila',
+    customEmailSkipped: 'sendi skilaboð sem voru ekki send',
     customEmailSkippedNoActor:
-      'Tölvupóstur til fyrirtækis {company} var ekki sendur',
+      'Skilaboð til fyrirtækis {company} voru ekki send',
+    // Not "komust ekki": One may have sent it, and a resend would duplicate it.
+    customEmailUnconfirmed:
+      'sendi skilaboð í pósthólf á island.is en ekki tókst að staðfesta að þau bærust',
+    customEmailUnconfirmedNoActor:
+      'Ekki tókst að staðfesta að skilaboð til fyrirtækis {company} bærust í pósthólf á island.is',
     customEmailSubject: 'Efni',
-    customEmailShow: 'Sjá tölvupóst',
-    customEmailHide: 'Fela tölvupóst',
-    customEmailLoading: 'Sæki tölvupóst…',
-    customEmailError: 'Ekki tókst að sækja tölvupóstinn',
+    customEmailShow: 'Sjá skilaboð',
+    customEmailHide: 'Fela skilaboð',
+    customEmailLoading: 'Sæki skilaboð…',
+    customEmailError: 'Ekki tókst að sækja skilaboðin',
     customEmailAttachments: 'Viðhengi',
     customEmailCopyTo: 'Afrit sent á',
     reminderTierSixMonths: 'Sex mánaða áminning',
@@ -1113,10 +1244,48 @@ export const companiesText = {
     rowPrefix: 'Lína',
   },
   sendEmail: {
-    // Both entry points, list and detail, open the same modal.
-    listButton: 'Senda tölvupóst',
-    detailButton: 'Senda tölvupóst',
-    title: 'Senda tölvupóst',
+    // Both entry points, list and detail, open the same modal. "Skilaboð", not
+    // "tölvupóstur": the admin chooses whether they go to the island.is mailbox
+    // or by email.
+    listButton: 'Senda skilaboð',
+    detailButton: 'Senda skilaboð',
+    title: 'Senda skilaboð',
+
+    // Channel — chosen by the admin for the whole message, never switched per
+    // company behind her back.
+    channelLabel: 'Sendingarrás',
+    channelMailbox: 'Stafrænt pósthólf',
+    channelEmail: 'Tölvupóstur',
+    channelMailboxHint: 'Á island.is eftir kennitölu',
+    channelEmailHint: 'Á skráð netfang fyrirtækis',
+    channelSingleEmailHint: 'Á valin netföng',
+    footerSummary: (count: number, channel: string) =>
+      `${count} ${count % 10 === 1 && count % 100 !== 11 ? 'viðtakandi' : 'viðtakendur'} · ${channel}`,
+
+    // Recipients — pre-selected from the register's filter, editable here.
+    recipientsLabel: 'Viðtakendur',
+    recipientsSearch: 'Leita eftir nafni eða kennitölu',
+    recipientsSearchEmpty: 'Ekkert fyrirtæki passar við leitina',
+    recipientsNone:
+      'Engin fyrirtæki valin. Leitaðu að fyrirtæki til að bæta því við.',
+    recipientsLoading: 'Sæki fyrirtæki…',
+    recipientsError: 'Ekki tókst að sækja fyrirtækin',
+    removeCompany: 'Fjarlægja',
+    addCompany: 'Bæta við',
+    selectedCompanies: 'Í viðtakendalista',
+    otherCompanies: 'Önnur fyrirtæki',
+    flagNoEmail: 'Ekkert netfang',
+    mailboxDisabled:
+      'Ekki er hægt að senda í stafrænt pósthólf fyrir þetta val.',
+    tooManyCompanies: 'Veldu að hámarki 5.000 fyrirtæki.',
+    flagQuarantined: 'Í vari',
+    // Shown before she continues, so nobody finds out from the confirmation
+    // step. Leads with who gets the message; the rest is the exception.
+    reachableTitle: (reachable: number) =>
+      reachable % 10 === 1 && reachable % 100 !== 11
+        ? `${reachable} fyrirtæki fær skilaboðin`
+        : `${reachable} fyrirtæki fá skilaboðin`,
+    skippedSummary: (count: number) => `${count} verður sleppt`,
 
     // Step 1 — compose
     stepComposeHeading: 'Efni',
@@ -1136,16 +1305,20 @@ export const companiesText = {
     addAttachment: 'Bæta við viðhengi',
     removeAttachment: 'Fjarlægja',
     attachmentUploading: 'Hleð upp…',
-    attachmentLimits: 'Að hámarki 5 viðhengi, samtals 5 MB.',
+    attachmentLimits: 'Aðeins PDF-skjöl, að hámarki 5 viðhengi, samtals 5 MB.',
     attachmentTooManyError: 'Að hámarki er hægt að hengja við 5 skrár',
     attachmentTooLargeError: 'Viðhengi mega samtals ekki vera stærri en 5 MB',
-    attachmentTypeError: 'Þessi skráargerð er ekki leyfð sem viðhengi',
+    attachmentTypeError: 'Aðeins PDF-skjöl eru leyfð sem viðhengi',
     attachmentUploadError: 'Ekki tókst að hlaða upp viðhengi',
     continue: 'Halda áfram',
 
     // Step 2 — confirm
     stepPreviewHeading: 'Yfirlit',
     recipientsHeading: 'Viðtakendur',
+    // Split by channel: the mailbox reaches companies by kennitala, so a company
+    // with no address on file still gets the message there.
+    recipientsMailboxHeading: 'Í stafrænt pósthólf á island.is',
+    recipientsEmailHeading: 'Í tölvupósti',
     showRecipients: 'Sýna netföng',
     hideRecipients: 'Fela netföng',
     // The gap between the button count and this one is deliberate and explained
@@ -1160,16 +1333,24 @@ export const companiesText = {
     previewLoading: 'Sæki viðtakendur…',
     previewError: 'Ekki tókst að sækja viðtakendur',
     previewMessage:
-      'Vinsamlegast farðu vel yfir tölvupóstinn og viðtakendur áður en þú sendir.',
-    noRecipients: 'Engin fyrirtæki með skráð netfang fundust',
+      'Vinsamlegast farðu vel yfir skilaboðin og viðtakendur áður en þú sendir.',
+    noRecipients: 'Engin fyrirtæki fundust sem hægt er að senda á',
     back: 'Til baka',
     send: 'Senda',
     cancel: 'Hætta við',
 
     // "Sett í sendingu", not "Sent": the API returns before anything is
     // delivered, and per-recipient outcomes land on the company timelines.
-    successToast: 'Tölvupóstur settur í sendingu',
-    errorToast: 'Villa við að senda tölvupóst',
+    successToast: 'Skilaboð sett í sendingu',
+    errorToast: 'Villa við að senda skilaboð',
+    // Counts per channel, on the send button, the summary and the toast.
+    channelSummary: (mailbox: number, email: number) =>
+      [
+        mailbox ? `${mailbox} í stafrænt pósthólf` : null,
+        email ? `${email} í tölvupósti` : null,
+      ]
+        .filter(Boolean)
+        .join(', ') || '0',
   },
   detailView: {
     heading: 'Upplýsingar um fyrirtæki',
@@ -1532,27 +1713,8 @@ export const systemSettingsText = {
     checkFailedMessage: (reason: string, time: string) =>
       `${reason}. Prófað kl. ${time}`,
     checkError: 'Ekki tókst að prófa tenginguna',
-    recentHeading: 'Nýlegar sendingar í pósthólf',
-    recentNoData: 'Engar sendingar í pósthólf enn',
-    recentLoadError: 'Ekki tókst að sækja nýlegar sendingar',
-    recentColumns: {
-      kind: 'Tegund',
-      company: 'Fyrirtæki',
-      sentAt: 'Sent',
-      document: 'Skjal í One',
-    },
-    mailboxKindLabels: {
-      OVERDUE_NOTICE: 'Tilkynning um vanskil',
-      FINES_PRECURSOR: 'Viðvörun um dagsektir',
-      SALARY_REPORT_SUBMITTED: 'Staðfesting á móttöku, jafnlaunaskýrsla',
-      EQUALITY_REPORT_SUBMITTED: 'Staðfesting á móttöku, jafnréttisáætlun',
-      SALARY_REPORT_APPROVED: 'Samþykkt, jafnlaunaskýrsla',
-      EQUALITY_REPORT_APPROVED: 'Samþykkt, jafnréttisáætlun',
-      SALARY_REPORT_DENIED: 'Synjun, jafnlaunaskýrsla',
-      EQUALITY_REPORT_DENIED: 'Synjun, jafnréttisáætlun',
-      SALARY_REPORT_DEADLINE_REMINDER: 'Áminning, jafnlaunaskýrsla',
-      EQUALITY_REPORT_DEADLINE_REMINDER: 'Áminning, jafnréttisáætlun',
-    } as Record<string, string>,
+    recentMovedText: 'Nýlegar sendingar í pósthólf eru á síðunni',
+    recentMovedLink: 'Tilkynningar',
     unknownCompany: 'Fannst ekki í fyrirtækjaskrá',
     removeButton: 'Fjarlægja',
     removeSuccess: 'Fyrirtækið hefur verið fjarlægt',
@@ -1724,6 +1886,8 @@ export const partnerClientsText = {
 
   colNationalId: 'Kennitala',
   colCreated: 'Samþykktur',
+  colPayrollSystem: 'Launakerfi',
+  listTitle: 'Samþykktir þjónustuaðilar',
   statusActive: 'Virkur',
   statusRevoked: 'Afturkallaður',
   showKeys: 'Sýna aðgangslykla',
@@ -1760,20 +1924,111 @@ export const partnerClientsText = {
     revokeConfirmMessage:
       'Lykillinn hættir samstundis að virka. Þjónustuaðilinn og aðrir lyklar hans halda sér.',
   },
+
+  applications: {
+    title: 'Umsóknir',
+    intro:
+      'Aðilar sækja um að verða þjónustuaðilar á Mínum síðum á island.is. Samþykkt umsókn stofnar þjónustuaðilann.',
+    showDecided: 'Sýna afgreiddar umsóknir',
+    hideDecided: 'Fela afgreiddar umsóknir',
+    emptyPending: 'Engar umsóknir bíða afgreiðslu',
+    loadError: 'Villa við að hlaða umsóknir',
+    colSubmitted: 'Send',
+    colSubmittedBy: 'Sendandi',
+    colDecided: 'Afgreidd',
+    colDecidedBy: 'Afgreitt af',
+    unknownReviewer: 'Óþekktur starfsmaður',
+    colReason: 'Ástæða',
+    statusPending: 'Í bið',
+    statusApproved: 'Samþykkt',
+    statusRejected: 'Hafnað',
+    approveButton: 'Samþykkja',
+    rejectButton: 'Hafna',
+    approvedToast: 'Umsókn samþykkt og þjónustuaðili stofnaður',
+    approveErrorToast: 'Villa við að samþykkja umsókn',
+    approveConfirmTitle: 'Samþykkja umsókn?',
+    approveConfirmMessage:
+      'Aðilinn verður þjónustuaðili með fullan aðgang: að lesa og skila skýrslum og að vinna starfsmat fyrir þau fyrirtæki sem veita honum umboð.',
+    rejectConfirmTitle: 'Hafna umsókn?',
+    reasonLabel: 'Ástæða (valfrjálst)',
+    reasonHint: 'Umsækjandi sér ástæðuna á Mínum síðum.',
+    rejectedToast: 'Umsókn hafnað',
+    rejectErrorToast: 'Villa við að hafna umsókn',
+  },
 }
+
+/** A notice's kind with its report's type, e.g. "Synjun jafnréttisáætlunar". */
+const NOTICE_KIND_LABELS = {
+  REPORT_SUBMITTED: {
+    EQUALITY: 'Móttaka jafnréttisáætlunar',
+    SALARY: 'Móttaka jafnlaunaskýrslu',
+  },
+  REPORT_APPROVED: {
+    EQUALITY: 'Samþykki jafnréttisáætlunar',
+    SALARY: 'Samþykki jafnlaunaskýrslu',
+  },
+  REPORT_DENIED: {
+    EQUALITY: 'Synjun jafnréttisáætlunar',
+    SALARY: 'Synjun jafnlaunaskýrslu',
+  },
+} satisfies Record<
+  Exclude<
+    NoticeIssueKindEnum,
+    'SALARY_REPORT_DEADLINE_REMINDER' | 'EQUALITY_REPORT_DEADLINE_REMINDER'
+  >,
+  Record<ReportTypeEnum, string>
+>
 
 export const noticeIssuesText = {
   heroTitle: 'Tilkynningar',
   heroDescription:
-    'Tilkynningar til fyrirtækja sem komust ekki til skila, í pósthólf á island.is eða í tölvupósti. Hér má senda þær aftur eða staðfesta stöðu þeirra eftir að hafa skoðað þær í One.',
+    'Tilkynningar til fyrirtækja sem komust ekki til skila, í pósthólf á island.is eða í tölvupósti. Hér má senda þær aftur eða staðfesta stöðu þeirra eftir að hafa skoðað þær í One. Neðst eru nýjustu sendingarnar sem bárust í pósthólf.',
   heroImageAlt: 'Tilkynningar',
+  recent: {
+    heading: 'Nýlegar sendingar í pósthólf',
+    noData: 'Engar sendingar í pósthólf enn',
+    sentAtValue: (date: string, time: string) => `${date} kl. ${time}`,
+    loadError: 'Ekki tókst að sækja nýlegar sendingar',
+    columns: {
+      kind: 'Tegund',
+      company: 'Fyrirtæki',
+      sentAt: 'Sent',
+      document: 'Skjal í One',
+    },
+    deliveryKindLabels: {
+      OVERDUE_NOTICE: 'Tilkynning um vanskil',
+      FINES_PRECURSOR: 'Viðvörun um dagsektir',
+      SALARY_REPORT_SUBMITTED: 'Staðfesting á móttöku, jafnlaunaskýrsla',
+      EQUALITY_REPORT_SUBMITTED: 'Staðfesting á móttöku, jafnréttisáætlun',
+      SALARY_REPORT_APPROVED: 'Samþykkt, jafnlaunaskýrsla',
+      EQUALITY_REPORT_APPROVED: 'Samþykkt, jafnréttisáætlun',
+      SALARY_REPORT_DENIED: 'Synjun, jafnlaunaskýrsla',
+      EQUALITY_REPORT_DENIED: 'Synjun, jafnréttisáætlun',
+      SALARY_REPORT_DEADLINE_REMINDER: 'Áminning, jafnlaunaskýrsla',
+      EQUALITY_REPORT_DEADLINE_REMINDER: 'Áminning, jafnréttisáætlun',
+      COMPANY_MESSAGE: 'Skilaboð úr fyrirtækjaskrá',
+      // Typed by the enum, so a new kind without a label fails tsc instead of
+      // showing its raw name.
+    } satisfies Record<MailboxDeliveryKindEnum, string> as Record<
+      string,
+      string
+    >,
+  },
   kindLabels: {
-    REPORT_SUBMITTED: 'Staðfesting á móttöku',
-    REPORT_APPROVED: 'Samþykkt',
+    REPORT_SUBMITTED: 'Móttaka',
+    REPORT_APPROVED: 'Samþykki',
     REPORT_DENIED: 'Synjun',
     SALARY_REPORT_DEADLINE_REMINDER: 'Áminning um jafnlaunaskýrslu',
     EQUALITY_REPORT_DEADLINE_REMINDER: 'Áminning um jafnréttisáætlun',
-  } as Record<string, string>,
+  } satisfies Record<NoticeIssueKindEnum, string>,
+  noticeKindLabels: NOTICE_KIND_LABELS,
+  statusLabels: {
+    UNCERTAIN: 'Óvíst hvort sent',
+    FAILED: 'Mistókst',
+    STOPPED: 'Stöðvuð',
+    IN_PROGRESS: 'Í vinnslu',
+    HELD: 'Í bið',
+  } satisfies Record<NoticeIssueStatusEnum, string>,
   deliveryStatusLabels: {
     PENDING: 'Ekki hafin',
     CASE_CREATED: 'Mál stofnað í One',
@@ -1781,66 +2036,136 @@ export const noticeIssuesText = {
     SENT: 'Sent í pósthólf',
     FAILED: 'Mistókst',
     UNCERTAIN: 'Óvíst hvort sent',
-  } as Record<string, string>,
+  } satisfies Record<MailboxDeliveryStatusEnum, string>,
+  channelLabels: {
+    EMAIL: 'Tölvupóstur',
+    MAILBOX: 'Pósthólf',
+  } satisfies Record<NoticeIssueChannelEnum, string>,
   loadError: 'Ekki tókst að sækja tilkynningarnar. Reyndu aftur síðar.',
-  failedHeading: 'Komust ekki til skila',
-  failedDescription:
-    'Kerfið er hætt að reyna. Fyrirtækið hefur ekki fengið tilkynninguna fyrr en einhver bregst við.',
-  failedNoData: 'Engar tilkynningar sem komust ekki til skila.',
-  overdueHeading: 'Í bið',
-  overdueDescription:
-    'Tilkynningar sem bíða, af ástæðunni sem er gefin. Þær sendast sjálfkrafa þegar ástæðan er úr sögunni.',
-  overdueNoData: 'Engar tilkynningar í bið.',
-  remindersHeading: 'Áminningar sem stöðvuðust',
-  remindersDescription:
-    'Áminningar um skilafrest sem fóru ekki alla leið í pósthólf.',
-  remindersNoData: 'Engar áminningar sem stöðvuðust.',
-  columns: {
-    kind: 'Tegund',
-    report: 'Skýrsla',
-    company: 'Fyrirtæki',
-    reason: 'Ástæða',
-    date: 'Dagsetning',
-    mailbox: 'Pósthólf',
-    action: 'Aðgerð',
+  noData: 'Engar tilkynningar sem þarf að skoða.',
+  noFilterMatch: 'Engar tilkynningar passa við síuna.',
+  filter: {
+    heading: 'Leit og síun',
+    placeholder: 'Fyrirtæki eða skýrsla',
   },
-  noDelivery: 'Engin sending í pósthólf',
-  exhaustedNote: 'Allar tilraunir notaðar',
-  inProgressNote: 'Í vinnslu',
-  reminderExhaustedNote:
-    'Allar tilraunir notaðar. Sendist ekki aftur sjálfkrafa.',
-  retryButton: 'Reyna aftur',
-  reconcileButton: 'Staðfesta stöðu',
-  retrySuccess: 'Tilkynningin er komin aftur í biðröð',
+  resultsText: 'tilkynningar',
   shownOf: (shown: number, total: number) => `Sýnir ${shown} af ${total}`,
-  retryError: 'Ekki tókst að senda tilkynninguna aftur',
+  columns: {
+    company: 'Fyrirtæki',
+    channel: 'Leið',
+    kind: 'Tegund',
+    status: 'Staða',
+    date: 'Dagsetning',
+    action: '',
+  },
+  details: {
+    report: 'Skýrsla',
+    reason: 'Ástæða',
+    mailbox: 'Staða í One',
+    attempts: 'Tilraunir',
+    lastAttempt: 'Síðasta tilraun',
+    caseNumber: 'Málsnúmer í One',
+    documentId: 'Auðkenni skjals í One',
+    sentAt: 'One staðfesti sendingu',
+    errorNumber: 'Villunúmer frá One',
+  },
+  /**
+   * Why a notice stopped, by the API's reason code. Null where the status tag
+   * already says it: a send that may have reached One, or one under way.
+   */
+  reasonLabels: {
+    NO_RECIPIENT:
+      'Ekkert netfang á skýrslunni og pósthólf á island.is er ekki opið fyrir fyrirtækið.',
+    SEND_FAILED: 'Sending mistókst ítrekað.',
+    MAILBOX_UNCERTAIN: null,
+    MAILBOX_IN_PROGRESS: null,
+    MAILBOX_ATTEMPTS_USED: 'Sending í pósthólf notaði allar tilraunir.',
+    MAILBOX_OFF: 'Pósthólf á island.is er lokað.',
+    WAITING_FOR_ONE: 'Bíður eftir að tenging við One opnist.',
+    ONE_UNAVAILABLE: 'Ekki næst samband við One.',
+    KIND_UNCONFIGURED:
+      'Tegund tilkynningarinnar er ekki stillt fyrir pósthólf.',
+    QUARANTINED: 'Fyrirtækið er í vari.',
+    REPORT_NOT_FOUND: 'Skýrslan fannst ekki.',
+    COMPANY_NOT_FOUND: 'Fyrirtækið fannst ekki.',
+    DENIAL_REASON_NOT_FOUND: 'Ástæða synjunar fannst ekki.',
+    UNKNOWN_KIND: 'Óþekkt tegund tilkynningar.',
+    NOT_OWED: 'Staða skýrslunnar hefur breyst. Tilkynningin á ekki lengur við.',
+    NOT_OWED_IN_ONE:
+      'Staða skýrslunnar hefur breyst. Tilkynningin á ekki lengur við, en bréfið gæti verið í One.',
+    OTHER: 'Óþekkt ástæða. Nánar í kerfisskrám.',
+  } satisfies Record<NoticeReasonEnum, string | null>,
+  actionButton: 'Aðgerðir',
+  openReport: 'Opna skýrslu',
+  retry: {
+    title: 'Senda tilkynningu aftur',
+    body: 'Tilkynningin fer aftur í biðröð og sendist fyrirtækinu við næstu keyrslu.',
+    confirm: 'Senda aftur',
+    success: 'Tilkynningin er komin aftur í biðröð',
+    error: 'Ekki tókst að senda tilkynninguna aftur',
+    noRecipientTitle: 'Ekkert netfang á skýrslunni',
+    noRecipientClosed:
+      'Pósthólf fyrirtækisins á island.is er ekki opið. Hafi netfangi verið bætt við skýrsluna fer tilkynningin í tölvupósti. Annars má opna pósthólfið fyrir fyrirtækið, því kennitalan dugar til að senda þangað.',
+    noRecipientOpen:
+      'Pósthólf fyrirtækisins á island.is er nú opið. Tilkynningin fer þangað.',
+  },
+  mailboxClosedTitle: 'Pósthólfið er lokað',
+  mailboxClosed:
+    'Pósthólf fyrirtækisins á island.is er ekki opið, svo ekki er hægt að senda bréfið. Opnaðu pósthólfið fyrir fyrirtækið og reyndu aftur.',
+  mailboxSettingsLink: 'Stillingar pósthólfs',
   reconcile: {
-    title: 'Staðfesta stöðu í One',
-    warningTitle: 'Óvíst hvort bréfið barst',
-    warningMessage:
-      'Kerfið veit ekki hvort bréfið fór í pósthólf fyrirtækisins. Skoðaðu málið í One áður en þú velur.',
-    caseNumberLabel: 'Málsnúmer í One',
-    documentIdLabel: 'Auðkenni skjals í One (ItemID)',
-    documentIdHelp:
-      'Nauðsynlegt ef bréfið var sent og auðkenni vantar. Ef skjalið er til í One en var ekki sent, sláðu það inn svo það verði sent í stað þess að vera vistað aftur.',
-    documentIdRequired: 'Sláðu inn auðkenni skjalsins til að merkja það sent',
-    sentAtLabel: 'One staðfesti sendingu',
-    sentConfirmedNote:
-      'One hefur staðfest að bréfið var sent, svo það er ekki hægt að senda það aftur.',
-    notSentButton: 'Var ekki sent: senda aftur',
-    notSentReminderButton: 'Var ekki sent',
+    title: 'Senda bréfið aftur',
+    // The document is in One; only the send is in doubt. A repeat is safe:
+    // island.is answers it as already sent (mailbox-delivery README).
+    sendStepBody: (documentId: string) =>
+      `Skjalið ${documentId} er vistað í One en ekki er vitað hvort það fór í pósthólf fyrirtækisins. Það er óhætt að senda það aftur. Hafi það þegar borist skráir island.is það sem sent og fyrirtækið fær ekki annað bréf.`,
+    // Unknown whether the document was filed. Filing it again would send a
+    // second letter, so a person looks in One first.
+    createStepBody: (caseNumber: string | null | undefined) =>
+      caseNumber
+        ? `Ekki er vitað hvort skjalið var vistað í One. Opnaðu mál ${caseNumber} í One og athugaðu hvort þar er skjal fyrir þessa tilkynningu.`
+        : 'Ekki er vitað hvort skjalið var vistað í One. Finndu málið í One og athugaðu hvort þar er skjal fyrir þessa tilkynningu.',
+    createStepWarning:
+      'Ef skjalið er til og þú býrð til nýtt fær fyrirtækið bréfið tvisvar.',
+    foundOption: 'Skjalið er í One',
+    notFoundOption: 'Ekkert skjal er í One',
+    documentIdLabel: 'Auðkenni skjalsins í One (ItemID)',
+    documentIdRequired: 'Sláðu inn auðkenni skjalsins',
+    sendFoundButton: 'Senda skjalið',
+    sendNewButton: 'Búa til skjal og senda',
+    sendButton: 'Senda aftur',
+    sendStepDoneNote:
+      'Sýni One að bréfið hafi þegar farið í pósthólfið má merkja það lokið í staðinn.',
+    sentConfirmedTitle: 'Bréfið var sent',
+    sentConfirmedBody: (date: string) =>
+      `One staðfesti ${date} að bréfið fór í pósthólf fyrirtækisins. Merktu það lokið. Það verður ekki sent aftur.`,
+    markDoneButton: 'Merkja lokið',
+    notOwedTitle: 'Tilkynningin á ekki lengur við',
+    notOwedBody: (caseNumber: string | null | undefined) =>
+      caseNumber
+        ? `Staða skýrslunnar hefur breyst svo tilkynningin verður ekki send aftur. Bréfið gæti þó þegar verið í One. Opnaðu mál ${caseNumber} í One og athugaðu hvort það var sent.`
+        : 'Staða skýrslunnar hefur breyst svo tilkynningin verður ekki send aftur. Bréfið gæti þó þegar verið í One. Finndu málið í One og athugaðu hvort það var sent.',
+    notOwedNote:
+      'Ef bréfið var sent má merkja það lokið. Hafi það ekki farið er ekkert sent og tilkynningin stendur áfram á listanum.',
+    confirmTitle: 'Athugaðu auðkennið',
+    confirmItemId: (
+      documentItemId: string,
+      caseNumber: string | null | undefined,
+      outcome: 'SENT' | 'NOT_SENT',
+    ) => {
+      const where = caseNumber
+        ? `Skjal ${documentItemId} í máli ${caseNumber}`
+        : `Skjal ${documentItemId} í One`
+      return outcome === 'SENT'
+        ? `${where} verður skráð sem sent fyrirtækinu. Gakktu úr skugga um að auðkennið sé rétt.`
+        : `${where} verður sent í pósthólf fyrirtækisins. Gakktu úr skugga um að auðkennið sé rétt, því annars fær fyrirtækið rangt skjal.`
+    },
+    backButton: 'Til baka',
+    confirmButton: 'Staðfesta',
     reminderNote:
       'Áminning er aðeins send aftur ef fyrirtækið er enn á sama tímabili og skilafresturinn hefur ekki breyst.',
-    stepHint: {
-      CREATE_DOCUMENT:
-        'Óvíst er hvort skjalið var vistað í One. Leitaðu að því undir málinu, því ef það var vistað og er vistað aftur gæti fyrirtækið fengið bréfið tvisvar.',
-      SEND_DOC_TO_ISLAND_IS:
-        'Skjalið er vistað í One. Athugaðu hvort það var sent í pósthólfið. Ef þú ert ekki viss er óhætt að velja „Var ekki sent“: hafi skjalið þegar borist svarar pósthólfið því og bréfið fer ekki tvisvar.',
-    } as Record<string, string>,
-    sentButton: 'Var sent: merkja lokið',
     success: 'Staða vistuð',
     error: 'Ekki tókst að vista stöðuna',
-    unknown: 'Óþekkt',
   },
 }
 

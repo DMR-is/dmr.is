@@ -90,6 +90,13 @@ const IS_MONTHS = [
   'desember',
 ]
 
+/** Local clock time as "14:05". */
+export const formatTimeIS = (iso: string) =>
+  new Date(iso).toLocaleTimeString('is-IS', {
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+
 export const formatDateIS = (dateStr: string) => {
   const d = new Date(dateStr)
   const day = String(d.getDate()).padStart(2, '0')

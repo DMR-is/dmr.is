@@ -15,6 +15,7 @@ export const DOE_TASK_JOB_IDS = {
   reportDraftPrune: 2,
   noticeOutbox: 3,
   mailboxDeliveryAlert: 4,
+  companyEmailResume: 5,
 } as const
 
 export const REPORT_DEADLINE_REMINDER_LOGGING_CONTEXT =
@@ -23,6 +24,8 @@ export const REPORT_DEADLINE_REMINDER_LOGGING_CONTEXT =
 export const REPORT_DRAFT_PRUNE_LOGGING_CONTEXT = 'ReportDraftPruneTask'
 
 export const NOTICE_OUTBOX_LOGGING_CONTEXT = 'NoticeOutboxTask'
+
+export const COMPANY_EMAIL_RESUME_LOGGING_CONTEXT = 'CompanyEmailResumeTask'
 
 /** Abandoned drafts untouched for this long are reaped by the prune task. */
 export const DRAFT_PRUNE_AGE_MONTHS = 6

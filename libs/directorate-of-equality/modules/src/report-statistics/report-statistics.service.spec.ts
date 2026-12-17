@@ -11,6 +11,7 @@ import { ReportSubCriterionStepModel } from '../report-criterion/models/report-s
 import { ReportEmployeeModel } from '../report-employee/models/report-employee.model'
 import { ReportEmployeePersonalCriterionStepModel } from '../report-employee/models/report-employee-personal-criterion-step.model'
 import { ReportEmployeeRoleCriterionStepModel } from '../report-employee/models/report-employee-role-criterion-step.model'
+import { ReportResultModel } from '../report-result/models/report-result.model'
 import { ReportStatisticsService } from './report-statistics.service'
 
 const REPORT_ID = '00000000-0000-0000-0000-000000000001'
@@ -104,6 +105,7 @@ describe('ReportStatisticsService', () => {
   let stepFindAll: jest.Mock
   let roleStepFindAll: jest.Mock
   let personalStepFindAll: jest.Mock
+  let resultFindOne: jest.Mock
 
   beforeEach(async () => {
     employeeFindAll = jest.fn()
@@ -112,6 +114,8 @@ describe('ReportStatisticsService', () => {
     stepFindAll = jest.fn().mockResolvedValue([])
     roleStepFindAll = jest.fn().mockResolvedValue([])
     personalStepFindAll = jest.fn().mockResolvedValue([])
+    // No frozen result: a draft, computed under the current (v5) rules.
+    resultFindOne = jest.fn().mockResolvedValue(null)
 
     const module = await Test.createTestingModule({
       providers: [
@@ -140,6 +144,10 @@ describe('ReportStatisticsService', () => {
         {
           provide: getModelToken(ReportEmployeePersonalCriterionStepModel),
           useValue: { findAll: personalStepFindAll },
+        },
+        {
+          provide: getModelToken(ReportResultModel),
+          useValue: { findOne: resultFindOne },
         },
       ],
     }).compile()
@@ -621,6 +629,75 @@ describe('ReportStatisticsService', () => {
       expect(result.male.count).toBe(2)
       expect(result.female.count).toBe(1)
       expect(result.overall.count).toBe(3)
+    })
+  })
+
+  describe('kynsegin (calculation v5)', () => {
+    const mixed = () => [
+      makeEmployee(300, 1000000, 200, GenderEnum.MALE, { bonusSalary: 1000 }),
+      makeEmployee(300, 800000, 200, GenderEnum.FEMALE, { bonusSalary: 3000 }),
+      makeEmployee(300, 600000, 200, GenderEnum.NEUTRAL, { bonusSalary: 9000 }),
+    ]
+
+    it('keeps kynsegin apart from women for a v5 report', async () => {
+      employeeFindAll.mockResolvedValue(mixed())
+      resultFindOne.mockResolvedValue({ calculationVersion: 'v5' })
+
+      const { totals } = await service.getRegularHourlyWageByScoreAll(REPORT_ID)
+
+      expect(totals.femaleAverageSalary).toBe(4000)
+      expect(totals.femaleCount).toBe(1)
+      expect(totals.neutralAverageSalary).toBe(3000)
+      expect(totals.neutralCount).toBe(1)
+    })
+
+    /**
+     * A report frozen before v5 counted kynsegin as women in its frozen gap, so
+     * its live figures must too — or a regenerated PDF puts women-only averages
+     * beside a gap that included kynsegin.
+     */
+    it('counts kynsegin as women for a pre-v5 report, as it was filed', async () => {
+      employeeFindAll.mockResolvedValue(mixed())
+      resultFindOne.mockResolvedValue({ calculationVersion: 'v4' })
+
+      const { totals } = await service.getRegularHourlyWageByScoreAll(REPORT_ID)
+      const benefits = await service.getBenefitsBreakdown(REPORT_ID)
+
+      expect(totals.femaleAverageSalary).toBe(3500)
+      expect(totals.femaleCount).toBe(2)
+      expect(totals.neutralCount).toBe(0)
+      expect(totals.neutralAverageSalary).toBeNull()
+      expect(benefits.neutral).toBeNull()
+      expect(benefits.female.count).toBe(2)
+    })
+
+    it('drops kynsegin rows entirely for the PDF', async () => {
+      employeeFindAll.mockResolvedValue(mixed().slice(0, 2))
+      resultFindOne.mockResolvedValue({ calculationVersion: 'v5' })
+
+      await service.getBenefitsBreakdown(REPORT_ID, { excludeNeutral: true })
+
+      expect(employeeFindAll).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            gender: expect.objectContaining({
+              [Symbol.for('in')]: [GenderEnum.MALE, GenderEnum.FEMALE],
+            }),
+          }),
+        }),
+      )
+    })
+
+    it('splits pay components three ways, gaps still men vs women', async () => {
+      employeeFindAll.mockResolvedValue(mixed())
+      resultFindOne.mockResolvedValue({ calculationVersion: 'v5' })
+
+      const benefits = await service.getBenefitsBreakdown(REPORT_ID)
+
+      expect(benefits.female.averageBonusSalary).toBe(3000)
+      expect(benefits.neutral?.averageBonusSalary).toBe(9000)
+      expect(benefits.overall.count).toBe(3)
+      expect(benefits.bonusWageGapPercent).toBe(-200)
     })
   })
 })

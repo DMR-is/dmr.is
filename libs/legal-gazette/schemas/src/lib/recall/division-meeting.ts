@@ -1,6 +1,11 @@
 import { isDateString, isString } from 'class-validator'
 import * as z from 'zod'
 
+import {
+  DIVISION_MEETING_MIN_DATE_MESSAGE,
+  isDivisionMeetingOnOrAfterMinDay,
+} from '../base/publishing-dates'
+
 export const divisionMeetingSchema = z.object({
   meetingDate: z.string().nullable().optional(),
   meetingLocation: z.string().nullable().optional(),
@@ -18,3 +23,35 @@ export const divisionMeetingSchemaRefined = z.object({
       message: 'Staðsetning skiptafundar er nauðsynleg',
     }),
 })
+
+type RecallAnswersWithMeeting = {
+  publishingDates: Array<string>
+  fields: { divisionMeetingFields?: { meetingDate?: string | null } }
+}
+
+/**
+ * A skiptafundur set in the recall may not be held before two months and a
+ * week after the recall's first publication. Checked at the answers level,
+ * the only place that sees both dates.
+ */
+export const refineDivisionMeetingMinDate = (
+  answers: RecallAnswersWithMeeting,
+  ctx: z.RefinementCtx,
+) => {
+  const meetingDate = answers.fields.divisionMeetingFields?.meetingDate
+  const [firstPublication] = answers.publishingDates
+
+  if (
+    !meetingDate ||
+    !firstPublication ||
+    isDivisionMeetingOnOrAfterMinDay(firstPublication, meetingDate)
+  ) {
+    return
+  }
+
+  ctx.addIssue({
+    code: 'custom',
+    path: ['fields', 'divisionMeetingFields', 'meetingDate'],
+    message: DIVISION_MEETING_MIN_DATE_MESSAGE,
+  })
+}

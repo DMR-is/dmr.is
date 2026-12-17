@@ -10,7 +10,13 @@ import { InjectModel } from '@nestjs/sequelize'
 import { Logger, LOGGER_PROVIDER } from '@dmr.is/logging'
 
 import { IApplicationSystemService } from '../application-system/application-system.service.interface'
-import { IDoeMailService } from '../mail/doe-mail.service.interface'
+import { CompanyEventTypeEnum } from '../company/models/company-event.model'
+import { ICompanyEventService } from '../company-event/company-event.service.interface'
+import {
+  IDoeMailService,
+  ReportMailOutcome,
+} from '../mail/doe-mail.service.interface'
+import { NoticeOutboxChannelEnum } from '../notice-outbox/models/notice-outbox.enums'
 import {
   CommunicationStatusEnum,
   ReportModel,
@@ -32,6 +38,13 @@ import { IReportCommentService } from './report-comment.service.interface'
 
 const LOGGING_CONTEXT = 'ReportCommentService'
 
+const COMMENT_EVENT_FOR_OUTCOME = {
+  [ReportMailOutcome.SENT]: CompanyEventTypeEnum.COMMENT_NOTIFICATION_SENT,
+  [ReportMailOutcome.FAILED]: CompanyEventTypeEnum.COMMENT_NOTIFICATION_FAILED,
+  [ReportMailOutcome.NO_RECIPIENT]:
+    CompanyEventTypeEnum.COMMENT_NOTIFICATION_SKIPPED,
+} as const satisfies Record<ReportMailOutcome, CompanyEventTypeEnum>
+
 @Injectable()
 export class ReportCommentService implements IReportCommentService {
   constructor(
@@ -44,6 +57,8 @@ export class ReportCommentService implements IReportCommentService {
     private readonly mailService: IDoeMailService,
     @Inject(IApplicationSystemService)
     private readonly applicationSystemService: IApplicationSystemService,
+    @Inject(ICompanyEventService)
+    private readonly companyEventService: ICompanyEventService,
   ) {}
 
   async getByReportId(
@@ -215,7 +230,25 @@ export class ReportCommentService implements IReportCommentService {
     if (isExternalFromReviewer) {
       // Mail is not gated on the transition: a follow-up message is still a
       // message the applicant should hear about.
-      await this.mailService.sendExternalCommentNotification(report, comment)
+      const outcome = await this.mailService.sendExternalCommentNotification(
+        report,
+        comment,
+      )
+
+      // On the company timeline, autocommitted: the mail went (or did not)
+      // whatever happens to this request's transaction.
+      await this.companyEventService.emitReportSend({
+        reportId: report.id,
+        eventType: COMMENT_EVENT_FOR_OUTCOME[outcome],
+        channel:
+          outcome === ReportMailOutcome.SENT
+            ? NoticeOutboxChannelEnum.EMAIL
+            : null,
+        actorUserId:
+          context.actor.kind === ReportRoleEnum.REVIEWER
+            ? context.actor.userId
+            : null,
+      })
     }
 
     if (isChangeRequest) {

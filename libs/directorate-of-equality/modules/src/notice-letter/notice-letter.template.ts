@@ -129,6 +129,30 @@ export const buildDeadlineReminderLetter = (
   }
 }
 
+/**
+ * A message an admin wrote on the company register, as a mailbox letter.
+ *
+ * `bodyHtml` must already have been through `simpleSanitize`, the pass
+ * `CompanyEmailService` stores and emails. `enclosures` names the PDF
+ * attachments merged in after the letter.
+ */
+export const buildCompanyMessageLetter = (
+  subject: string,
+  bodyHtml: string,
+  companyName: string,
+  sentAt: Date,
+  enclosures: string[],
+): NoticeLetter => ({
+  subject,
+  html: letterDocument({
+    subject,
+    companyName,
+    date: sentAt,
+    body: `<h2>${escapeHtml(subject)}</h2>${bodyHtml}`,
+    enclosures,
+  }),
+})
+
 /** `body` is trusted HTML: every interpolated value in it is escaped already. */
 const letterDocument = ({
   subject,

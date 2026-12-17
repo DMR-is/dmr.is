@@ -1,0 +1,14 @@
+# Version updates for the GitHub Actions used by our workflows. npm security
+# alerts are handled separately (Dependabot alerts, cleared in batched PRs).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: 'chore(shared)'
+    groups:
+      github-actions:
+        patterns:
+          - '*'

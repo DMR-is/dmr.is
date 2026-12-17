@@ -17,12 +17,11 @@ import {
 
 import {
   MailboxDeliveryKindEnum,
+  MailboxDeliveryStatusEnum,
   MailboxDeliveryStepEnum,
 } from '../../mailbox-delivery/models/mailbox-delivery.enums'
-import {
-  NoticeOutboxKindEnum,
-  NoticeOutboxStatusEnum,
-} from '../../notice-outbox/models/notice-outbox.enums'
+import { NoticeReasonEnum } from '../../notice-dispatch/notice-dispatch.reasons'
+import { ReportTypeEnum } from '../../report/models/report.enums'
 
 /**
  * What a person can see of a mailbox delivery. `last_error` is deliberately
@@ -36,11 +35,10 @@ export class NoticeIssueDeliveryDto {
   @ApiEnum(MailboxDeliveryKindEnum, { enumName: 'MailboxDeliveryKindEnum' })
   kind!: MailboxDeliveryKindEnum
 
-  @ApiString({
-    description:
-      'PENDING, CASE_CREATED, DOCUMENT_CREATED, SENT, FAILED or UNCERTAIN.',
+  @ApiEnum(MailboxDeliveryStatusEnum, {
+    enumName: 'MailboxDeliveryStatusEnum',
   })
-  status!: string
+  status!: MailboxDeliveryStatusEnum
 
   @ApiNumber()
   attempts!: number
@@ -93,91 +91,137 @@ export class NoticeIssueDeliveryDto {
   sentAt!: Date | null
 }
 
-export class NoticeIssueDto {
-  @ApiUUId()
+/**
+ * Where a row stands, worked out by the API so the page shows one tag and
+ * offers one act without re-deriving the delivery flags.
+ */
+export enum NoticeIssueStatusEnum {
+  /** A call to One may have gone through: check One, then settle it. */
+  UNCERTAIN = 'UNCERTAIN',
+  /** Given up: the company was not told until someone sends it again. */
+  FAILED = 'FAILED',
+  /** A reminder delivery out of attempts. Not sent again by itself. */
+  STOPPED = 'STOPPED',
+  /** A worker holds a live lease on its delivery and may be calling One now. */
+  IN_PROGRESS = 'IN_PROGRESS',
+  /** Still PENDING past the overdue limit, for the reason given. Goes by itself. */
+  HELD = 'HELD',
+}
+
+/** What a row is about: a report notice, or a deadline reminder. */
+export enum NoticeIssueKindEnum {
+  REPORT_SUBMITTED = 'REPORT_SUBMITTED',
+  REPORT_APPROVED = 'REPORT_APPROVED',
+  REPORT_DENIED = 'REPORT_DENIED',
+  SALARY_REPORT_DEADLINE_REMINDER = 'SALARY_REPORT_DEADLINE_REMINDER',
+  EQUALITY_REPORT_DEADLINE_REMINDER = 'EQUALITY_REPORT_DEADLINE_REMINDER',
+}
+
+/** How a row's letter goes, or went, to the company. */
+export enum NoticeIssueChannelEnum {
+  EMAIL = 'EMAIL',
+  /** The company's island.is mailbox, through One. */
+  MAILBOX = 'MAILBOX',
+}
+
+/** The one act a row offers, if any. */
+export enum NoticeIssueActionEnum {
+  /** `retryNotice` with the row's `noticeId`. */
+  RETRY = 'RETRY',
+  /** `reconcileDelivery` with the row's `delivery.id`, after checking One. */
+  RECONCILE = 'RECONCILE',
+}
+
+/**
+ * One row of the Tilkynningar page: a FAILED or overdue notice, or a stopped
+ * deadline reminder delivery (which has no notice and no report).
+ */
+export class NoticeIssueRowDto {
+  @ApiUUId({ description: 'The notice id, or the delivery id for a reminder.' })
   id!: string
 
-  @ApiEnum(NoticeOutboxKindEnum, { enumName: 'NoticeOutboxKindEnum' })
-  kind!: NoticeOutboxKindEnum
+  @ApiEnum(NoticeIssueStatusEnum, { enumName: 'NoticeIssueStatusEnum' })
+  status!: NoticeIssueStatusEnum
 
-  @ApiEnum(NoticeOutboxStatusEnum, { enumName: 'NoticeOutboxStatusEnum' })
-  status!: NoticeOutboxStatusEnum
+  @ApiOptionalEnum(NoticeIssueActionEnum, {
+    enumName: 'NoticeIssueActionEnum',
+    nullable: true,
+  })
+  action!: NoticeIssueActionEnum | null
 
-  @ApiUUId()
-  reportId!: string
+  @ApiEnum(NoticeIssueChannelEnum, {
+    enumName: 'NoticeIssueChannelEnum',
+    description:
+      'MAILBOX once its mailbox delivery got past CreateCase, and for a reminder; EMAIL for a failed notice that never reached One. A held notice shows the way it would go now.',
+  })
+  channel!: NoticeIssueChannelEnum
+
+  @ApiEnum(NoticeIssueKindEnum, { enumName: 'NoticeIssueKindEnum' })
+  kind!: NoticeIssueKindEnum
+
+  @ApiOptionalEnum(NoticeReasonEnum, {
+    enumName: 'NoticeReasonEnum',
+    nullable: true,
+    description:
+      "Why the notice stopped, read off the dispatcher's own text (`classifyNoticeReason`). Null for a reminder, or a notice with no reason.",
+  })
+  reason!: NoticeReasonEnum | null
+
+  @ApiOptionalString({ nullable: true, description: 'Null for a reminder.' })
+  noticeId!: string | null
+
+  @ApiOptionalString({ nullable: true, description: 'Null for a reminder.' })
+  reportId!: string | null
 
   @ApiOptionalString({ nullable: true })
   reportIdentifier!: string | null
 
+  @ApiOptionalEnum(ReportTypeEnum, {
+    enumName: 'ReportTypeEnum',
+    nullable: true,
+    description:
+      "The report's type, so a notice reads as e.g. a denied equality report. Null for a reminder, whose kind already names it.",
+  })
+  reportType!: ReportTypeEnum | null
+
   @ApiOptionalString({ nullable: true })
   companyName!: string | null
-
-  @ApiNumber()
-  attempts!: number
-
-  @ApiOptionalString({
-    nullable: true,
-    description: "The dispatcher's own reason, which holds nothing personal.",
-  })
-  lastError!: string | null
-
-  @ApiDateTime()
-  createdAt!: Date
 
   @ApiOptionalDateTime({
     nullable: true,
-    description: 'When it was given up, for a FAILED notice.',
+    description:
+      'When it was given up (FAILED), queued (overdue), or last attempted (reminder).',
   })
-  processedAt!: Date | null
+  date!: Date | null
 
   @ApiOptionalDto(NoticeIssueDeliveryDto, { nullable: true })
   delivery!: NoticeIssueDeliveryDto | null
-}
 
-/** A deadline reminder's delivery. It has no outbox row. */
-export class ReminderDeliveryIssueDto {
-  @ApiDto(NoticeIssueDeliveryDto)
-  delivery!: NoticeIssueDeliveryDto
+  @ApiBoolean({
+    description:
+      "Whether the company's island.is mailbox is open now: ONESYSTEMS_ENABLED on and the company on the mailbox allowlist. While it is closed, a notice with no email address has nowhere to go and a mailbox delivery cannot finish.",
+  })
+  mailboxOpen!: boolean
 
-  @ApiUUId()
-  companyId!: string
-
-  @ApiOptionalString({ nullable: true })
-  companyName!: string | null
+  @ApiBoolean({
+    description:
+      'The letter can only go through the mailbox: a receipt, a reminder, or a notice whose document is filed in One and not sent. Sending it waits while the mailbox is closed.',
+  })
+  mailboxOnly!: boolean
 }
 
 export class NoticeIssuesDto {
-  @ApiDtoArray(NoticeIssueDto, {
+  @ApiDtoArray(NoticeIssueRowDto, {
     description:
-      'Notices given up as FAILED: the company was not told until someone acts.',
+      'Rows needing a person first (UNCERTAIN, FAILED), then STOPPED, IN_PROGRESS and HELD; oldest first within each. At most 100 of each source.',
   })
-  failed!: NoticeIssueDto[]
-
-  @ApiNumber({ description: 'All FAILED notices; `failed` holds at most 100.' })
-  failedTotal!: number
-
-  @ApiDtoArray(NoticeIssueDto, {
-    description:
-      'Notices still PENDING past the overdue limit: held, for the reason in lastError. They go by themselves once the cause is fixed.',
-  })
-  overdue!: NoticeIssueDto[]
-
-  @ApiNumber({
-    description: 'All overdue notices; `overdue` holds at most 100.',
-  })
-  overdueTotal!: number
-
-  @ApiDtoArray(ReminderDeliveryIssueDto, {
-    description:
-      'Deadline reminder deliveries that stopped: uncertain, interrupted or out of attempts.',
-  })
-  reminders!: ReminderDeliveryIssueDto[]
+  items!: NoticeIssueRowDto[]
 
   @ApiNumber({
     description:
-      'All stopped reminder deliveries; `reminders` holds at most 100.',
+      'All FAILED notices, overdue notices and stopped reminder deliveries; `items` may hold fewer.',
   })
-  remindersTotal!: number
+  total!: number
 }
 
 /** A letter that reached a company's mailbox. */

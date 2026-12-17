@@ -265,6 +265,7 @@ export class PartnerDelegationService implements IPartnerDelegationService {
       provider: {
         id: client.id,
         name: client.name,
+        payrollSystemName: client.payrollSystemName,
         nationalId: client.nationalId,
       },
       scopes: delegation.scopes,

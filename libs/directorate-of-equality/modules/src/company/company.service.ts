@@ -86,6 +86,7 @@ const LOGGING_CONTEXT = 'CompanyService'
 const toMailRecipient = (company: CompanyModel): CompanyMailRecipient => ({
   id: company.id,
   name: company.name,
+  nationalId: company.nationalId,
   email: company.email?.trim() || null,
   quarantined: company.quarantined,
 })
@@ -266,7 +267,7 @@ export class CompanyService implements ICompanyService {
 
     const rows = await this.companyModel.findAll({
       where: { id: { [Op.in]: ids } },
-      attributes: ['id', 'name', 'email', 'quarantined'],
+      attributes: ['id', 'name', 'nationalId', 'email', 'quarantined'],
       order: [['name', 'ASC']],
     })
 

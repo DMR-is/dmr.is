@@ -303,6 +303,12 @@ export interface IMailboxDeliveryService {
   isMailboxOpenFor(companyId: string): Promise<boolean>
 
   /**
+   * The rule `isMailboxOpenFor` applies, read once for testing many companies
+   * by kennitala. For a page listing many rows; never returns a kennitala.
+   */
+  mailboxOpenTest(): Promise<MailboxOpenTest>
+
+  /**
    * The kinds in use (`MAILBOX_DELIVERY_KINDS_IN_USE`) with no case template
    * or island.is classification (`isKindConfigured`).
    * Each answers `UNCONFIGURED` while the flag is on.
@@ -311,6 +317,16 @@ export interface IMailboxDeliveryService {
 }
 
 // Token for DI, based on https://stackoverflow.com/a/70088972
+/**
+ * Whether the mailbox is open, read once. `everyone` answers for every
+ * company when it does not depend on which (the flag off or `none`: false;
+ * `*`: true), and is null when it does; `allows` tests one kennitala.
+ */
+export type MailboxOpenTest = {
+  everyone: boolean | null
+  allows: (nationalId: string | null | undefined) => boolean
+}
+
 /** What `settleUncertain` was decided on, re-checked by the write. */
 export type SettleUncertainRead = {
   status: MailboxDeliveryStatusEnum

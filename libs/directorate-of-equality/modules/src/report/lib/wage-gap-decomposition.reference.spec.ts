@@ -60,7 +60,12 @@ const snapshot = computeWageGapDecomposition({
 
 describe('wage-gap-decomposition against the reference cohort', () => {
   it('reads the expected cohort split', () => {
-    expect(snapshot.counts).toEqual({ male: 66, female: 54, excluded: 0 })
+    expect(snapshot.counts).toEqual({
+      male: 66,
+      female: 54,
+      neutral: 0,
+      excluded: 0,
+    })
   })
 
   it('reproduces óskýrt (leiðréttur launamunur) to 2dp', () => {

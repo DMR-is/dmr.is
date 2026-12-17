@@ -16,6 +16,6 @@ jobs:
 
   manual-release:
     needs: quality-checks
-    uses: 'aproorg/github-workflows/.github/workflows/manual-release.yml@main'
+    uses: 'aproorg/github-workflows/.github/workflows/manual-release.yml@302ae93ffc2c5b733c5119e010c62f5de6e4de14' # main as of 2026-09-08
     secrets:
       token: ${{ secrets.DMR_ACCOUNT_PAT  }}

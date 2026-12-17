@@ -4,7 +4,7 @@
  * The source docx lives next to this file as `template.docx`. To refresh
  * the inlined bytes after editing that file run:
  *
- *   node scripts/refresh-equality-template-data.js
+ *   node apps/directorate-of-equality-api/scripts/refresh-equality-template-data.js
  *
  * Why inline instead of read-from-disk? Template generation happens inside a
  * NestJS route handler that runs both under ts-node (dev) and inside the

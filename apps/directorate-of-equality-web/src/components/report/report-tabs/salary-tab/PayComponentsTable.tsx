@@ -98,10 +98,19 @@ const dash = '—'
 
 export const PayComponentsTable = ({
   data,
+  showNeutral = false,
 }: {
   data?: BenefitsBreakdownDto | null
+  /**
+   * Whether `result.neutralComparison` is non-null — THE gate for every
+   * kynsegin element on the page. The Kynsegin row needs both this and
+   * `data.neutral`: the breakdown alone is never the switch.
+   */
+  showNeutral?: boolean
 }) => {
   if (!data) return null
+
+  const neutral = showNeutral ? (data.neutral ?? null) : null
 
   // Nothing to show when no one has any of these components. Rendering three
   // rows of zeros reads as a finding ("nobody gets overtime") rather than as an
@@ -122,6 +131,18 @@ export const PayComponentsTable = ({
       bonus: cell(data.female.averageBonusSalary, data.female.count),
       total: cell(data.female.averageTotal, data.female.count),
     },
+    // Calculation v5: `female` is women only and kynsegin get their own row.
+    // The gap row below stays men vs women — the API computes it that way.
+    ...(neutral
+      ? [
+          {
+            label: t.neutral,
+            additional: cell(neutral.averageAdditionalSalary, neutral.count),
+            bonus: cell(neutral.averageBonusSalary, neutral.count),
+            total: cell(neutral.averageTotal, neutral.count),
+          },
+        ]
+      : []),
     {
       label: t.overall,
       additional: cell(

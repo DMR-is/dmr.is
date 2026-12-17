@@ -39,7 +39,9 @@ export const UpdateSubscriberModal = ({
   onDeactivate,
 }: Props) => {
   const getInitialDate = () => {
-    if (currentEndDate) {
+    // Expiry keeps a past end date; starting from it would make saving
+    // without a change set an end date that has already passed
+    if (currentEndDate && new Date(currentEndDate) > new Date()) {
       return new Date(currentEndDate)
     }
     const date = new Date()

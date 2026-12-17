@@ -1,4 +1,4 @@
-import { addDays, addMonths, addYears } from 'date-fns'
+import { addYears } from 'date-fns'
 import { useFormContext } from 'react-hook-form'
 
 import { RecallApplicationWebSchema } from '@dmr.is/legal-gazette-schemas'
@@ -11,7 +11,7 @@ import {
 } from '@dmr.is/utils-client/dateUtils'
 
 import { useUpdateApplication } from '../../../../hooks/useUpdateApplication'
-import { ONE_WEEK } from '../../../../lib/constants'
+import { getRecallDivisionMeetingMinDate } from '../../../../lib/divisionMeetingMinDate'
 import { DatePickerController } from '../../controllers/DatePickerController'
 import { InputController } from '../../controllers/InputController'
 
@@ -30,13 +30,7 @@ export const RecallDivisionFields = ({ isBankruptcy }: Props) => {
 
   const recallDates = watch('publishingDates') || []
 
-  const twoMonthsAndOneWeek = addDays(
-    addMonths(new Date(recallDates[0]), 2),
-    ONE_WEEK,
-  )
-  const minDate = recallDates.length
-    ? getNextValidPublishingDate(twoMonthsAndOneWeek)
-    : getNextValidPublishingDate()
+  const minDate = getRecallDivisionMeetingMinDate(recallDates)
   const maxDate = getNextValidPublishingDate(addYears(minDate, 5))
   const excludeDates = getInvalidPublishingDatesInRange(minDate, maxDate)
 

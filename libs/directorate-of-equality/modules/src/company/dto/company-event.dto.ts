@@ -8,6 +8,11 @@ import {
   ApiUUId,
 } from '@dmr.is/decorators'
 
+import {
+  NoticeOutboxChannelEnum,
+  NoticeOutboxKindEnum,
+} from '../../notice-outbox/models/notice-outbox.enums'
+import { ReportTypeEnum } from '../../report/models/report.enums'
 import { CompanySectorEnum, CompanyStatusEnum } from '../models/company.enums'
 import {
   CompanyEventTypeEnum,
@@ -90,6 +95,37 @@ export class CompanyEventDto {
       'The sector after the change, on SECTOR_CHANGED events only; null otherwise.',
   })
   toSector!: CompanySectorEnum | null
+
+  @ApiOptionalUuid({
+    nullable: true,
+    description:
+      'The report a REPORT_NOTICE_* or COMMENT_NOTIFICATION_* event is about; null otherwise.',
+  })
+  reportId!: string | null
+
+  @ApiOptionalEnum(NoticeOutboxKindEnum, {
+    enumName: 'NoticeOutboxKindEnum',
+    nullable: true,
+    description:
+      'Which notice a REPORT_NOTICE_* event records (receipt, approval, denial); null otherwise.',
+  })
+  noticeKind!: NoticeOutboxKindEnum | null
+
+  @ApiOptionalEnum(NoticeOutboxChannelEnum, {
+    enumName: 'NoticeOutboxChannelEnum',
+    nullable: true,
+    description:
+      'Delivery channel for confirmed notices, comment notifications and company messages. Null for failed, skipped or unconfirmed messages. Older events may omit it.',
+  })
+  channel!: NoticeOutboxChannelEnum | null
+
+  @ApiOptionalEnum(ReportTypeEnum, {
+    enumName: 'ReportTypeEnum',
+    nullable: true,
+    description:
+      'The type of the report a REPORT_NOTICE_* or COMMENT_NOTIFICATION_* event is about, so it reads as e.g. a denied equality report. Null on other events, and once the report is gone.',
+  })
+  reportType!: ReportTypeEnum | null
 
   @ApiDateTime()
   createdAt!: Date

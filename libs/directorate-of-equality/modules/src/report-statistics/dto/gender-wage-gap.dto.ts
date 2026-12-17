@@ -27,4 +27,18 @@ export class GenderWageGapDto {
 
   @ApiNumber()
   femaleCount!: number
+
+  @ApiOptionalNumber({
+    nullable: true,
+    description: 'Kynsegin (v5). Null when there are no kynsegin.',
+  })
+  neutralAverageSalary!: number | null
+
+  @ApiOptionalNumber({ nullable: true })
+  neutralMedianSalary!: number | null
+
+  @ApiNumber({
+    description: 'Kynsegin headcount. `femaleCount` is women only.',
+  })
+  neutralCount!: number
 }

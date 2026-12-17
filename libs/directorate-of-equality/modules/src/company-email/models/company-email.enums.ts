@@ -30,4 +30,27 @@ export enum CompanyEmailRecipientStatusEnum {
   FAILED = 'FAILED',
   SKIPPED_NO_EMAIL = 'SKIPPED_NO_EMAIL',
   SKIPPED_QUARANTINED = 'SKIPPED_QUARANTINED',
+  /**
+   * MAILBOX only: One may hold or have sent the letter, but did not confirm it
+   * (the mailbox delivery is UNCERTAIN, interrupted, in progress elsewhere or
+   * out of attempts). Never emailed on top, and never to be "fixed" by sending
+   * the message again: a new batch is a new delivery key, so it could put a
+   * second letter in the mailbox. Check the delivery in One first.
+   */
+  MAILBOX_UNCONFIRMED = 'MAILBOX_UNCONFIRMED',
+}
+
+/**
+ * How one recipient row is delivered. The admin chooses it for the whole
+ * batch; it is never switched per row behind her back.
+ *
+ *   MAILBOX → the company's island.is mailbox through One, by kennitala, so a
+ *             company with no address is reached too. A send One cannot take
+ *             is FAILED, never emailed instead.
+ *   EMAIL   → SES, to the company's stored address or, for a single-company
+ *             send, the addresses the admin typed.
+ */
+export enum CompanyEmailChannelEnum {
+  EMAIL = 'EMAIL',
+  MAILBOX = 'MAILBOX',
 }

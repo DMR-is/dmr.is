@@ -335,7 +335,12 @@ describe('ApplicationService', () => {
       // disadvantaged group, and she is the only underpaid woman in the cohort,
       // so lifting her is the whole úrbótaáætlun. Same answer, different rule.
       const gap = result.wageGapDecomposition
-      expect(gap.counts).toEqual({ male: 6, female: 1, excluded: 0 })
+      expect(gap.counts).toEqual({
+        male: 6,
+        female: 1,
+        neutral: 0,
+        excluded: 0,
+      })
       expect(gap.oskyrtPercent).toBeCloseTo(4.9711, 4)
       expect(gap.disadvantagedGender).toBe('FEMALE')
       // 5 carriers, not 1: the one underpaid woman plus the four men sitting

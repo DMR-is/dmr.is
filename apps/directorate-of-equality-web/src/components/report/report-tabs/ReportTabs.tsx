@@ -148,8 +148,16 @@ export function ReportTabs({ report, salaryStats }: ReportTabsProps) {
               <SalaryReportTab
                 data={salaryStats}
                 decomposition={report.result?.wageGapDecomposition}
+                // Calculation v5. The comparison is the single kynsegin gate;
+                // both are null on a v1–v4 report.
+                neutralComparison={report.result?.neutralComparison}
+                chartPoints={report.result?.chartPoints}
+                calculationVersion={report.result?.calculationVersion}
                 // Derived on read from the same frozen snapshot, not stored.
                 payDispersion={report.result?.payDispersion}
+                payDispersionWithoutNeutral={
+                  report.result?.payDispersionWithoutNeutral
+                }
                 payComponents={componentsData}
                 reportId={report.id}
                 groups={groupsData?.groups ?? []}

@@ -5,10 +5,14 @@ import { MutableModel, MutableTable } from '@dmr.is/shared-models-base'
 
 import { DoeModels } from '../../constants'
 import type { SalaryResultSnapshot } from '../../report/lib/compensation-aggregates'
+import type { NeutralComparisonSnapshot } from '../../report/lib/neutral-comparison'
+import type { PayDispersionBasisSnapshot } from '../../report/lib/pay-dispersion-basis'
+import { toSalaryChartPoints } from '../../report/lib/salary-analysis-core'
 import { type WageGapDecompositionSnapshot } from '../../report/lib/wage-gap-decomposition'
 import type { ReportModel as ReportModelRef } from '../../report/models/report.model'
 import { ReportModel } from '../../report/models/report.model'
 import { computePayDispersion } from '../../report-statistics/lib/pay-dispersion'
+import { computePayDispersionWithoutNeutral } from '../../report-statistics/lib/pay-dispersion-without-neutral'
 import type { ReportResultDto } from '../dto/report-result.dto'
 
 const parseDecimal = (raw: unknown): number | null =>
@@ -20,6 +24,8 @@ export type ReportResultAttributes = {
   calculationVersion: string
   salarySnapshot: SalaryResultSnapshot
   wageGapDecompositionSnapshot: WageGapDecompositionSnapshot
+  neutralComparisonSnapshot: NeutralComparisonSnapshot | null
+  payDispersionBasisSnapshot: PayDispersionBasisSnapshot | null
 }
 
 export type ReportResultCreateAttributes = Omit<
@@ -92,10 +98,37 @@ export class ReportResultModel extends MutableModel<
   })
   wageGapDecompositionSnapshot!: WageGapDecompositionSnapshot
 
+  /**
+   * Men vs kynsegin (calculation `v5`) — for information only, never tested
+   * against the benchmark. NULL when the report has no kynsegin, and on every
+   * report frozen before `v5` (kynsegin were counted with women then).
+   */
+  @Column({
+    type: DataType.JSONB,
+    allowNull: true,
+    field: 'neutral_comparison_snapshot',
+  })
+  neutralComparisonSnapshot!: NeutralComparisonSnapshot | null
+
+  /**
+   * The gender-blind fit over every employee that ábendingar are measured
+   * against, and the chart's points (calculation `v5`). NULL before `v5`, where
+   * ábendingar read the decomposition's own fit.
+   */
+  @Column({
+    type: DataType.JSONB,
+    allowNull: true,
+    field: 'pay_dispersion_basis_snapshot',
+  })
+  payDispersionBasisSnapshot!: PayDispersionBasisSnapshot | null
+
   @BelongsTo(() => ReportModel, { foreignKey: 'reportId', as: 'report' })
   report?: ReportModelRef
 
   static fromModel(model: ReportResultModel): ReportResultDto {
+    const chartPoints = model.payDispersionBasisSnapshot
+      ? toSalaryChartPoints(model.payDispersionBasisSnapshot)
+      : null
     return {
       id: model.id,
       reportId: model.reportId,
@@ -106,11 +139,22 @@ export class ReportResultModel extends MutableModel<
       // fields must fail closed rather than assume presence — a row frozen
       // before a field existed yields `undefined`, not `false`.
       wageGapDecomposition: model.wageGapDecompositionSnapshot,
+      neutralComparison: model.neutralComparisonSnapshot ?? null,
+      chartPoints,
       // Derived here, on every read, rather than stored. One call site so the
       // reviewer web and the PDF cannot disagree, and so an advisory rule stays
       // tunable without rewriting published history. Cheap: one pass over
-      // `employees[]`, which is already in memory.
-      payDispersion: computePayDispersion(model.wageGapDecompositionSnapshot),
+      // `employees[]`, which is already in memory. A `v5` row is measured
+      // against its stored gender-blind basis; a `v4` row against its own fit.
+      payDispersion: computePayDispersion(
+        model.wageGapDecompositionSnapshot,
+        model.payDispersionBasisSnapshot ?? null,
+      ),
+      // The "Karlar og konur" view, and what the PDF prints. Only when there
+      // are kynsegin to leave out — otherwise it would equal `payDispersion`.
+      payDispersionWithoutNeutral: model.neutralComparisonSnapshot
+        ? computePayDispersionWithoutNeutral(model.wageGapDecompositionSnapshot)
+        : null,
     }
   }
 

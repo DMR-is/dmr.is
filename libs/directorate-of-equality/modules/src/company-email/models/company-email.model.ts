@@ -36,6 +36,7 @@ type CompanyEmailAttributes = {
   copyToEmail: string | null
   copySentAt: Date | null
   completedAt: Date | null
+  heartbeatAt: Date | null
 }
 
 type CompanyEmailCreateAttributes = {
@@ -47,6 +48,7 @@ type CompanyEmailCreateAttributes = {
   copyToEmail?: string | null
   copySentAt?: Date | null
   completedAt?: Date | null
+  heartbeatAt?: Date | null
 }
 
 @MutableTable({ tableName: DoeModels.COMPANY_EMAIL })
@@ -110,6 +112,15 @@ export class CompanyEmailModel extends MutableModel<
 
   @Column({ type: DataType.DATE, allowNull: true, field: 'completed_at' })
   completedAt!: Date | null
+
+  /**
+   * Bumped as the delivery loop works through the batch. A QUEUED or SENDING
+   * batch whose heartbeat is older than `COMPANY_EMAIL_STALE_MS` has lost its
+   * process (a deploy or a crash), and the resume task picks it up; a fresh one
+   * is still being sent and is left alone. Null until the loop first starts.
+   */
+  @Column({ type: DataType.DATE, allowNull: true, field: 'heartbeat_at' })
+  heartbeatAt!: Date | null
 
   @BelongsTo(() => UserModel, {
     foreignKey: 'createdByUserId',

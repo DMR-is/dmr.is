@@ -80,7 +80,7 @@ describe('ReportResultService', () => {
         id: 'result-1',
         reportId: REPORT_ID,
         salaryDifferenceThresholdPercent: 3.9,
-        calculationVersion: 'v4',
+        calculationVersion: 'v5',
         salary: {
           totals: { overall: { average: 3000 } },
           scoreBuckets: [],
@@ -100,7 +100,7 @@ describe('ReportResultService', () => {
       expect.objectContaining({
         reportId: REPORT_ID,
         salaryDifferenceThresholdPercent: 3.9,
-        calculationVersion: 'v4',
+        calculationVersion: 'v5',
         salarySnapshot: expect.objectContaining({
           totals: expect.objectContaining({
             overall: expect.objectContaining({ average: 3000 }),
@@ -159,6 +159,7 @@ describe('ReportResultService', () => {
     expect(persisted.wageGapDecompositionSnapshot.counts).toEqual({
       male: 1,
       female: 1,
+      neutral: 0,
       excluded: 0,
     })
 
@@ -220,7 +221,7 @@ describe('ReportResultService', () => {
         id: 'result-1',
         reportId: REPORT_ID,
         salaryDifferenceThresholdPercent: 3.9,
-        calculationVersion: 'v4',
+        calculationVersion: 'v5',
         salary: {
           totals: { overall: { average: 3000 } },
           scoreBuckets: [],

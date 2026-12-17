@@ -131,17 +131,16 @@ export function getRegularHourlyWage(employee: RegularHourlyWageInput): number {
 }
 
 /**
- * Current product rule: the gender salary gap is measured as MALE vs
- * FEMALE+NEUTRAL, so NEUTRAL is bundled into the FEMALE group for every
- * grouping, count and gender-split regression. Raw NEUTRAL data is preserved
- * untouched in `report_employee` — this only reclassifies at computation time.
- * Centralised here so the rule is reversible when NEUTRAL gets its own
- * category later.
+ * Three genders, three cohorts (calculation `v5`).
+ *
+ * Until `v5` NEUTRAL was folded into FEMALE here (M vs F+N). From `v5` there
+ * are three genders, with every gap measured against men, so each gender now
+ * aggregates into its own group: `female` is women only and
+ * `neutral` is kynsegin only. Frozen `v4` snapshots keep the bundled figures —
+ * read `calculationVersion` before comparing across the change. The binding gap
+ * (men vs women) and the informational men-vs-kynsegin comparison live in
+ * `wage-gap-decomposition.ts` and `neutral-comparison.ts`.
  */
-export function bundleNeutralIntoFemale(gender: GenderEnum): GenderEnum {
-  return gender === GenderEnum.NEUTRAL ? GenderEnum.FEMALE : gender
-}
-
 export function computeCompensationAggregates(input: {
   employees: CompensationEmployeeInput[]
   bucketWidth?: number
@@ -399,12 +398,12 @@ function groupSalaries(samples: GenderSalarySample[]): AggregateGroup {
   for (const sample of samples) {
     grouped.overall.push(sample.salary)
 
-    // NEUTRAL is bundled into the FEMALE group (see bundleNeutralIntoFemale);
-    // the standalone `neutral` group is therefore always empty here.
-    if (bundleNeutralIntoFemale(sample.gender) === GenderEnum.MALE) {
+    if (sample.gender === GenderEnum.MALE) {
       grouped.male.push(sample.salary)
-    } else {
+    } else if (sample.gender === GenderEnum.FEMALE) {
       grouped.female.push(sample.salary)
+    } else if (sample.gender === GenderEnum.NEUTRAL) {
+      grouped.neutral.push(sample.salary)
     }
   }
 
@@ -416,15 +415,11 @@ function countSamplesByCohort(
 ): SalaryCohortCounts {
   return {
     overall: samples.length,
-    male: samples.filter(
-      (sample) => bundleNeutralIntoFemale(sample.gender) === GenderEnum.MALE,
-    ).length,
-    // FEMALE count includes NEUTRAL; the standalone neutral count is therefore
-    // 0 (raw neutral data remains in report_employee).
-    female: samples.filter(
-      (sample) => bundleNeutralIntoFemale(sample.gender) === GenderEnum.FEMALE,
-    ).length,
-    neutral: 0,
+    male: samples.filter((sample) => sample.gender === GenderEnum.MALE).length,
+    female: samples.filter((sample) => sample.gender === GenderEnum.FEMALE)
+      .length,
+    neutral: samples.filter((sample) => sample.gender === GenderEnum.NEUTRAL)
+      .length,
   }
 }
 
