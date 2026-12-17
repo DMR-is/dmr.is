@@ -549,7 +549,7 @@ decision commits, the decision is emailed there, with the rejection reason if th
 one. The email is best effort: it is sent after the commit, only if the stored decision is
 the one that request made, and a failed send is logged with the application id, never
 retried and never undoes the decision. The firm also sees the decision on My Pages.
-Without an address nothing is sent.
+Without an address nothing is sent. `company.quarantined` does not apply: see "Quarantine".
 
 **Provenance.** `report.partner_client_id` names the firm whose credential filed a report.
 `(provider_type, provider_id)` records the channel and the caller's id but not the firm,
@@ -924,6 +924,11 @@ So admins know **when** to consider starting the fines process, the company list
 - The list endpoint exposes a `quarantined` filter.
 
 **Enforcement is the caller's responsibility.** This database/flag only records the decision; every outbound code path (mail service, scheduled jobs, notification hooks) must check `company.quarantined` and skip quarantined companies. The gates so far: the deadline-reminder task leaves quarantined companies out of its query; the notice dispatcher does not pick a `notice_outbox` row whose filing company is quarantined, so the receipt, approval or denial waits until it is lifted; and `deliverToMailbox` refuses a quarantined company before it writes anything.
+
+**Not covered: partner-client applications.** Quarantine concerns a company's own
+obligations here, such as its reports. Whether a firm may act as a partner client is a
+separate question, so a quarantined company can still apply to become one, and the
+decision email on its application (see "Decision email") is sent as usual.
 
 ## Application-facing reads and writes
 
