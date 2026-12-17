@@ -1184,6 +1184,7 @@ An organisation's request to become a partner client, sent from island.is My Pag
 | `payroll_system_name`      | `text` (never blank)                                                 |
 | `submitted_by_national_id` | `text` (the actor under procuration, else the organisation)          |
 | `submitted_by_name`        | `text` (nullable; snapshotted from the token)                        |
+| `contact_email`            | `text` (nullable; where the decision is emailed, if given)           |
 | `status`                   | `PartnerClientApplicationStatusEnum` (default `PENDING`)             |
 | `decided_at`               | `timestamptz` (nullable)                                             |
 | `decided_by_user_id`       | `fk → doe_user` (nullable; the admin who approved or rejected)       |

@@ -14,6 +14,7 @@ type PartnerClientApplicationAttributes = {
   payrollSystemName: string
   submittedByNationalId: string
   submittedByName: string | null
+  contactEmail: string | null
   status: PartnerClientApplicationStatusEnum
   decidedAt: Date | null
   decidedByUserId: string | null
@@ -27,6 +28,7 @@ type PartnerClientApplicationCreateAttributes = {
   payrollSystemName: string
   submittedByNationalId: string
   submittedByName?: string | null
+  contactEmail?: string | null
 }
 
 /**
@@ -69,6 +71,10 @@ export class PartnerClientApplicationModel extends MutableModel<
   @Column({ type: DataType.TEXT, allowNull: true, field: 'submitted_by_name' })
   submittedByName!: string | null
 
+  /** Where the decision is emailed. Optional; none means no email. */
+  @Column({ type: DataType.TEXT, allowNull: true, field: 'contact_email' })
+  contactEmail!: string | null
+
   @Column({
     type: DataType.ENUM(...Object.values(PartnerClientApplicationStatusEnum)),
     allowNull: false,
@@ -101,6 +107,7 @@ export class PartnerClientApplicationModel extends MutableModel<
       payrollSystemName: model.payrollSystemName,
       submittedByNationalId: model.submittedByNationalId,
       submittedByName: model.submittedByName,
+      contactEmail: model.contactEmail,
       status: model.status,
       createdAt: model.createdAt,
       decidedAt: model.decidedAt,

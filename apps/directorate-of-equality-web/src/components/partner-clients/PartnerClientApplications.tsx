@@ -147,6 +147,12 @@ export const PartnerClientApplications = ({ isAdmin }: Props) => {
             {t.colSubmittedBy}:{' '}
             {application.submittedByName ??
               formatNationalId(application.submittedByNationalId)}
+            {application.contactEmail && (
+              <>
+                {' · '}
+                {t.colContactEmail}: {application.contactEmail}
+              </>
+            )}
           </Text>
 
           {application.decidedAt && (
@@ -272,6 +278,14 @@ export const PartnerClientApplications = ({ isAdmin }: Props) => {
             </Stack>
           ) : (
             <Text>{t.approveConfirmMessage}</Text>
+          )}
+
+          {decision && (
+            <Text variant="small" color="dark400">
+              {decision.application.contactEmail
+                ? t.decisionEmailTo(decision.application.contactEmail)
+                : t.decisionEmailNone}
+            </Text>
           )}
 
           <Inline space={2} justifyContent="flexEnd">

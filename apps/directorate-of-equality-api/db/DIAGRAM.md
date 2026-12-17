@@ -195,6 +195,7 @@ erDiagram
         text payroll_system_name
         text submitted_by_national_id
         text submitted_by_name "nullable, snapshot from token"
+        text contact_email "nullable, decision emailed here"
         PartnerClientApplicationStatusEnum status
         timestamptz decided_at "nullable"
         uuid decided_by_user_id FK "nullable"

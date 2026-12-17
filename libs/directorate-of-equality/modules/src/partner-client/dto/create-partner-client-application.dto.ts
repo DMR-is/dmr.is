@@ -1,9 +1,12 @@
-import { ApiString } from '@dmr.is/decorators'
+import { Transform } from 'class-transformer'
+import { IsEmail } from 'class-validator'
+
+import { ApiOptionalString, ApiString } from '@dmr.is/decorators'
 
 /**
- * Applying to become a partner client. Only the payroll system is asked for:
- * the organisation and the person submitting come from the login token, never
- * from the body.
+ * Applying to become a partner client. Only the payroll system and an optional
+ * contact email are asked for: the organisation and the person submitting come
+ * from the login token, never from the body.
  */
 export class CreatePartnerClientApplicationDto {
   @ApiString({
@@ -12,4 +15,18 @@ export class CreatePartnerClientApplicationDto {
     description: 'The payroll system the organisation runs (nafn launakerfis).',
   })
   payrollSystemName!: string
+
+  // Trimmed, and a blank field read as not given, so a form that sends ''
+  // for an empty input is not refused by @IsEmail.
+  @Transform(({ value }) =>
+    typeof value === 'string' ? value.trim() || undefined : value,
+  )
+  @ApiOptionalString({
+    maxLength: 320,
+    nullable: true,
+    description:
+      'Where the decision is emailed. Optional: without it no email is sent.',
+  })
+  @IsEmail()
+  contactEmail?: string | null
 }

@@ -31,6 +31,13 @@ export class PartnerClientApplicationDto {
   @ApiString({ description: 'The payroll system the organisation runs.' })
   payrollSystemName!: string
 
+  @ApiOptionalString({
+    nullable: true,
+    description:
+      'Where the decision is emailed, as the applicant gave it. Null: no email is sent.',
+  })
+  contactEmail!: string | null
+
   @ApiString({
     description:
       'Kennitala of the person who submitted: the actor under procuration, else the organisation itself.',

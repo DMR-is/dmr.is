@@ -17,12 +17,31 @@ import { CLS_NAMESPACE } from '@dmr.is/constants'
 export const inRequestTransaction = <T>(
   sequelize: Sequelize,
   work: (transaction: Transaction) => Promise<T>,
-): Promise<T> => {
-  const parent = getNamespace(CLS_NAMESPACE)?.get('transaction') as
-    | Transaction
-    | undefined
+): Promise<T> =>
+  sequelize.transaction({ transaction: requestTransaction() }, work)
 
-  return sequelize.transaction({ transaction: parent }, work)
+/** The transaction `CLSMiddleware` opened for this request, if any. */
+export const requestTransaction = (): Transaction | undefined =>
+  getNamespace(CLS_NAMESPACE)?.get('transaction') as Transaction | undefined
+
+/**
+ * Runs `hook` once the top-level transaction `transaction` belongs to has
+ * committed, or at once when there is none (unit tests, scripts).
+ *
+ * ⚠️ Sequelize runs `afterCommit` hooks even when the COMMIT itself fails, and
+ * awaits them before the commit settles. So `hook` must not throw and must not
+ * wait on slow work, and anything it does that assumes the write stood must
+ * read the row back first.
+ */
+export const afterRequestCommit = (
+  transaction: Transaction | undefined,
+  hook: () => void,
+): void => {
+  if (transaction) {
+    rootTransaction(transaction).afterCommit(hook)
+  } else {
+    hook()
+  }
 }
 
 /**

@@ -88,6 +88,7 @@ export class ApplicationPartnerClientApplicationController {
       payrollSystemName: input.payrollSystemName,
       submittedByNationalId: applicant.submittedByNationalId,
       submittedByName: applicant.submittedByName,
+      contactEmail: input.contactEmail,
     })
 
     return toApplicantView(application)

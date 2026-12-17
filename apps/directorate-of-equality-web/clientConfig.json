@@ -10165,6 +10165,11 @@
             "type": "string",
             "description": "The payroll system the organisation runs."
           },
+          "contactEmail": {
+            "type": "string",
+            "nullable": true,
+            "description": "Where the decision is emailed, as the applicant gave it. Null: no email is sent."
+          },
           "submittedByNationalId": {
             "type": "string",
             "description": "Kennitala of the person who submitted: the actor under procuration, else the organisation itself."

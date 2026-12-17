@@ -1,7 +1,10 @@
 import { Module } from '@nestjs/common'
 
 import { AuthorizationCoreModule } from '@dmr.is/doe-modules/authorization'
-import { PartnerClientCoreModule } from '@dmr.is/doe-modules/partner-client'
+import {
+  PartnerClientApplicationCoreModule,
+  PartnerClientCoreModule,
+} from '@dmr.is/doe-modules/partner-client'
 
 import { AdminGuard } from '../../core/guards/admin/admin.guard'
 import { RequireAdminRoleGuard } from '../../core/guards/admin-role/require-admin-role.guard'
@@ -13,7 +16,11 @@ import { PartnerClientApplicationController } from './partner-client-application
  * `IAuthorizationService`. Mirrors `ApiKeyApiModule`.
  */
 @Module({
-  imports: [PartnerClientCoreModule, AuthorizationCoreModule],
+  imports: [
+    PartnerClientCoreModule,
+    PartnerClientApplicationCoreModule,
+    AuthorizationCoreModule,
+  ],
   controllers: [PartnerClientController, PartnerClientApplicationController],
   providers: [AdminGuard, RequireAdminRoleGuard],
 })

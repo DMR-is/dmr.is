@@ -59,7 +59,17 @@ describe('PartnerClientApplicationService', () => {
   let clients: { findOne: jest.Mock }
   let partnerClientService: { create: jest.Mock }
   let users: { findAll: jest.Mock }
-  let transaction: { LOCK: { UPDATE: string } }
+  let transaction: {
+    LOCK: { UPDATE: string }
+    afterCommit: jest.Mock
+  }
+  let mailService: { sendPartnerClientApplicationDecision: jest.Mock }
+  /** Runs the hooks the code registered on the fake transaction, as a commit would. */
+  const commit = async () => {
+    for (const [hook] of transaction.afterCommit.mock.calls) hook()
+    await flushPromises()
+  }
+  const flushPromises = () => new Promise((resolve) => setImmediate(resolve))
   let sequelize: { transaction: jest.Mock; query: jest.Mock }
 
   const LOCK_SQL = 'SELECT pg_advisory_xact_lock(hashtext(:key))'
@@ -82,7 +92,12 @@ describe('PartnerClientApplicationService', () => {
       create: jest.fn().mockResolvedValue({ id: CLIENT_ID }),
     }
     users = { findAll: jest.fn().mockResolvedValue([]) }
-    transaction = { LOCK: { UPDATE: 'UPDATE' } }
+    transaction = { LOCK: { UPDATE: 'UPDATE' }, afterCommit: jest.fn() }
+    mailService = {
+      sendPartnerClientApplicationDecision: jest
+        .fn()
+        .mockResolvedValue({ ok: true }),
+    }
     sequelize = {
       transaction: jest
         .fn()
@@ -97,6 +112,7 @@ describe('PartnerClientApplicationService', () => {
       clients as never,
       users as never,
       partnerClientService as never,
+      mailService as never,
     )
   })
 
@@ -121,10 +137,32 @@ describe('PartnerClientApplicationService', () => {
           payrollSystemName: 'Kjarni',
           submittedByNationalId: ACTOR_NATIONAL_ID,
           submittedByName: 'Jón Jónsson',
+          contactEmail: null,
         },
         { transaction },
       )
       expect(result.status).toBe(PartnerClientApplicationStatusEnum.PENDING)
+    })
+
+    it('stores the contact email trimmed, and a blank one as none', async () => {
+      await submit({ contactEmail: '  laun@example.is ' })
+      expect(applications.create).toHaveBeenLastCalledWith(
+        expect.objectContaining({ contactEmail: 'laun@example.is' }),
+        { transaction },
+      )
+
+      await submit({ contactEmail: '   ' })
+      expect(applications.create).toHaveBeenLastCalledWith(
+        expect.objectContaining({ contactEmail: null }),
+        { transaction },
+      )
+    })
+
+    it('refuses a contact email that is not one address', async () => {
+      await expect(
+        submit({ contactEmail: 'a@example.is, b@example.is' }),
+      ).rejects.toBeInstanceOf(BadRequestException)
+      expect(applications.create).not.toHaveBeenCalled()
     })
 
     it('refuses a person’s kennitala: only a company may apply', async () => {
@@ -369,6 +407,123 @@ describe('PartnerClientApplicationService', () => {
         expect.anything(),
         expect.objectContaining({ transaction }),
       )
+    })
+  })
+
+  describe('decision email', () => {
+    const decided = (attrs: Record<string, unknown>) =>
+      rowFrom({
+        nationalId: FIRM_NATIONAL_ID,
+        name: 'Prófunarfélag ehf.',
+        payrollSystemName: 'Kjarni',
+        contactEmail: 'laun@example.is',
+        ...attrs,
+      })
+
+    it('emails an approval only once the decision has committed', async () => {
+      const row = decided({})
+      applications.findByPk.mockResolvedValue(row)
+
+      await service.approve({ id: APPLICATION_ID, actorUserId: ADMIN_ID })
+      expect(
+        mailService.sendPartnerClientApplicationDecision,
+      ).not.toHaveBeenCalled()
+
+      await commit()
+
+      // Read back outside the transaction before announcing anything.
+      expect(applications.findByPk).toHaveBeenLastCalledWith(APPLICATION_ID, {
+        transaction: null,
+      })
+      expect(
+        mailService.sendPartnerClientApplicationDecision,
+      ).toHaveBeenCalledWith('laun@example.is', {
+        decision: 'APPROVED',
+        organisationName: 'Prófunarfélag ehf.',
+      })
+    })
+
+    it('sends nothing when the committed row is still pending', async () => {
+      // Sequelize runs afterCommit hooks even when the COMMIT fails.
+      const row = decided({})
+      applications.findByPk.mockResolvedValue(row)
+
+      await service.approve({ id: APPLICATION_ID, actorUserId: ADMIN_ID })
+      row.status = PartnerClientApplicationStatusEnum.PENDING
+      await commit()
+
+      expect(
+        mailService.sendPartnerClientApplicationDecision,
+      ).not.toHaveBeenCalled()
+    })
+
+    it('sends nothing when the applicant gave no address', async () => {
+      applications.findByPk.mockResolvedValue(decided({ contactEmail: null }))
+
+      await service.approve({ id: APPLICATION_ID, actorUserId: ADMIN_ID })
+      await commit()
+
+      expect(
+        mailService.sendPartnerClientApplicationDecision,
+      ).not.toHaveBeenCalled()
+    })
+
+    it('emails a rejection with its reason', async () => {
+      applications.findByPk.mockResolvedValue(
+        decided({
+          status: PartnerClientApplicationStatusEnum.REJECTED,
+          rejectionReason: 'Vantar upplýsingar',
+        }),
+      )
+
+      // No request transaction in a unit test, so the mail goes at once.
+      await service.reject({ id: APPLICATION_ID, actorUserId: ADMIN_ID })
+      await flushPromises()
+
+      expect(
+        mailService.sendPartnerClientApplicationDecision,
+      ).toHaveBeenCalledWith('laun@example.is', {
+        decision: 'REJECTED',
+        organisationName: 'Prófunarfélag ehf.',
+        rejectionReason: 'Vantar upplýsingar',
+      })
+    })
+
+    it('keeps the decision when the mail cannot be sent', async () => {
+      applications.findByPk.mockResolvedValue(
+        decided({ status: PartnerClientApplicationStatusEnum.REJECTED }),
+      )
+      mailService.sendPartnerClientApplicationDecision.mockRejectedValue(
+        new Error('SES down'),
+      )
+
+      await expect(
+        service.reject({ id: APPLICATION_ID, actorUserId: ADMIN_ID }),
+      ).resolves.toMatchObject({
+        status: PartnerClientApplicationStatusEnum.REJECTED,
+      })
+      await flushPromises()
+
+      expect(mockLogger.error).toHaveBeenCalledWith(
+        'Could not email partner client application decision',
+        expect.objectContaining({ applicationId: APPLICATION_ID }),
+      )
+    })
+
+    it('sends nothing when a decision is refused', async () => {
+      applications.update.mockResolvedValue([0])
+      applications.findByPk.mockResolvedValue(
+        decided({ status: PartnerClientApplicationStatusEnum.APPROVED }),
+      )
+
+      await expect(
+        service.reject({ id: APPLICATION_ID, actorUserId: ADMIN_ID }),
+      ).rejects.toBeInstanceOf(ConflictException)
+      await flushPromises()
+
+      expect(
+        mailService.sendPartnerClientApplicationDecision,
+      ).not.toHaveBeenCalled()
     })
   })
 

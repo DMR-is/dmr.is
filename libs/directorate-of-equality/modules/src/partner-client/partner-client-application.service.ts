@@ -13,9 +13,15 @@ import { InjectConnection, InjectModel } from '@nestjs/sequelize'
 
 import { Logger, LOGGER_PROVIDER } from '@dmr.is/logging'
 
+import { IDoeMailService } from '../mail/doe-mail.service.interface'
+import { looksLikeOneAddress } from '../mail/recipient'
 import { UserModel } from '../user/models/user.model'
 import { PartnerClientApplicationDto } from './dto/partner-client-application.dto'
-import { inRequestTransaction } from './lib/in-request-transaction'
+import {
+  afterRequestCommit,
+  inRequestTransaction,
+  requestTransaction,
+} from './lib/in-request-transaction'
 import { lockPartnerNationalId } from './lib/lock-partner-national-id'
 import { PartnerClientModel } from './models/partner-client.model'
 import { PartnerClientApplicationStatusEnum } from './models/partner-client-application.enums'
@@ -57,6 +63,7 @@ export class PartnerClientApplicationService
     private readonly userModel: typeof UserModel,
     @Inject(IPartnerClientService)
     private readonly partnerClientService: IPartnerClientService,
+    @Inject(IDoeMailService) private readonly mailService: IDoeMailService,
   ) {}
 
   async submit(
@@ -74,6 +81,14 @@ export class PartnerClientApplicationService
       throw new BadRequestException(
         partnerClientMessages.blankPayrollSystemName(),
       )
+    }
+
+    // The DTO checks @IsEmail; one address is checked again here because
+    // nodemailer splits on commas and this is mailed to later.
+    const contactEmail = input.contactEmail?.trim() || null
+
+    if (contactEmail && !looksLikeOneAddress(contactEmail)) {
+      throw new BadRequestException(partnerClientMessages.invalidContactEmail())
     }
 
     const name = input.name?.trim()
@@ -127,6 +142,7 @@ export class PartnerClientApplicationService
               payrollSystemName,
               submittedByNationalId: input.submittedByNationalId,
               submittedByName: input.submittedByName ?? null,
+              contactEmail,
             },
             { transaction },
           )
@@ -258,6 +274,10 @@ export class PartnerClientApplicationService
           { transaction },
         )
 
+        afterRequestCommit(transaction, () =>
+          this.notifyDecision(application.id),
+        )
+
         return application
       },
     )
@@ -307,6 +327,10 @@ export class PartnerClientApplicationService
       )
     }
 
+    afterRequestCommit(requestTransaction(), () =>
+      this.notifyDecision(application.id),
+    )
+
     this.logger.info(`Partner client application ${application.id} rejected`, {
       context: LOGGING_CONTEXT,
       applicationId: application.id,
@@ -314,5 +338,46 @@ export class PartnerClientApplicationService
     })
 
     return application.fromModel()
+  }
+
+  /**
+   * Emails the decision to the address the applicant gave, if any. Called
+   * after the decision commits; never throws and does not hold up the request,
+   * since the decision stands whether or not the mail goes out.
+   */
+  private notifyDecision(applicationId: string): void {
+    this.sendDecision(applicationId).catch((error: unknown) => {
+      this.logger.error('Could not email partner client application decision', {
+        context: LOGGING_CONTEXT,
+        applicationId,
+        error,
+      })
+    })
+  }
+
+  private async sendDecision(applicationId: string): Promise<void> {
+    // Read back outside any transaction: the hook also runs when the COMMIT
+    // failed, and only a decision that was stored may be announced.
+    const application = await this.applicationModel.findByPk(applicationId, {
+      transaction: null,
+    })
+
+    if (
+      !application?.contactEmail ||
+      application.status === PartnerClientApplicationStatusEnum.PENDING
+    ) {
+      return
+    }
+
+    await this.mailService.sendPartnerClientApplicationDecision(
+      application.contactEmail,
+      application.status === PartnerClientApplicationStatusEnum.APPROVED
+        ? { decision: 'APPROVED', organisationName: application.name }
+        : {
+            decision: 'REJECTED',
+            organisationName: application.name,
+            rejectionReason: application.rejectionReason,
+          },
+    )
   }
 }
