@@ -8,6 +8,8 @@ export default {
   transform: {
     '^.+\\.[tj]s$': ['@swc/jest'],
   },
+  // Needs Docker: see jest.integration.config.ts.
+  testPathIgnorePatterns: ['/node_modules/', '\\.integration\\.spec\\.ts$'],
   moduleFileExtensions: ['ts', 'js', 'html'],
   coverageDirectory: '../../coverage/apps/directorate-of-equality-partner-api',
 }

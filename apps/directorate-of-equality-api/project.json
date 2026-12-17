@@ -31,6 +31,19 @@
         "{workspaceRoot}/apps/directorate-of-equality-web/clientConfig.json"
       ]
     },
+    "test-integration": {
+      "executor": "@nx/jest:jest",
+      "inputs": [
+        "default",
+        "^production",
+        "{workspaceRoot}/jest.preset.js",
+        "{workspaceRoot}/scripts/integration-db/**"
+      ],
+      "options": {
+        "jestConfig": "apps/directorate-of-equality-api/jest.integration.config.ts",
+        "passWithNoTests": false
+      }
+    },
     "build": {
       "executor": "@nx/webpack:webpack",
       "outputs": ["{options.outputPath}"],

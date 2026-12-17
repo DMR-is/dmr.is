@@ -9,6 +9,7 @@ import { InjectModel } from '@nestjs/sequelize'
 import { CacheEvictTopics } from '@dmr.is/decorators'
 import { type DMRUser } from '@dmr.is/island-auth-nest/dmrUser'
 import { type Logger, LOGGER_PROVIDER } from '@dmr.is/logging'
+import { outsideRequestTransaction } from '@dmr.is/shared-middleware'
 
 import { LegalGazetteEvents, SYSTEM_ACTOR } from '../../../core/constants'
 import { lockAdvertRow } from '../../../core/utils/advert-lock'
@@ -235,8 +236,9 @@ export class AdvertPublishService implements IAdvertPublishService {
       }
     })
 
-    // Transaction has committed at this point
-    // Fire and forget side effects - runs outside CLS transaction context
+    // The publish has committed, whatever happens to the request from here.
+    // Its side effects outlive the request, so they must not use the request's
+    // transaction: saving the PDF url would be refused once that has ended.
     if (sideEffectsPayload) {
       this.logger.info('Emitting side effects after publishing a publication', {
         context: LOGGING_CONTEXT,
@@ -245,9 +247,11 @@ export class AdvertPublishService implements IAdvertPublishService {
       })
 
       // Fire and forget - don't await, errors are logged but don't affect response
-      this.eventEmitter.emitAsync(
-        LegalGazetteEvents.ADVERT_PUBLISHED_SIDE_EFFECTS,
-        sideEffectsPayload,
+      outsideRequestTransaction(() =>
+        this.eventEmitter.emitAsync(
+          LegalGazetteEvents.ADVERT_PUBLISHED_SIDE_EFFECTS,
+          sideEffectsPayload,
+        ),
       )
     }
   }
