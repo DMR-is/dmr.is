@@ -8,6 +8,7 @@
   },
   "peerDependencies": {
     "@nestjs/common": "^11.1.29",
+    "sequelize": "6.37.8",
     "sequelize-typescript": "2.1.6"
   },
   "dependencies": {

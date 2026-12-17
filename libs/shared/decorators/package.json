@@ -15,6 +15,7 @@
     "@dmr.is/constants": "*",
     "@dmr.is/island-auth-nest": "*",
     "@dmr.is/logging": "*",
+    "@dmr.is/shared-middleware": "*",
     "@dmr.is/types": "*",
     "@dmr.is/utils-server": "*",
     "@dmr.is/utils-shared": "*",
