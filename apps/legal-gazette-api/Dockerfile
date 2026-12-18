@@ -1,4 +1,4 @@
-# syntax=docker/dockerfile:1.7-labs
+# syntax=docker/dockerfile:1
 # Install dependencies only when needed
 FROM docker.io/node:24.19.0-alpine as deps
 # Check https://github.com/nodejs/docker-node/tree/b4117f9333da4138b03a546ec926ef50a31506c3#nodealpine to understand why libc6-compat might be needed.
@@ -18,9 +18,11 @@ ENV PUPPETEER_SKIP_DOWNLOAD=true \
   YARN_ENABLE_IMMUTABLE_INSTALLS=true
 RUN corepack enable && yarn workspaces focus --production @dmr.is/legal-gazette-api
 # The runner gets only the root node_modules, so a dependency Yarn could not
-# hoist there would be silently missing from the image: fail instead.
+# hoist there would be silently missing from the image: fail instead. (A nested
+# node_modules in the build context, picked up by the libs/** glob, also trips
+# this.)
 RUN nested="$(find apps libs -name node_modules -prune)" && \
-  if [ -n "$nested" ]; then echo "Unhoisted dependencies in: $nested" >&2; exit 1; fi
+  if [ -n "$nested" ]; then echo "Nested node_modules in: $nested" >&2; exit 1; fi
 WORKDIR /usr/src/app
 # The @dmr.is/* workspace libs are already bundled into main.js; their links
 # would point at /repo, which the runner does not have.
