@@ -21,7 +21,6 @@ import { ICompanyService } from '../company/company.service.interface'
 import { CompanyDto } from '../company/dto/company.dto'
 import { CompanyReportModel } from '../company/models/company-report.model'
 import { IConfigService } from '../config/config.service.interface'
-import { CONFIG_KEYS, parseNumericConfig } from '../config/lib/numeric-config'
 import { DEFAULT_OUTLIER_GROUP_NAME } from '../constants'
 import { IEqualityPlanUploadService } from '../equality-plan-upload/equality-plan-upload.service.interface'
 import { PresignUploadResponseDto } from '../import-upload/dto/presign-upload-response.dto'
@@ -194,7 +193,8 @@ export class ApplicationService implements IApplicationService {
     // Pull the active threshold from config (re-read at submit too — small
     // drift between preview and submit is acceptable per plan) and run the
     // shared detection + chart compute over the parsed payload.
-    const thresholdPercent = await this.getSalaryDifferenceThresholdPercent()
+    const thresholdPercent =
+      await this.configService.getSalaryDifferenceThresholdPercent()
 
     return analyzeSalaryPayload(input.parsed, thresholdPercent)
   }
@@ -1307,17 +1307,6 @@ export class ApplicationService implements IApplicationService {
       },
       ...subsidiarySnapshots,
     ]
-  }
-
-  private async getSalaryDifferenceThresholdPercent(): Promise<number> {
-    const config = await this.configService.getByKey(
-      CONFIG_KEYS.SALARY_DIFFERENCE_THRESHOLD_PERCENT,
-    )
-
-    return parseNumericConfig(
-      config.value,
-      CONFIG_KEYS.SALARY_DIFFERENCE_THRESHOLD_PERCENT,
-    )
   }
 
   private createCompanyReportContext(

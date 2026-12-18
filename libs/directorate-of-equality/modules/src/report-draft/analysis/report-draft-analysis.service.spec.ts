@@ -143,7 +143,9 @@ describe('ReportDraftAnalysisService', () => {
         {
           provide: IConfigService,
           useValue: {
-            getByKey: jest.fn().mockResolvedValue({ value: '3.9' }),
+            getSalaryDifferenceThresholdPercent: jest
+              .fn()
+              .mockResolvedValue(3.9),
           },
         },
         {

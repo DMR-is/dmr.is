@@ -126,7 +126,6 @@ describe('ReportCreateService', () => {
   let reportResultCreateForReport: jest.Mock
   let autoReviewEvaluate: jest.Mock
   let resolveSalaryFilingBasis: jest.Mock
-  let configGetByKey: jest.Mock
 
   beforeEach(async () => {
     reportCreate = jest.fn().mockResolvedValue({ id: REPORT_ID })
@@ -193,10 +192,9 @@ describe('ReportCreateService', () => {
     // Default to a generous threshold so existing fixtures (no salary
     // outliers in their parsed payload) don't accidentally flip into
     // outlier-detected territory and fail submit-side guard checks.
-    configGetByKey = jest.fn().mockResolvedValue({
-      key: 'salary_difference_threshold_percent',
-      value: String(BENCHMARK_PERCENT),
-    })
+    const getSalaryDifferenceThresholdPercent = jest
+      .fn()
+      .mockResolvedValue(BENCHMARK_PERCENT)
 
     const module = await Test.createTestingModule({
       providers: [
@@ -290,7 +288,7 @@ describe('ReportCreateService', () => {
         },
         {
           provide: IConfigService,
-          useValue: { getByKey: configGetByKey },
+          useValue: { getSalaryDifferenceThresholdPercent },
         },
       ],
     }).compile()

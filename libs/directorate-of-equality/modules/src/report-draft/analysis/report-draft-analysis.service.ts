@@ -6,10 +6,6 @@ import { Logger, LOGGER_PROVIDER } from '@dmr.is/logging'
 import { CompanyDto } from '../../company/dto/company.dto'
 import { IConfigService } from '../../config/config.service.interface'
 import {
-  CONFIG_KEYS,
-  parseNumericConfig,
-} from '../../config/lib/numeric-config'
-import {
   getRegularHourlyWage,
   type RegularHourlyWageInput,
 } from '../../report/lib/compensation-aggregates'
@@ -250,7 +246,8 @@ export class ReportDraftAnalysisService implements IReportDraftAnalysisService {
     core: SalaryAnalysisCore
   }> {
     const scored = await this.deriveScoredEmployees(reportId)
-    const benchmarkPercent = await this.getSalaryDifferenceThresholdPercent()
+    const benchmarkPercent =
+      await this.configService.getSalaryDifferenceThresholdPercent()
 
     const employees: WageGapEmployeeInput[] = scored.map((e) => ({
       ordinal: e.ordinal,
@@ -349,17 +346,6 @@ export class ReportDraftAnalysisService implements IReportDraftAnalysisService {
       stepScoreById,
       stepsByRole,
       stepsByEmployee,
-    )
-  }
-
-  private async getSalaryDifferenceThresholdPercent(): Promise<number> {
-    const config = await this.configService.getByKey(
-      CONFIG_KEYS.SALARY_DIFFERENCE_THRESHOLD_PERCENT,
-    )
-
-    return parseNumericConfig(
-      config.value,
-      CONFIG_KEYS.SALARY_DIFFERENCE_THRESHOLD_PERCENT,
     )
   }
 }
