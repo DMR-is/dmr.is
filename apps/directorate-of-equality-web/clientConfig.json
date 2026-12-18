@@ -8205,7 +8205,7 @@
           },
           "quarantined": {
             "type": "boolean",
-            "description": "Admin halt switch. `true` means all outbound activity (scheduled jobs, emails, notifications) for the company is suspended."
+            "description": "Admin halt switch. `true` means all outbound report activity (scheduled jobs, emails, notifications) for the company is suspended. Partner-client applications are not affected."
           },
           "nextEqualityReportDueAt": {
             "type": "string",
@@ -8438,7 +8438,7 @@
         "properties": {
           "quarantined": {
             "type": "boolean",
-            "description": "Whether the company is quarantined (all outbound activity halted). `true` quarantines it, `false` lifts it."
+            "description": "Whether the company is quarantined (all outbound report activity halted; partner-client applications are not affected). `true` quarantines it, `false` lifts it."
           },
           "reason": {
             "type": "string",

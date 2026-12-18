@@ -5,7 +5,7 @@ import { ApiBoolean, ApiOptionalString } from '@dmr.is/decorators'
 export class UpdateCompanyQuarantineDto {
   @ApiBoolean({
     description:
-      'Whether the company is quarantined (all outbound activity halted). `true` quarantines it, `false` lifts it.',
+      'Whether the company is quarantined (all outbound report activity halted; partner-client applications are not affected). `true` quarantines it, `false` lifts it.',
   })
   @IsBoolean()
   quarantined!: boolean

@@ -159,9 +159,9 @@ export class CompanyModel extends MutableModel<
   })
   finesStarted!: boolean
 
-  // Admin-only halt switch. When true, ALL outbound activity for the company
-  // (scheduled jobs, emails/notifications, any automated touchpoint) must be
-  // skipped. Purely manual — no computed signal sets it. The "when" + reason
+  // Admin-only halt switch. When true, ALL outbound report activity for the
+  // company (scheduled jobs, emails/notifications, any automated touchpoint)
+  // must be skipped. Partner-client applications are outside it. Purely manual — no computed signal sets it. The "when" + reason
   // live on the emitted `company_event` row. See db/README.md.
   @Column({
     type: DataType.BOOLEAN,
