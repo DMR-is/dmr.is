@@ -53,6 +53,21 @@ describe('getSubscriptionState', () => {
   describe('with an end date', () => {
     const now = new Date('2026-12-08T12:00:00.000Z')
 
+    it('keeps the active screen until the session refreshes after expiry', () => {
+      expect(
+        getSubscriptionState({ isActive: true, subscribedTo: now }, now),
+      ).toBe('active')
+    })
+
+    it('blocks an inactive future term even without a start date', () => {
+      expect(
+        getSubscriptionState(
+          { isActive: false, subscribedTo: '2027-01-01' },
+          now,
+        ),
+      ).toBe('deactivated')
+    })
+
     it('is deactivated when inactive and the end date is still ahead (admin deactivation mid-term)', () => {
       expect(
         getSubscriptionState(
