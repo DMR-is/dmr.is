@@ -6,8 +6,13 @@ RUN apk add --no-cache libc6-compat
 # Production dependencies come from the root yarn.lock, the same lockfile CI
 # installs and Dependabot scans, so the image runs the tested tree, resolutions
 # included. Yarn needs the root manifest and every workspace manifest to match
-# the lockfile; nothing else of the source is copied. Immutable mode makes the
-# build fail rather than resolve anything the lockfile does not name.
+# the lockfile; nothing else of the source is copied.
+#
+# `workspaces focus` prunes and re-resolves, so it does not refuse a manifest
+# that has drifted from yarn.lock even in immutable mode. The lockfile-only
+# install before it does the check instead: it links nothing, and the build
+# fails if it changed yarn.lock. (Yarn will not combine --immutable with
+# --mode=update-lockfile, hence the comparison.)
 #
 # The pruned yarn.lock Nx writes into dist/ cannot be used: Yarn rejects it,
 # and it drops the packages behind resolution-pinned edges.
@@ -16,7 +21,13 @@ COPY --parents ./package.json ./yarn.lock ./.yarnrc.yml ./apps/*/package.json ./
 # The runner uses the system Chromium (PUPPETEER_EXECUTABLE_PATH).
 ENV PUPPETEER_SKIP_DOWNLOAD=true \
   YARN_ENABLE_IMMUTABLE_INSTALLS=true
-RUN corepack enable && yarn workspaces focus --production @dmr.is/legal-gazette-api
+RUN corepack enable && \
+  cp yarn.lock /tmp/yarn.lock.committed && \
+  YARN_ENABLE_IMMUTABLE_INSTALLS=false yarn install --mode=update-lockfile && \
+  if ! cmp -s yarn.lock /tmp/yarn.lock.committed; then \
+    echo "yarn.lock does not match the workspace manifests: run yarn install and commit yarn.lock" >&2; exit 1; \
+  fi && \
+  yarn workspaces focus --production @dmr.is/legal-gazette-api
 # The runner gets only the root node_modules, so a dependency Yarn could not
 # hoist there would be silently missing from the image: fail instead. (A nested
 # node_modules in the build context, picked up by the libs/** glob, also trips
