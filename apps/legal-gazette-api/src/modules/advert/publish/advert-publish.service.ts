@@ -112,6 +112,8 @@ export class AdvertPublishService implements IAdvertPublishService {
         )
       }
 
+      const statusBefore = advert.statusId
+
       if (!advert.publicationNumber) {
         const year = pubDate.getFullYear()
         const month = (pubDate.getMonth() + 1).toString().padStart(2, '0')
@@ -182,6 +184,8 @@ export class AdvertPublishService implements IAdvertPublishService {
       })
       await Promise.all([publication.reload(), advert.reload()])
 
+      const statusAfter = advert.statusId
+
       this.logger.info(
         'Advert publication marked as published, emitting ADVERT_PUBLISHED event',
         {
@@ -208,11 +212,16 @@ export class AdvertPublishService implements IAdvertPublishService {
           payload,
         )
 
-        await this.eventEmitter.emitAsync(LegalGazetteEvents.STATUS_CHANGED, {
-          advertId,
-          actorId: currentUser ? currentUser.nationalId : SYSTEM_ACTOR.id,
-          statusId: StatusIdEnum.PUBLISHED,
-        })
+        // Only a real move goes into the advert's history: the first of
+        // several publications leaves it IN_PUBLISHING, the last PUBLISHED,
+        // and one in between changes nothing.
+        if (statusAfter !== statusBefore) {
+          await this.eventEmitter.emitAsync(LegalGazetteEvents.STATUS_CHANGED, {
+            advertId,
+            actorId: currentUser ? currentUser.nationalId : SYSTEM_ACTOR.id,
+            statusId: statusAfter,
+          })
+        }
 
         await this.eventEmitter.emitAsync(
           LegalGazetteEvents.CREATE_PUBLISH_COMMENT,

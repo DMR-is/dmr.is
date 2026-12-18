@@ -21,20 +21,26 @@ const createMockLogger = () => ({
   error: jest.fn(),
   debug: jest.fn(),
 })
-const createMockAdvert = (overrides: any = {}) => ({
-  id: overrides.id || 'advert-123',
-  publicationNumber: overrides.publicationNumber ?? null,
-  statusId: overrides.statusId || StatusIdEnum.READY_FOR_PUBLICATION,
-  publications: overrides.publications ?? [],
-  update: jest.fn().mockResolvedValue(undefined),
-  reload: jest.fn().mockResolvedValue(undefined),
-  htmlMarkup: jest.fn().mockReturnValue('<html>test</html>'),
-  fromModelToDetailed: jest.fn().mockReturnValue({
+const createMockAdvert = (overrides: any = {}) => {
+  const advert = {
     id: overrides.id || 'advert-123',
-    title: 'Test Advert',
-  }),
-  ...overrides,
-})
+    publicationNumber: overrides.publicationNumber ?? null,
+    statusId: overrides.statusId || StatusIdEnum.READY_FOR_PUBLICATION,
+    publications: overrides.publications ?? [],
+    // Like a Sequelize instance, an update sets the values on the advert.
+    update: jest.fn(async (values: Record<string, unknown>) => {
+      Object.assign(advert, values)
+    }),
+    reload: jest.fn().mockResolvedValue(undefined),
+    htmlMarkup: jest.fn().mockReturnValue('<html>test</html>'),
+    fromModelToDetailed: jest.fn().mockReturnValue({
+      id: overrides.id || 'advert-123',
+      title: 'Test Advert',
+    }),
+    ...overrides,
+  }
+  return advert
+}
 const createMockPublication = (overrides: any = {}) => ({
   id: overrides.id || 'pub-123',
   advertId: overrides.advertId || 'advert-123',
@@ -610,6 +616,114 @@ describe('AdvertPublishService', () => {
       expect(logger.error).toHaveBeenCalledWith(
         expect.stringContaining('Error occurred while emitting critical'),
         expect.any(Object),
+      )
+    })
+  })
+
+  // Each STATUS_CHANGED event becomes a line in the advert's history, so one
+  // is emitted only when a publish moves the advert to another status, and it
+  // names the status the advert is left in.
+  describe('status history', () => {
+    const advertId = 'advert-123'
+
+    const givenPublications = (publishedBefore: number, total: number) =>
+      Array.from({ length: total }, (_, i) =>
+        createMockPublication({
+          id: `pub-${i + 1}`,
+          advertId,
+          publishedAt: i < publishedBefore ? new Date('2026-01-01') : null,
+        }),
+      )
+
+    const publish = async (
+      publishedBefore: number,
+      total: number,
+      advertOverrides: Record<string, unknown>,
+    ) => {
+      const publications = givenPublications(publishedBefore, total)
+      publicationModel.findOneOrThrow.mockResolvedValue(
+        publications[publishedBefore],
+      )
+      advertModel.findByPkOrThrow.mockResolvedValue(
+        createMockAdvert({ id: advertId, ...advertOverrides }),
+      )
+      advertModel.findOne.mockResolvedValue(null)
+      publicationModel.findAll.mockResolvedValue(publications)
+
+      await service.publishNextPublication(advertId)
+    }
+
+    const statusEvents = () =>
+      (eventEmitter.emitAsync as jest.Mock).mock.calls
+        .filter(([event]) => event === LegalGazetteEvents.STATUS_CHANGED)
+        .map(([, payload]) => payload.statusId)
+
+    const notYetPublished = {
+      publicationNumber: null,
+      statusId: StatusIdEnum.READY_FOR_PUBLICATION,
+    }
+    const inPublishing = {
+      publicationNumber: '20260101001',
+      statusId: StatusIdEnum.IN_PUBLISHING,
+    }
+
+    it('records the move to IN_PUBLISHING on the first of several publications', async () => {
+      await publish(0, 3, notYetPublished)
+
+      expect(statusEvents()).toEqual([StatusIdEnum.IN_PUBLISHING])
+    })
+
+    it('records nothing for a publication in between', async () => {
+      await publish(1, 3, inPublishing)
+
+      expect(statusEvents()).toEqual([])
+      expect(eventEmitter.emitAsync).toHaveBeenCalledWith(
+        LegalGazetteEvents.CREATE_PUBLISH_COMMENT,
+        expect.objectContaining({ advertId }),
+      )
+    })
+
+    it('records PUBLISHED on the last publication', async () => {
+      await publish(2, 3, inPublishing)
+
+      expect(statusEvents()).toEqual([StatusIdEnum.PUBLISHED])
+    })
+
+    it('records PUBLISHED once for an advert with a single publication', async () => {
+      await publish(0, 1, notYetPublished)
+
+      expect(statusEvents()).toEqual([StatusIdEnum.PUBLISHED])
+    })
+
+    it('records the status inside the publish transaction, so it rolls back with it', async () => {
+      let inTransaction = false
+      sequelize.transaction.mockImplementation(
+        async (callback: (t: unknown) => Promise<unknown>) => {
+          inTransaction = true
+          try {
+            return await callback(TRANSACTION)
+          } finally {
+            inTransaction = false
+          }
+        },
+      )
+      const emittedInTransaction: Array<string> = []
+      eventEmitter.emitAsync = jest.fn(async (event: string) => {
+        if (inTransaction) emittedInTransaction.push(event)
+        if (event === LegalGazetteEvents.CREATE_PUBLISH_COMMENT) {
+          throw new Error('Comment failed')
+        }
+        return []
+      }) as unknown as EventEmitter2['emitAsync']
+
+      await expect(publish(2, 3, inPublishing)).rejects.toThrow(
+        'Comment failed',
+      )
+
+      expect(emittedInTransaction).toContain(LegalGazetteEvents.STATUS_CHANGED)
+      expect(eventEmitter.emitAsync).not.toHaveBeenCalledWith(
+        LegalGazetteEvents.ADVERT_PUBLISHED_SIDE_EFFECTS,
+        expect.anything(),
       )
     })
   })
