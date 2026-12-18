@@ -13,9 +13,15 @@ import { InjectConnection, InjectModel } from '@nestjs/sequelize'
 
 import { Logger, LOGGER_PROVIDER } from '@dmr.is/logging'
 
+import { IDoeMailService } from '../mail/doe-mail.service.interface'
+import { looksLikeOneAddress } from '../mail/recipient'
 import { UserModel } from '../user/models/user.model'
 import { PartnerClientApplicationDto } from './dto/partner-client-application.dto'
-import { inRequestTransaction } from './lib/in-request-transaction'
+import {
+  afterRequestCommit,
+  inRequestTransaction,
+  requestTransaction,
+} from './lib/in-request-transaction'
 import { lockPartnerNationalId } from './lib/lock-partner-national-id'
 import { PartnerClientModel } from './models/partner-client.model'
 import { PartnerClientApplicationStatusEnum } from './models/partner-client-application.enums'
@@ -28,6 +34,18 @@ import {
   RejectPartnerClientApplicationInput,
   SubmitPartnerClientApplicationInput,
 } from './partner-client-application.service.interface'
+
+/**
+ * What one request decided, kept so the decision email goes out only for the
+ * decision that request stored.
+ */
+type DecisionStamp = {
+  status:
+    | PartnerClientApplicationStatusEnum.APPROVED
+    | PartnerClientApplicationStatusEnum.REJECTED
+  decidedAt: Date
+  decidedByUserId: string
+}
 
 const LOGGING_CONTEXT = 'PartnerClientApplicationService'
 
@@ -57,6 +75,7 @@ export class PartnerClientApplicationService
     private readonly userModel: typeof UserModel,
     @Inject(IPartnerClientService)
     private readonly partnerClientService: IPartnerClientService,
+    @Inject(IDoeMailService) private readonly mailService: IDoeMailService,
   ) {}
 
   async submit(
@@ -74,6 +93,14 @@ export class PartnerClientApplicationService
       throw new BadRequestException(
         partnerClientMessages.blankPayrollSystemName(),
       )
+    }
+
+    // The DTO checks @IsEmail; one address is checked again here because
+    // nodemailer splits on commas and this is mailed to later.
+    const contactEmail = input.contactEmail?.trim() || null
+
+    if (contactEmail && !looksLikeOneAddress(contactEmail)) {
+      throw new BadRequestException(partnerClientMessages.invalidContactEmail())
     }
 
     const name = input.name?.trim()
@@ -127,6 +154,7 @@ export class PartnerClientApplicationService
               payrollSystemName,
               submittedByNationalId: input.submittedByNationalId,
               submittedByName: input.submittedByName ?? null,
+              contactEmail,
             },
             { transaction },
           )
@@ -248,14 +276,19 @@ export class PartnerClientApplicationService
           fromApplicationId: application.id,
         })
 
+        const decision: DecisionStamp = {
+          status: PartnerClientApplicationStatusEnum.APPROVED,
+          decidedAt: new Date(),
+          decidedByUserId: input.actorUserId,
+        }
+
         await application.update(
-          {
-            status: PartnerClientApplicationStatusEnum.APPROVED,
-            decidedAt: new Date(),
-            decidedByUserId: input.actorUserId,
-            partnerClientId: client.id,
-          },
+          { ...decision, partnerClientId: client.id },
           { transaction },
+        )
+
+        afterRequestCommit(transaction, () =>
+          this.notifyDecision(application.id, decision),
         )
 
         return application
@@ -280,13 +313,13 @@ export class PartnerClientApplicationService
     // Conditional on still being pending, not on an earlier read: two admins
     // deciding at once both read PENDING, and an unconditional UPDATE would
     // let the second overwrite the first's decision.
+    const decision: DecisionStamp = {
+      status: PartnerClientApplicationStatusEnum.REJECTED,
+      decidedAt: new Date(),
+      decidedByUserId: input.actorUserId,
+    }
     const [stamped] = await this.applicationModel.update(
-      {
-        status: PartnerClientApplicationStatusEnum.REJECTED,
-        decidedAt: new Date(),
-        decidedByUserId: input.actorUserId,
-        rejectionReason: reason,
-      },
+      { ...decision, rejectionReason: reason },
       {
         where: {
           id: input.id,
@@ -307,6 +340,10 @@ export class PartnerClientApplicationService
       )
     }
 
+    afterRequestCommit(requestTransaction(), () =>
+      this.notifyDecision(application.id, decision),
+    )
+
     this.logger.info(`Partner client application ${application.id} rejected`, {
       context: LOGGING_CONTEXT,
       applicationId: application.id,
@@ -314,5 +351,67 @@ export class PartnerClientApplicationService
     })
 
     return application.fromModel()
+  }
+
+  /**
+   * Emails the decision to the address the applicant gave, if any. Called
+   * after the decision commits; never throws and does not hold up the request,
+   * since the decision stands whether or not the mail goes out.
+   */
+  private notifyDecision(applicationId: string, decision: DecisionStamp): void {
+    this.sendDecision(applicationId, decision).catch((error: unknown) => {
+      this.logDecisionMailFailure(
+        applicationId,
+        error instanceof Error ? error.message : String(error),
+      )
+    })
+  }
+
+  // Never retried: the applicant also sees the decision on My Pages.
+  private logDecisionMailFailure(applicationId: string, error: string): void {
+    this.logger.error('Could not email partner client application decision', {
+      context: LOGGING_CONTEXT,
+      applicationId,
+      error,
+    })
+  }
+
+  private async sendDecision(
+    applicationId: string,
+    decision: DecisionStamp,
+  ): Promise<void> {
+    // Read back outside any transaction: the hook also runs when the COMMIT
+    // failed, and only this request's own stored decision may be announced.
+    // Matching on status alone is not enough: if this COMMIT failed and
+    // another admin's decision committed before the read-back, both hooks
+    // would see that decision and the applicant would get it twice.
+    const application = await this.applicationModel.findByPk(applicationId, {
+      transaction: null,
+    })
+
+    if (
+      !application?.contactEmail ||
+      application.status !== decision.status ||
+      application.decidedByUserId !== decision.decidedByUserId ||
+      application.decidedAt?.getTime() !== decision.decidedAt.getTime()
+    ) {
+      return
+    }
+
+    const sent = await this.mailService.sendPartnerClientApplicationDecision(
+      application.contactEmail,
+      application.status === PartnerClientApplicationStatusEnum.APPROVED
+        ? { decision: 'APPROVED', organisationName: application.name }
+        : {
+            decision: 'REJECTED',
+            organisationName: application.name,
+            rejectionReason: application.rejectionReason,
+          },
+    )
+
+    // The mail service resolves a failure rather than throwing it.
+    if (!sent.ok) {
+      this.logDecisionMailFailure(applicationId, sent.error)
+    }
   }
 }

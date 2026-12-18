@@ -3,6 +3,7 @@ import { SequelizeModule } from '@nestjs/sequelize'
 
 import { CompanyModel } from '../company/models/company.model'
 import { CompanyEventCoreModule } from '../company-event/company-event.core.module'
+import { DoeMailModule } from '../mail/doe-mail.module'
 import { UserModel } from '../user/models/user.model'
 import { PartnerClientModel } from './models/partner-client.model'
 import { PartnerClientApplicationModel } from './models/partner-client-application.model'
@@ -26,6 +27,8 @@ import { IPartnerDelegationService } from './partner-delegation.service.interfac
       UserModel,
     ]),
     CompanyEventCoreModule,
+    // The application service emails the applicant its decision.
+    DoeMailModule,
   ],
   providers: [
     {

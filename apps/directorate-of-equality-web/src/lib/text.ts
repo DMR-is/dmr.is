@@ -1939,6 +1939,11 @@ export const partnerClientsText = {
     colDecidedBy: 'Afgreitt af',
     unknownReviewer: 'Óþekktur starfsmaður',
     colReason: 'Ástæða',
+    colContactEmail: 'Netfang',
+    decisionEmailTo: (email: string) =>
+      `Umsækjandi fær ákvörðunina senda í tölvupósti á ${email}.`,
+    decisionEmailNone:
+      'Ekkert netfang fylgdi umsókninni, svo enginn tölvupóstur verður sendur.',
     statusPending: 'Í bið',
     statusApproved: 'Samþykkt',
     statusRejected: 'Hafnað',

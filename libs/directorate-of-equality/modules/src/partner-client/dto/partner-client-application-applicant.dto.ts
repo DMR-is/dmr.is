@@ -29,6 +29,12 @@ export class PartnerClientApplicationApplicantDto {
   @ApiString({ description: 'The payroll system named in the application.' })
   payrollSystemName!: string
 
+  @ApiOptionalString({
+    nullable: true,
+    description: 'Where the decision is emailed, as given in the application.',
+  })
+  contactEmail!: string | null
+
   @ApiEnum(PartnerClientApplicationStatusEnum, {
     enumName: 'PartnerClientApplicationStatusEnum',
   })
@@ -69,6 +75,7 @@ export const toApplicantView = (
   id: application.id,
   name: application.name,
   payrollSystemName: application.payrollSystemName,
+  contactEmail: application.contactEmail,
   status: application.status,
   createdAt: application.createdAt,
   submittedByName: application.submittedByName,

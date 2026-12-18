@@ -62,7 +62,7 @@ export interface ICompanyEventService {
     reason?: string | null,
   ): Promise<void>
 
-  /** Records the company being quarantined (all outbound activity halted). */
+  /** Records the company being quarantined (all outbound report activity halted). */
   emitQuarantined(
     companyId: string,
     status: CompanyStatusEnum,

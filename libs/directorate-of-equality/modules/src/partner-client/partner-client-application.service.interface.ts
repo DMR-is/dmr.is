@@ -9,6 +9,8 @@ export type SubmitPartnerClientApplicationInput = {
   /** The person submitting: the actor under procuration, else the subject. */
   submittedByNationalId: string
   submittedByName?: string | null
+  /** Where the decision is emailed. Optional. */
+  contactEmail?: string | null
 }
 
 export type ApprovePartnerClientApplicationInput = {

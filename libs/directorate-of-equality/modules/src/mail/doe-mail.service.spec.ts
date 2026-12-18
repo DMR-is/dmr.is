@@ -773,4 +773,54 @@ describe('DoeMailService', () => {
       expect(message).not.toHaveProperty('attachments')
     })
   })
+
+  describe('sendPartnerClientApplicationDecision', () => {
+    const approved = {
+      decision: 'APPROVED' as const,
+      organisationName: 'Prófunarfélag ehf.',
+    }
+
+    it('sends the decision to the given address, trimmed', async () => {
+      aws.sendMail.mockResolvedValue(ResultWrapper.ok({}))
+
+      const result = await service.sendPartnerClientApplicationDecision(
+        ' laun@example.is ',
+        approved,
+      )
+
+      expect(result).toEqual({ ok: true })
+      expect(aws.sendMail).toHaveBeenCalledWith(
+        expect.objectContaining({
+          to: 'laun@example.is',
+          from: 'Jafnréttisstofa <noreply@jafnretti.is>',
+          subject: 'Umsókn um að gerast þjónustuaðili samþykkt',
+        }),
+        expect.any(String),
+      )
+    })
+
+    it('refuses anything but one address without sending', async () => {
+      const result = await service.sendPartnerClientApplicationDecision(
+        'a@example.is, b@example.is',
+        approved,
+      )
+
+      expect(result.ok).toBe(false)
+      expect(aws.sendMail).not.toHaveBeenCalled()
+    })
+
+    it('returns a failed send instead of throwing', async () => {
+      aws.sendMail.mockResolvedValue(
+        ResultWrapper.err({ code: 500, message: 'SES rejected the message' }),
+      )
+
+      const result = await service.sendPartnerClientApplicationDecision(
+        'laun@example.is',
+        approved,
+      )
+
+      expect(result).toEqual({ ok: false, error: 'SES rejected the message' })
+      expect(logger.error).toHaveBeenCalled()
+    })
+  })
 })

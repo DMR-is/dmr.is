@@ -544,6 +544,13 @@ is stamped once, conditionally on the row still being `PENDING`, and never rewri
 Applying again after a rejection inserts a new row. One `PENDING` row per kennitala, by
 partial unique index; a kennitala that is already a live client is refused.
 
+**Decision email.** The firm may also give a `contact_email` when it applies. Once a
+decision commits, the decision is emailed there, with the rejection reason if there is
+one. The email is best effort: it is sent after the commit, only if the stored decision is
+the one that request made, and a failed send is logged with the application id, never
+retried and never undoes the decision. The firm also sees the decision on My Pages.
+Without an address nothing is sent. `company.quarantined` does not apply: see "Quarantine".
+
 **Provenance.** `report.partner_client_id` names the firm whose credential filed a report.
 `(provider_type, provider_id)` records the channel and the caller's id but not the firm,
 and "who actually submitted this" is the audit question. Null for every report not filed
@@ -909,14 +916,19 @@ So admins know **when** to consider starting the fines process, the company list
 
 ## Quarantine
 
-`company.quarantined` is an **admin-only halt switch**. While a company is quarantined, the system performs **no outbound activity** for it: scheduled jobs (eventual crons), emails / notifications, and any other automated touchpoint must skip a quarantined company. It is a hard "leave this company alone" signal, distinct from `fines_started` (which says the company is being handled elsewhere) and from `status` (its lifecycle state) — a company can be any status and still be quarantined.
+`company.quarantined` is an **admin-only halt switch**. While a company is quarantined, the system performs **no outbound report activity** for it: scheduled jobs (eventual crons), emails / notifications, and any other automated touchpoint must skip a quarantined company. It is a hard "leave this company alone" signal, distinct from `fines_started` (which says the company is being handled elsewhere) and from `status` (its lifecycle state) — a company can be any status and still be quarantined.
 
 - **Purely manual.** There is no computed signal that decides quarantine. An admin sets it for a specific, agreed-upon case — typically after direct discussion with the company.
 - **Boolean flag**, `quarantined`, defaulting to `false`. An admin toggles it **both ways** (`PATCH /api/v1/companies/:id/quarantine`); `true` halts, `false` lifts.
 - The "when" + an optional reason are captured on the emitted `company_event` (`QUARANTINED` / `UNQUARANTINED`) so the company timeline carries the full audit. The flag itself stores no timestamp.
 - The list endpoint exposes a `quarantined` filter.
 
-**Enforcement is the caller's responsibility.** This database/flag only records the decision; every outbound code path (mail service, scheduled jobs, notification hooks) must check `company.quarantined` and skip quarantined companies. The gates so far: the deadline-reminder task leaves quarantined companies out of its query; the notice dispatcher does not pick a `notice_outbox` row whose filing company is quarantined, so the receipt, approval or denial waits until it is lifted; and `deliverToMailbox` refuses a quarantined company before it writes anything.
+**Enforcement is the caller's responsibility.** This database/flag only records the decision; every outbound code path (mail service, scheduled jobs, notification hooks) must check `company.quarantined` and skip quarantined companies, partner-client applications excepted (below). The gates so far: the deadline-reminder task leaves quarantined companies out of its query; the notice dispatcher does not pick a `notice_outbox` row whose filing company is quarantined, so the receipt, approval or denial waits until it is lifted; and `deliverToMailbox` refuses a quarantined company before it writes anything.
+
+**Not covered: partner-client applications.** Quarantine concerns a company's own
+obligations here, such as its reports. Whether a firm may act as a partner client is a
+separate question, so a quarantined company can still apply to become one, and the
+decision email on its application (see "Decision email") is sent as usual.
 
 ## Application-facing reads and writes
 
@@ -1184,6 +1196,7 @@ An organisation's request to become a partner client, sent from island.is My Pag
 | `payroll_system_name`      | `text` (never blank)                                                 |
 | `submitted_by_national_id` | `text` (the actor under procuration, else the organisation)          |
 | `submitted_by_name`        | `text` (nullable; snapshotted from the token)                        |
+| `contact_email`            | `text` (nullable; where the decision is emailed, if given)           |
 | `status`                   | `PartnerClientApplicationStatusEnum` (default `PENDING`)             |
 | `decided_at`               | `timestamptz` (nullable)                                             |
 | `decided_by_user_id`       | `fk → doe_user` (nullable; the admin who approved or rejected)       |

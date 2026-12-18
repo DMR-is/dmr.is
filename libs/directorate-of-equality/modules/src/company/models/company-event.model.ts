@@ -28,8 +28,8 @@ import { CompanyModel } from './company.model'
  *                    carries an optional reason.
  *   FINES_STOPPED  → an admin cleared the daily-fines flag. No from/to status;
  *                    carries an optional reason.
- *   QUARANTINED    → an admin halted the company (all outbound activity
- *                    suspended). No from/to status; carries an optional reason.
+ *   QUARANTINED    → an admin halted the company (all outbound report
+ *                    activity suspended). No from/to status; carries an optional reason.
  *   UNQUARANTINED  → an admin lifted the quarantine. No from/to status;
  *                    carries an optional reason.
  *   EQUALITY_REPORT_DEADLINE_REMINDER_SENT / SALARY_REPORT_DEADLINE_REMINDER_SENT

@@ -76,7 +76,7 @@ export class ApplicationPartnerClientApplicationController {
     // name, when the login token carried none.
     errors: [400, 401, 403, 500, 502],
     description:
-      'Applies for the signed-in organisation to become a partner client. The organisation is the one signed in; only the payroll system name is sent. Only a company (lögaðili) may apply: a personal kennitala answers `400`. `502` if the login carried no organisation name and the company registry could not be reached for it. Waits for a Jafnréttisstofa admin to approve or reject it. `409` if the organisation is already an approved provider or already has an application waiting.',
+      'Applies for the signed-in organisation to become a partner client. The organisation is the one signed in; the request carries the payroll system name and, optionally, a contact email. When a contact email is given, the decision is emailed to it once the application is approved or rejected. Only a company (lögaðili) may apply: a personal kennitala answers `400`. `502` if the login carried no organisation name and the company registry could not be reached for it. Waits for a Jafnréttisstofa admin to approve or reject it. `409` if the organisation is already an approved provider or already has an application waiting.',
   })
   async submit(
     @CurrentPartnerApplicant() applicant: PartnerApplicantContext,
@@ -88,6 +88,7 @@ export class ApplicationPartnerClientApplicationController {
       payrollSystemName: input.payrollSystemName,
       submittedByNationalId: applicant.submittedByNationalId,
       submittedByName: applicant.submittedByName,
+      contactEmail: input.contactEmail,
     })
 
     return toApplicantView(application)

@@ -261,7 +261,7 @@ export const companyRouter = router({
       }),
     ),
 
-  // Admin halt switch — suspends all outbound activity for the company.
+  // Admin halt switch — suspends all outbound report activity for the company.
   // `quarantined` true halts, false lifts; `reason` is kept on the timeline.
   updateQuarantine: protectedProcedure
     .input(
