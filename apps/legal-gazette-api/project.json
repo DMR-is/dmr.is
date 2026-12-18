@@ -73,6 +73,19 @@
         "{workspaceRoot}/apps/legal-gazette-public-web/clientConfig.json"
       ]
     },
+    "test-integration": {
+      "executor": "@nx/jest:jest",
+      "inputs": [
+        "default",
+        "^production",
+        "{workspaceRoot}/jest.preset.js",
+        "{workspaceRoot}/scripts/integration-db/**"
+      ],
+      "options": {
+        "jestConfig": "apps/legal-gazette-api/jest.integration.config.ts",
+        "passWithNoTests": false
+      }
+    },
     "container": {
       "executor": "@nx-tools/nx-container:build",
       "dependsOn": ["flatten-env"],
