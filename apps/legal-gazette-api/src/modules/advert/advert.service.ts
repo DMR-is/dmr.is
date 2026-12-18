@@ -860,16 +860,21 @@ export class AdvertService implements IAdvertService {
 
     assertAdvertEditable(advert)
 
+    // Every stored body is sanitized, here as in createAdvert, and the fee
+    // quantity is counted from what is stored. Content left out of the update
+    // stays as it is.
+    const content = sanitizeLegalGazetteHtml(body.content)
     const categoryId = await this.resolveUpdatedCategoryId(advert, body)
-    const feeQuantity = this.feeQuantityForUpdate(advert, body)
+    const feeQuantity = this.feeQuantityForUpdate(advert, {
+      ...body,
+      content,
+    })
 
     const updated = await advert.update({
       typeId: body.typeId,
       categoryId,
       title: body.title,
-      // Not sanitized: only new submissions are cleaned (createAdvert).
-      // An existing advert changes only through the editor.
-      content: body.content,
+      content,
       additionalText: body.additionalText,
       divisionMeetingDate: body.divisionMeetingDate,
       divisionMeetingLocation: body.divisionMeetingLocation,

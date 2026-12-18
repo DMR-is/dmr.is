@@ -438,16 +438,47 @@ describe('updateAdvert', () => {
         }),
       )
     })
-    it('should store edited content as given, without sanitizing it', async () => {
-      // Only new submissions are sanitized; see createAdvert.
-      const content = '<p style="margin-left: 2em"><span>Texti</span></p>'
-      const updateDto = createMockUpdateDto({ content })
+    it('should sanitize edited content like a new submission', async () => {
+      const updateDto = createMockUpdateDto({
+        content:
+          '<p onclick="alert(1)"><span style="color: red">Texti</span><script>alert(1)</script></p>',
+      })
 
       await service.updateAdvert('advert-123', updateDto)
 
       const advert = await advertModel.findByPkOrThrow('advert-123')
       expect(advert.update).toHaveBeenCalledWith(
+        expect.objectContaining({ content: '<p>Texti</p>' }),
+      )
+    })
+
+    it('should store content that is already clean unchanged', async () => {
+      // As createAdvert stores it, and as the editor writes tables and lists.
+      const content =
+        '<p style="text-align:center">Fyrirsögn</p>' +
+        '<table class="layout layout--list"><tbody><tr>' +
+        '<td style="text-align:right;vertical-align:top" colspan="2"><strong>1.</strong> liður</td>' +
+        '</tr></tbody></table>' +
+        '<ol start="7"><li><a href="https://island.is">Tengill</a></li></ol>'
+
+      await service.updateAdvert('advert-123', createMockUpdateDto({ content }))
+
+      const advert = await advertModel.findByPkOrThrow('advert-123')
+      expect(advert.update).toHaveBeenCalledWith(
         expect.objectContaining({ content }),
+      )
+    })
+
+    it('should leave stored content alone when the update has none', async () => {
+      // Sequelize's update skips attributes that are undefined.
+      await service.updateAdvert(
+        'advert-123',
+        createMockUpdateDto({ content: undefined }),
+      )
+
+      const advert = await advertModel.findByPkOrThrow('advert-123')
+      expect(advert.update).toHaveBeenCalledWith(
+        expect.objectContaining({ content: undefined }),
       )
     })
   })
@@ -587,6 +618,21 @@ describe('updateAdvert', () => {
 
       expect(advert.update).toHaveBeenCalledWith(
         expect.objectContaining({ feeQuantity: 16 }),
+      )
+    })
+
+    it('derives the quantity from the content as it is stored', async () => {
+      const advert = givenAdvert()
+
+      await service.updateAdvert(
+        'advert-123',
+        createMockUpdateDto({
+          content: `${properties(2)}<style>Heiti eignar: falin</style>`,
+        }),
+      )
+
+      expect(advert.update).toHaveBeenCalledWith(
+        expect.objectContaining({ content: properties(2), feeQuantity: 2 }),
       )
     })
 
