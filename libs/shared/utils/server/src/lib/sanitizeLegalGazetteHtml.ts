@@ -215,9 +215,8 @@ const OPTIONS: sanitizeHtml.IOptions = {
 }
 
 /**
- * Cleans the body of a newly submitted Legal Gazette advert before it is
- * stored. Existing adverts are not run through it: they change only through
- * the editor. Null and undefined pass through unchanged.
+ * Cleans the body of a Legal Gazette advert before it is stored, whether it
+ * is a new submission or an edit. Null and undefined pass through unchanged.
  */
 export function sanitizeLegalGazetteHtml<T extends string | null | undefined>(
   html: T,
