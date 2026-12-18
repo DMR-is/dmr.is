@@ -1731,6 +1731,22 @@ export class CaseService implements ICaseService {
     return ResultWrapper.ok(results)
   }
 
+  // The application carries answers and national ids: never log it
+  @LogAndHandle({ logArgs: false })
+  async checkSubmitterMayFileFor(
+    application: Application,
+    caller: ApplicationCaller,
+    involvedPartyId: string | undefined,
+    caseInstitutionNationalId?: string,
+  ): Promise<ResultWrapper> {
+    return this.createService.checkSubmitterMayFileFor(
+      application,
+      caller,
+      involvedPartyId,
+      caseInstitutionNationalId,
+    )
+  }
+
   /**
    * We do not use the transactional parameter here
    * because we want to use multiple transactions

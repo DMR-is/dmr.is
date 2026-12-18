@@ -72,6 +72,13 @@ export interface ICaseService {
     transaction?: Transaction,
   ): Promise<ResultWrapper>
 
+  checkSubmitterMayFileFor(
+    application: Application,
+    caller: ApplicationCaller,
+    involvedPartyId: string | undefined,
+    caseInstitutionNationalId?: string,
+  ): Promise<ResultWrapper>
+
   createCase(
     currentUser: UserDto,
     body: CreateCaseDto,
