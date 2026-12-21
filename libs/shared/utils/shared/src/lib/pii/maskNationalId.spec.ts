@@ -118,6 +118,31 @@ describe('createNationalIdReplacer', () => {
     expect(parsed).toEqual({ a: { b: ['kt --MASKED--'] }, exp: 1801000000 })
   })
 
+  it('masks an ID-shaped integer under a national ID field name', () => {
+    const parsed = JSON.parse(
+      stringify({
+        rows: [
+          { nationalId: 1012901234, ssn: 1012901234 },
+          { national_id: 1012901234, kennitala: 1012901234 },
+        ],
+        exp: 1012901234,
+      }),
+    )
+    expect(parsed).toEqual({
+      rows: [
+        { nationalId: '--MASKED--', ssn: '--MASKED--' },
+        { national_id: '--MASKED--', kennitala: '--MASKED--' },
+      ],
+      exp: 1012901234,
+    })
+  })
+
+  it('keeps a field-named number that is not ID-shaped a number', () => {
+    expect(stringify({ nationalId: 42, kennitala: 3201901234 })).toBe(
+      '{"nationalId":42,"kennitala":3201901234}',
+    )
+  })
+
   it('masks ID-shaped keys of plain objects and class instances', () => {
     class Lookups {
       [ID] = 'found'

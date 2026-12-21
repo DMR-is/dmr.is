@@ -124,6 +124,19 @@ describe('logging in production', () => {
     })
   })
 
+  it('masks an ID-shaped number under a PII field but not elsewhere', async () => {
+    log.info('Numeric', {
+      user: { nationalId: 1012901234, kennitala: 1012901234 },
+      exp: 1012901234,
+    })
+    const line = await lastLine()
+    expect(line).not.toContain('"nationalId":1012901234')
+    expect(JSON.parse(line)).toMatchObject({
+      user: { nationalId: '--MASKED--', kennitala: '--MASKED--' },
+      exp: 1012901234,
+    })
+  })
+
   it('masks ID-shaped object keys', async () => {
     log.info('Lookups', { results: { [ID]: 'found' } })
     const line = await lastLine()

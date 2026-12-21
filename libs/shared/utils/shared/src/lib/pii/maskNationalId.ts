@@ -24,13 +24,28 @@ export const maskNationalId = (text: string): string => {
   })
 }
 
+// Fields that hold a national ID by name. Elsewhere a number stays a number,
+// since Unix times in seconds share the ID's shape and masking them would
+// break the JSON; under these names an integer is masked like a string.
+const nationalIdFields = new Set([
+  'nationalId',
+  'kennitala',
+  'ssn',
+  'national_id',
+])
+
 // Use a fresh replacer for each line. Keep object identity when masking keys
 // so JSON.stringify and Winston can still detect cycles.
 export const createNationalIdReplacer = () => {
   const copies = new WeakMap<object, Record<string, unknown>>()
 
-  return (_key: string, value: unknown): unknown => {
+  return (key: string, value: unknown): unknown => {
     if (typeof value === 'string') return maskNationalId(value)
+    if (Number.isInteger(value) && nationalIdFields.has(key)) {
+      const digits = String(value)
+      const masked = maskNationalId(digits)
+      return masked === digits ? value : masked
+    }
     if (typeof value !== 'object' || value === null || Array.isArray(value)) {
       return value
     }

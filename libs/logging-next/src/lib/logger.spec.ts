@@ -211,6 +211,15 @@ describe('NextLogger', () => {
       const parsed = JSON.parse(consoleInfoSpy.mock.calls[0][0])
       expect(parsed.exp).toBe(1801234567)
     })
+    it('should mask an id-shaped number under a national id field', () => {
+      process.env['NODE_ENV'] = 'production'
+      process.env['LOG_LEVEL'] = 'info'
+      const logger = getLogger('test')
+      logger.info('Lookup', { nationalId: 1012901234, exp: 1012901234 })
+      const parsed = JSON.parse(consoleInfoSpy.mock.calls[0][0])
+      expect(parsed.nationalId).toBe('--MASKED--')
+      expect(parsed.exp).toBe(1012901234)
+    })
     it('should mark each national id once in development output', () => {
       process.env['NODE_ENV'] = 'development'
       process.env['LOG_LEVEL'] = 'info'
