@@ -16,10 +16,10 @@ import { CLS_NAMESPACE } from '@dmr.is/constants'
 
 /**
  * How long ROLLBACK may take before its connection is discarded, which frees
- * the pool slot well inside the 30 seconds that a request waits for a
- * connection. A ROLLBACK this slow is queued behind a statement waiting for
- * another transaction's lock. Its session keeps its own locks until it gets
- * that lock, and then ends, because its client has gone.
+ * the pool slot. PostgreSQL then ends the session within a second
+ * (`client_connection_check_interval`, set in `@dmr.is/db`), which frees the
+ * locks: together under 5 seconds, well inside the 30 that a request waits for
+ * a connection.
  */
 const ROLLBACK_TIMEOUT_MS = 3_000
 
