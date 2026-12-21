@@ -106,7 +106,7 @@
       "inputs": ["default", "^production"]
     },
     "lint": {
-      "inputs": ["default", "{workspaceRoot}/.eslintrc.json"]
+      "inputs": ["default", "{workspaceRoot}/.eslintrc.yml"]
     },
     "tsc": {
       "inputs": ["default", "^production"]
