@@ -1,35 +1,40 @@
-// Run with `node --test scripts/*.test.js`. CI runs it in the deploy-scripts
-// job.
+// Run with `node --test 'scripts/lint/*.test.js'`. CI runs it in the
+// constraints job, which installs node_modules; the deploy-scripts job does
+// not.
 //
-// Pins the depConstraints of `@nx/enforce-module-boundaries` in .eslintrc.yml
-// with allowed and rejected examples. The verdict comes from the same Nx
-// functions the lint rule calls, so globs such as `runtime:*` and the rule
-// that every matching constraint must pass behave exactly as in lint.
+// Pins the depConstraints of `@nx/enforce-module-boundaries` with allowed and
+// rejected examples. The options come from the config ESLint resolves for a
+// real lib file, and the verdict from the same Nx functions the lint rule
+// calls, so globs such as `runtime:*` and the rule that every matching
+// constraint must pass behave exactly as in lint.
 
 const assert = require('node:assert/strict')
-const fs = require('node:fs')
 const path = require('node:path')
-const { test } = require('node:test')
+const { before, test } = require('node:test')
 
-// The parser ESLint 8 itself reads .eslintrc.yml with.
-const yaml = require('js-yaml')
+const { ESLint } = require('eslint')
 const {
   findConstraintsFor,
   hasNoneOfTheseTags,
 } = require('@nx/eslint-plugin/src/utils/runtime-lint-utils')
 
-const loadDepConstraints = () => {
-  const config = yaml.load(
-    fs.readFileSync(path.join(__dirname, '..', '.eslintrc.yml'), 'utf8'),
-  )
-  for (const override of config.overrides ?? []) {
-    const rule = override.rules?.['@nx/enforce-module-boundaries']
-    if (rule) return rule[1].depConstraints
-  }
-  throw new Error('.eslintrc.yml has no @nx/enforce-module-boundaries rule')
-}
+const REPO_ROOT = path.join(__dirname, '..', '..')
+// Any linted .ts file works; the rule is set in the root .eslintrc.yml.
+const LINTED_FILE = 'libs/shared/constants/src/index.ts'
 
-const depConstraints = loadDepConstraints()
+let depConstraints
+before(async () => {
+  const config = await new ESLint({ cwd: REPO_ROOT }).calculateConfigForFile(
+    LINTED_FILE,
+  )
+  const rule = config.rules['@nx/enforce-module-boundaries']
+  assert.ok(rule, `ESLint applies no module boundary rule to ${LINTED_FILE}`)
+  depConstraints = rule[1].depConstraints
+  assert.ok(
+    depConstraints?.length,
+    'the module boundary rule has no depConstraints',
+  )
+})
 
 const project = (scope, runtime) => ({
   data: { tags: [`scope:${scope}`, `runtime:${runtime}`] },
