@@ -1,5 +1,6 @@
 import { TransformableInfo } from 'logform'
 import { MESSAGE } from 'triple-beam'
+import { format } from 'winston'
 
 import { maskNationalIdFormatter } from './formatters'
 describe('maskNationalIdFormatter', () => {
@@ -160,6 +161,50 @@ describe('maskNationalIdFormatter', () => {
         '**REMOVE_PII:',
       )
       expect(result.nationalId).toBe('**REMOVE_PII: $&**')
+    })
+  })
+
+  describe('email addresses', () => {
+    // The formatter runs after `format.json()` in production, so it sees the
+    // whole rendered line, metadata included.
+    const render = (info: Record<string, unknown>) =>
+      (
+        format
+          .combine(format.json(), maskNationalIdFormatter())
+          .transform({ level: 'info', message: 'm', ...info }) as Record<
+          string,
+          unknown
+        >
+      )[messageSymbol] as string
+
+    it('masks an address in a logged request body', () => {
+      const line = render({
+        request: {
+          body: { payrollSystemName: 'Kerfi', contactEmail: 'jon@example.is' },
+        },
+      })
+
+      expect(line).not.toContain('"jon@example.is"')
+      expect(JSON.parse(line).request.body).toEqual({
+        payrollSystemName: 'Kerfi',
+        contactEmail: '**REMOVE_PII: jon@example.is**',
+      })
+    })
+
+    it('masks the recipient of a sent email', () => {
+      const line = render({
+        to: [{ name: 'Jón', address: 'jon@example.is' }, 'anna@example.com'],
+      })
+
+      expect(line).not.toMatch(/"(jon@example\.is|anna@example\.com)"/)
+    })
+
+    it('masks an address whose local part is a national id as a whole', () => {
+      const line = render({ to: '0101307789@example.is' })
+
+      expect(JSON.parse(line).to).toBe(
+        '**REMOVE_PII: **REMOVE_PII: 0101307789**@example.is**',
+      )
     })
   })
 })
