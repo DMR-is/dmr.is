@@ -22,8 +22,9 @@ check One first, then settle the delivery. Settled through
 `POST /api/v1/notice-issues/deliveries/<id>/reconcile` (Tilkynningar does not
 list company messages), the recipient row and the company's timeline are settled
 too. If either follow-up write fails, reconciliation still succeeds. Check the
-error log and repair only the missing update. The route refuses an exhausted delivery with no filed document; fix its
-recipient row by hand. Settled with the SQL under
+error log and repair what is missing; a recipient row that was not settled has
+no timeline entry either. The route refuses an exhausted delivery with no filed
+document; fix its recipient row by hand. Settled with the SQL under
 [Reconciling an UNCERTAIN row](#reconciling-an-uncertain-row), only the delivery
 changes. Re-arming one or settling it NOT_SENT sends nothing, since no caller
 will use the key again.
