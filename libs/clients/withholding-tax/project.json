@@ -12,9 +12,7 @@
     "tsc": {
       "executor": "nx:run-commands",
       "options": {
-        "commands": ["tsc -p tsconfig.lib.json --noEmit"],
-        "cwd": "libs/clients/withholding-tax",
-        "forwardAllArgs": false
+        "commands": ["tsc -p tsconfig.lib.json --noEmit"]
       }
     },
     "lint": {
@@ -27,10 +25,6 @@
     },
     "test": {
       "executor": "@nx/jest:jest",
-      "options": {
-        "jestConfig": "libs/clients/withholding-tax/jest.config.ts",
-        "passWithNoTests": true
-      },
       "outputs": ["{workspaceRoot}/coverage/libs/clients/withholding-tax"]
     }
   }
