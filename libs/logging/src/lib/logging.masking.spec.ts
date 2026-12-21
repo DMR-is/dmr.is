@@ -98,6 +98,35 @@ describe('logging in production', () => {
     expect(parsed.request).toBe('GET /users/--MASKED--')
   })
 
+  it('masks addresses after a newline without corrupting JSON escapes', async () => {
+    log.info('Contact:\njon@example.is', {
+      request: { body: { contactEmail: 'jon@example.is', system: 'Kerfi' } },
+      replies: { 'jon@example.is': 1 },
+    })
+    const line = await lastLine()
+    expect(line).not.toContain('@example.is')
+    expect(JSON.parse(line)).toMatchObject({
+      message: 'Contact:\n--MASKED--',
+      request: { body: { contactEmail: '--MASKED--', system: 'Kerfi' } },
+      replies: { '--MASKED--': 1 },
+    })
+  })
+
+  it('masks both structured recipients and plain addresses', async () => {
+    log.info('Sent', {
+      to: [{ name: 'Jón', address: 'jon@example.is' }, 'x@example.com'],
+    })
+    expect(JSON.parse(await lastLine()).to).toEqual([
+      { name: 'Jón', address: '--MASKED--' },
+      '--MASKED--',
+    ])
+  })
+
+  it('masks an address with an ID as its local part in full', async () => {
+    log.info('Sent', { to: '0101307789@example.is' })
+    expect(JSON.parse(await lastLine()).to).toBe('--MASKED--')
+  })
+
   it('masks IDs in nested metadata', async () => {
     log.info('Nested', { user: { profile: { note: `kt ${ID}` }, ids: [ID] } })
     const parsed = JSON.parse(await lastLine())
@@ -201,7 +230,7 @@ describe('logging in production', () => {
 describe('logging in development', () => {
   it('marks IDs in the rendered line, once each, at the standalone occurrence', async () => {
     const { log, lines } = await loadLogger('development')
-    log.info(`Looked up ${ID} ref1801000000 1801000000`, {
+    log.info(`Looked up ${ID} ref1801000000 1801000000 jon@example.is`, {
       nationalId: ID,
       exp: 1801000000,
     })
@@ -213,6 +242,7 @@ describe('logging in development', () => {
     expect(
       line.match(new RegExp(`\\*\\*REMOVE_PII: ${ID}\\*\\*`, 'g')),
     ).toHaveLength(2)
+    expect(line).toContain('**REMOVE_PII: jon@example.is**')
     expect(line).not.toContain('REMOVE_PII: **REMOVE_PII')
   })
 })

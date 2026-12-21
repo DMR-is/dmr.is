@@ -1,10 +1,7 @@
 import { MESSAGE } from 'triple-beam'
 import { format } from 'winston'
 
-import {
-  createNationalIdReplacer,
-  maskNationalId,
-} from '@dmr.is/utils-shared/pii/maskNationalId'
+import { createPiiReplacer, maskPii } from '@dmr.is/utils-shared/pii/maskPii'
 
 const messageSymbol = MESSAGE as unknown as string
 
@@ -13,9 +10,9 @@ const json = format.json()
 // Supplying a replacer replaces logform's default one, which writes a BigInt
 // as a string (logform/json.js), so keep that before masking.
 const createJsonReplacer = () => {
-  const maskNationalIds = createNationalIdReplacer()
+  const mask = createPiiReplacer()
   return (key: string, value: unknown) =>
-    maskNationalIds(key, typeof value === 'bigint' ? value.toString() : value)
+    mask(key, typeof value === 'bigint' ? value.toString() : value)
 }
 
 // Masks while serialising, never the finished line: masking the line would
@@ -28,6 +25,6 @@ export const maskedJsonFormatter = format((info) =>
 
 // The development line is not JSON, so masking the rendered text is safe.
 export const maskRenderedLineFormatter = format((info) => {
-  info[messageSymbol] = maskNationalId(info[messageSymbol])
+  info[messageSymbol] = maskPii(info[messageSymbol])
   return info
 })

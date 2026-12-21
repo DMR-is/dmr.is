@@ -1,15 +1,12 @@
 /* eslint-disable no-console */
-import {
-  createNationalIdReplacer,
-  maskNationalId,
-} from '@dmr.is/utils-shared/pii/maskNationalId'
+import { createPiiReplacer, maskPii } from '@dmr.is/utils-shared/pii/maskPii'
 
 import type { LogEntry, Logger, LogLevel } from './types'
 
 // Preserve Next's existing Error shape. JSON.stringify skips non-enumerable
 // fields such as message and stack, and an Error can be its own cause.
 const serializeForLog = () => {
-  const mask = createNationalIdReplacer()
+  const mask = createPiiReplacer()
   const seenErrors = new WeakSet<Error>()
 
   return (key: string, value: unknown) => {
@@ -74,7 +71,7 @@ class NextLogger implements Logger {
     const metaStr = meta ? ` ${JSON.stringify(meta, serializeForLog())}` : ''
     return `${
       entry.timestamp
-    } ${prefix} ${level.toUpperCase()}: ${maskNationalId(message)}${metaStr}`
+    } ${prefix} ${level.toUpperCase()}: ${maskPii(message)}${metaStr}`
   }
 
   private log(
