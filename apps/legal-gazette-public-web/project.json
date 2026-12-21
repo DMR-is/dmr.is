@@ -12,9 +12,7 @@
       "executor": "nx:run-commands",
       "dependsOn": ["codegen"],
       "options": {
-        "commands": ["tsc -p tsconfig.json --noEmit"],
-        "cwd": "apps/legal-gazette-public-web",
-        "forwardAllArgs": false
+        "commands": ["tsc -p tsconfig.json --noEmit"]
       }
     },
     "build": {
@@ -100,26 +98,14 @@
     },
     "container": {
       "executor": "@nx-tools/nx-container:build",
-      "dependsOn": ["flatten-env"],
-      "options": {
-        "engine": "docker",
-        "metadata": {
-          "load": true
-        },
-        "file": "apps/legal-gazette-public-web/Dockerfile"
-      }
+      "dependsOn": ["flatten-env"]
     },
     "lint": {
       "executor": "@nx/eslint:lint"
     },
     "test": {
       "executor": "@nx/jest:jest",
-      "dependsOn": ["codegen"],
-      "outputs": ["{workspaceRoot}/coverage/{projectRoot}"],
-      "options": {
-        "jestConfig": "apps/legal-gazette-public-web/jest.config.ts",
-        "passWithNoTests": true
-      }
+      "dependsOn": ["codegen"]
     },
     "flatten-env": {
       "executor": "nx:run-commands",

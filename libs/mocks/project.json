@@ -11,9 +11,7 @@
     "tsc": {
       "executor": "nx:run-commands",
       "options": {
-        "commands": ["tsc -p tsconfig.lib.json --noEmit"],
-        "cwd": "libs/mocks",
-        "forwardAllArgs": false
+        "commands": ["tsc -p tsconfig.lib.json --noEmit"]
       }
     },
     "lint": {
@@ -21,11 +19,7 @@
       "outputs": ["{options.outputFile}"]
     },
     "test": {
-      "executor": "@nx/jest:jest",
-      "outputs": ["{workspaceRoot}/coverage/{projectRoot}"],
-      "options": {
-        "jestConfig": "libs/mocks/jest.config.ts"
-      }
+      "executor": "@nx/jest:jest"
     }
   }
 }

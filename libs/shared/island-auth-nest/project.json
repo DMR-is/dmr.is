@@ -11,9 +11,7 @@
     "tsc": {
       "executor": "nx:run-commands",
       "options": {
-        "commands": ["tsc -p tsconfig.lib.json --noEmit"],
-        "cwd": "libs/shared/island-auth-nest",
-        "forwardAllArgs": false
+        "commands": ["tsc -p tsconfig.lib.json --noEmit"]
       }
     },
     "lint": {

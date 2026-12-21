@@ -13,9 +13,7 @@
       "executor": "nx:run-commands",
       "dependsOn": ["codegen"],
       "options": {
-        "commands": ["tsc -p tsconfig.lib.json --noEmit"],
-        "cwd": "libs/clients/rsk-client",
-        "forwardAllArgs": false
+        "commands": ["tsc -p tsconfig.lib.json --noEmit"]
       }
     },
     "lint": {
@@ -27,10 +25,6 @@
     "test": {
       "executor": "@nx/jest:jest",
       "dependsOn": ["codegen"],
-      "options": {
-        "jestConfig": "libs/clients/rsk-client/jest.config.ts",
-        "passWithNoTests": true
-      },
       "outputs": ["{workspaceRoot}/coverage/libs/clients/rsk-client"]
     },
     "codegen": {

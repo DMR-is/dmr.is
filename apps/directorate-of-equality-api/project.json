@@ -16,17 +16,11 @@
           "tsc -p tsconfig.app.json --noEmit",
           "tsc -p tsconfig.spec.json --noEmit",
           "tsc -p tsconfig.scripts.json --noEmit"
-        ],
-        "cwd": "apps/directorate-of-equality-api",
-        "forwardAllArgs": false
+        ]
       }
     },
     "test": {
       "executor": "@nx/jest:jest",
-      "outputs": ["{workspaceRoot}/coverage/{projectRoot}"],
-      "options": {
-        "jestConfig": "apps/directorate-of-equality-api/jest.config.ts"
-      },
       "inputs": [
         "default",
         "^production",
@@ -194,14 +188,7 @@
     },
     "container": {
       "executor": "@nx-tools/nx-container:build",
-      "dependsOn": ["flatten-env"],
-      "options": {
-        "engine": "docker",
-        "metadata": {
-          "load": true
-        },
-        "file": "apps/directorate-of-equality-api/Dockerfile"
-      }
+      "dependsOn": ["flatten-env"]
     },
     "flatten-env": {
       "executor": "nx:run-commands",
