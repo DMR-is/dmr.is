@@ -447,8 +447,11 @@ export class RecallApplicationService implements IRecallApplicationService {
   }
 
   /**
-   * A meeting advertised on its own also needs a week's notice from its own
-   * publication, which addDivisionMeeting checks.
+   * The earliest skiptafundur date to offer: the first publishing day on or
+   * after getDivisionMeetingMinDay, or the next publishing day once that day has
+   * passed or when the recall has no publication yet. A meeting advertised on
+   * its own also needs a week's notice from its own publication, which
+   * addDivisionMeeting checks.
    */
   async getMinDateForDivisionMeeting(
     applicationId: string,
