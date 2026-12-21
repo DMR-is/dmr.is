@@ -447,11 +447,10 @@ export class RecallApplicationService implements IRecallApplicationService {
   }
 
   /**
-   * No skiptafundur may be held before two months and a week after the
-   * recall's first publication: the rule is on the estate's first meeting, and
-   * an earlier one would be held first. Once that day has passed, the minimum
-   * is the next publishing day. A meeting advertised on its own also needs a
-   * week's notice from its own publication, which addDivisionMeeting checks.
+   * The first day a skiptafundur may be set on: {@link getDivisionMeetingMinDay}
+   * from the recall's first publication, or the next publishing day once that
+   * day has passed. A meeting advertised on its own also needs a week's notice
+   * from its own publication, which addDivisionMeeting checks.
    */
   async getMinDateForDivisionMeeting(
     applicationId: string,

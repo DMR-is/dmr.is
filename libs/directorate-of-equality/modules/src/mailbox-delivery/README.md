@@ -18,10 +18,17 @@ again as a new one: new keys file a second letter for every company it reached.
 Once a batch has walked its rows nothing calls its keys again. A FAILED one was never accepted by
 island.is, so the admin may send the message again as a new batch. An UNCERTAIN
 or exhausted one is recorded on the recipient row as `MAILBOX_UNCONFIRMED`:
-check One first, and settle it SENT here if the letter is there. Settling it
-changes only this row: the recipient row and the company's timeline entry stay
-unconfirmed. Re-arming one or settling it NOT_SENT sends nothing, since no
-caller will use the key again.
+check One first, then settle it SENT if the letter is there, NOT_SENT if not.
+Settled with **Staðfesta stöðu** (see [Alerting](#alerting)), the delivery is
+settled first, and then the unconfirmed recipient row is settled too and a
+timeline entry is added under the person who checked. Those two writes come
+after the delivery has committed: if either fails, the reconcile still
+succeeds and only an error log says so, and the recipient is fixed by hand.
+Settled with the SQL under
+[Reconciling an UNCERTAIN row](#reconciling-an-uncertain-row), only this row
+changes: the recipient row and the company's timeline entry stay unconfirmed.
+Re-arming one or settling it NOT_SENT sends nothing, since no caller will use
+the key again.
 
 A company gets a letter only when all three hold:
 
@@ -41,12 +48,17 @@ A company gets a letter only when all three hold:
    stands instead; see [Statuses](#statuses).) The dispatcher holds the notice without counting an
    attempt, and the reminder task emails the reminder instead.
 
-A company failing 1 or 2 is treated as though mailbox delivery were off: the
-dispatcher emails approvals and denials and holds receipts, and the reminder
-task emails. Callers ask `isMailboxOpenFor` (or read `mailboxAllowlist` once
-per batch); `deliverToMailbox` checks both again and answers `DISABLED`. The
-flag is checked here, not in the OneSystems client: the client is not gated,
-so any new consumer of the client must go through this service.
+For notices and reminders, a company failing 1 or 2 is treated as though
+mailbox delivery were off: the dispatcher emails approvals and denials and
+holds receipts, and the reminder task emails. A company message never falls
+back to email: the send is refused if any selected company that is not
+quarantined fails 1 or 2, and a recipient whose mailbox closes after that is
+`FAILED` (see "Company-register messages" in
+[the DoE database README](../../../../../apps/directorate-of-equality-api/db/README.md#mailbox-delivery-islandis-pósthólf-via-onesystems)).
+Callers ask `isMailboxOpenFor` (or read `mailboxAllowlist` once per batch);
+`deliverToMailbox` checks both again and answers `DISABLED`. The flag is checked
+here, not in the OneSystems client: the client is not gated, so any new
+consumer of the client must go through this service.
 
 A quarantined company (`company.quarantined`) gets nothing: `deliverToMailbox`
 returns `QUARANTINED` before it writes a row, and the next call with the same

@@ -47,9 +47,10 @@ const LOGGING_CONTEXT = 'PartnerApplicantGuard'
  *
  * So this binds the request to the caller's own kennitala and nothing more. It
  * reads no row and provisions none. That is enough only because every route
- * behind it reads or writes application rows keyed to that kennitala, and takes
- * no kennitala or name from the request. A route that needs anything wider
- * belongs behind a different guard.
+ * behind it writes nothing but application rows keyed to that kennitala, reads
+ * only rows keyed to it (its applications and, on submit, whether it is
+ * already a provider), and takes no kennitala or name from the request. A
+ * route that needs anything wider belongs behind a different guard.
  *
  * Self-service token only: applying is a My Pages action, never the island.is
  * application system's.

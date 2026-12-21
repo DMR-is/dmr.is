@@ -44,9 +44,11 @@ const GUARDS_METADATA = '__guards__'
  *   row by national ID, else 404. Needs no `company` row, since an approved
  *   firm need not be an employer in the register, and never provisions one.
  * - `PartnerApplicantGuard` — no row: binds the request to the caller's own
- *   kennitala only, for an organisation applying to become a provider. Here
- *   because every route behind it reads or writes only application rows keyed
- *   to that kennitala and takes no identity from the request.
+ *   kennitala only, for an organisation applying to become a provider, and
+ *   never provisions a `company` row. Here because every route behind it reads
+ *   only rows keyed to that kennitala, writes only its applications and takes
+ *   no identity from the request. The service may still look up an existing
+ *   provider for that kennitala.
  * - `ReportResourceGuard` — reviewer or owning company for the report, else
  *   `ForbiddenException`.
  *
@@ -69,7 +71,7 @@ export const IDENTITY_GUARDS: ReadonlyArray<unknown> = [
   // token's kennitala — a firm need not have a company row.
   PartnerClientResourceGuard,
   // An organisation applying to become a provider. Binds to the token's own
-  // kennitala without a row; its routes touch only that kennitala's
+  // kennitala without a row; its routes write only that kennitala's
   // applications.
   PartnerApplicantGuard,
   ReportResourceGuard,
@@ -81,7 +83,8 @@ const guardType = (guard: unknown): unknown =>
 
 /**
  * Whether a guard chain states who may call the route: a verified token plus a
- * caller resolved against the database.
+ * caller resolved by one of `IDENTITY_GUARDS` (against the database, except for
+ * `PartnerApplicantGuard`).
  *
  * Exported so `swagger-coverage.spec.ts` asserts coverage with the identical
  * predicate the runtime enforces — a test that re-implemented this could pass
