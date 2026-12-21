@@ -30,10 +30,8 @@ type RecallAnswersWithMeeting = {
 }
 
 /**
- * A skiptafundur set in the recall must fall on or after the minimum day
- * ({@link isDivisionMeetingOnOrAfterMinDay}). Checked at the answers level, the
- * only place that sees both the meeting date and the recall's first publishing
- * date.
+ * Checked at the answers level: the only place that sees both the meeting date
+ * and the recall's first publishing date.
  */
 export const refineDivisionMeetingMinDate = (
   answers: RecallAnswersWithMeeting,
