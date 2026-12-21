@@ -226,7 +226,7 @@ type ResolvedRecipient = {
  * the templates has no report type and keeps the kind its deliveries were
  * keyed by, so a resume finds them.
  */
-export function companyMessageKind(
+function companyMessageKind(
   reportType: ReportTypeEnum | null,
 ): MailboxDeliveryKindEnum {
   if (reportType === ReportTypeEnum.SALARY) {

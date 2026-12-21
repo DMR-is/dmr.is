@@ -1100,15 +1100,23 @@ describe('NoticeIssuesService', () => {
 
     // A company message has no notice and no task that reads the delivery
     // again: without this, its recipient stays unconfirmed on the timeline.
-    it.each(['SENT', 'NOT_SENT'] as const)(
-      'settles a company message recipient as %s, under the person who checked One',
-      async (outcome) => {
+    it.each(
+      (['SENT', 'NOT_SENT'] as const).flatMap((outcome) =>
+        [
+          MailboxDeliveryKindEnum.COMPANY_MESSAGE,
+          MailboxDeliveryKindEnum.COMPANY_MESSAGE_SALARY,
+          MailboxDeliveryKindEnum.COMPANY_MESSAGE_EQUALITY,
+        ].map((kind) => [outcome, kind] as const),
+      ),
+    )(
+      'settles a company message recipient as %s (%s), under the person who checked One',
+      async (outcome, kind) => {
         const batchId = '7f1c2a3b-0000-4000-8000-000000000001'
         deliveries.findByPk.mockResolvedValueOnce(
           uncertain({
-            kind: MailboxDeliveryKindEnum.COMPANY_MESSAGE,
+            kind,
             idempotencyKey: buildMailboxDeliveryIdempotencyKey({
-              kind: MailboxDeliveryKindEnum.COMPANY_MESSAGE,
+              kind,
               companyId: COMPANY_ID,
               discriminator: batchId,
             }),

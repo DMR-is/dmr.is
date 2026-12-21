@@ -1327,7 +1327,7 @@ describe('MailboxDeliveryService', () => {
     })
 
     it('still files the message when the earlier case cannot be closed', async () => {
-      store.seed({
+      const earlier = store.seed({
         kind: MESSAGE,
         idempotencyKey: keyFor('batch-1', MESSAGE),
         status: MailboxDeliveryStatusEnum.SENT,
@@ -1340,6 +1340,56 @@ describe('MailboxDeliveryService', () => {
         service.deliverToMailbox(messageInput()),
       ).resolves.toMatchObject({ status: 'SENT' })
       expect(one.sendDocToIslandIs).toHaveBeenCalledTimes(1)
+      expect(store.rows.get(earlier.id)?.oneCaseClosedAt).toBeNull()
+      expect(logger.error).toHaveBeenCalledWith(
+        expect.stringContaining('could not be closed'),
+        expect.objectContaining({ caseItemId: 'case-0' }),
+      )
+    })
+
+    it('stays SENT and releases the lease when recording the close fails', async () => {
+      const update = store.model.update.getMockImplementation()
+      store.model.update.mockImplementation(async (values, options) => {
+        if ('oneCaseClosedAt' in values) {
+          throw new Error('connection reset')
+        }
+        return update?.(values, options) as never
+      })
+
+      await expect(
+        service.deliverToMailbox(messageInput()),
+      ).resolves.toMatchObject({ status: 'SENT' })
+
+      expect(one.closeCase).toHaveBeenCalledWith({ caseId: 'case-1' })
+      expect(onlyRow()).toMatchObject({
+        status: MailboxDeliveryStatusEnum.SENT,
+        oneCaseClosedAt: null,
+        leaseToken: null,
+      })
+    })
+
+    it('does not look for open cases when the row already has its own', async () => {
+      store.seed({
+        kind: MESSAGE,
+        idempotencyKey: keyFor('batch-1', MESSAGE),
+        status: MailboxDeliveryStatusEnum.SENT,
+        oneCaseItemId: 'case-0',
+        sentAt: new Date(),
+      })
+      // A resumed delivery: its case was created on the run that failed.
+      store.seed({
+        kind: MESSAGE,
+        idempotencyKey: keyFor('batch-2', MESSAGE),
+        status: MailboxDeliveryStatusEnum.FAILED,
+        oneCaseItemId: 'case-2',
+        oneCaseNumber: 'JAF-2026-2',
+        attempts: 1,
+      })
+
+      await service.deliverToMailbox(messageInput())
+
+      expect(one.createCase).not.toHaveBeenCalled()
+      expect(one.closeCase.mock.calls).toEqual([[{ caseId: 'case-2' }]])
     })
   })
 

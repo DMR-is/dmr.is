@@ -41,8 +41,9 @@ A company gets a letter only when all three hold:
    dev it names only Jafnréttisstofa's own kennitala.
 3. The kind has a case template and a valid island.is Category/Type in
    `mailbox-delivery.kinds.ts`. Every kind in use has both (`SKYRSLA` salary,
-   `J-AAETLUN` equality, confirmed by Jafnréttisstofa 30 Sep 2026; Atvinna /
-   Tilkynning, chosen 26 Nov 2026). `OVERDUE_NOTICE` and `FINES_PRECURSOR`
+   `J-AAETLUN` equality, confirmed by Jafnréttisstofa 30 Sep 2026;
+   `EFTIRLIT-SKYRSLA` and `EFTIRLIT-J-AAETLUN` for company messages, created
+   17 Dec 2026; Atvinna / Tilkynning, chosen 26 Nov 2026). `OVERDUE_NOTICE` and `FINES_PRECURSOR`
    have neither: nothing sends them yet. A kind without them answers
    `UNCONFIGURED`, logged at error, before it writes a row. (A delivery whose
    template is unset after it reached One, by a rollback, answers as its row

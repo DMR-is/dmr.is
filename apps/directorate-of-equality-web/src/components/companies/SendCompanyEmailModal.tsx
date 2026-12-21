@@ -921,7 +921,12 @@ export const SendCompanyEmailModal = ({ isOpen, onClose, target }: Props) => {
                     value={option.value}
                     label={option.label}
                     checked={reportType === option.value}
-                    onChange={() => setReportType(option.value)}
+                    onChange={() => {
+                      setReportType(option.value)
+                      // It decides the One case template, like the channel
+                      // decides the route: a preview of the old one is stale.
+                      discardPreview()
+                    }}
                   />
                 ))}
               </Inline>
@@ -1097,6 +1102,12 @@ export const SendCompanyEmailModal = ({ isOpen, onClose, target }: Props) => {
                   {t.previewCopyToLabel}: {approved.payload.copyToEmail}
                 </Text>
               )}
+              <Text variant="small" color="dark400">
+                {t.reportTypeLabel}:{' '}
+                {approved.payload.reportType === ReportTypeEnum.SALARY
+                  ? t.reportTypeSalary
+                  : t.reportTypeEquality}
+              </Text>
 
               <Box>
                 <Text variant="eyebrow" color="dark400">

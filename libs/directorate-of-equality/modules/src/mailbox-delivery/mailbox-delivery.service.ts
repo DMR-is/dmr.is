@@ -1368,27 +1368,36 @@ export class MailboxDeliveryService implements IMailboxDeliveryService {
   }
 
   /**
-   * Saves the case. If another worker saved one first, its case is kept and
-   * used. CreateCase finds-or-creates, so both name the same case; ours is
-   * logged all the same.
-   */
-  /**
    * Closes `caseItemId` in One and records it on every sent delivery of
-   * `kind` filed in it. Best effort: the letter is already in the mailbox, so
-   * a failed close is logged and never fails the delivery. The case is then
-   * left open, and `closeLeftOpenCases` tries again before the company's next
-   * delivery of the kind; until then that delivery would share the case.
+   * `kind` filed in it. Best effort, the record included: the letter is
+   * already in the mailbox, so neither a failed close nor a failed write ever
+   * fails the delivery. Either is logged, and the case is then left open or
+   * unrecorded; `closeLeftOpenCases` tries again before the company's next
+   * delivery of the kind (CloseCase is safe to repeat). Until then that
+   * delivery would share the case.
    */
   private async closeCase(
     deliveryId: string,
     kind: MailboxDeliveryKindEnum,
     caseItemId: string,
-  ): Promise<boolean> {
+  ): Promise<void> {
     try {
       await this.oneSystems.closeCase({ caseId: caseItemId })
+      await this.deliveryModel.update(
+        { oneCaseClosedAt: NOW },
+        {
+          where: {
+            kind,
+            oneCaseItemId: caseItemId,
+            oneCaseClosedAt: null,
+            sentAt: { [Op.ne]: null },
+          },
+          transaction: null,
+        },
+      )
     } catch (error) {
       this.logger.error(
-        `Mailbox delivery ${deliveryId} was sent, but its case in One could not be closed`,
+        `Mailbox delivery ${deliveryId} was sent, but its case in One could not be closed, or the close not recorded`,
         {
           context: LOGGING_CONTEXT,
           deliveryId,
@@ -1397,22 +1406,7 @@ export class MailboxDeliveryService implements IMailboxDeliveryService {
           errorMessage: error instanceof Error ? error.message : String(error),
         },
       )
-      return false
     }
-
-    await this.deliveryModel.update(
-      { oneCaseClosedAt: NOW },
-      {
-        where: {
-          kind,
-          oneCaseItemId: caseItemId,
-          oneCaseClosedAt: null,
-          sentAt: { [Op.ne]: null },
-        },
-        transaction: null,
-      },
-    )
-    return true
   }
 
   /**
@@ -1445,6 +1439,11 @@ export class MailboxDeliveryService implements IMailboxDeliveryService {
     }
   }
 
+  /**
+   * Saves the case. If another worker saved one first, its case is kept and
+   * used. CreateCase finds-or-creates, so both name the same case; ours is
+   * logged all the same.
+   */
   private async saveCase(
     id: string,
     created: OneSystemsCreateCaseResult,

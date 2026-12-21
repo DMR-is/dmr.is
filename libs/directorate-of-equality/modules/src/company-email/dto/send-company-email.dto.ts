@@ -91,7 +91,7 @@ export class SendCompanyEmailDto {
   @ApiEnum(ReportTypeEnum, {
     enumName: 'ReportTypeEnum',
     description:
-      "Which report the message is about, chosen by the admin. Decides the case template a mailbox letter is filed under in One: SALARY → EFTIRLIT-SKYRSLA, EQUALITY → EFTIRLIT-J-AAETLUN. Stored for both channels.",
+      'Which report the message is about, chosen by the admin. Decides the case template a mailbox letter is filed under in One: SALARY → EFTIRLIT-SKYRSLA, EQUALITY → EFTIRLIT-J-AAETLUN. Stored for both channels.',
   })
   @IsEnum(ReportTypeEnum)
   reportType!: ReportTypeEnum

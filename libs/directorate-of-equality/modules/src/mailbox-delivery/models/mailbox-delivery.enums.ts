@@ -35,7 +35,7 @@ export enum MailboxDeliveryKindEnum {
  * The kinds that carry a free-text message from the company register. Its
  * key's discriminator is the company-email batch id.
  */
-export const COMPANY_MESSAGE_KINDS: readonly MailboxDeliveryKindEnum[] = [
+const COMPANY_MESSAGE_KINDS: readonly MailboxDeliveryKindEnum[] = [
   MailboxDeliveryKindEnum.COMPANY_MESSAGE,
   MailboxDeliveryKindEnum.COMPANY_MESSAGE_SALARY,
   MailboxDeliveryKindEnum.COMPANY_MESSAGE_EQUALITY,

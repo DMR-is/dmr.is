@@ -328,7 +328,7 @@ describe('CompanyEmailService', () => {
           subject: 'a',
           bodyHtml: '<p>b</p>',
           channel: CompanyEmailChannelEnum.EMAIL,
-    reportType: ReportTypeEnum.EQUALITY,
+          reportType: ReportTypeEnum.EQUALITY,
         }),
       ).rejects.toBeInstanceOf(BadRequestException)
     })
@@ -339,7 +339,7 @@ describe('CompanyEmailService', () => {
           subject: 'a',
           bodyHtml: '<p>b</p>',
           channel: CompanyEmailChannelEnum.EMAIL,
-    reportType: ReportTypeEnum.EQUALITY,
+          reportType: ReportTypeEnum.EQUALITY,
           companyIds: ['company-1'],
           filter: {} as never,
         }),
@@ -355,7 +355,7 @@ describe('CompanyEmailService', () => {
         subject: 'a',
         bodyHtml: '<p>b</p>',
         channel: CompanyEmailChannelEnum.EMAIL,
-    reportType: ReportTypeEnum.EQUALITY,
+        reportType: ReportTypeEnum.EQUALITY,
         filter: { quarantined: false } as never,
       })
 
@@ -2067,7 +2067,8 @@ describe('CompanyEmailService', () => {
       })
       companyEmailModel.findOne
         .mockResolvedValueOnce(
-          makeBatch({ id: resumeBatchId, attachments: [] }),
+          // The migration leaves `report_type` NULL on every older batch.
+          makeBatch({ id: resumeBatchId, attachments: [], reportType: null }),
         )
         .mockResolvedValue({ status: CompanyEmailStatusEnum.SENDING })
       recipientModel.findAll.mockResolvedValue([row])
