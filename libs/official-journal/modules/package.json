@@ -32,6 +32,7 @@
     "@dmr.is/shared-modules": "*",
     "@dmr.is/types": "*",
     "@dmr.is/utils-server": "*",
+    "@dmr.is/utils-shared": "*",
     "@opensearch-project/opensearch": "2.13.0",
     "cache-manager": "7.2.4",
     "class-transformer": "^0.5.1",

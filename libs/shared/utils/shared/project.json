@@ -5,7 +5,7 @@
   "projectType": "library",
   "tags": ["scope:shared", "runtime:universal", "type:util"],
   "metadata": {
-    "description": "Runtime-neutral helpers for dates, debouncing and object access, used by the APIs, web apps, legal-gazette-html and shared-dmr-ui."
+    "description": "Runtime-neutral helpers for dates, debouncing, object access and legacy HTML cleaning and sanitising, used by the APIs, web apps, legal-gazette-html and shared-dmr-ui."
   },
   "targets": {
     "tsc": {

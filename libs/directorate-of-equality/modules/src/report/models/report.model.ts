@@ -10,7 +10,7 @@ import {
 } from 'sequelize-typescript'
 
 import { MutableModel, MutableTable } from '@dmr.is/shared-models-base'
-import { simpleSanitize } from '@dmr.is/utils-server/cleanLegacyHtml'
+import { simpleSanitize } from '@dmr.is/utils-shared/html/cleanLegacyHtml'
 
 import { CompanyModel } from '../../company/models/company.model'
 import type { CompanyReportModel as CompanyReportModelRef } from '../../company/models/company-report.model'

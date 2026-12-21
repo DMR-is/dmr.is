@@ -17,6 +17,17 @@ overrides:
         - error
         - enforceBuildableLibDependency: true # Can be used to enforce module boundaries as needed
           allow: []
+          # The rule forbids static imports of a lib that is also imported
+          # dynamically, assuming one barrel per lib. utils-shared has no
+          # barrel, only per-file subpath exports, so a static import of one
+          # subpath does not pull a lazily imported one into the same chunk.
+          # Listed per subpath (official-journal-web lazy-loads html/), so a
+          # new static import of a lazily loaded subpath is still reported.
+          # Entries without a wildcard are regexes: keep them anchored.
+          checkDynamicDependenciesExceptions:
+            - '^@dmr\.is/utils-shared/format/date$'
+            - '^@dmr\.is/utils-shared/format/number$'
+            - '^@dmr\.is/utils-shared/lodash/debounce$'
           # Tags live in each project.json; scripts/check-project-tags.js keeps
           # them complete. scope: the product a project belongs to, and a
           # product may only use itself and shared. runtime: where the code
