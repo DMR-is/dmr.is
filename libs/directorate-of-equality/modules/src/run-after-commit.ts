@@ -4,6 +4,12 @@ import type { Transaction } from 'sequelize'
 import { CLS_NAMESPACE } from '@dmr.is/constants'
 import type { Logger } from '@dmr.is/logging'
 
+/** Defers work until the request commits; see `createAfterCommitRunner`. */
+export type AfterCommitRunner = (
+  label: string,
+  work: () => Promise<void>,
+) => Promise<void>
+
 /**
  * Defers irrevocable outbound work (mail, island.is callbacks) until the
  * request transaction has committed. `Sequelize.useCLS` plus
@@ -35,11 +41,6 @@ import type { Logger } from '@dmr.is/logging'
  * commit and hook, the work never happens; use the notice outbox where that
  * matters.
  */
-export type AfterCommitRunner = (
-  label: string,
-  work: () => Promise<void>,
-) => Promise<void>
-
 export const createAfterCommitRunner =
   (logger: Logger, context: string): AfterCommitRunner =>
   async (label, work) => {
