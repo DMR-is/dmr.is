@@ -5,7 +5,7 @@
   "projectType": "library",
   "tags": ["scope:shared", "runtime:server", "type:util"],
   "metadata": {
-    "description": "Server helpers for caching, HTTP, X-Road, dates and Legal Gazette HTML sanitising, used by the APIs and shared server libs."
+    "description": "Server helpers for caching, HTTP, X-Road and dates, used by the APIs and shared server libs."
   },
   "targets": {
     "tsc": {

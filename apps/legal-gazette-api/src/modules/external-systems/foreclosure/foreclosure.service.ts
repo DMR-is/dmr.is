@@ -5,8 +5,8 @@ import { Inject, Injectable, NotFoundException } from '@nestjs/common'
 import { InjectModel } from '@nestjs/sequelize'
 
 import { type Logger, LOGGER_PROVIDER } from '@dmr.is/logging'
-import { escapeHtml } from '@dmr.is/utils-server/escapeHtml'
 
+import { escapeHtml } from '../../../core/html/escapeHtml'
 import { lockAdvertRow } from '../../../core/utils/advert-lock'
 import { assertAdvertEditable } from '../../../core/utils/advert-status.util'
 import {

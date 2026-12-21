@@ -36,7 +36,11 @@
     "class-validator": "^0.14.1",
     "date-fns": "2.30.0",
     "deepmerge": "4.3.1",
+    "dom-serializer": "^2.0.0",
+    "domhandler": "^5.0.3",
+    "domutils": "^3.0.1",
     "express": "^5.2.1",
+    "htmlparser2": "^8.0.0",
     "kennitala": "^2.0.6",
     "lodash": "4.18.1",
     "nest-winston": "^1.9.4",
@@ -45,6 +49,7 @@
     "puppeteer": "^22.8.1",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.0",
+    "sanitize-html": "2.18.1",
     "sequelize": "6.37.8",
     "sequelize-typescript": "2.1.6",
     "validator": "13.15.22",
@@ -52,9 +57,11 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@dmr.is/regulations-tools": "1.0.0-next.14",
     "@nestjs/testing": "^11.1.29",
     "@types/express": "^5.0.0",
     "@types/lodash": "^4.14.160",
+    "@types/sanitize-html": "^2",
     "@types/validator": "^13.7.0",
     "sequelize-cli": "^6.6.2"
   }
