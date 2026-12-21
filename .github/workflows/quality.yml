@@ -219,6 +219,16 @@ jobs:
           NX_DAEMON=false yarn nx graph --file="$RUNNER_TEMP/graph.json"
           node scripts/check-workspace-dependencies.js "$RUNNER_TEMP/graph.json"
 
+      # The module boundary rule in .eslintrc.yml matches projects by their
+      # scope: and runtime: tags; a project missing one of them escapes half of it.
+      - name: Check project tags
+        run: node scripts/check-project-tags.js "$RUNNER_TEMP/graph.json"
+
+      # Runs here, not in deploy-scripts: it loads eslint and @nx/eslint-plugin
+      # from node_modules, and only this job installs them.
+      - name: Test module boundary rules
+        run: node --test 'scripts/lint/*.test.js'
+
       - name: Check Node version is pinned consistently
         run: |
           want="$(tr -d '[:space:]' < .nvmrc)"
