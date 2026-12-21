@@ -13,12 +13,54 @@ import { CLS_NAMESPACE } from '@dmr.is/constants'
  *
  * Outside a request (unit tests, scripts) there is no ambient transaction and
  * `work` gets a top-level transaction of its own.
+ *
+ * The savepoint ends with the request transaction: once that is committed or
+ * rolled back, queries on the savepoint are refused. See `endsWithParent`.
  */
 export const inRequestTransaction = <T>(
   sequelize: Sequelize,
   work: (transaction: Transaction) => Promise<T>,
 ): Promise<T> =>
-  sequelize.transaction({ transaction: requestTransaction() }, work)
+  sequelize.transaction({ transaction: requestTransaction() }, (transaction) =>
+    work(endsWithParent(transaction)),
+  )
+
+type TransactionState = Transaction & {
+  finished?: string
+  parent?: TransactionState
+}
+
+/**
+ * Makes a savepoint read as finished once its parent is.
+ *
+ * Sequelize checks only a query's own transaction for `finished`, and ending
+ * a top-level transaction marks only that one and returns its connection to
+ * the pool. Taking `finished` from the parent, while the savepoint has no
+ * state of its own, makes Sequelize refuse queries on the savepoint once the
+ * request transaction has ended, and skip the savepoint's release or rollback.
+ * A top-level transaction is returned unchanged.
+ */
+export const endsWithParent = (transaction: Transaction): Transaction => {
+  const savepoint = transaction as TransactionState
+  const parent = savepoint.parent
+
+  if (!parent) {
+    return transaction
+  }
+
+  let own = savepoint.finished
+
+  Object.defineProperty(savepoint, 'finished', {
+    configurable: true,
+    enumerable: true,
+    get: () => own ?? parent.finished,
+    set: (state: string | undefined) => {
+      own = state
+    },
+  })
+
+  return transaction
+}
 
 /** The transaction `CLSMiddleware` opened for this request, if any. */
 export const requestTransaction = (): Transaction | undefined =>

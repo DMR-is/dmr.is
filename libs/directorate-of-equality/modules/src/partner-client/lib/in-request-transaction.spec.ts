@@ -1,9 +1,12 @@
 import { createNamespace, getNamespace } from 'cls-hooked'
+import { Transaction } from 'sequelize'
+import { Sequelize } from 'sequelize-typescript'
 
 import { CLS_NAMESPACE } from '@dmr.is/constants'
 
 import {
   afterRequestCommit,
+  endsWithParent,
   inRequestTransaction,
   rootTransaction,
 } from './in-request-transaction'
@@ -28,8 +31,9 @@ describe('inRequestTransaction', () => {
 
     expect(sequelize.transaction).toHaveBeenCalledWith(
       { transaction: parent },
-      work,
+      expect.any(Function),
     )
+    expect(work).toHaveBeenCalledWith('savepoint')
   })
 
   it('opens a transaction of its own outside a request', async () => {
@@ -39,7 +43,91 @@ describe('inRequestTransaction', () => {
 
     expect(sequelize.transaction).toHaveBeenCalledWith(
       { transaction: undefined },
-      work,
+      expect.any(Function),
+    )
+  })
+})
+
+describe('endsWithParent', () => {
+  // Never connects: Sequelize checks the transaction before it takes a
+  // connection, which is the check under test.
+  const sequelize = new Sequelize({ dialect: 'postgres', logging: false })
+
+  type State = Transaction & { finished?: string }
+
+  const savepointOn = (parent: Transaction) =>
+    endsWithParent(
+      new Transaction(sequelize, { transaction: parent } as never),
+    ) as State
+
+  afterAll(() => sequelize.close())
+
+  it('reads as finished once the request transaction is rolled back', () => {
+    const root = new Transaction(sequelize, {}) as State
+    const savepoint = savepointOn(root)
+
+    expect(savepoint.finished).toBeUndefined()
+
+    root.finished = 'rollback'
+
+    expect(savepoint.finished).toBe('rollback')
+  })
+
+  it('follows the parent through nested savepoints', () => {
+    const root = new Transaction(sequelize, {}) as State
+    const inner = savepointOn(savepointOn(root))
+
+    root.finished = 'rollback'
+
+    expect(inner.finished).toBe('rollback')
+  })
+
+  it('keeps its own state once it has one', () => {
+    const root = new Transaction(sequelize, {}) as State
+    const savepoint = savepointOn(root)
+
+    savepoint.finished = 'commit'
+    root.finished = 'rollback'
+
+    expect(savepoint.finished).toBe('commit')
+  })
+
+  it('refuses queries on the savepoint after the request rolled back', async () => {
+    // Stands in for the connection the savepoint shares with the request.
+    const connection = {
+      query: jest.fn((_sql: string, done: (e: null, r: object) => void) =>
+        done(null, { rows: [] }),
+      ),
+    }
+    const root = new Transaction(sequelize, {}) as State
+    const savepoint = savepointOn(root)
+    Object.assign(savepoint, { connection })
+
+    root.finished = 'rollback'
+
+    await expect(
+      sequelize.query('SELECT 1', { transaction: savepoint }),
+    ).rejects.toThrow('rollback has been called on this transaction')
+    expect(connection.query).not.toHaveBeenCalled()
+  })
+
+  it('skips the savepoint release after the request rolled back', async () => {
+    const root = new Transaction(sequelize, {}) as State
+    const savepoint = savepointOn(root)
+
+    root.finished = 'rollback'
+
+    await expect(savepoint.commit()).rejects.toThrow(
+      'finished with state: rollback',
+    )
+  })
+
+  it('leaves a top-level transaction as it is', () => {
+    const root = new Transaction(sequelize, {})
+
+    expect(endsWithParent(root)).toBe(root)
+    expect(Object.getOwnPropertyDescriptor(root, 'finished')?.get).toBe(
+      undefined,
     )
   })
 })
