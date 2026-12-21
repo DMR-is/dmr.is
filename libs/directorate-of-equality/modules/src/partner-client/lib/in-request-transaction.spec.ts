@@ -153,6 +153,90 @@ describe('endsWithParent', () => {
   })
 })
 
+describe('inRequestTransaction through Sequelize', () => {
+  // Real `sequelize.transaction(options, callback)`, as in production, on a
+  // stub connection that records the SQL it is sent. No database.
+  const sequelize = new Sequelize({ dialect: 'postgres', logging: false })
+  const namespace =
+    getNamespace(CLS_NAMESPACE) ?? createNamespace(CLS_NAMESPACE)
+
+  type State = Transaction & { finished?: string }
+
+  const requestWith = () => {
+    const sql: string[] = []
+    const connection = {
+      query: jest.fn((text: string, done: (e: null, r: object) => void) => {
+        sql.push(text)
+        done(null, { rows: [], rowCount: 0 })
+      }),
+    }
+    const request = new Transaction(sequelize, {}) as State
+    Object.assign(request, { connection })
+
+    const run = <T>(work: (savepoint: Transaction) => Promise<T>) =>
+      namespace.runPromise(async () => {
+        namespace.set('transaction', request)
+        return inRequestTransaction(sequelize as never, work)
+      })
+
+    return { request, sql, run }
+  }
+
+  afterAll(() => sequelize.close())
+
+  it('opens a savepoint, runs the work in it and returns its result', async () => {
+    const { sql, run } = requestWith()
+
+    const result = await run(async (savepoint) => {
+      await sequelize.query('SELECT 1', { transaction: savepoint })
+      return 'done'
+    })
+
+    expect(result).toBe('done')
+    expect(sql).toEqual([expect.stringMatching(/^SAVEPOINT /), 'SELECT 1'])
+  })
+
+  it('rolls back to the savepoint when the work fails', async () => {
+    const { sql, run } = requestWith()
+
+    await expect(
+      run(async () => {
+        throw new Error('work failed')
+      }),
+    ).rejects.toThrow('work failed')
+
+    expect(sql).toEqual([
+      expect.stringMatching(/^SAVEPOINT /),
+      expect.stringMatching(/^ROLLBACK TO SAVEPOINT /),
+    ])
+  })
+
+  it('sends nothing more once the request transaction has ended', async () => {
+    const { request, sql, run } = requestWith()
+
+    await expect(
+      run(async (savepoint) => {
+        request.finished = 'rollback'
+        await sequelize.query('SELECT 1', { transaction: savepoint })
+      }),
+    ).rejects.toThrow('rollback has been called on this transaction')
+
+    expect(sql).toEqual([expect.stringMatching(/^SAVEPOINT /)])
+  })
+
+  it('skips the savepoint release once the request transaction has ended', async () => {
+    const { request, sql, run } = requestWith()
+
+    await expect(
+      run(async () => {
+        request.finished = 'rollback'
+      }),
+    ).rejects.toThrow('finished with state: rollback')
+
+    expect(sql).toEqual([expect.stringMatching(/^SAVEPOINT /)])
+  })
+})
+
 describe('rootTransaction', () => {
   it('walks savepoints up to the top-level transaction', () => {
     const root = { id: 'root' }
