@@ -9,6 +9,7 @@
     "@dmr.is/db": "*",
     "@dmr.is/decorators": "*",
     "@dmr.is/island-auth-nest": "*",
+    "@dmr.is/legal-gazette-html": "*",
     "@dmr.is/legal-gazette-schemas": "*",
     "@dmr.is/logging": "*",
     "@dmr.is/pipelines": "*",

@@ -7,6 +7,7 @@
     "@dmr.is/api-client": "*",
     "@dmr.is/auth": "*",
     "@dmr.is/island-ui-theme": "*",
+    "@dmr.is/legal-gazette-schemas": "*",
     "@dmr.is/logging-next": "*",
     "@dmr.is/trpc": "*",
     "@dmr.is/ui": "*",

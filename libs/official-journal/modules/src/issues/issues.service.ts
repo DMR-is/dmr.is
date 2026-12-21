@@ -4,8 +4,7 @@ import { Op } from 'sequelize'
 import { BadRequestException, Inject, Injectable } from '@nestjs/common'
 import { InjectModel } from '@nestjs/sequelize'
 
-import { LOGGER_PROVIDER } from '@dmr.is/logging'
-import { Logger } from '@dmr.is/logging-next'
+import { type Logger, LOGGER_PROVIDER } from '@dmr.is/logging'
 import { IAWSService } from '@dmr.is/shared-modules'
 import { cleanLegacyHtml } from '@dmr.is/utils-server/cleanLegacyHtml'
 import {

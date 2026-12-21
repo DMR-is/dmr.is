@@ -10,6 +10,7 @@
     "@dmr.is/logging-next": "*",
     "@dmr.is/trpc": "*",
     "@dmr.is/ui": "*",
+    "@dmr.is/ui-lazy": "*",
     "@dmr.is/utils-client": "*",
     "@dmr.is/utils-shared": "*",
     "@tanstack/react-query": "5.90.2",
