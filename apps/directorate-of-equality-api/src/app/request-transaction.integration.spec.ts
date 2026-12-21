@@ -40,10 +40,7 @@ import {
 import { PublicRoute } from '../core/decorators/public-route.decorator'
 import { AppModule } from './app.module'
 
-/**
- * From the client going away to its pool slot being usable again, and its
- * locks too unless another transaction holds them up.
- */
+/** From the client going away to its locks and pool slot being usable again. */
 const CLEANUP_DEADLINE_MS = 5_000
 
 const ADMIN_ID = '11111111-1111-4111-8111-111111111111'
@@ -65,6 +62,8 @@ describe('request transaction on PostgreSQL', () => {
   let applications: IPartnerClientApplicationService
   let clients: IPartnerClientService
   let cleanups: Array<() => unknown>
+  /** Sent by the next new connection instead of its first statement of setup. */
+  let sabotage: string | undefined
 
   /** Commit effect registered on the root of the request under test. */
   let commitEffect: jest.Mock
@@ -185,12 +184,23 @@ describe('request transaction on PostgreSQL', () => {
   const pool = () =>
     (
       sequelize.connectionManager as unknown as {
-        pool: { waiting: number }
+        pool: { waiting: number; destroyAllNow: () => Promise<void> }
       }
     ).pool
 
   /** A request has reached the pool and waits for its only connection. */
   const requestQueued = () => until(() => pool().waiting === 1)
+
+  /** Every session PostgreSQL has for the application. */
+  const appSessions = async () =>
+    (
+      await rows<{ pid: number }>(`
+        SELECT pid FROM pg_stat_activity
+        WHERE backend_type = 'client backend'
+          AND pid <> pg_backend_pid()
+          AND client_port IS NOT NULL
+          AND application_name <> 'test'`)
+    ).map(({ pid }) => pid)
 
   beforeAll(async () => {
     const direct = {
@@ -225,6 +235,21 @@ describe('request transaction on PostgreSQL', () => {
           ...options,
           port: proxy.port,
           pool: { ...options.pool, max: 1 },
+          hooks: {
+            afterConnect: async (connection, config) => {
+              if (sabotage) {
+                const client = connection as { query?: unknown }
+                const query = (connection as Client).query.bind(connection)
+                const sql = sabotage
+                sabotage = undefined
+                client.query = () => {
+                  delete client.query
+                  return query(sql)
+                }
+              }
+              await options.hooks?.afterConnect?.(connection, config)
+            },
+          },
         }
       })
 
@@ -255,6 +280,7 @@ describe('request transaction on PostgreSQL', () => {
 
   beforeEach(async () => {
     cleanups = []
+    sabotage = undefined
     commitEffect = jest.fn()
     jest.spyOn(console, 'warn').mockImplementation(() => undefined)
     await observer.query(
@@ -689,6 +715,39 @@ describe('request transaction on PostgreSQL', () => {
     )
   })
 
+  describe('a new connection without the client check', () => {
+    it.each([
+      { name: 'the server refuses it', sql: 'SET no_such_setting = 1' },
+      {
+        name: 'the session dies during it',
+        sql: 'SELECT pg_terminate_backend(pg_backend_pid())',
+      },
+    ])('is closed before a request can use it: $name', async ({ sql }) => {
+      const healthy = await anotherRequest()
+      await until(() => released(healthy))
+      await pool().destroyAllNow()
+      await until(async () => !(await appSessions()).length)
+      sabotage = sql
+
+      const sent = send(approve)
+      expect(await sent.answered).toBe(500)
+      const refused = lastPid()
+
+      expect(sent.calls()).toBe(0)
+      await until(async () => !(await appSessions()).length)
+
+      const replacement = await anotherRequest()
+      expect(replacement).not.toBe(refused)
+      expect(await appSessions()).toEqual([replacement])
+      const [setting] = await sequelize.query(
+        'SHOW client_connection_check_interval',
+        { transaction: null },
+      )
+      expect(setting).toEqual({ client_connection_check_interval: '1s' })
+      expect(await state()).toEqual(PENDING)
+    })
+  })
+
   describe('when SQL in flight cannot finish before the deadline', () => {
     /** An approval whose client INSERT waits on a lock nobody releases. */
     const blockedApproval = async () => {
@@ -702,12 +761,8 @@ describe('request transaction on PostgreSQL', () => {
       return { pid, closedAt, settled: sent.settled }
     }
 
-    /**
-     * The old session ends once its blocker lets go, because its client has
-     * gone, and both locks the approval held are free again.
-     */
-    const expectRecovered = async (pid: number) => {
-      await blocker.query('ROLLBACK')
+    /** Both locks the approval held, taken while its blocker is in place. */
+    const expectRecovered = async (pid: number, closedAt: number) => {
       await until(async () => !(await backend(pid)))
       await observer.query(
         'SELECT id FROM doe_partner_client_application FOR UPDATE NOWAIT',
@@ -716,20 +771,21 @@ describe('request transaction on PostgreSQL', () => {
         `SELECT pg_try_advisory_xact_lock(hashtext('doe_partner_client:${NATIONAL_ID}')) AS free`,
       )
       expect(free).toBe(true)
+      expect(Date.now() - closedAt).toBeLessThan(CLEANUP_DEADLINE_MS)
     }
 
     it.each(['commit', 'rollback'] as const)(
-      'replaces the session for a borrower, which can %s, and the old one ends when its blocker lets go',
+      'ends the session, frees its locks and replaces it for a borrower, which can %s',
       async (end) => {
         const { pid, closedAt, settled } = await blockedApproval()
 
+        await expectRecovered(pid, closedAt)
         const { borrower, pid: replacement } = await borrow()
         expect(replacement).not.toBe(pid)
         expect(Date.now() - closedAt).toBeLessThan(CLEANUP_DEADLINE_MS)
-        expect((await settled).error).toBeInstanceOf(Error)
-        expect((await backend(pid))?.waiting).toBe(true)
 
-        await expectRecovered(pid)
+        expect((await settled).error).toBeInstanceOf(Error)
+        await blocker.query('ROLLBACK')
         await borrower[end]()
         expect(await state()).toEqual({
           ...PENDING,
@@ -745,7 +801,7 @@ describe('request transaction on PostgreSQL', () => {
 
       await waiting.started
       expect(Date.now() - closedAt).toBeLessThan(CLEANUP_DEADLINE_MS)
-      await expectRecovered(pid)
+      await expectRecovered(pid, closedAt)
 
       expect(await waiting.answered).toBe(201)
       expect(lastPid()).not.toBe(pid)
