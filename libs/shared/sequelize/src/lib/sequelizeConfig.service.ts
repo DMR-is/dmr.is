@@ -17,14 +17,6 @@ import {
 
 const LOGGING_CONTEXT = 'SequelizeService'
 
-/**
- * How often PostgreSQL checks that the client of a running statement is still
- * connected. Off by default, when a statement waiting for a lock outlives its
- * closed connection and keeps its own locks. A connected client is unaffected,
- * however long its statement takes.
- */
-const CLIENT_CHECK_INTERVAL_MS = 1_000
-
 @Injectable()
 export class DMRSequelizeConfigService implements SequelizeOptionsFactory {
   constructor(
@@ -44,11 +36,6 @@ export class DMRSequelizeConfigService implements SequelizeOptionsFactory {
     return {
       ...config,
       ...getOptions(),
-      // Only apps with request transactions, which rely on it to bound how
-      // long an abandoned request holds its locks.
-      hooks: clsNamespace
-        ? { afterConnect: (connection) => this.checkClient(connection) }
-        : undefined,
       dialect: 'postgres',
       logQueryParameters: config.debugLog ? true : false,
       autoLoadModels: config.autoLoadModels ?? true,
@@ -60,27 +47,6 @@ export class DMRSequelizeConfigService implements SequelizeOptionsFactory {
             })
           }
         : false,
-    }
-  }
-
-  /**
-   * Needs PostgreSQL 14. A connection without it is not usable: a request on it
-   * could hold its locks long after its client has gone.
-   */
-  private async checkClient(connection: unknown): Promise<void> {
-    const client = connection as {
-      query: (sql: string) => Promise<unknown>
-      end: () => Promise<void>
-    }
-
-    try {
-      await client.query(
-        `SET client_connection_check_interval = ${CLIENT_CHECK_INTERVAL_MS}`,
-      )
-    } catch (error) {
-      // Sequelize drops a connection whose hook fails, but does not close it.
-      await client.end().catch(() => undefined)
-      throw error
     }
   }
 }
