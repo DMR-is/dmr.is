@@ -60,6 +60,9 @@ describe('partner client application decision mail', () => {
     )
     expect(buildPartnerClientApplicationDecisionText(approved)).toContain(url)
     expect(
+      buildPartnerClientApplicationDecisionHtml(rejected('Vantar gögn')),
+    ).not.toContain(url)
+    expect(
       buildPartnerClientApplicationDecisionText(rejected(null)),
     ).not.toContain(url)
   })
