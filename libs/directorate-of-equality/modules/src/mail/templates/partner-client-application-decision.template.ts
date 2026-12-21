@@ -15,6 +15,13 @@ export type PartnerClientApplicationDecisionMailInput =
       rejectionReason: string | null
     }
 
+/** Jafnréttisstofa's page on what an approved þjónustuaðili does next. */
+export const PARTNER_CLIENT_INSTRUCTIONS_URL =
+  'https://island.is/s/jafnrettisstofa/thjonustuadilar-med-launakerfi'
+
+const PARTNER_CLIENT_INSTRUCTIONS_LEAD =
+  'Leiðbeiningar um næstu skref eru á vef Jafnréttisstofu:'
+
 export const buildPartnerClientApplicationDecisionSubject = (
   input: PartnerClientApplicationDecisionMailInput,
 ): string =>
@@ -32,6 +39,7 @@ export const buildPartnerClientApplicationDecisionHtml = (
       '<h2>Umsókn samþykkt</h2>',
       `<p>Jafnréttisstofa hefur samþykkt umsókn ${name} um að gerast þjónustuaðili.</p>`,
       `<p>Fyrirtæki geta nú veitt ${name} umboð til að skila skýrslum fyrir sína hönd.</p>`,
+      `<p>${escapeHtml(PARTNER_CLIENT_INSTRUCTIONS_LEAD)} <a href="${escapeHtml(PARTNER_CLIENT_INSTRUCTIONS_URL)}">${escapeHtml(PARTNER_CLIENT_INSTRUCTIONS_URL)}</a></p>`,
     ].join('')
   }
 
@@ -58,6 +66,8 @@ export const buildPartnerClientApplicationDecisionText = (
       `Jafnréttisstofa hefur samþykkt umsókn ${input.organisationName} um að gerast þjónustuaðili.`,
       '',
       `Fyrirtæki geta nú veitt ${input.organisationName} umboð til að skila skýrslum fyrir sína hönd.`,
+      '',
+      `${PARTNER_CLIENT_INSTRUCTIONS_LEAD} ${PARTNER_CLIENT_INSTRUCTIONS_URL}`,
     ].join('\n')
   }
 
