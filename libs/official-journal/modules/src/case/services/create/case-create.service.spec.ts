@@ -22,6 +22,7 @@ describe('CaseCreateService.createCaseByApplication involved party', () => {
   const getInvolvedPartiesByNationalId = jest.fn()
   const getUserByNationalId = jest.fn()
   const getInvolvedPartiesByUser = jest.fn()
+  const getInstitutionsByNationalId = jest.fn()
   const institutionLookup = jest.fn()
   const logger = { warn: jest.fn(), error: jest.fn(), info: jest.fn() }
 
@@ -31,7 +32,7 @@ describe('CaseCreateService.createCaseByApplication involved party', () => {
     ...args: unknown[]
   ) => CaseCreateService)(
     logger,
-    { institutionLookup },
+    { institutionLookup, getInstitutionsByNationalId },
     {
       getInvolvedPartiesByNationalId,
       getUserByNationalId,
@@ -377,6 +378,7 @@ describe('CaseCreateService.createCaseByApplication involved party', () => {
 
     expectRefusal(result, 403, FORBIDDEN_MESSAGE)
     expect(institutionLookup).not.toHaveBeenCalled()
+    expect(getInstitutionsByNationalId).not.toHaveBeenCalled()
   })
 
   it('refuses a malformed institution id with the same 403, before any lookup', async () => {
@@ -418,5 +420,115 @@ describe('CaseCreateService.createCaseByApplication involved party', () => {
     const result = await submit(applicant, undefined)
 
     expectRefusal(result, 400, 'Stofnun vantar í umsókn')
+  })
+
+  describe('re-posting for the case institution', () => {
+    const caseNationalId = '5501010000'
+    const siblingId = 'ab128a73-11cc-474c-9324-11da09cb2692'
+
+    beforeEach(() => {
+      getInstitutionsByNationalId.mockResolvedValue(
+        ResultWrapper.ok({
+          institutions: [{ id: OTHER_PARTY_ID }, { id: siblingId }],
+        }),
+      )
+    })
+
+    const check = (
+      caller: ApplicationCaller,
+      institutionId: string,
+      application: object = applicationWith(PARTY_ID),
+    ) =>
+      service.checkSubmitterMayFileFor(
+        application as never,
+        caller,
+        institutionId,
+        caseNationalId,
+      )
+
+    it('allows the original applicant after an editor moves the case to a sibling', async () => {
+      const result = await check(
+        { ...applicant, involvedPartyIds: [siblingId] },
+        OTHER_PARTY_ID,
+        applicationWith(siblingId),
+      )
+
+      expect(result.result.ok).toBe(true)
+      expect(getInstitutionsByNationalId).toHaveBeenCalledWith(caseNationalId)
+    })
+
+    it('allows a caller linked only to a sibling of a case that was never moved', async () => {
+      const result = await check(
+        { ...applicant, involvedPartyIds: [siblingId] },
+        OTHER_PARTY_ID,
+        applicationWith(OTHER_PARTY_ID),
+      )
+
+      expect(result.result.ok).toBe(true)
+    })
+
+    it('refuses a former member even when the answers name a sibling', async () => {
+      const result = await check(
+        { ...applicant, involvedPartyIds: [] },
+        OTHER_PARTY_ID,
+        applicationWith(siblingId),
+      )
+
+      expect(result.result).toMatchObject({ ok: false, error: { code: 403 } })
+    })
+
+    it('propagates a failed sibling lookup without granting access', async () => {
+      getInstitutionsByNationalId.mockResolvedValue(
+        ResultWrapper.err({ code: 500, message: 'db down' }),
+      )
+      const result = await check(applicant, OTHER_PARTY_ID)
+
+      expect(result.result).toMatchObject({ ok: false, error: { code: 500 } })
+    })
+
+    it('refuses a caller linked only to an answer institution with a different national id', async () => {
+      const result = await check(
+        { ...applicant, involvedPartyIds: [PARTY_ID] },
+        OTHER_PARTY_ID,
+      )
+
+      expect(result.result.ok).toBe(false)
+      if (result.result.ok) return
+      expect(result.result.error).toMatchObject({
+        code: 403,
+        message: FORBIDDEN_MESSAGE,
+      })
+    })
+
+    it('allows a caller linked to the given institution, whatever the answers name', async () => {
+      const result = await check(
+        { ...applicant, involvedPartyIds: [OTHER_PARTY_ID] },
+        OTHER_PARTY_ID,
+      )
+
+      expect(result.result.ok).toBe(true)
+      expect(getInstitutionsByNationalId).not.toHaveBeenCalled()
+    })
+
+    it.each([OTHER_PARTY_ID, siblingId])(
+      'allows an assignee when the applicant was offered the case institution or its sibling (%s)',
+      async (offeredId) => {
+        const assignee = { nationalId: '020202-0000' }
+        getUserByNationalId.mockResolvedValue(
+          ResultWrapper.ok({ user: { id: 'applicant-user' } }),
+        )
+        getInvolvedPartiesByUser.mockResolvedValue(
+          ResultWrapper.ok({ involvedParties: [{ id: offeredId }] }),
+        )
+
+        const result = await check(
+          { ...assignee, involvedPartyIds: [] },
+          OTHER_PARTY_ID,
+          { ...applicationWith(PARTY_ID), assignees: [assignee.nationalId] },
+        )
+
+        expect(result.result.ok).toBe(true)
+      },
+    )
   })
 })
