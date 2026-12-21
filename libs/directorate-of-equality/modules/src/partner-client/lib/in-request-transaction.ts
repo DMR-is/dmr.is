@@ -16,14 +16,27 @@ import { CLS_NAMESPACE } from '@dmr.is/constants'
  *
  * The savepoint ends with the request transaction: once that is committed or
  * rolled back, queries on the savepoint are refused. See `endsWithParent`.
+ * When the request transaction has already ended, no savepoint is opened and
+ * the call rejects. The check and the savepoint's first statement run with no
+ * I/O between them, and the request transaction ends only from a response
+ * event, so it cannot end in that gap.
  */
-export const inRequestTransaction = <T>(
+export const inRequestTransaction = async <T>(
   sequelize: Sequelize,
   work: (transaction: Transaction) => Promise<T>,
-): Promise<T> =>
-  sequelize.transaction({ transaction: requestTransaction() }, (transaction) =>
+): Promise<T> => {
+  const parent = requestTransaction() as TransactionState | undefined
+
+  if (parent?.finished) {
+    throw new Error(
+      `The request transaction has already ended (${parent.finished})`,
+    )
+  }
+
+  return sequelize.transaction({ transaction: parent }, (transaction) =>
     work(endsWithParent(transaction)),
   )
+}
 
 type TransactionState = Transaction & {
   finished?: string
@@ -37,8 +50,11 @@ type TransactionState = Transaction & {
  * a top-level transaction marks only that one and returns its connection to
  * the pool. Taking `finished` from the parent, while the savepoint has no
  * state of its own, makes Sequelize refuse queries on the savepoint once the
- * request transaction has ended, and skip the savepoint's release or rollback.
- * A top-level transaction is returned unchanged.
+ * request transaction has ended. Its rollback is skipped too, and its commit,
+ * which sends no SQL for a savepoint, throws instead: the managed
+ * `sequelize.transaction` rejects and the savepoint's own `afterCommit` hooks
+ * do not run (`afterRequestCommit` registers on the top-level transaction, not
+ * here). A top-level transaction is returned unchanged.
  */
 export const endsWithParent = (transaction: Transaction): Transaction => {
   const savepoint = transaction as TransactionState
