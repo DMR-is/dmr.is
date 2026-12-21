@@ -3,7 +3,10 @@
   "$schema": "../../../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "libs/shared/utils/shared/src",
   "projectType": "library",
-  "tags": [],
+  "tags": ["scope:shared", "runtime:universal", "type:util"],
+  "metadata": {
+    "description": "Runtime-neutral helpers for dates, debouncing and object access, used by the APIs, web apps, legal-gazette-html and shared-dmr-ui."
+  },
   "targets": {
     "tsc": {
       "executor": "nx:run-commands",

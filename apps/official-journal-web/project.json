@@ -3,7 +3,10 @@
   "$schema": "../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "apps/official-journal-web",
   "projectType": "application",
-  "tags": [],
+  "tags": ["scope:ojoi", "runtime:mixed", "type:app"],
+  "metadata": {
+    "description": "Next.js App Router admin web app for Official Journal editors, using tRPC over a client generated from official-journal-admin-api."
+  },
   "targets": {
     "tsc": {
       "executor": "nx:run-commands",

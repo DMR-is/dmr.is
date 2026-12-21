@@ -3,7 +3,10 @@
   "$schema": "../../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "libs/clients/withholding-tax/src",
   "projectType": "library",
-  "tags": [],
+  "tags": ["scope:shared", "runtime:server", "type:integration"],
+  "metadata": {
+    "description": "NestJS client for the Iceland Revenue and Customs (RSK) withholding-tax service, used by directorate-of-equality-api."
+  },
   "generators": {},
   "targets": {
     "tsc": {

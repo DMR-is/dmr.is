@@ -3,7 +3,10 @@
   "$schema": "../../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "libs/shared/pipelines/src",
   "projectType": "library",
-  "tags": [],
+  "tags": ["scope:shared", "runtime:server", "type:platform"],
+  "metadata": {
+    "description": "NestJS validation pipes for enums, file types, national IDs, UUIDs and exception formatting, used by the APIs and domain modules."
+  },
   "targets": {
     "tsc": {
       "executor": "nx:run-commands",

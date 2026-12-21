@@ -3,7 +3,10 @@
   "$schema": "../../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "libs/shared/dmr-ui-lazy/src",
   "projectType": "library",
-  "tags": [],
+  "tags": ["scope:shared", "runtime:browser", "type:ui"],
+  "metadata": {
+    "description": "Lazily loaded React components with heavy dependencies such as charts, used by directorate-of-equality-web, legal-gazette-web and official-journal-web."
+  },
   "targets": {
     "tsc": {
       "executor": "nx:run-commands",

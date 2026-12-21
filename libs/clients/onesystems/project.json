@@ -3,7 +3,10 @@
   "$schema": "../../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "libs/clients/onesystems/src",
   "projectType": "library",
-  "tags": [],
+  "tags": ["scope:doe", "runtime:server", "type:integration"],
+  "metadata": {
+    "description": "NestJS client for the OneSystems case system API that files Directorate of Equality documents and delivers them to island.is mailboxes, used by doe-modules."
+  },
   "generators": {},
   "targets": {
     "tsc": {

@@ -3,7 +3,10 @@
   "$schema": "../../../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "libs/shared/types/types/src",
   "projectType": "library",
-  "tags": [],
+  "tags": ["scope:shared", "runtime:server", "type:util"],
+  "metadata": {
+    "description": "Result types and wrappers for service return values, used by the Official Journal and Legal Gazette APIs, domain modules and shared server libs."
+  },
   "targets": {
     "lint": {
       "executor": "@nx/eslint:lint",

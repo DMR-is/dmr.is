@@ -3,7 +3,10 @@
   "$schema": "../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "libs/logging-next/src",
   "projectType": "library",
-  "tags": [],
+  "tags": ["scope:shared", "runtime:universal", "type:platform"],
+  "metadata": {
+    "description": "Edge-safe logger with national ID masking for the Next.js web apps and auth."
+  },
   "targets": {
     "tsc": {
       "executor": "nx:run-commands",

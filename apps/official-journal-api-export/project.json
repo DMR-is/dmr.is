@@ -3,7 +3,10 @@
   "$schema": "../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "apps/official-journal-api-export/src",
   "projectType": "application",
-  "tags": [],
+  "tags": ["scope:ojoi", "runtime:server", "type:app"],
+  "metadata": {
+    "description": "Command-line export job that reads the legacy Official Journal database and CSV files and writes SQL insert scripts for the new databases."
+  },
   "targets": {
     "tsc": {
       "executor": "nx:run-commands",

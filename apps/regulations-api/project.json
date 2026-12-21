@@ -3,7 +3,10 @@
   "$schema": "../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "apps/regulations-api/src",
   "projectType": "application",
-  "tags": [],
+  "tags": ["scope:regulations", "runtime:server", "type:app"],
+  "metadata": {
+    "description": "Fastify API that serves Icelandic regulations and their versions over time."
+  },
   "targets": {
     "tsc": {
       "executor": "nx:run-commands",

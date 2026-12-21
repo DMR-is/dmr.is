@@ -3,7 +3,10 @@
   "$schema": "../../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "libs/shared/interceptors/src",
   "projectType": "library",
-  "tags": [],
+  "tags": ["scope:shared", "runtime:server", "type:platform"],
+  "metadata": {
+    "description": "NestJS request logging interceptor, used by the Legal Gazette, Official Journal and Directorate of Equality APIs."
+  },
   "targets": {
     "lint": {
       "executor": "@nx/eslint:lint"

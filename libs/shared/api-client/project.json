@@ -3,7 +3,10 @@
   "$schema": "../../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "libs/shared/api-client/src",
   "projectType": "library",
-  "tags": [],
+  "tags": ["scope:shared", "runtime:universal", "type:platform"],
+  "metadata": {
+    "description": "Fetch configuration and error-safe fetch helpers for the generated OpenAPI clients used by the Legal Gazette, Official Journal and Directorate of Equality web apps."
+  },
   "targets": {
     "lint": {
       "executor": "@nx/eslint:lint"

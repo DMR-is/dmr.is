@@ -3,7 +3,10 @@
   "$schema": "../../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "libs/legal-gazette/html/src",
   "projectType": "library",
-  "tags": [],
+  "tags": ["scope:lg", "runtime:universal", "type:domain"],
+  "metadata": {
+    "description": "HTML templates and previews for Legal Gazette advert types, used by legal-gazette-api and legal-gazette-application-web."
+  },
   "targets": {
     "tsc": {
       "executor": "nx:run-commands",

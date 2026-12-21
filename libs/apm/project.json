@@ -3,7 +3,10 @@
   "$schema": "../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "libs/apm/src",
   "projectType": "library",
-  "tags": [],
+  "tags": ["scope:shared", "runtime:server", "type:platform"],
+  "metadata": {
+    "description": "Datadog dd-trace initialisation, used by the Legal Gazette, Official Journal and Directorate of Equality NestJS APIs."
+  },
   "targets": {
     "tsc": {
       "executor": "nx:run-commands",

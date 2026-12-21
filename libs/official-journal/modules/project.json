@@ -3,7 +3,10 @@
   "$schema": "../../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "libs/official-journal/modules/src",
   "projectType": "library",
-  "tags": [],
+  "tags": ["scope:ojoi", "runtime:server", "type:domain"],
+  "metadata": {
+    "description": "NestJS domain modules, Sequelize models and services for the Official Journal, used by the three Official Journal APIs."
+  },
   "targets": {
     "tsc": {
       "executor": "nx:run-commands",

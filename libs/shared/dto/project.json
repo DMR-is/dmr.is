@@ -3,7 +3,10 @@
   "$schema": "../../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "libs/shared/dto/src",
   "projectType": "library",
-  "tags": [],
+  "tags": ["scope:shared", "runtime:server", "type:util"],
+  "metadata": {
+    "description": "Swagger and class-validator DTOs shared by the APIs and shared server libs, and imported as types by the web apps and shared web libs."
+  },
   "targets": {
     "tsc": {
       "executor": "nx:run-commands",
