@@ -211,6 +211,14 @@ jobs:
       - name: Check yarn constraints
         run: yarn constraints
 
+      # Yarn links every workspace package into node_modules, so an import a
+      # package.json does not declare still resolves here. Nx's graph reads the
+      # real imports; the script compares them with each importer's manifest.
+      - name: Check workspace imports are declared
+        run: |
+          NX_DAEMON=false yarn nx graph --file="$RUNNER_TEMP/graph.json"
+          node scripts/check-workspace-dependencies.js "$RUNNER_TEMP/graph.json"
+
       - name: Check Node version is pinned consistently
         run: |
           want="$(tr -d '[:space:]' < .nvmrc)"
@@ -236,7 +244,8 @@ jobs:
   # The prod rollout wait's rollback and credential-expiry paths only run for
   # real during a release, so check them against the fake aws on every change.
   # That part needs only bash and jq, which the runner has. The image builds'
-  # resolutions-to-overrides step is also checked here, with Node.
+  # resolutions-to-overrides step and the workspace import check's logic are
+  # also tested here, with Node.
   deploy-scripts:
     runs-on: ubuntu-latest
     steps:
@@ -250,5 +259,5 @@ jobs:
         with:
           node-version-file: .nvmrc
 
-      - name: Test prepare-package-json
-        run: node --test 'scripts/docker/*.test.js'
+      - name: Test Node scripts
+        run: node --test 'scripts/*.test.js' 'scripts/docker/*.test.js'
