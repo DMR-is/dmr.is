@@ -176,6 +176,18 @@ describe('NextLogger', () => {
       const parsed = JSON.parse(consoleInfoSpy.mock.calls[0][0])
       expect(parsed.results).toEqual({ '--MASKED--': 'found' })
     })
+    it('should mask national ids used as keys of a class instance', () => {
+      process.env['NODE_ENV'] = 'production'
+      process.env['LOG_LEVEL'] = 'info'
+      class Lookups {
+        '0101302399' = 'found'
+      }
+      const logger = getLogger('test')
+      logger.info('Lookups', { results: new Lookups() })
+      const output = consoleInfoSpy.mock.calls[0][0]
+      expect(output).not.toContain('0101302399')
+      expect(JSON.parse(output).results).toEqual({ '--MASKED--': 'found' })
+    })
     it('should still log the message when an object with a masked key is cyclic', () => {
       process.env['NODE_ENV'] = 'production'
       process.env['LOG_LEVEL'] = 'info'

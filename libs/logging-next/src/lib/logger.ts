@@ -2,13 +2,12 @@
 import { maskNationalId } from './maskNationalId'
 import type { LogEntry, Logger, LogLevel } from './types'
 
-const isPlainObject = (value: unknown): value is Record<string, unknown> => {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-    return false
-  }
-  const prototype = Object.getPrototypeOf(value)
-  return prototype === Object.prototype || prototype === null
-}
+// Any object JSON.stringify writes with its own keys: plain objects, class
+// instances and objects from another realm alike. By the time the replacer
+// sees a value, toJSON has already run, so a copy of the own enumerable keys
+// serialises the same way the original would.
+const isKeyedObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 // The JSON.stringify replacer for one log line. It masks national IDs in every
 // string and object key, at any depth, exactly once each: the development
@@ -40,7 +39,7 @@ const serializeForLog = () => {
       }
     }
 
-    if (isPlainObject(value)) {
+    if (isKeyedObject(value)) {
       const keys = Object.keys(value)
       if (keys.every((key) => maskNationalId(key) === key)) return value
 
