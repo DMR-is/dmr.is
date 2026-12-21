@@ -29,6 +29,11 @@ before(async () => {
   )
   const rule = config.rules['@nx/enforce-module-boundaries']
   assert.ok(rule, `ESLint applies no module boundary rule to ${LINTED_FILE}`)
+  // Valid constraints prove nothing if the rule is switched off or only warns.
+  assert.ok(
+    rule[0] === 2 || rule[0] === 'error',
+    `the module boundary rule must be an error, but its severity is ${JSON.stringify(rule[0])}`,
+  )
   depConstraints = rule[1].depConstraints
   assert.ok(
     depConstraints?.length,
