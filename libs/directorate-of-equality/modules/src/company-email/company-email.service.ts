@@ -11,7 +11,7 @@ import { InjectModel } from '@nestjs/sequelize'
 
 import { Logger, LOGGER_PROVIDER } from '@dmr.is/logging'
 import { IAWSService } from '@dmr.is/shared-modules'
-import { simpleSanitize } from '@dmr.is/utils-server/cleanLegacyHtml'
+import { simpleSanitize } from '@dmr.is/utils-shared/html/cleanLegacyHtml'
 
 import {
   CompanyMailRecipient,

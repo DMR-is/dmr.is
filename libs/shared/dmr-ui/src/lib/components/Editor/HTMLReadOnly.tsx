@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 
-import { sanitizeForDisplay } from '@dmr.is/utils-server/cleanLegacyHtml'
+import { sanitizeForDisplay } from '@dmr.is/utils-shared/html/cleanLegacyHtml'
 
 import { classes } from './Editor.css'
 

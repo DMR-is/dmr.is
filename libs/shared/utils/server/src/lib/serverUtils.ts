@@ -36,8 +36,8 @@ import {
   GetAdvertTemplateResponse,
 } from '@dmr.is/shared-dto'
 import { ResultWrapper } from '@dmr.is/types'
+import { simpleSanitize } from '@dmr.is/utils-shared/html/cleanLegacyHtml'
 
-import { simpleSanitize } from './cleanLegacyHtml'
 import {
   templateAuglysing,
   templateGjaldskra,

@@ -3,9 +3,9 @@
   "$schema": "../../../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "libs/shared/utils/server/src",
   "projectType": "library",
-  "tags": ["scope:shared", "runtime:mixed", "type:util"],
+  "tags": ["scope:shared", "runtime:server", "type:util"],
   "metadata": {
-    "description": "Server helpers for caching, HTTP, X-Road and dates, plus HTML sanitisers that also run in the browser, used by the APIs, shared server libs, official-journal-web and shared-dmr-ui."
+    "description": "Server helpers for caching, HTTP, X-Road, dates and Legal Gazette HTML sanitising, used by the APIs and shared server libs."
   },
   "targets": {
     "tsc": {

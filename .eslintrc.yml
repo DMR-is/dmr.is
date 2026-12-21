@@ -17,6 +17,11 @@ overrides:
         - error
         - enforceBuildableLibDependency: true # Can be used to enforce module boundaries as needed
           allow: []
+          # The rule forbids static imports of a lib that is also imported
+          # dynamically, assuming one barrel per lib. utils-shared has no
+          # barrel, only per-file subpath exports, so a static import of one
+          # subpath does not pull a lazily imported one into the same chunk.
+          checkDynamicDependenciesExceptions: ['@dmr.is/utils-shared/**']
           # Tags live in each project.json; scripts/check-project-tags.js keeps
           # them complete. scope: the product a project belongs to, and a
           # product may only use itself and shared. runtime: where the code
