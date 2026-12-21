@@ -36,6 +36,27 @@ describe('inRequestTransaction', () => {
     expect(work).toHaveBeenCalledWith('savepoint')
   })
 
+  it('hands work a savepoint that ends with the request transaction', async () => {
+    const parent: { finished?: string } = {}
+    const savepoint = { parent }
+    const sequelize = {
+      transaction: jest.fn(async (_options, fn) => fn(savepoint)),
+    }
+    let given: { finished?: string } | undefined
+
+    await namespace.runPromise(async () => {
+      namespace.set('transaction', parent)
+      await inRequestTransaction(sequelize as never, async (transaction) => {
+        given = transaction as never
+      })
+    })
+
+    parent.finished = 'rollback'
+
+    expect(given).toBe(savepoint)
+    expect(given?.finished).toBe('rollback')
+  })
+
   it('opens a transaction of its own outside a request', async () => {
     const sequelize = sequelizeMock()
 
