@@ -19,11 +19,14 @@ Once a batch has walked its rows nothing calls its keys again. A FAILED one was 
 island.is, so the admin may send the message again as a new batch. An UNCERTAIN
 or exhausted one is recorded on the recipient row as `MAILBOX_UNCONFIRMED`:
 check One first, then settle it SENT if the letter is there, NOT_SENT if not.
-Settled with **Staðfesta stöðu** (see [Alerting](#alerting)), the delivery is
-settled first, and then the unconfirmed recipient row is settled too and a
-timeline entry is added under the person who checked. Those two writes come
-after the delivery has committed: if either fails, the reconcile still
-succeeds and only an error log says so, and the recipient is fixed by hand.
+**Staðfesta stöðu** (see [Alerting](#alerting)) settles an UNCERTAIN or
+interrupted delivery, or one that holds a filed but unsent document; an
+exhausted one without a document is not offered it (see [Exhausted
+rows](#exhausted-rows)). Settled there, the delivery is settled first, and then
+the unconfirmed recipient row is settled too and a timeline entry is added under
+the person who checked. Those two writes come after the delivery has committed:
+if either fails, the reconcile still succeeds and only an error log says so, and
+the recipient is fixed by hand.
 Settled with the SQL under
 [Reconciling an UNCERTAIN row](#reconciling-an-uncertain-row), only this row
 changes: the recipient row and the company's timeline entry stay unconfirmed.
