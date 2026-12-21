@@ -2,25 +2,60 @@
 import { maskNationalId } from './maskNationalId'
 import type { LogEntry, Logger, LogLevel } from './types'
 
-// JSON.stringify drops an Error's message and stack (they aren't enumerable).
-// One replacer per log call: it tracks errors already written, so a cyclic
-// cause chain prints "[Circular]" instead of recursing until it overflows.
-const serializeErrors = () => {
-  const seen = new WeakSet<Error>()
+// Any object JSON.stringify writes with its own keys: plain objects, class
+// instances and objects from another realm alike. By the time the replacer
+// sees a value, toJSON has already run, so a copy of the own enumerable keys
+// serialises the same way the original would.
+const isKeyedObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+// The JSON.stringify replacer for one log line. It masks national IDs in every
+// string and object key, at any depth, exactly once each: the development
+// marker keeps the digits, so masking a value twice would nest the marker.
+// Numbers are left as they are, so the line stays valid JSON.
+//
+// JSON.stringify drops an Error's message and stack (they aren't enumerable),
+// so Errors become plain objects. The replacer tracks errors already written,
+// so a cyclic cause chain prints "[Circular]" instead of recursing until it
+// overflows.
+const serializeForLog = () => {
+  const seenErrors = new WeakSet<Error>()
+  const maskedKeyCopies = new WeakMap<object, Record<string, unknown>>()
 
   return (_key: string, value: unknown) => {
-    if (!(value instanceof Error)) return value
-    if (seen.has(value)) return '[Circular]'
-    seen.add(value)
+    if (typeof value === 'string') return maskNationalId(value)
 
-    const { code, cause } = value as { code?: unknown; cause?: unknown }
-    return {
-      name: value.name,
-      message: maskNationalId(value.message),
-      ...(value.stack && { stack: maskNationalId(value.stack) }),
-      ...(code !== undefined && { code }),
-      ...(cause !== undefined && { cause }),
+    if (value instanceof Error) {
+      if (seenErrors.has(value)) return '[Circular]'
+      seenErrors.add(value)
+
+      const { code, cause } = value as { code?: unknown; cause?: unknown }
+      return {
+        name: value.name,
+        message: value.message,
+        ...(value.stack && { stack: value.stack }),
+        ...(code !== undefined && { code }),
+        ...(cause !== undefined && { cause }),
+      }
     }
+
+    if (isKeyedObject(value)) {
+      const keys = Object.keys(value)
+      if (keys.every((key) => maskNationalId(key) === key)) return value
+
+      // Reuse one copy per object, so a cycle still reaches the same object
+      // and JSON.stringify reports it instead of recursing forever.
+      let copy = maskedKeyCopies.get(value)
+      if (!copy) {
+        copy = Object.fromEntries(
+          keys.map((key) => [maskNationalId(key), value[key]]),
+        )
+        maskedKeyCopies.set(value, copy)
+      }
+      return copy
+    }
+
+    return value
   }
 }
 
@@ -51,7 +86,7 @@ class NextLogger implements Logger {
   ): string {
     const entry: LogEntry = {
       level,
-      message: maskNationalId(message),
+      message,
       timestamp: new Date().toISOString(),
       ...(this.category && {
         category: this.category,
@@ -62,13 +97,13 @@ class NextLogger implements Logger {
 
     // In production, output JSON
     if (process.env['NODE_ENV'] === 'production') {
-      return JSON.stringify(entry, serializeErrors())
+      return JSON.stringify(entry, serializeForLog())
     }
 
     // In development, use readable format
     const prefix = this.category ? `[${this.category}]` : ''
-    const metaStr = meta ? ` ${JSON.stringify(meta, serializeErrors())}` : ''
-    return `${entry.timestamp} ${prefix} ${level.toUpperCase()}: ${entry.message}${metaStr}`
+    const metaStr = meta ? ` ${JSON.stringify(meta, serializeForLog())}` : ''
+    return `${entry.timestamp} ${prefix} ${level.toUpperCase()}: ${maskNationalId(message)}${metaStr}`
   }
 
   private log(
