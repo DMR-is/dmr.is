@@ -3,7 +3,10 @@
   "$schema": "../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "libs/logging/src",
   "projectType": "library",
-  "tags": [],
+  "tags": ["scope:shared", "runtime:server", "type:platform"],
+  "metadata": {
+    "description": "Winston-based logger with national ID masking for the NestJS APIs, shared server libs and Node route handlers."
+  },
   "generators": {},
   "targets": {
     "tsc": {

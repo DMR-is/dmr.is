@@ -3,7 +3,10 @@
   "$schema": "../../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "libs/shared/modules/src",
   "projectType": "library",
-  "tags": [],
+  "tags": ["scope:shared", "runtime:server", "type:platform"],
+  "metadata": {
+    "description": "Reusable NestJS modules for AWS, auth guards, health checks and advisory locks, used by the APIs and domain modules."
+  },
   "targets": {
     "tsc": {
       "executor": "nx:run-commands",

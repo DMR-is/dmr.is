@@ -3,7 +3,10 @@
   "$schema": "../../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "libs/shared/constants/src",
   "projectType": "library",
-  "tags": [],
+  "tags": ["scope:shared", "runtime:universal", "type:util"],
+  "metadata": {
+    "description": "Shared constants such as pagination sizes and request headers, used by the APIs, shared server libs and shared-dmr-ui."
+  },
   "targets": {
     "tsc": {
       "executor": "nx:run-commands",

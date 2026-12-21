@@ -3,7 +3,10 @@
   "$schema": "../../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "libs/shared/filters/src",
   "projectType": "library",
-  "tags": [],
+  "tags": ["scope:shared", "runtime:server", "type:platform"],
+  "metadata": {
+    "description": "NestJS HTTP, Sequelize and global exception filters, used by the Legal Gazette, Official Journal admin and Directorate of Equality APIs."
+  },
   "targets": {
     "lint": {
       "executor": "@nx/eslint:lint"

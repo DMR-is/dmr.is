@@ -3,7 +3,10 @@
   "$schema": "../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "apps/legal-gazette-api/src",
   "projectType": "application",
-  "tags": [],
+  "tags": ["scope:lg", "runtime:server", "type:app"],
+  "metadata": {
+    "description": "NestJS API behind the Legal Gazette admin, application and public web apps."
+  },
   "targets": {
     "tsc": {
       "executor": "nx:run-commands",

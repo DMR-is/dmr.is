@@ -3,7 +3,10 @@
   "$schema": "../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "apps/directorate-of-equality-api/src",
   "projectType": "application",
-  "tags": [],
+  "tags": ["scope:doe", "runtime:server", "type:app"],
+  "metadata": {
+    "description": "NestJS API for the Directorate of Equality, where employers' equality and salary reports are filed and reviewed, serving directorate-of-equality-web."
+  },
   "targets": {
     "tsc": {
       "executor": "nx:run-commands",

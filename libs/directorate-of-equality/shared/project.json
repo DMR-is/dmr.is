@@ -3,7 +3,10 @@
   "$schema": "../../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "libs/directorate-of-equality/shared/src",
   "projectType": "library",
-  "tags": [],
+  "tags": ["scope:doe", "runtime:server", "type:domain"],
+  "metadata": {
+    "description": "API key model, DTOs and hashing shared by doe-modules, directorate-of-equality-api and directorate-of-equality-partner-api."
+  },
   "targets": {
     "tsc": {
       "executor": "nx:run-commands",

@@ -3,7 +3,10 @@
   "$schema": "../../../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "libs/shared/utils/client/src",
   "projectType": "library",
-  "tags": [],
+  "tags": ["scope:shared", "runtime:universal", "type:util"],
+  "metadata": {
+    "description": "Date, publishing-day and URL helpers for the web apps and api-client."
+  },
   "targets": {
     "tsc": {
       "executor": "nx:run-commands",

@@ -3,7 +3,10 @@
   "$schema": "../../../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "libs/shared/models/base/src",
   "projectType": "library",
-  "tags": [],
+  "tags": ["scope:shared", "runtime:server", "type:platform"],
+  "metadata": {
+    "description": "Base Sequelize model classes and decorators, used by the domain modules, doe-shared and the Legal Gazette and Directorate of Equality APIs."
+  },
   "targets": {
     "lint": {
       "executor": "@nx/eslint:lint"

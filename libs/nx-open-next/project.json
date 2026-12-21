@@ -3,7 +3,10 @@
   "$schema": "../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "libs/nx-open-next/src",
   "projectType": "library",
-  "tags": [],
+  "tags": ["scope:shared", "runtime:tooling", "type:tooling"],
+  "metadata": {
+    "description": "Nx executor that builds a Next.js app with OpenNext, used by official-journal-web."
+  },
   "targets": {
     "build": {
       "executor": "@nx/js:tsc",

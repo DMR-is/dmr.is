@@ -3,7 +3,10 @@
   "$schema": "../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "libs/mocks/src",
   "projectType": "library",
-  "tags": [],
+  "tags": ["scope:ojoi", "runtime:server", "type:testing"],
+  "metadata": {
+    "description": "Mock Official Journal adverts, departments, categories and signatures for official-journal-admin-api and ojoi-modules tests."
+  },
   "targets": {
     "tsc": {
       "executor": "nx:run-commands",

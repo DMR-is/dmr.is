@@ -3,7 +3,10 @@
   "$schema": "../../../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "libs/shared/utils/server/src",
   "projectType": "library",
-  "tags": [],
+  "tags": ["scope:shared", "runtime:mixed", "type:util"],
+  "metadata": {
+    "description": "Server helpers for caching, HTTP, X-Road and dates, plus HTML sanitisers that also run in the browser, used by the APIs, shared server libs, official-journal-web and shared-dmr-ui."
+  },
   "targets": {
     "tsc": {
       "executor": "nx:run-commands",

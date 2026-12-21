@@ -3,7 +3,10 @@
   "$schema": "../../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "libs/clients/rsk-client/src",
   "projectType": "library",
-  "tags": [],
+  "tags": ["scope:shared", "runtime:server", "type:integration"],
+  "metadata": {
+    "description": "NestJS client for the Iceland Revenue and Customs (RSK) company registry, used by doe-modules and directorate-of-equality-api."
+  },
   "generators": {},
   "targets": {
     "tsc": {

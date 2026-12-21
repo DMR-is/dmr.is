@@ -3,7 +3,10 @@
   "$schema": "../../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "libs/shared/sequelize/src",
   "projectType": "library",
-  "tags": [],
+  "tags": ["scope:shared", "runtime:server", "type:platform"],
+  "metadata": {
+    "description": "Sequelize connection configuration module, used by the NestJS APIs."
+  },
   "targets": {
     "lint": {
       "executor": "@nx/eslint:lint",

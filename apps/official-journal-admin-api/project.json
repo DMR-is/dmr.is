@@ -3,7 +3,10 @@
   "$schema": "../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "apps/official-journal-admin-api/src",
   "projectType": "application",
-  "tags": [],
+  "tags": ["scope:ojoi", "runtime:server", "type:app"],
+  "metadata": {
+    "description": "NestJS admin API for Official Journal editors, serving official-journal-web."
+  },
   "targets": {
     "tsc": {
       "executor": "nx:run-commands",

@@ -3,6 +3,10 @@
   "$schema": "../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "apps/directorate-of-equality-partner-api/src",
   "projectType": "application",
+  "tags": ["scope:doe", "runtime:server", "type:app"],
+  "metadata": {
+    "description": "Partner-facing NestJS API, authenticated by API key, through which payroll and HR vendors file Directorate of Equality reports."
+  },
   "targets": {
     "tsc": {
       "executor": "nx:run-commands",

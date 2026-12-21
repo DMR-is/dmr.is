@@ -3,7 +3,10 @@
   "$schema": "../../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "libs/shared/island-ui-theme/src",
   "projectType": "library",
-  "tags": [],
+  "tags": ["scope:shared", "runtime:browser", "type:ui"],
+  "metadata": {
+    "description": "Re-export of the island-ui theme, style utilities and vanilla-extract helpers, used by the web apps and shared UI libs."
+  },
   "targets": {
     "tsc": {
       "executor": "nx:run-commands",

@@ -3,7 +3,10 @@
   "$schema": "../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "apps/legal-gazette-web",
   "projectType": "application",
-  "tags": [],
+  "tags": ["scope:lg", "runtime:mixed", "type:app"],
+  "metadata": {
+    "description": "Next.js App Router admin web app for Legal Gazette editors, using tRPC over a client generated from legal-gazette-api."
+  },
   "targets": {
     "tsc": {
       "executor": "nx:run-commands",

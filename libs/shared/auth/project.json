@@ -3,7 +3,10 @@
   "$schema": "../../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "libs/shared/auth/src",
   "projectType": "library",
-  "tags": [],
+  "tags": ["scope:shared", "runtime:mixed", "type:platform"],
+  "metadata": {
+    "description": "NextAuth identity-server configuration, token refresh, session-cookie middleware and logout helpers for every Next.js web app, trpc and shared-dmr-ui."
+  },
   "targets": {
     "lint": {
       "executor": "@nx/eslint:lint"

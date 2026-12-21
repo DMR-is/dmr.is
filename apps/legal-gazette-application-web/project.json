@@ -3,7 +3,10 @@
   "$schema": "../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "apps/legal-gazette-application-web",
   "projectType": "application",
-  "tags": [],
+  "tags": ["scope:lg", "runtime:mixed", "type:app"],
+  "metadata": {
+    "description": "Next.js App Router web app where applicants submit Legal Gazette adverts, using tRPC over a client generated from legal-gazette-api."
+  },
   "targets": {
     "test": {
       "executor": "@nx/jest:jest",

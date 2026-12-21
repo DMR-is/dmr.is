@@ -3,7 +3,10 @@
   "$schema": "../../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "libs/shared/decorators/src",
   "projectType": "library",
-  "tags": [],
+  "tags": ["scope:shared", "runtime:server", "type:platform"],
+  "metadata": {
+    "description": "NestJS decorators for logging, Swagger, validation, caching and authorization, used by the APIs and domain modules."
+  },
   "targets": {
     "tsc": {
       "executor": "nx:run-commands",

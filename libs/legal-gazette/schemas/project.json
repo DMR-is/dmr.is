@@ -3,7 +3,10 @@
   "$schema": "../../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "libs/legal-gazette/schemas/src",
   "projectType": "library",
-  "tags": [],
+  "tags": ["scope:lg", "runtime:universal", "type:domain"],
+  "metadata": {
+    "description": "Zod and class-validator schemas for Legal Gazette adverts, used by the Legal Gazette API, web apps and legal-gazette-html."
+  },
   "targets": {
     "lint": {
       "executor": "@nx/eslint:lint"
