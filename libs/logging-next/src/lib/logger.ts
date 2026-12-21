@@ -1,61 +1,27 @@
 /* eslint-disable no-console */
-import { maskNationalId } from './maskNationalId'
+import { createPiiReplacer, maskPii } from '@dmr.is/utils-shared/pii/maskPii'
+
 import type { LogEntry, Logger, LogLevel } from './types'
 
-// Any object JSON.stringify writes with its own keys: plain objects, class
-// instances and objects from another realm alike. By the time the replacer
-// sees a value, toJSON has already run, so a copy of the own enumerable keys
-// serialises the same way the original would.
-const isKeyedObject = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
-
-// The JSON.stringify replacer for one log line. It masks national IDs in every
-// string and object key, at any depth, exactly once each: the development
-// marker keeps the digits, so masking a value twice would nest the marker.
-// Numbers are left as they are, so the line stays valid JSON.
-//
-// JSON.stringify drops an Error's message and stack (they aren't enumerable),
-// so Errors become plain objects. The replacer tracks errors already written,
-// so a cyclic cause chain prints "[Circular]" instead of recursing until it
-// overflows.
+// Preserve Next's existing Error shape. JSON.stringify skips non-enumerable
+// fields such as message and stack, and an Error can be its own cause.
 const serializeForLog = () => {
+  const mask = createPiiReplacer()
   const seenErrors = new WeakSet<Error>()
-  const maskedKeyCopies = new WeakMap<object, Record<string, unknown>>()
 
-  return (_key: string, value: unknown) => {
-    if (typeof value === 'string') return maskNationalId(value)
+  return (key: string, value: unknown) => {
+    if (!(value instanceof Error)) return mask(key, value)
+    if (seenErrors.has(value)) return '[Circular]'
+    seenErrors.add(value)
 
-    if (value instanceof Error) {
-      if (seenErrors.has(value)) return '[Circular]'
-      seenErrors.add(value)
-
-      const { code, cause } = value as { code?: unknown; cause?: unknown }
-      return {
-        name: value.name,
-        message: value.message,
-        ...(value.stack && { stack: value.stack }),
-        ...(code !== undefined && { code }),
-        ...(cause !== undefined && { cause }),
-      }
+    const { code, cause } = value as { code?: unknown; cause?: unknown }
+    return {
+      name: value.name,
+      message: value.message,
+      ...(value.stack && { stack: value.stack }),
+      ...(code !== undefined && { code }),
+      ...(cause !== undefined && { cause }),
     }
-
-    if (isKeyedObject(value)) {
-      const keys = Object.keys(value)
-      if (keys.every((key) => maskNationalId(key) === key)) return value
-
-      // Reuse one copy per object, so a cycle still reaches the same object
-      // and JSON.stringify reports it instead of recursing forever.
-      let copy = maskedKeyCopies.get(value)
-      if (!copy) {
-        copy = Object.fromEntries(
-          keys.map((key) => [maskNationalId(key), value[key]]),
-        )
-        maskedKeyCopies.set(value, copy)
-      }
-      return copy
-    }
-
-    return value
   }
 }
 
@@ -103,7 +69,9 @@ class NextLogger implements Logger {
     // In development, use readable format
     const prefix = this.category ? `[${this.category}]` : ''
     const metaStr = meta ? ` ${JSON.stringify(meta, serializeForLog())}` : ''
-    return `${entry.timestamp} ${prefix} ${level.toUpperCase()}: ${maskNationalId(message)}${metaStr}`
+    return `${
+      entry.timestamp
+    } ${prefix} ${level.toUpperCase()}: ${maskPii(message)}${metaStr}`
   }
 
   private log(

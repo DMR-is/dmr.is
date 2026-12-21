@@ -10,7 +10,7 @@ Edge Runtime-compatible logging library for Next.js applications.
 
 - ✅ **Edge Runtime Compatible**: Works in Next.js middleware and edge functions
 - ✅ **Zero Dependencies**: No external npm dependencies
-- ✅ **PII Protection**: Automatic masking of Icelandic national IDs (kennitölur)
+- ✅ **PII Protection**: Automatic masking of email addresses and Icelandic national IDs (kennitölur)
 - ✅ **Structured Logging**: JSON output in production, readable format in development
 - ✅ **Log Levels**: Support for debug, info, warn, and error levels
 - ✅ **Categorized Logs**: Add categories/context to your logs
@@ -121,12 +121,12 @@ The logger automatically adjusts output format based on `NODE_ENV`:
 
 ## PII Protection
 
-The logger automatically masks Icelandic national IDs (kennitölur) in log messages:
+The logger automatically masks email addresses and Icelandic national IDs (kennitölur) in log messages, metadata strings and object keys. Development markers retain the original text. Production replaces matches with `--MASKED--`.
 
 ```typescript
-logger.info('User 123456-7890 performed action')
-// Development: User **REMOVE_PII: 123456-7890** performed action
-// Production:  User --MASKED-- performed action
+logger.info('User 010130-2399 emailed jon@example.is')
+// Development: User **REMOVE_PII: 010130-2399** emailed **REMOVE_PII: jon@example.is**
+// Production:  User --MASKED-- emailed --MASKED--
 ```
 
 This helps prevent accidental logging of personal information.

@@ -1,7 +1,7 @@
 import { utilities } from 'nest-winston'
 import { createLogger, format, LoggerOptions, transports } from 'winston'
 
-import { maskNationalIdFormatter } from './formatters'
+import { maskedJsonFormatter, maskRenderedLineFormatter } from './formatters'
 
 // Check if running in test environment
 const isTestEnv = process.env['NODE_ENV'] === 'test'
@@ -12,7 +12,7 @@ let logFormat = format.combine(
   format.errors({ stack: true }),
   format.timestamp(),
   utilities.format.nestLike('App'),
-  maskNationalIdFormatter(),
+  maskRenderedLineFormatter(),
 )
 
 // Production overrides
@@ -21,8 +21,7 @@ if (process.env['NODE_ENV'] === 'production') {
   logFormat = format.combine(
     format.errors({ stack: true }),
     format.timestamp(),
-    format.json(),
-    maskNationalIdFormatter(),
+    maskedJsonFormatter(),
   )
 }
 

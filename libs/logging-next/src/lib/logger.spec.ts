@@ -211,6 +211,15 @@ describe('NextLogger', () => {
       const parsed = JSON.parse(consoleInfoSpy.mock.calls[0][0])
       expect(parsed.exp).toBe(1801234567)
     })
+    it('should mask an id-shaped number under a national id field', () => {
+      process.env['NODE_ENV'] = 'production'
+      process.env['LOG_LEVEL'] = 'info'
+      const logger = getLogger('test')
+      logger.info('Lookup', { nationalId: 1012901234, exp: 1012901234 })
+      const parsed = JSON.parse(consoleInfoSpy.mock.calls[0][0])
+      expect(parsed.nationalId).toBe('--MASKED--')
+      expect(parsed.exp).toBe(1012901234)
+    })
     it('should mark each national id once in development output', () => {
       process.env['NODE_ENV'] = 'development'
       process.env['LOG_LEVEL'] = 'info'
@@ -219,6 +228,40 @@ describe('NextLogger', () => {
       const output = consoleInfoSpy.mock.calls[0][0]
       expect(output.match(/\*\*REMOVE_PII: 0101302399\*\*/g)).toHaveLength(2)
       expect(output).not.toContain('REMOVE_PII: **REMOVE_PII')
+    })
+    it('should mask email addresses anywhere in the metadata', () => {
+      process.env['NODE_ENV'] = 'production'
+      process.env['LOG_LEVEL'] = 'info'
+      const logger = getLogger('test')
+      logger.info('Contact:\njon@example.is', {
+        body: { contactEmail: 'jon@example.is' },
+        to: ['anna@example.com'],
+        replies: { 'jon@example.is': 1 },
+      })
+      const output = consoleInfoSpy.mock.calls[0][0]
+      expect(output).not.toContain('@example.')
+      const parsed = JSON.parse(output)
+      expect(parsed.message).toBe('Contact:\n--MASKED--')
+      expect(parsed.body.contactEmail).toBe('--MASKED--')
+      expect(parsed.to).toEqual(['--MASKED--'])
+      expect(parsed.replies).toEqual({ '--MASKED--': 1 })
+    })
+    it('should mark each email address once in development output', () => {
+      process.env['NODE_ENV'] = 'development'
+      process.env['LOG_LEVEL'] = 'info'
+      const logger = getLogger('test')
+      logger.info('Mailed jon@example.is', { to: 'jon@example.is' })
+      const output = consoleInfoSpy.mock.calls[0][0]
+      expect(output.match(/\*\*REMOVE_PII: jon@example\.is\*\*/g)).toHaveLength(
+        2,
+      )
+    })
+    it('should mask an address whose local part is a national id as a whole', () => {
+      process.env['NODE_ENV'] = 'production'
+      process.env['LOG_LEVEL'] = 'info'
+      const logger = getLogger('test')
+      logger.info('Mailed', { to: '0101302399@example.is' })
+      expect(JSON.parse(consoleInfoSpy.mock.calls[0][0]).to).toBe('--MASKED--')
     })
     it('should include metadata in log output', () => {
       process.env['NODE_ENV'] = 'development'
