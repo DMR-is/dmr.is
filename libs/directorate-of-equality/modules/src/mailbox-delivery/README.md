@@ -7,9 +7,17 @@ SendDocToIslandIs. Each delivery is one row in `mailbox_delivery`.
 Three callers, all in doe-api: the notice dispatcher (`notice-dispatch/`, the
 submission receipt and the approval and denial letters, from `notice_outbox`),
 the deadline-reminder task, and the company-register message send
-(`company-email/`, kind `COMPANY_MESSAGE`, keyed on the batch id).
+(`company-email/`, kind `COMPANY_MESSAGE_SALARY` or `COMPANY_MESSAGE_EQUALITY` by the
+batch's `report_type`, keyed on the batch id; `COMPANY_MESSAGE` for a batch from before
+21 Dec 2026).
 
-A `COMPANY_MESSAGE` key is called again only when a batch is resumed: the
+The two message kinds set `closeCaseAfterSend`: after the send the case is closed in
+One (CloseCase) and `one_case_closed_at` set, so the company's next message gets a new
+case instead of One's find-or-create handing back the open one. A failed close never
+fails the delivery (the letter is in the mailbox); it is logged as "could not be
+closed", and the company's next delivery of the kind closes it before its CreateCase.
+
+A company-message key is called again only when a batch is resumed: the
 `CompanyEmailResumeTask` (doe-api, every five minutes) finishes a QUEUED or
 SENDING batch whose process left it, by its `company_email.heartbeat_at`, under
 the same keys, one batch per run and only batches from the last 24 hours. An

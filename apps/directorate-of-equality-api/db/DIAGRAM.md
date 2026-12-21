@@ -256,6 +256,7 @@ erDiagram
         MailboxDeliveryStatusEnum status
         MailboxDeliveryStepEnum in_flight_step "nullable, set during a call"
         text one_case_item_id "nullable"
+        timestamptz one_case_closed_at "nullable"
         text one_document_item_id "nullable"
         text island_is_document_id "nullable"
         int attempts "capped by the service"

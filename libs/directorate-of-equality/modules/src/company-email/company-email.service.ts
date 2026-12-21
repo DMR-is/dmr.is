@@ -52,6 +52,7 @@ import {
 } from '../notice-letter/notice-letter.template'
 import { NoticeOutboxChannelEnum } from '../notice-outbox/models/notice-outbox.enums'
 import { IPdfRenderService } from '../pdf-render/pdf-render.service.interface'
+import { ReportTypeEnum } from '../report/models/report.enums'
 import { mergePdfs } from '../report-pdf/lib/merge'
 import { UserModel } from '../user/models/user.model'
 import {
@@ -217,6 +218,24 @@ type ResolvedRecipient = {
   email: string | null
   status: CompanyEmailRecipientStatusEnum
   channel: CompanyEmailChannelEnum
+}
+
+/**
+ * The mailbox delivery kind of a message about `reportType`, which files it
+ * under that report type's message case template in One. A batch from before
+ * the templates has no report type and keeps the kind its deliveries were
+ * keyed by, so a resume finds them.
+ */
+export function companyMessageKind(
+  reportType: ReportTypeEnum | null,
+): MailboxDeliveryKindEnum {
+  if (reportType === ReportTypeEnum.SALARY) {
+    return MailboxDeliveryKindEnum.COMPANY_MESSAGE_SALARY
+  }
+  if (reportType === ReportTypeEnum.EQUALITY) {
+    return MailboxDeliveryKindEnum.COMPANY_MESSAGE_EQUALITY
+  }
+  return MailboxDeliveryKindEnum.COMPANY_MESSAGE
 }
 
 @Injectable()
@@ -393,6 +412,7 @@ export class CompanyEmailService implements ICompanyEmailService {
       // Stored on the batch rather than passed to `deliver`, so a resume knows who
       // the copy is for. `copySentAt` records whether it has already gone.
       copyToEmail,
+      reportType: dto.reportType,
     })
 
     await this.recipientModel.bulkCreate(
@@ -431,6 +451,7 @@ export class CompanyEmailService implements ICompanyEmailService {
     await this.runAfterCommit(`company email ${batch.id}`, () =>
       this.deliver(
         batch.id,
+        companyMessageKind(dto.reportType),
         dto.subject,
         bodyHtml,
         mailAttachments,
@@ -671,6 +692,7 @@ export class CompanyEmailService implements ICompanyEmailService {
 
     await this.deliver(
       companyEmailId,
+      companyMessageKind(batch.reportType),
       batch.subject,
       batch.bodyHtml,
       toMailAttachments(files),
@@ -866,6 +888,7 @@ export class CompanyEmailService implements ICompanyEmailService {
    */
   private async deliver(
     companyEmailId: string,
+    mailboxKind: MailboxDeliveryKindEnum,
     subject: string,
     bodyHtml: string,
     mailAttachments: MailAttachment[],
@@ -978,6 +1001,7 @@ export class CompanyEmailService implements ICompanyEmailService {
         await this.deliverOne(
           row,
           companyEmailId,
+          mailboxKind,
           subject,
           bodyHtml,
           mailAttachments,
@@ -1087,6 +1111,7 @@ export class CompanyEmailService implements ICompanyEmailService {
   private async deliverOne(
     row: CompanyEmailRecipientModel,
     companyEmailId: string,
+    mailboxKind: MailboxDeliveryKindEnum,
     subject: string,
     bodyHtml: string,
     mailAttachments: MailAttachment[],
@@ -1097,6 +1122,7 @@ export class CompanyEmailService implements ICompanyEmailService {
         ? await this.deliverToMailbox(
             row,
             companyEmailId,
+            mailboxKind,
             subject,
             bodyHtml,
             mailAttachments,
@@ -1170,11 +1196,11 @@ export class CompanyEmailService implements ICompanyEmailService {
   private async deliverToMailbox(
     row: CompanyEmailRecipientModel,
     companyEmailId: string,
+    kind: MailboxDeliveryKindEnum,
     subject: string,
     bodyHtml: string,
     mailAttachments: MailAttachment[],
   ): Promise<DeliveryOutcome> {
-    const kind = MailboxDeliveryKindEnum.COMPANY_MESSAGE
     const outcome = (
       status: CompanyEmailRecipientStatusEnum,
       error: string | null = null,

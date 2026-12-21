@@ -1259,6 +1259,13 @@ export const companiesText = {
     channelMailboxHint: 'Á island.is eftir kennitölu',
     channelEmailHint: 'Á skráð netfang fyrirtækis',
     channelSingleEmailHint: 'Á valin netföng',
+
+    // Report type — decides the case template the message is filed under in One.
+    reportTypeLabel: 'Varðar',
+    reportTypeSalary: 'Jafnlaunaskýrslu',
+    reportTypeEquality: 'Jafnréttisáætlun',
+    reportTypeHint:
+      'Ræður undir hvaða málasniðmát skilaboðin vistast í One. Hver skilaboð verða sérstakt mál.',
     footerSummary: (count: number, channel: string) =>
       `${count} ${count % 10 === 1 && count % 100 !== 11 ? 'viðtakandi' : 'viðtakendur'} · ${channel}`,
 
@@ -2012,6 +2019,8 @@ export const noticeIssuesText = {
       SALARY_REPORT_DEADLINE_REMINDER: 'Áminning, jafnlaunaskýrsla',
       EQUALITY_REPORT_DEADLINE_REMINDER: 'Áminning, jafnréttisáætlun',
       COMPANY_MESSAGE: 'Skilaboð úr fyrirtækjaskrá',
+      COMPANY_MESSAGE_SALARY: 'Skilaboð úr fyrirtækjaskrá, jafnlaunaskýrsla',
+      COMPANY_MESSAGE_EQUALITY: 'Skilaboð úr fyrirtækjaskrá, jafnréttisáætlun',
       // Typed by the enum, so a new kind without a label fails tsc instead of
       // showing its raw name.
     } satisfies Record<MailboxDeliveryKindEnum, string> as Record<

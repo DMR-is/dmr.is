@@ -23,6 +23,7 @@ import {
   CompanyEmailChannelEnum,
   CompanyEmailPreviewDto,
   CompanyEmailRecipientStatusEnum,
+  ReportTypeEnum,
 } from '../../gen/fetch'
 import { putFileToPresignedUrl } from '../../lib/import-upload'
 import { companiesText } from '../../lib/text'
@@ -169,6 +170,8 @@ export const SendCompanyEmailModal = ({ isOpen, onClose, target }: Props) => {
   const [isUploading, setIsUploading] = useState(false)
 
   const [channel, setChannel] = useState<CompanyEmailChannelEnum | null>(null)
+  /** Which report the message is about: its case template in One. */
+  const [reportType, setReportType] = useState<ReportTypeEnum | null>(null)
 
   /** The companies the message goes to, resolved from `target` on open. */
   const [selected, setSelected] = useState<CompanyEmailCandidateDto[]>([])
@@ -301,10 +304,12 @@ export const SendCompanyEmailModal = ({ isOpen, onClose, target }: Props) => {
   const buildPayload = (
     emails: string[],
     channel: CompanyEmailChannelEnum,
+    reportType: ReportTypeEnum,
   ) => ({
     subject: subject.trim(),
     bodyHtml,
     channel,
+    reportType,
     // Always by id: the list on screen is what is sent, including companies the
     // register would hide by default.
     companyIds: selected.map((c) => c.companyId),
@@ -494,7 +499,7 @@ export const SendCompanyEmailModal = ({ isOpen, onClose, target }: Props) => {
   )
 
   const requestPreview = () => {
-    if (!channel || !canContinue) return
+    if (!channel || !reportType || !canContinue) return
     // Commit whatever is still loose in the address box first. `canContinue` has
     // already refused a box with a remainder, so this is the same list it was
     // judged on.
@@ -502,7 +507,7 @@ export const SendCompanyEmailModal = ({ isOpen, onClose, target }: Props) => {
     setRecipientEmails(emails)
     setRecipientDraft(remainder)
 
-    const payload = buildPayload(emails, channel)
+    const payload = buildPayload(emails, channel, reportType)
     previewSessionRef.current += 1
     const session = previewSessionRef.current
 
@@ -563,6 +568,7 @@ export const SendCompanyEmailModal = ({ isOpen, onClose, target }: Props) => {
     copyToTouched.current = false
     recipientsTouched.current = false
     setChannel(null)
+    setReportType(null)
 
     setAttachments([])
     editorKey.current += 1
@@ -695,6 +701,7 @@ export const SendCompanyEmailModal = ({ isOpen, onClose, target }: Props) => {
     !candidatesMutation.isError &&
     !addMutation.isPending &&
     channel !== null &&
+    reportType !== null &&
     (channel !== CompanyEmailChannelEnum.MAILBOX || !mailboxDisabled) &&
     reachableCount > 0 &&
     selected.length <= MAX_COMPANIES &&
@@ -893,6 +900,36 @@ export const SendCompanyEmailModal = ({ isOpen, onClose, target }: Props) => {
               onDraftChange={handleRecipientDraftChange}
             />
           )}
+
+          <Box>
+            <Text variant="h4" as="h3" marginBottom={1}>
+              {t.reportTypeLabel}
+            </Text>
+            <div role="radiogroup" aria-label={t.reportTypeLabel}>
+              <Inline space={3}>
+                {[
+                  { value: ReportTypeEnum.SALARY, label: t.reportTypeSalary },
+                  {
+                    value: ReportTypeEnum.EQUALITY,
+                    label: t.reportTypeEquality,
+                  },
+                ].map((option) => (
+                  <RadioButton
+                    key={option.value}
+                    id={`send-company-email-report-type-${option.value}`}
+                    name="send-company-email-report-type"
+                    value={option.value}
+                    label={option.label}
+                    checked={reportType === option.value}
+                    onChange={() => setReportType(option.value)}
+                  />
+                ))}
+              </Inline>
+            </div>
+            <Text variant="small" color="dark400" marginTop={1}>
+              {t.reportTypeHint}
+            </Text>
+          </Box>
 
           <div className={styles.message}>
             <TextInput

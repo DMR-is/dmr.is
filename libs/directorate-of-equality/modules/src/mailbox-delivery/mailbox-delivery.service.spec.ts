@@ -186,6 +186,7 @@ function createStore() {
       inFlightStep: null,
       oneCaseNumber: null,
       oneCaseItemId: null,
+      oneCaseClosedAt: null,
       oneDocumentItemId: null,
       islandIsDocumentId: null,
       pdfSha256: null,
@@ -938,19 +939,36 @@ describe('MailboxDeliveryService', () => {
     )
 
     /*
-     * ⚠️ Pins the confirmed case templates (Jafnréttisstofa, 30 Sep 2026). A
-     * wrong one files real mail under the wrong case, which find-or-create
-     * then reuses, so a change here must be on purpose.
+     * ⚠️ Pins the confirmed case templates (Jafnréttisstofa, 30 Sep 2026 for
+     * the reports, 17 Dec 2026 for messages). A wrong one files real mail
+     * under the wrong case, which find-or-create then reuses, so a change
+     * here must be on purpose.
      */
+    const caseTypeOf = (kind: MailboxDeliveryKindEnum): string => {
+      if (kind === MailboxDeliveryKindEnum.COMPANY_MESSAGE_SALARY) {
+        return 'EFTIRLIT-SKYRSLA'
+      }
+      if (kind === MailboxDeliveryKindEnum.COMPANY_MESSAGE_EQUALITY) {
+        return 'EFTIRLIT-J-AAETLUN'
+      }
+      return kind.startsWith('SALARY_') ? 'SKYRSLA' : 'J-AAETLUN'
+    }
     it.each(
-      MAILBOX_DELIVERY_KINDS_IN_USE.map((kind) => [
-        kind,
-        kind.startsWith('SALARY_') ? 'SKYRSLA' : 'J-AAETLUN',
-      ]),
+      MAILBOX_DELIVERY_KINDS_IN_USE.map((kind) => [kind, caseTypeOf(kind)]),
     )('%s is filed under case template %s', (kind, caseType) => {
       expect(isKindConfigured(kind)).toBe(true)
       expect(resolveKindConfig(kind).caseType).toBe(caseType)
     })
+
+    it.each(MAILBOX_DELIVERY_KINDS_IN_USE)(
+      '%s closes its case after the send only if it is a new message kind',
+      (kind) => {
+        expect(Boolean(resolveKindConfig(kind).closeCaseAfterSend)).toBe(
+          kind === MailboxDeliveryKindEnum.COMPANY_MESSAGE_SALARY ||
+            kind === MailboxDeliveryKindEnum.COMPANY_MESSAGE_EQUALITY,
+        )
+      },
+    )
 
     it.each([
       MailboxDeliveryKindEnum.OVERDUE_NOTICE,
@@ -1216,6 +1234,112 @@ describe('MailboxDeliveryService', () => {
         transaction: null,
       })
       expect(store.model).not.toHaveProperty('findOrCreate')
+    })
+  })
+
+  describe('closing the case after the send', () => {
+    const MESSAGE = MailboxDeliveryKindEnum.COMPANY_MESSAGE_SALARY
+    const closingKinds = {
+      ...KINDS,
+      [MESSAGE]: { ...CONFIG, closeCaseAfterSend: true },
+    } as MailboxDeliveryKindConfigs
+    const messageInput = (batchId = 'batch-2') =>
+      input({ kind: MESSAGE, idempotencyKey: keyFor(batchId, MESSAGE) })
+
+    beforeEach(() => {
+      service = build(closingKinds)
+    })
+
+    it('closes the case of a kind that asks for it, and records it', async () => {
+      await expect(
+        service.deliverToMailbox(messageInput()),
+      ).resolves.toMatchObject({ status: 'SENT' })
+
+      expect(one.closeCase).toHaveBeenCalledWith({ caseId: 'case-1' })
+      expect(onlyRow()).toMatchObject({
+        status: MailboxDeliveryStatusEnum.SENT,
+        oneCaseClosedAt: expect.any(Date),
+      })
+    })
+
+    it('leaves the case of any other kind open', async () => {
+      await service.deliverToMailbox(input())
+
+      expect(one.closeCase).not.toHaveBeenCalled()
+      expect(onlyRow().oneCaseClosedAt).toBeNull()
+    })
+
+    it('stays SENT when the close fails, with the case left open', async () => {
+      one.closeCase.mockRejectedValue(new Error('One is down'))
+
+      await expect(
+        service.deliverToMailbox(messageInput()),
+      ).resolves.toMatchObject({ status: 'SENT' })
+
+      expect(onlyRow()).toMatchObject({
+        status: MailboxDeliveryStatusEnum.SENT,
+        oneCaseClosedAt: null,
+        leaseToken: null,
+      })
+      expect(logger.error).toHaveBeenCalledWith(
+        expect.stringContaining('could not be closed'),
+        expect.objectContaining({ caseItemId: 'case-1' }),
+      )
+    })
+
+    it('closes a case an earlier message left open before the next CreateCase', async () => {
+      const earlier = store.seed({
+        kind: MESSAGE,
+        idempotencyKey: keyFor('batch-1', MESSAGE),
+        status: MailboxDeliveryStatusEnum.SENT,
+        oneCaseItemId: 'case-0',
+        oneDocumentItemId: 'doc-0',
+        sentAt: new Date(),
+      })
+      // Another company's, and another kind's: neither is this one's to close.
+      store.seed({
+        companyId: OTHER_COMPANY_ID,
+        kind: MESSAGE,
+        idempotencyKey: keyFor('batch-1', MESSAGE, OTHER_COMPANY_ID),
+        status: MailboxDeliveryStatusEnum.SENT,
+        oneCaseItemId: 'case-other',
+        sentAt: new Date(),
+      })
+      store.seed({
+        idempotencyKey: keyFor('SALARY-20260301'),
+        status: MailboxDeliveryStatusEnum.SENT,
+        oneCaseItemId: 'case-report',
+        sentAt: new Date(),
+      })
+
+      await service.deliverToMailbox(messageInput())
+
+      expect(one.closeCase.mock.calls).toEqual([
+        [{ caseId: 'case-0' }],
+        [{ caseId: 'case-1' }],
+      ])
+      expect(one.closeCase.mock.invocationCallOrder[0]).toBeLessThan(
+        one.createCase.mock.invocationCallOrder[0],
+      )
+      expect(store.rows.get(earlier.id)?.oneCaseClosedAt).toEqual(
+        expect.any(Date),
+      )
+    })
+
+    it('still files the message when the earlier case cannot be closed', async () => {
+      store.seed({
+        kind: MESSAGE,
+        idempotencyKey: keyFor('batch-1', MESSAGE),
+        status: MailboxDeliveryStatusEnum.SENT,
+        oneCaseItemId: 'case-0',
+        sentAt: new Date(),
+      })
+      one.closeCase.mockRejectedValueOnce(new Error('One is down'))
+
+      await expect(
+        service.deliverToMailbox(messageInput()),
+      ).resolves.toMatchObject({ status: 'SENT' })
+      expect(one.sendDocToIslandIs).toHaveBeenCalledTimes(1)
     })
   })
 

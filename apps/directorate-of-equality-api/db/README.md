@@ -570,7 +570,14 @@ runbook live in `libs/directorate-of-equality/modules/src/mailbox-delivery/` (it
 
 **Company-register messages.** An admin-authored message from the company view
 (`company_email`) uses the editor's chosen channel for all recipients. Mailbox letters
-use kind `COMPANY_MESSAGE` keyed on the message's id. They never fall back to email.
+use kind `COMPANY_MESSAGE_SALARY` or `COMPANY_MESSAGE_EQUALITY`, by the report type the
+admin chose (`company_email.report_type`), keyed on the message's id. Each kind has its own
+One case template (EFTIRLIT-SKYRSLA, EFTIRLIT-J-AAETLUN), and the case is closed after the
+send (`mailbox_delivery.one_case_closed_at`), so every message is a case of its own: One's
+CreateCase reuses an open case for the same kennitala and template and takes no case
+title. Batches from before 21 Dec 2026 have no `report_type` and keep kind
+`COMPANY_MESSAGE` (the equality-plan template, case left open). They never fall back to
+email.
 `company_email_recipient.channel` records the chosen channel. A confirmed send also
 records it on `company_event.channel` for the individual company's timeline.
 `MAILBOX_UNCONFIRMED` is the recipient status for a letter One
@@ -645,13 +652,14 @@ companies, also unprefixed); `doe_` is for service-level tables such as `doe_api
 | `id`                    | `uuid` PK                                                                                                                                                                                                       |
 | `company_id`            | `fk → company`                                                                                                                                                                                                  |
 | `national_id`           | `text` (the recipient's kennitala as sent; pinned to `company_id` by the composite FK)                                                                                                                          |
-| `kind`                  | `mailbox_delivery_kind_enum` (`OVERDUE_NOTICE`/`FINES_PRECURSOR`, and `SALARY_`/`EQUALITY_REPORT_` + `SUBMITTED`/`APPROVED`/`DENIED`/`DEADLINE_REMINDER`, and `COMPANY_MESSAGE` for a company-register message) |
+| `kind`                  | `mailbox_delivery_kind_enum` (`OVERDUE_NOTICE`/`FINES_PRECURSOR`, and `SALARY_`/`EQUALITY_REPORT_` + `SUBMITTED`/`APPROVED`/`DENIED`/`DEADLINE_REMINDER`, and `COMPANY_MESSAGE_SALARY`/`COMPANY_MESSAGE_EQUALITY` for a company-register message; `COMPANY_MESSAGE` on rows before 21 Dec 2026) |
 | `idempotency_key`       | `text` (unique — the caller's key; a repeat call resumes this row)                                                                                                                                              |
 | `subject`               | `text` (the document's title in One and in the mailbox)                                                                                                                                                         |
 | `status`                | `mailbox_delivery_status_enum` (`PENDING`/`CASE_CREATED`/`DOCUMENT_CREATED`/`SENT`/`FAILED`/`UNCERTAIN`)                                                                                                        |
 | `in_flight_step`        | `mailbox_delivery_step_enum` (nullable — `CREATE_DOCUMENT`/`SEND_DOC_TO_ISLAND_IS` while in a call)                                                                                                             |
 | `one_case_number`       | `text` (nullable — One's human-facing case number)                                                                                                                                                              |
 | `one_case_item_id`      | `text` (nullable — the case CreateDocument files under)                                                                                                                                                         |
+| `one_case_closed_at`    | `timestamptz` (nullable — when CloseCase closed the case after the send; company-message kinds only. NULL on a sent message means the close failed, and the company's next message retries it) |
 | `one_document_item_id`  | `text` (nullable — the filed document)                                                                                                                                                                          |
 | `island_is_document_id` | `text` (nullable — SendDocToIslandIs's `DocumentId`, which is One's document `ItemId`, not an island.is id; may stay NULL on a SENT row)                                                                        |
 | `pdf_sha256`            | `text` (nullable — lowercase hex; both or neither with `pdf_size_bytes`)                                                                                                                                        |

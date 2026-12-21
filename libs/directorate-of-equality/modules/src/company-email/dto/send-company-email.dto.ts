@@ -16,6 +16,7 @@ import { ApiProperty } from '@nestjs/swagger'
 import { ApiEnum, ApiOptionalString, ApiString } from '@dmr.is/decorators'
 
 import { GetCompaniesQueryDto } from '../../company/dto/get-companies-query.dto'
+import { ReportTypeEnum } from '../../report/models/report.enums'
 import { CompanyEmailChannelEnum } from '../models/company-email.enums'
 
 /** Hard caps, shared by the DTO's validation and the service's own checks. */
@@ -86,6 +87,14 @@ export class SendCompanyEmailDto {
   })
   @IsEnum(CompanyEmailChannelEnum)
   channel!: CompanyEmailChannelEnum
+
+  @ApiEnum(ReportTypeEnum, {
+    enumName: 'ReportTypeEnum',
+    description:
+      "Which report the message is about, chosen by the admin. Decides the case template a mailbox letter is filed under in One: SALARY → EFTIRLIT-SKYRSLA, EQUALITY → EFTIRLIT-J-AAETLUN. Stored for both channels.",
+  })
+  @IsEnum(ReportTypeEnum)
+  reportType!: ReportTypeEnum
 
   @ApiProperty({
     type: String,
