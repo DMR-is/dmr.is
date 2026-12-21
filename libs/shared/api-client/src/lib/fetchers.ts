@@ -1,4 +1,5 @@
-import { ApiErrorDto } from '@dmr.is/shared-dto'
+// eslint-disable-next-line @nx/enforce-module-boundaries -- type-only: shared-dto is a server lib, only its types are used here
+import type { ApiErrorDto } from '@dmr.is/shared-dto'
 
 type SafeReturnType<T> =
   | {

@@ -219,6 +219,11 @@ jobs:
           NX_DAEMON=false yarn nx graph --file="$RUNNER_TEMP/graph.json"
           node scripts/check-workspace-dependencies.js "$RUNNER_TEMP/graph.json"
 
+      # The module boundary rule in .eslintrc.yml matches projects by their
+      # scope: and runtime: tags; an untagged project escapes it.
+      - name: Check project tags
+        run: node scripts/check-project-tags.js "$RUNNER_TEMP/graph.json"
+
       - name: Check Node version is pinned consistently
         run: |
           want="$(tr -d '[:space:]' < .nvmrc)"

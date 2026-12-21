@@ -17,6 +17,36 @@ overrides:
         - error
         - enforceBuildableLibDependency: true # Can be used to enforce module boundaries as needed
           allow: []
+          # Tags live in each project.json; scripts/check-project-tags.js keeps
+          # them complete. scope: the product a project belongs to, and a
+          # product may only use itself and shared. runtime: where the code
+          # runs. universal runs anywhere, so it may only use universal code.
+          # mixed is a lib with both client and server entry points, so
+          # importers must pick the entry point that fits their runtime. mixed
+          # and tooling may use any runtime.
+          depConstraints:
+            - sourceTag: scope:lg
+              onlyDependOnLibsWithTags: [scope:lg, scope:shared]
+            - sourceTag: scope:ojoi
+              onlyDependOnLibsWithTags: [scope:ojoi, scope:shared]
+            - sourceTag: scope:doe
+              onlyDependOnLibsWithTags: [scope:doe, scope:shared]
+            - sourceTag: scope:regulations
+              onlyDependOnLibsWithTags: [scope:regulations, scope:shared]
+            - sourceTag: scope:shared
+              onlyDependOnLibsWithTags: [scope:shared]
+            - sourceTag: runtime:browser
+              onlyDependOnLibsWithTags:
+                [runtime:browser, runtime:universal, runtime:mixed]
+            - sourceTag: runtime:server
+              onlyDependOnLibsWithTags:
+                [runtime:server, runtime:universal, runtime:mixed]
+            - sourceTag: runtime:universal
+              onlyDependOnLibsWithTags: [runtime:universal]
+            - sourceTag: runtime:mixed
+              onlyDependOnLibsWithTags: ['runtime:*']
+            - sourceTag: runtime:tooling
+              onlyDependOnLibsWithTags: ['runtime:*']
       no-restricted-imports:
         - error
         - paths:
