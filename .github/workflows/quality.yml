@@ -220,7 +220,7 @@ jobs:
           node scripts/check-workspace-dependencies.js "$RUNNER_TEMP/graph.json"
 
       # The module boundary rule in .eslintrc.yml matches projects by their
-      # scope: and runtime: tags; an untagged project escapes it.
+      # scope: and runtime: tags; a project missing one of them escapes half of it.
       - name: Check project tags
         run: node scripts/check-project-tags.js "$RUNNER_TEMP/graph.json"
 

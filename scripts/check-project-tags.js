@@ -5,9 +5,10 @@
 //   node scripts/check-project-tags.js /tmp/graph.json
 //
 // `@nx/enforce-module-boundaries` in .eslintrc.yml constrains imports by the
-// `scope:` and `runtime:` tags. A project without them matches no constraint
-// and can import anything, so a missing or misspelt tag silently switches the
-// rule off for that project. Every project needs exactly one tag per prefix,
+// `scope:` and `runtime:` tags. A project with a scope: tag but no runtime:
+// tag (or the reverse) matches only half the constraints, so a missing or
+// misspelt tag silently switches half the rule off. Every project needs exactly
+// one tag per prefix,
 // from the vocabulary below, and a non-empty `metadata.description`. Tags with
 // other prefixes (Nx adds `npm:private` itself) are ignored.
 

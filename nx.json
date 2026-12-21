@@ -106,7 +106,7 @@
       "inputs": ["default", "^production"]
     },
     "lint": {
-      "inputs": ["default", "{workspaceRoot}/.eslintrc.yml"]
+      "inputs": ["default", "^projectConfig", "{workspaceRoot}/.eslintrc.yml"]
     },
     "tsc": {
       "inputs": ["default", "^production"]
@@ -175,6 +175,7 @@
     }
   },
   "namedInputs": {
+    "projectConfig": ["{projectRoot}/project.json"],
     "default": ["{projectRoot}/**/*", "sharedGlobals"],
     "sharedGlobals": [
       "{workspaceRoot}/eslint-local-rules.js",
