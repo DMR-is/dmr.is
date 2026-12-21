@@ -13,6 +13,9 @@ const path = require('node:path')
 const { before, test } = require('node:test')
 
 const { ESLint } = require('eslint')
+// Internal to Nx, not a public API (checked against @nx/eslint-plugin 22.7.12).
+// If an Nx upgrade moves or renames these, this require fails: find where the
+// enforce-module-boundaries rule now imports them from and point it there.
 const {
   findConstraintsFor,
   hasNoneOfTheseTags,
