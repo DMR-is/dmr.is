@@ -242,6 +242,11 @@ jobs:
       - name: Check environment reads are declared in a schema
         run: node scripts/check-env-schema.js
 
+      # Apps import from the defining module, never through an index file that
+      # only re-exports. Older barrels sit on a baseline that may only shrink.
+      - name: Check apps add no barrel files
+        run: node scripts/check-app-barrels.js
+
       # Runs here, not in deploy-scripts: it loads eslint and @nx/eslint-plugin
       # from node_modules, and only this job installs them.
       - name: Test module boundary rules
