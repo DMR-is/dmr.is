@@ -3,7 +3,8 @@ import { getServerSession } from 'next-auth'
 import { Header } from '@dmr.is/ui/components/Header/Header'
 import { HeaderLogin } from '@dmr.is/ui/components/Header/HeaderLogin'
 
-import { authOptions } from '../../lib/authOptions'
+import { authOptions } from '#src/lib/authOptions'
+
 import * as styles from './sidur.css'
 
 export default async function RootLayout({

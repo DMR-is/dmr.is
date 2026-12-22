@@ -1,6 +1,7 @@
 import * as z from 'zod'
 
-import { AdvertVersionEnum } from '../../../../gen/fetch'
+import { AdvertVersionEnum } from '#src/gen/fetch/index'
+
 import { protectedProcedure, router } from '../trpc'
 
 const getAdvertPublicationSchema = z.object({ publicationId: z.string() })

@@ -7,8 +7,8 @@ import { GridColumn } from '@dmr.is/ui/components/island-is/GridColumn'
 import { GridContainer } from '@dmr.is/ui/components/island-is/GridContainer'
 import { GridRow } from '@dmr.is/ui/components/island-is/GridRow'
 
-import { consumeRenewalConfirmed } from '../../../lib/renewal-confirmation'
-import { formatDate } from '../../../lib/utils'
+import { consumeRenewalConfirmed } from '#src/lib/renewal-confirmation'
+import { formatDate } from '#src/lib/utils'
 
 /** Shown once, on the first front-page load after a successful renewal */
 export const RenewalConfirmation = ({

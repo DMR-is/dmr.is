@@ -14,11 +14,11 @@ import { Text } from '@dmr.is/ui/components/island-is/Text'
 import { PagingTotalItemsText } from '@dmr.is/ui/components/PagingTotaItemsText/PagingTotalItemsText'
 import { debounce } from '@dmr.is/utils-shared/lodash/debounce'
 
-import { AdvertVersionEnum } from '../../../../gen/fetch'
-import { useFilters } from '../../../../hooks/useFilters'
-import { usePublications } from '../../../../hooks/usePublications'
-import { useTRPC } from '../../../../lib/trpc/client/trpc'
-import { isDate } from '../../../../lib/utils'
+import { AdvertVersionEnum } from '#src/gen/fetch/index'
+import { useFilters } from '#src/hooks/useFilters'
+import { usePublications } from '#src/hooks/usePublications'
+import { useTRPC } from '#src/lib/trpc/client/trpc'
+import { isDate } from '#src/lib/utils'
 
 import { useQuery } from '@tanstack/react-query'
 
