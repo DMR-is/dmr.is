@@ -4,7 +4,30 @@
   "overrides": [
     {
       "files": ["*.ts", "*.tsx", "*.js", "*.jsx"],
-      "rules": {}
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              "lodash",
+              "date-fns",
+              "date-fns/locale",
+              "styled-components",
+              ".",
+              {
+                "name": "@dmr.is/logging",
+                "message": "regulations-api is a Fastify app and @dmr.is/logging is built for NestJS. Log through Fastify's logger."
+              }
+            ],
+            "patterns": [
+              {
+                "group": ["@nestjs/*"],
+                "message": "regulations-api is a Fastify app. Do not import NestJS packages."
+              }
+            ]
+          }
+        ]
+      }
     },
     {
       "files": ["*.ts", "*.tsx"],
