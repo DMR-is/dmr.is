@@ -11,7 +11,8 @@ the deadline-reminder task, and the company-register message send
 batch's `report_type`, keyed on the batch id; `COMPANY_MESSAGE` for a batch from before
 21 Dec 2026).
 
-Each message kind has its own case template (`EFTIRLIT-SKYRSLA`, `EFTIRLIT-J-AAETLUN`).
+The two new message kinds each have their own case template (`EFTIRLIT-SKYRSLA`,
+`EFTIRLIT-J-AAETLUN`); the legacy `COMPANY_MESSAGE` keeps the equality-plan one.
 The case is left open, as for the report kinds: CreateCase finds-or-creates by kennitala
 and template, so a company's later messages of the same type go in the same case, and
 Jafnréttisstofa files the company's replies there (their choice, 21 Dec 2026).
