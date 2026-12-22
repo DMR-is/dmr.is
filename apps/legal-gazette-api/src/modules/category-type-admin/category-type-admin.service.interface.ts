@@ -1,5 +1,6 @@
-import { CategoryDto } from '../../models/category.model'
-import { TypeDto } from '../../models/type.model'
+import { CategoryDto } from '#src/models/category.model'
+import { TypeDto } from '#src/models/type.model'
+
 import {
   CategoryTypeActor,
   CategoryTypeOverviewDto,

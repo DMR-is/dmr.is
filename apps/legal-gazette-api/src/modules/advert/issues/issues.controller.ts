@@ -1,7 +1,8 @@
 import { Controller, Get, Inject, Query } from '@nestjs/common'
 
-import { PublicController } from '../../../core/decorators'
-import { LGResponse } from '../../../core/decorators/lg-response.decorator'
+import { LGResponse } from '#src/core/decorators/lg-response.decorator'
+import { PublicController } from '#src/core/decorators/public-controller.decorator'
+
 import { GetIssuesDto, GetIssuesQuery } from './dto/issues.dto'
 import { IIssuesService } from './issues.service.interface'
 

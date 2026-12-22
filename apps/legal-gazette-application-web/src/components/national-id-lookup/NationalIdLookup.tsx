@@ -8,7 +8,7 @@ import { RecallApplicationWebSchema } from '@dmr.is/legal-gazette-schemas'
 import { Input } from '@dmr.is/ui/components/island-is/Input'
 import { toast } from '@dmr.is/ui/components/island-is/ToastContainer'
 
-import { useTRPC } from '../../lib/trpc/client/trpc'
+import { useTRPC } from '#src/lib/trpc/client/trpc'
 
 import { useMutation } from '@tanstack/react-query'
 

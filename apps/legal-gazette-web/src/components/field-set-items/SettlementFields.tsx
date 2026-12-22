@@ -20,14 +20,14 @@ import {
 import {
   ApplicationRequirementStatementEnum,
   SettlementType,
-} from '../../gen/fetch'
-import { useUpdateSettlement } from '../../hooks/useUpdateSettlement'
+} from '#src/gen/fetch/index'
+import { useUpdateSettlement } from '#src/hooks/useUpdateSettlement'
 import {
   BankruptcySettlementAdvertTypes,
   DeceasedSettlementAdvertTypes,
   DivisionEndingAdvertTypes,
-} from '../../lib/constants'
-import { AdvertSettlement } from '../../lib/trpc/types'
+} from '#src/lib/constants'
+import { AdvertSettlement } from '#src/lib/trpc/types'
 
 const settlementTypeOptions = [
   { label: 'Hefðbundið dánarbú', value: 'DEFAULT' },

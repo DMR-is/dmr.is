@@ -13,7 +13,7 @@ import { SettlementType } from '@dmr.is/legal-gazette-schemas'
 import {
   SettlementCompanyDto,
   SettlementDto,
-} from '../../../models/settlement.model'
+} from '#src/models/settlement.model'
 
 export class CreateSettlementDto {
   @ApiOptionalEnum(SettlementType)

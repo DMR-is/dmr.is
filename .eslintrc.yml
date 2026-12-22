@@ -16,7 +16,16 @@ overrides:
       '@nx/enforce-module-boundaries':
         - error
         - enforceBuildableLibDependency: true # Can be used to enforce module boundaries as needed
-          allow: []
+          # Node subpath imports (package.json "imports", '#src/...'). The
+          # rule only accepts relative paths for same-project imports and
+          # would otherwise reject every one. Skipping '#' imports is safe
+          # because two checks together keep them inside their own package:
+          # scripts/check-subpath-imports.js (CI, constraints job) keeps
+          # every "imports" target in the package's ./src, and
+          # no-restricted-syntax below rejects '.' and '..' segments in '#'
+          # specifiers, so a wildcard cannot be filled with a path that
+          # climbs out.
+          allow: ['^#']
           # The rule forbids static imports of a lib that is also imported
           # dynamically, assuming one barrel per lib. utils-shared has no
           # barrel, only per-file subpath exports, so a static import of one
@@ -67,6 +76,26 @@ overrides:
             - styled-components
             - .
               # Add more paths here as needed
+      # A '#' specifier fills a package.json "imports" wildcard, so
+      # '#src/lib/../../other/x' would climb out of the package under a valid
+      # map. Node rejects '.' and '..' segments there; not every resolver does.
+      # ESLint 8's no-restricted-imports has no regex option, and its gitignore
+      # patterns read a leading '#' as a comment, so this matches the AST.
+      # A lower-level config that sets no-restricted-syntax replaces this list.
+      no-restricted-syntax:
+        - error
+        - selector: 'ImportDeclaration[source.value=/^#(.*\/)?\.\.?(\/|$)/]'
+          message: &subpathDotMessage "'#' imports must not contain '.' or '..' path segments. Write the path from the package's own src/ instead."
+        - selector: 'ExportNamedDeclaration[source.value=/^#(.*\/)?\.\.?(\/|$)/]'
+          message: *subpathDotMessage
+        - selector: 'ExportAllDeclaration[source.value=/^#(.*\/)?\.\.?(\/|$)/]'
+          message: *subpathDotMessage
+        - selector: 'ImportExpression[source.value=/^#(.*\/)?\.\.?(\/|$)/]'
+          message: *subpathDotMessage
+        - selector: 'CallExpression[callee.name="require"][arguments.0.value=/^#(.*\/)?\.\.?(\/|$)/]'
+          message: *subpathDotMessage
+        - selector: 'CallExpression[callee.object.name="jest"][callee.property.name=/^(mock|doMock|unmock|requireActual|requireMock)$/][arguments.0.value=/^#(.*\/)?\.\.?(\/|$)/]'
+          message: *subpathDotMessage
       no-irregular-whitespace:
         - error
         - skipStrings: true
@@ -100,6 +129,8 @@ overrides:
             - ["^@island\\.is/(?!financial-aid)"]
               # // Then financial-aid packages.
             - ["@island\\.is/financial-aid"]
+              # Then the package's own subpath imports (package.json "imports").
+            - ['^#']
               # Then all other imports in this order: "../", "./", "./strings", "./css"
             - [
                 "^\\.\\.(?!/?$)",

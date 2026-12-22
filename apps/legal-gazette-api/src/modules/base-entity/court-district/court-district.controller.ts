@@ -3,16 +3,17 @@ import { ApiBearerAuth } from '@nestjs/swagger'
 
 import { TokenJwtAuthGuard } from '@dmr.is/shared-modules'
 
-import { AdminAccess } from '../../../core/decorators/admin.decorator'
-import { LGResponse } from '../../../core/decorators/lg-response.decorator'
-import { AuthorizationGuard } from '../../../core/guards/authorization.guard'
-import { ApplicationWebScopes } from '../../../core/guards/scope-guards/scopes.decorator'
+import { AdminAccess } from '#src/core/decorators/admin.decorator'
+import { LGResponse } from '#src/core/decorators/lg-response.decorator'
+import { AuthorizationGuard } from '#src/core/guards/authorization.guard'
+import { ApplicationWebScopes } from '#src/core/guards/scope-guards/scopes.decorator'
 import {
   CourtDistrictDto,
   CourtDistrictModel,
-} from '../../../models/court-district.model'
-import { GetCourtDistrictsDto } from '../../base-entity/dto/base-entity-query.dto'
+} from '#src/models/court-district.model'
+
 import { BaseEntityController } from '../base-entity.controller'
+import { GetCourtDistrictsDto } from '../dto/base-entity-query.dto'
 
 // Access: Admin users OR application-web users
 @Controller({

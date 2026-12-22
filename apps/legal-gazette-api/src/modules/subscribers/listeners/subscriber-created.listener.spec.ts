@@ -3,16 +3,17 @@ import { Sequelize } from 'sequelize-typescript'
 import { getModelToken } from '@nestjs/sequelize'
 import { Test, TestingModule } from '@nestjs/testing'
 
-import { FeeCodeModel } from '../../../models/fee-code.model'
-import { SubscriberModel } from '../../../models/subscriber.model'
-import { SubscriberTransactionModel } from '../../../models/subscriber-transaction.model'
+import { FeeCodeModel } from '#src/models/fee-code.model'
+import { SubscriberModel } from '#src/models/subscriber.model'
+import { SubscriberTransactionModel } from '#src/models/subscriber-transaction.model'
 import {
   TBRTransactionModel,
   TBRTransactionStatus,
   TBRTransactionType,
-} from '../../../models/tbr-transactions.model'
-import { IPriceCalculatorService } from '../../advert/calculator/price-calculator.service.interface'
-import { ITBRService } from '../../tbr/tbr.service.interface'
+} from '#src/models/tbr-transactions.model'
+import { IPriceCalculatorService } from '#src/modules/advert/calculator/price-calculator.service.interface'
+import { ITBRService } from '#src/modules/tbr/tbr.service.interface'
+
 import { SubscriberCreatedEvent } from '../events/subscriber-created.event'
 import type { SubscriptionFeeController } from '../subscription-fee.controller'
 import { SubscriberCreatedListener } from './subscriber-created.listener'

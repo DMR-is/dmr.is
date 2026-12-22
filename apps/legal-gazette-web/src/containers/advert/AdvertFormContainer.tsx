@@ -7,26 +7,27 @@ import { Stack } from '@dmr.is/ui/components/island-is/Stack'
 import { Text } from '@dmr.is/ui/components/island-is/Text'
 import { formatDate } from '@dmr.is/utils-shared/format/date'
 
-import { AdvertFormAlert } from '../../components/alert/AdvertFormAlert'
-import { AdvertBaseFields } from '../../components/field-set-items/AdvertBaseFields'
-import { AdvertReadonlyFields } from '../../components/field-set-items/AdvertReadonlyFields'
-import { CommentFields } from '../../components/field-set-items/CommentFields'
-import { CommunicationChannelFields } from '../../components/field-set-items/CommunicationChannelFields'
-import { ContentFields } from '../../components/field-set-items/ContentFields'
-import { CourtAndJudgementFields } from '../../components/field-set-items/CourtAndJudgementFields'
-import { CreateSignatureField } from '../../components/field-set-items/CreateSignatureField'
-import { DivisionMeetingFields } from '../../components/field-set-items/DivisionMeetingFields'
-import { PublicationsFields } from '../../components/field-set-items/PublicationsFields'
-import { SettlementFields } from '../../components/field-set-items/SettlementFields'
-import { SignatureFields } from '../../components/field-set-items/SignatureFields'
-import { AdvertFormAccordion } from '../../components/Form/AdvertFormAccordion'
-import { AdvertTemplateType } from '../../gen/fetch'
+import { AdvertFormAlert } from '#src/components/alert/AdvertFormAlert'
+import { AdvertBaseFields } from '#src/components/field-set-items/AdvertBaseFields'
+import { AdvertReadonlyFields } from '#src/components/field-set-items/AdvertReadonlyFields'
+import { CommentFields } from '#src/components/field-set-items/CommentFields'
+import { CommunicationChannelFields } from '#src/components/field-set-items/CommunicationChannelFields'
+import { ContentFields } from '#src/components/field-set-items/ContentFields'
+import { CourtAndJudgementFields } from '#src/components/field-set-items/CourtAndJudgementFields'
+import { CreateSignatureField } from '#src/components/field-set-items/CreateSignatureField'
+import { DivisionMeetingFields } from '#src/components/field-set-items/DivisionMeetingFields'
+import { PublicationsFields } from '#src/components/field-set-items/PublicationsFields'
+import { SettlementFields } from '#src/components/field-set-items/SettlementFields'
+import { SignatureFields } from '#src/components/field-set-items/SignatureFields'
+import { AdvertFormAccordion } from '#src/components/Form/AdvertFormAccordion'
+import { AdvertTemplateType } from '#src/gen/fetch/index'
 import {
   DivisionMeetingAdvertTypes,
   RecallAdvertTypes,
   Route,
-} from '../../lib/constants'
-import { useTRPC } from '../../lib/trpc/client/trpc'
+} from '#src/lib/constants'
+import { useTRPC } from '#src/lib/trpc/client/trpc'
+
 import { RelatedAdvertsContainer } from './AdvertsRelatedContainer'
 
 type AdvertContainerProps = {

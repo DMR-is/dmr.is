@@ -7,9 +7,10 @@ import { GridColumn } from '@dmr.is/ui/components/island-is/GridColumn'
 import { GridRow } from '@dmr.is/ui/components/island-is/GridRow'
 import { toCalendarDateIso } from '@dmr.is/utils-shared/date/calendarDate'
 
-import { useUpdateApplication } from '../../../../../hooks/useUpdateApplication'
-import { DatePickerController } from '../../../controllers/DatePickerController'
-import { InputController } from '../../../controllers/InputController'
+import { DatePickerController } from '#src/components/form/controllers/DatePickerController'
+import { InputController } from '#src/components/form/controllers/InputController'
+import { useUpdateApplication } from '#src/hooks/useUpdateApplication'
+
 import { RecallSettlementDefault } from './RecallSettlementDefault'
 
 export const RecallSettlementUndivided = () => {

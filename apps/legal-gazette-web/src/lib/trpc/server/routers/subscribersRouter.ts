@@ -3,7 +3,8 @@ import * as z from 'zod'
 import {
   createSubscriberInput,
   updateSubscriberEndDateInput,
-} from '../../../inputs'
+} from '#src/lib/inputs'
+
 import { protectedProcedure, router } from '../trpc'
 
 export const pagingInput = z.object({

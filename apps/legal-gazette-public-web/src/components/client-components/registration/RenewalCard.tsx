@@ -12,7 +12,8 @@ import { Inline } from '@dmr.is/ui/components/island-is/Inline'
 import { Stack } from '@dmr.is/ui/components/island-is/Stack'
 import { Text } from '@dmr.is/ui/components/island-is/Text'
 
-import { formatDate } from '../../../lib/utils'
+import { formatDate } from '#src/lib/utils'
+
 import { RegistrationButton } from './RegistrationButton'
 
 // The API grants 365 days from the payment date (subscriber-created.listener),

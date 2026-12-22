@@ -13,9 +13,10 @@ import { Inline } from '@dmr.is/ui/components/island-is/Inline'
 import { Stack } from '@dmr.is/ui/components/island-is/Stack'
 import { Tabs } from '@dmr.is/ui/components/island-is/Tabs'
 
-import { useFilterContext } from '../../hooks/useFilters'
-import { StatusIdEnum } from '../../lib/constants'
-import { useTRPC } from '../../lib/trpc/client/trpc'
+import { useFilterContext } from '#src/hooks/useFilters'
+import { StatusIdEnum } from '#src/lib/constants'
+import { useTRPC } from '#src/lib/trpc/client/trpc'
+
 import CaseFilters from '../CaseFilters/CaseFilters'
 import { RitstjornHero } from '../ritstjorn/Hero'
 import AdvertsCompleted from '../Tables/AdvertsCompleted'

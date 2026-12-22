@@ -4,11 +4,11 @@ import {
   prefetch,
 } from '@dmr.is/trpc/client/server'
 
-import { ApplicationFormContainer } from '../../../../../../containers/ApplicationFormContainer'
-import { ApplicationStatusEnum } from '../../../../../../gen/fetch'
-import { ALLOWED_FORM_TYPES, FormTypes } from '../../../../../../lib/constants'
-import { trpc } from '../../../../../../lib/trpc/client/server'
-import { mapFormTypeToApplicationType } from '../../../../../../lib/utils'
+import { ApplicationFormContainer } from '#src/containers/ApplicationFormContainer'
+import { ApplicationStatusEnum } from '#src/gen/fetch/index'
+import { ALLOWED_FORM_TYPES, FormTypes } from '#src/lib/constants'
+import { trpc } from '#src/lib/trpc/client/server'
+import { mapFormTypeToApplicationType } from '#src/lib/utils'
 
 export default async function ApplicationPage({
   params,

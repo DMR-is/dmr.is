@@ -5,7 +5,7 @@ import { ApiProperty } from '@nestjs/swagger'
 import { ApiOptionalString, ApiString } from '@dmr.is/decorators'
 import { Paging } from '@dmr.is/shared-dto'
 
-import { UserDto } from '../../../models/users.model'
+import { UserDto } from '#src/models/users.model'
 
 export class GetUsersResponse {
   @ApiProperty({

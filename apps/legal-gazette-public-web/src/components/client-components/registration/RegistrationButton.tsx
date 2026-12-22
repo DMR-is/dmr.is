@@ -5,9 +5,9 @@ import { useSession } from 'next-auth/react'
 import { Button } from '@dmr.is/ui/components/island-is/Button'
 import { toast } from '@dmr.is/ui/components/island-is/ToastContainer'
 
-import { markRenewalConfirmed } from '../../../lib/renewal-confirmation'
-import { getSubscriptionState } from '../../../lib/subscription-state'
-import { useTRPC } from '../../../lib/trpc/client/trpc'
+import { markRenewalConfirmed } from '#src/lib/renewal-confirmation'
+import { getSubscriptionState } from '#src/lib/subscription-state'
+import { useTRPC } from '#src/lib/trpc/client/trpc'
 
 import { useMutation } from '@tanstack/react-query'
 

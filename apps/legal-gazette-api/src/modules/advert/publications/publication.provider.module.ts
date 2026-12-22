@@ -1,9 +1,10 @@
 import { Module } from '@nestjs/common'
 import { SequelizeModule } from '@nestjs/sequelize'
 
-import { AdvertModel } from '../../../models/advert.model'
-import { AdvertPublicationModel } from '../../../models/advert-publication.model'
-import { PublicationSearchEventModel } from '../../../models/publication-search-event.model'
+import { AdvertModel } from '#src/models/advert.model'
+import { AdvertPublicationModel } from '#src/models/advert-publication.model'
+import { PublicationSearchEventModel } from '#src/models/publication-search-event.model'
+
 import { AdvertPublicationsCacheModule } from '../advert-publications-cache'
 import { PublicationService } from './publication.service'
 import { IPublicationService } from './publication.service.interface'

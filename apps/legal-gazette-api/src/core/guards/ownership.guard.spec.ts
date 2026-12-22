@@ -5,9 +5,10 @@ import { Test, TestingModule } from '@nestjs/testing'
 import { type DMRUser } from '@dmr.is/island-auth-nest/dmrUser'
 import { type Logger, LOGGER_PROVIDER } from '@dmr.is/logging'
 
-import { AdvertModel } from '../../models/advert.model'
-import { ApplicationModel } from '../../models/application.model'
-import { CaseModel } from '../../models/case.model'
+import { AdvertModel } from '#src/models/advert.model'
+import { ApplicationModel } from '#src/models/application.model'
+import { CaseModel } from '#src/models/case.model'
+
 import { OwnershipGuard } from './ownership.guard'
 describe('OwnershipGuard', () => {
   let guard: OwnershipGuard

@@ -26,23 +26,24 @@ import {
   RECALL_BANKRUPTCY_ADVERT_TYPE_ID,
   RECALL_CATEGORY_ID,
   RECALL_DECEASED_ADVERT_TYPE_ID,
-} from '../../../core/constants'
+} from '#src/core/constants'
 import {
   liveDivisionEndingWhere,
   notTerminatedWhere,
-} from '../../../core/utils/estate.util'
-import { AdvertModel, AdvertTemplateType } from '../../../models/advert.model'
-import { AdvertPublicationModel } from '../../../models/advert-publication.model'
+} from '#src/core/utils/estate.util'
+import { AdvertModel, AdvertTemplateType } from '#src/models/advert.model'
+import { AdvertPublicationModel } from '#src/models/advert-publication.model'
 import {
   ApplicationModel,
   ApplicationStatusEnum,
-} from '../../../models/application.model'
-import { CategoryDefaultIdEnum } from '../../../models/category.model'
-import { SettlementModel } from '../../../models/settlement.model'
-import { TypeIdEnum } from '../../../models/type.model'
-import { IAdvertService } from '../../advert/advert.service.interface'
-import { CreateAdvertInternalDto } from '../../advert/dto/advert.dto'
-import { CreateSettlementDto } from '../../settlement/dto/settlement.dto'
+} from '#src/models/application.model'
+import { CategoryDefaultIdEnum } from '#src/models/category.model'
+import { SettlementModel } from '#src/models/settlement.model'
+import { TypeIdEnum } from '#src/models/type.model'
+import { IAdvertService } from '#src/modules/advert/advert.service.interface'
+import { CreateAdvertInternalDto } from '#src/modules/advert/dto/advert.dto'
+import { CreateSettlementDto } from '#src/modules/settlement/dto/settlement.dto'
+
 import {
   CreateDivisionEndingDto,
   CreateDivisionMeetingDto,

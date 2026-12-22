@@ -5,17 +5,15 @@ import { ApiBearerAuth } from '@nestjs/swagger'
 
 import { TokenJwtAuthGuard } from '@dmr.is/shared-modules'
 
-import { AdminAccess } from '../../../core/decorators/admin.decorator'
-import { LGResponse } from '../../../core/decorators/lg-response.decorator'
-import { AuthorizationGuard } from '../../../core/guards/authorization.guard'
-import { PublicOrApplicationWebScopes } from '../../../core/guards/scope-guards/scopes.decorator'
-import { CategoryModel } from '../../../models/category.model'
-import { TypeDto, TypeModel } from '../../../models/type.model'
-import {
-  GetTypesDto,
-  GetTypesQueryDto,
-} from '../../base-entity/dto/base-entity-query.dto'
+import { AdminAccess } from '#src/core/decorators/admin.decorator'
+import { LGResponse } from '#src/core/decorators/lg-response.decorator'
+import { AuthorizationGuard } from '#src/core/guards/authorization.guard'
+import { PublicOrApplicationWebScopes } from '#src/core/guards/scope-guards/scopes.decorator'
+import { CategoryModel } from '#src/models/category.model'
+import { TypeDto, TypeModel } from '#src/models/type.model'
+
 import { BaseEntityController } from '../base-entity.controller'
+import { GetTypesDto, GetTypesQueryDto } from '../dto/base-entity-query.dto'
 
 // Access: Admin users OR public-web users OR application-web users
 @Controller({ path: 'types', version: '1' })

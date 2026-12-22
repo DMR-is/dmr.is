@@ -13,13 +13,13 @@ import { type DMRUser } from '@dmr.is/island-auth-nest/dmrUser'
 import { UUIDValidationPipe } from '@dmr.is/pipelines'
 import { TokenJwtAuthGuard } from '@dmr.is/shared-modules'
 
-import { AdminAccess, LGResponse } from '../../../core/decorators'
-import {
-  AuthorizationGuard,
-  CanPublishBulkGuard,
-  CanPublishGuard,
-} from '../../../core/guards'
-import { AdvertPublishBulkDto } from '../../../modules/advert/publish/dto/advert-publish.dto'
+import { AdminAccess } from '#src/core/decorators/admin.decorator'
+import { LGResponse } from '#src/core/decorators/lg-response.decorator'
+import { CanPublishGuard } from '#src/core/guards/advert-guards/can-publish.guard'
+import { CanPublishBulkGuard } from '#src/core/guards/advert-guards/can-publish-bulk.guard'
+import { AuthorizationGuard } from '#src/core/guards/authorization.guard'
+
+import { AdvertPublishBulkDto } from './dto/advert-publish.dto'
 import { IAdvertPublishService } from './advert-publish.service.interface'
 
 @Controller({

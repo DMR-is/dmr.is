@@ -15,15 +15,17 @@ import { ApiBearerAuth, ApiParam } from '@nestjs/swagger'
 import { EnumValidationPipe, UUIDValidationPipe } from '@dmr.is/pipelines'
 import { TokenJwtAuthGuard } from '@dmr.is/shared-modules/guards/auth'
 
-import { AdminAccess } from '../../../core/decorators/admin.decorator'
-import { LGResponse } from '../../../core/decorators/lg-response.decorator'
-import { AdvertVersionEnum } from '../../../core/enums/advert-version.enum'
-import { CanEditGuard, CanEditOrPublishGuard } from '../../../core/guards'
-import { AuthorizationGuard } from '../../../core/guards/authorization.guard'
+import { AdminAccess } from '#src/core/decorators/admin.decorator'
+import { LGResponse } from '#src/core/decorators/lg-response.decorator'
+import { AdvertVersionEnum } from '#src/core/enums/advert-version.enum'
+import { CanEditGuard } from '#src/core/guards/advert-guards/can-edit.guard'
+import { CanEditOrPublishGuard } from '#src/core/guards/advert-guards/can-edit-or-publish.guard'
+import { AuthorizationGuard } from '#src/core/guards/authorization.guard'
 import {
   PublicOrApplicationWebScopes,
   PublicWebScopes,
-} from '../../../core/guards/scope-guards/scopes.decorator'
+} from '#src/core/guards/scope-guards/scopes.decorator'
+
 import {
   AdvertPublicationDetailedDto,
   GetCombinedHTMLDto,

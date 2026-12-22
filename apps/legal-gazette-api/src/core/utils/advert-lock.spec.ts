@@ -3,7 +3,8 @@ import { Transaction } from 'sequelize'
 
 import { CLS_NAMESPACE } from '@dmr.is/constants'
 
-import type { AdvertModel } from '../../models/advert.model'
+import type { AdvertModel } from '#src/models/advert.model'
+
 import { lockAdvertRow, lockAdvertRows } from './advert-lock'
 
 describe('advert-lock', () => {

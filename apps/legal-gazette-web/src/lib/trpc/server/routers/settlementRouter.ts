@@ -3,7 +3,8 @@ import * as z from 'zod'
 import {
   ApplicationRequirementStatementEnum,
   SettlementType,
-} from '../../../../gen/fetch'
+} from '#src/gen/fetch/index'
+
 import { protectedProcedure, router } from '../trpc'
 
 const updateSettlementSchema = z.object({

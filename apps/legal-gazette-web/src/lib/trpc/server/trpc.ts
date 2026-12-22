@@ -4,8 +4,8 @@ import { cache } from 'react'
 
 import { apiErrorMiddleware } from '@dmr.is/trpc/utils/errorHandler'
 
-import { getServerClient } from '../../api/serverClient'
-import { authOptions } from '../../auth/authOptions'
+import { getServerClient } from '#src/lib/api/serverClient'
+import { authOptions } from '#src/lib/auth/authOptions'
 
 import { initTRPC, TRPCError } from '@trpc/server'
 

@@ -2,9 +2,9 @@ import { notFound } from 'next/navigation'
 
 import { ParallelModal } from '@dmr.is/ui/components/Modal/ParallelModal'
 
-import { CreateCommonAdvertModal } from '../../../../../../components/create-advert/modals/CreateCommonAdvertModal'
-import { CreateBankruptcyAdvertModal } from '../../../../../../components/create-advert/modals/CreateRecallBankruptcyAdvertModal'
-import { CreateDeceasedAdvertModal } from '../../../../../../components/create-advert/modals/CreateRecallDeceasedAdvertModal'
+import { CreateCommonAdvertModal } from '#src/components/create-advert/modals/CreateCommonAdvertModal'
+import { CreateBankruptcyAdvertModal } from '#src/components/create-advert/modals/CreateRecallBankruptcyAdvertModal'
+import { CreateDeceasedAdvertModal } from '#src/components/create-advert/modals/CreateRecallDeceasedAdvertModal'
 
 type Props = {
   params: Promise<{

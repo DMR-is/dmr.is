@@ -17,12 +17,13 @@ import { LinkV2 } from '@dmr.is/ui/components/island-is/LinkV2'
 import { Stack } from '@dmr.is/ui/components/island-is/Stack'
 import { Text } from '@dmr.is/ui/components/island-is/Text'
 
-import { DeactivatedNotice } from '../../../components/client-components/registration/DeactivatedNotice'
-import { RegistrationButton } from '../../../components/client-components/registration/RegistrationButton'
-import { RenewalCard } from '../../../components/client-components/registration/RenewalCard'
-import { useSubscriptionFee } from '../../../components/client-components/registration/subscriptionFeeContext'
-import { SubscriptionUnknownNotice } from '../../../components/client-components/registration/SubscriptionUnknownNotice'
-import { getSubscriptionState } from '../../../lib/subscription-state'
+import { DeactivatedNotice } from '#src/components/client-components/registration/DeactivatedNotice'
+import { RegistrationButton } from '#src/components/client-components/registration/RegistrationButton'
+import { RenewalCard } from '#src/components/client-components/registration/RenewalCard'
+import { useSubscriptionFee } from '#src/components/client-components/registration/subscriptionFeeContext'
+import { SubscriptionUnknownNotice } from '#src/components/client-components/registration/SubscriptionUnknownNotice'
+import { getSubscriptionState } from '#src/lib/subscription-state'
+
 import * as styles from '../skraning.css'
 
 export default function Signup() {

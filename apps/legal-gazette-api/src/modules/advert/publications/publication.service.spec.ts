@@ -9,9 +9,10 @@ import { Test, TestingModule } from '@nestjs/testing'
 
 import { LOGGER_PROVIDER } from '@dmr.is/logging'
 
-import { UserContext } from '../../../core/context/user/user.context'
-import { AdvertModel } from '../../../models/advert.model'
-import { AdvertPublicationModel } from '../../../models/advert-publication.model'
+import { UserContext } from '#src/core/context/user/user.context'
+import { AdvertModel } from '#src/models/advert.model'
+import { AdvertPublicationModel } from '#src/models/advert-publication.model'
+
 import { PublicationService } from './publication.service'
 import { IPublicationService } from './publication.service.interface'
 // The request's CLS transaction the advert lock is taken on

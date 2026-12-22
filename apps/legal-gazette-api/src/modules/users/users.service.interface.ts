@@ -1,7 +1,8 @@
 import { type DMRUser } from '@dmr.is/island-auth-nest/dmrUser'
 import { PagingQuery } from '@dmr.is/shared-dto'
 
-import { UserDto } from '../../models/users.model'
+import { UserDto } from '#src/models/users.model'
+
 import {
   CreateUserDto,
   GetUsersResponse,

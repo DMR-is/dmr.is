@@ -1,6 +1,7 @@
 import * as z from 'zod'
 
-import { createUserInput, updateUserInput } from '../../../inputs'
+import { createUserInput, updateUserInput } from '#src/lib/inputs'
+
 import { protectedProcedure, router } from '../trpc'
 
 export const pagingInput = z.object({

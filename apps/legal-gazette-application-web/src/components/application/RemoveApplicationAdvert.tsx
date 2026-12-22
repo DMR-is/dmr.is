@@ -8,8 +8,8 @@ import { Text } from '@dmr.is/ui/components/island-is/Text'
 import { toast } from '@dmr.is/ui/components/island-is/ToastContainer'
 import { Modal } from '@dmr.is/ui/components/Modal/Modal'
 
-import { ApplicationTypeEnum } from '../../gen/fetch'
-import { useTRPC } from '../../lib/trpc/client/trpc'
+import { ApplicationTypeEnum } from '#src/gen/fetch/index'
+import { useTRPC } from '#src/lib/trpc/client/trpc'
 
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 

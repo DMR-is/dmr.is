@@ -36,8 +36,9 @@ import {
 } from '@dmr.is/utils-shared/date/calendarDate'
 import { get } from '@dmr.is/utils-shared/lodash/get'
 
-import { ApplicationTypeEnum } from '../../gen/fetch'
-import { useTRPC } from '../../lib/trpc/client/trpc'
+import { ApplicationTypeEnum } from '#src/gen/fetch/index'
+import { useTRPC } from '#src/lib/trpc/client/trpc'
+
 import { FormElement } from '../form-element/FormElement'
 import { FormGroup } from '../form-group/FormGroup'
 

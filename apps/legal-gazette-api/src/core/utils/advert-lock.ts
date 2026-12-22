@@ -3,7 +3,7 @@ import { type FindOptions, Transaction, type WhereOptions } from 'sequelize'
 
 import { CLS_NAMESPACE } from '@dmr.is/constants'
 
-import type { AdvertModel } from '../../models/advert.model'
+import type { AdvertModel } from '#src/models/advert.model'
 
 /**
  * The one way to lock an advert row. The writers that take it are the editor

@@ -4,13 +4,14 @@ import { InjectModel } from '@nestjs/sequelize'
 
 import { type Logger, LOGGER_PROVIDER } from '@dmr.is/logging'
 
-import { LegalGazetteEvents } from '../../../../core/constants'
-import { AdvertModel } from '../../../../models/advert.model'
+import { LegalGazetteEvents } from '#src/core/constants'
+import { AdvertModel } from '#src/models/advert.model'
 import {
   ApplicationModel,
   ApplicationStatusEnum,
-} from '../../../../models/application.model'
-import { TypeIdEnum } from '../../../../models/type.model'
+} from '#src/models/application.model'
+import { TypeIdEnum } from '#src/models/type.model'
+
 import { AdvertPublishedEvent } from '../events/advert-published.event'
 
 const LOGGING_CONTEXT = 'DivisionEndingPublishedListener'

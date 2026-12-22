@@ -2,8 +2,9 @@
 
 import { DataTable } from '@dmr.is/ui/components/Tables/DataTable'
 
-import { useTRPC } from '../../lib/trpc/client/trpc'
-import { TbrSettingItem } from '../../lib/trpc/types'
+import { useTRPC } from '#src/lib/trpc/client/trpc'
+import { TbrSettingItem } from '#src/lib/trpc/types'
+
 import { CreateTBRSetting } from './CreateTBRSetting'
 import { DeleteTBRSetting } from './DeleteTBRSetting'
 import { TBRSettingInfo } from './TBRSettingInfo'

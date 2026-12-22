@@ -3,9 +3,10 @@ import { Test, TestingModule } from '@nestjs/testing'
 
 import { LOGGER_PROVIDER } from '@dmr.is/logging'
 
-import { AdvertModel } from '../../models/advert.model'
-import { AdvertPublicationModel } from '../../models/advert-publication.model'
-import { BackfilledPublicationModel } from '../../models/backfilled-publication.model'
+import { AdvertModel } from '#src/models/advert.model'
+import { AdvertPublicationModel } from '#src/models/advert-publication.model'
+import { BackfilledPublicationModel } from '#src/models/backfilled-publication.model'
+
 import { HtmlAdminService } from './html-admin.service'
 
 const mockLogger = {

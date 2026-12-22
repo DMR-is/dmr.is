@@ -1,5 +1,6 @@
-import { ForeclosureDto } from '../../../models/foreclosure.dto'
-import { ForeclosurePropertyDto } from '../../../models/foreclosure-property.model'
+import { ForeclosureDto } from '#src/models/foreclosure.dto'
+import { ForeclosurePropertyDto } from '#src/models/foreclosure-property.model'
+
 import {
   CreateForeclosurePropertyDto,
   CreateForeclosureSaleDto,

@@ -12,7 +12,7 @@ import { Stack } from '@dmr.is/ui/components/island-is/Stack'
 import { Text } from '@dmr.is/ui/components/island-is/Text'
 import { Modal } from '@dmr.is/ui/components/Modal/Modal'
 
-import { CategoryOverviewDto, TypeOverviewDto } from '../../gen/fetch'
+import { CategoryOverviewDto, TypeOverviewDto } from '#src/gen/fetch/index'
 
 export type MovePayload = {
   fromTypeId: string

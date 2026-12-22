@@ -4,11 +4,12 @@ import { ApiBearerAuth } from '@nestjs/swagger'
 
 import { TokenJwtAuthGuard } from '@dmr.is/shared-modules'
 
-import { AdminAccess } from '../../../core/decorators/admin.decorator'
-import { LGResponse } from '../../../core/decorators/lg-response.decorator'
-import { AuthorizationGuard } from '../../../core/guards/authorization.guard'
-import { StatusModel } from '../../../models/status.model'
-import { GetStatusesDto } from '../../base-entity/dto/base-entity-query.dto'
+import { AdminAccess } from '#src/core/decorators/admin.decorator'
+import { LGResponse } from '#src/core/decorators/lg-response.decorator'
+import { AuthorizationGuard } from '#src/core/guards/authorization.guard'
+import { StatusModel } from '#src/models/status.model'
+
+import { GetStatusesDto } from '../dto/base-entity-query.dto'
 
 @Controller({
   path: 'statuses',

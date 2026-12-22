@@ -7,15 +7,16 @@ import { LOGGER_PROVIDER } from '@dmr.is/logging'
 import { IAWSService } from '@dmr.is/shared-modules'
 import { ResultWrapper } from '@dmr.is/types'
 
-import { AdvertVersionEnum } from '../../../../core/enums/advert-version.enum'
-import { AdvertModel } from '../../../../models/advert.model'
+import { AdvertVersionEnum } from '#src/core/enums/advert-version.enum'
+import { AdvertModel } from '#src/models/advert.model'
 import {
   TBRTransactionModel,
   TBRTransactionStatus,
-} from '../../../../models/tbr-transactions.model'
-import { ITBRService } from '../../../tbr/tbr.service.interface'
-import { IPriceCalculatorService } from '../../calculator/price-calculator.service.interface'
-import { PdfService } from '../../pdf/pdf.service'
+} from '#src/models/tbr-transactions.model'
+import { IPriceCalculatorService } from '#src/modules/advert/calculator/price-calculator.service.interface'
+import { PdfService } from '#src/modules/advert/pdf/pdf.service'
+import { ITBRService } from '#src/modules/tbr/tbr.service.interface'
+
 import { AdvertPublishedEvent } from '../events/advert-published.event'
 import { AdvertPublishedListener } from './advert-published.listener'
 describe('AdvertPublishedListener', () => {

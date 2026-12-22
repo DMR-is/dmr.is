@@ -1,7 +1,8 @@
 import { Module } from '@nestjs/common'
 import { SequelizeModule } from '@nestjs/sequelize'
 
-import { StatusModel } from '../../../models/status.model'
+import { StatusModel } from '#src/models/status.model'
+
 import { StatusController } from './status.controller'
 
 @Module({

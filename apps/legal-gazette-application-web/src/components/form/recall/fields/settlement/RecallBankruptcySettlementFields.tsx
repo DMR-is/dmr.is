@@ -7,13 +7,13 @@ import { GridColumn } from '@dmr.is/ui/components/island-is/GridColumn'
 import { GridRow } from '@dmr.is/ui/components/island-is/GridRow'
 import { toCalendarDateIso } from '@dmr.is/utils-shared/date/calendarDate'
 
-import { useUpdateApplication } from '../../../../../hooks/useUpdateApplication'
+import { DatePickerController } from '#src/components/form/controllers/DatePickerController'
+import { InputController } from '#src/components/form/controllers/InputController'
 import {
   NationalIdLookup,
   NationalIdLookupResults,
-} from '../../../../national-id-lookup/NationalIdLookup'
-import { DatePickerController } from '../../../controllers/DatePickerController'
-import { InputController } from '../../../controllers/InputController'
+} from '#src/components/national-id-lookup/NationalIdLookup'
+import { useUpdateApplication } from '#src/hooks/useUpdateApplication'
 
 type ErrorState = {
   title: string

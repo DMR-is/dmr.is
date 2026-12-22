@@ -3,7 +3,8 @@ import { OnEvent } from '@nestjs/event-emitter'
 
 import { type Logger, LOGGER_PROVIDER } from '@dmr.is/logging'
 
-import { LegalGazetteEvents } from '../../../core/constants'
+import { LegalGazetteEvents } from '#src/core/constants'
+
 import { ICommentService } from '../comment.service.interface'
 import {
   CreateAddPublicationEvent,

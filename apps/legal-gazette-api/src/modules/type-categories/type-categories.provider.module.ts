@@ -1,7 +1,8 @@
 import { Module } from '@nestjs/common'
 import { SequelizeModule } from '@nestjs/sequelize'
 
-import { TypeModel } from '../../models/type.model'
+import { TypeModel } from '#src/models/type.model'
+
 import { TypeCategoriesService } from './type-categories.service'
 import { ITypeCategoriesService } from './type-categories.service.interface'
 

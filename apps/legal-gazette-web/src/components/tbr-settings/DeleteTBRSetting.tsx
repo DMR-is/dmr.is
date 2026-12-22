@@ -3,8 +3,8 @@
 import { Button } from '@dmr.is/ui/components/island-is/Button'
 import { toast } from '@dmr.is/ui/components/island-is/ToastContainer'
 
-import { useTRPC } from '../../lib/trpc/client/trpc'
-import { TbrSettingsResult } from '../../lib/trpc/types'
+import { useTRPC } from '#src/lib/trpc/client/trpc'
+import { TbrSettingsResult } from '#src/lib/trpc/types'
 
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 

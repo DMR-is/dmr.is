@@ -4,7 +4,26 @@
   "overrides": [
     {
       "files": ["*.ts", "*.tsx", "*.js", "*.jsx"],
-      "rules": {}
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              "lodash",
+              "date-fns",
+              "date-fns/locale",
+              "styled-components",
+              "."
+            ],
+            "patterns": [
+              {
+                "group": ["../../**", "../.."],
+                "message": "Use the package's own subpath import, #src/... (package.json \"imports\"), instead of a relative path that climbs two or more folders."
+              }
+            ]
+          }
+        ]
+      }
     },
     {
       "files": ["*.ts", "*.tsx"],

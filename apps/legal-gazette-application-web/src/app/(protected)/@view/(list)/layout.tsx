@@ -1,7 +1,7 @@
 import { LGFooter } from '@dmr.is/ui/components/Footer/LGFooter'
 import { Stack } from '@dmr.is/ui/components/island-is/Stack'
 
-import { UmsoknirHero } from '../../../../components/hero/UmsoknirHero'
+import { UmsoknirHero } from '#src/components/hero/UmsoknirHero'
 
 export default function ViewListLayout({
   children,
