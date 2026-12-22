@@ -1,5 +1,5 @@
 {
-  "name": "shared-types-types",
+  "name": "types",
   "$schema": "../../../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "libs/shared/types/types/src",
   "projectType": "library",

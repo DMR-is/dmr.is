@@ -1,5 +1,5 @@
 {
-  "name": "dmr-shared-utils",
+  "name": "utils-shared",
   "$schema": "../../../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "libs/shared/utils/shared/src",
   "projectType": "library",

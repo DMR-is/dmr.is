@@ -1,5 +1,5 @@
 {
-  "name": "client-utils",
+  "name": "utils-client",
   "$schema": "../../../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "libs/shared/utils/client/src",
   "projectType": "library",

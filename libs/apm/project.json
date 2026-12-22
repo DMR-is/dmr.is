@@ -1,5 +1,5 @@
 {
-  "name": "@dmr.is/apm",
+  "name": "apm",
   "$schema": "../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "libs/apm/src",
   "projectType": "library",

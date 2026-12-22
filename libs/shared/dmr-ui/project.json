@@ -1,5 +1,5 @@
 {
-  "name": "shared-dmr-ui",
+  "name": "ui",
   "$schema": "../../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "libs/shared/dmr-ui/src",
   "projectType": "library",

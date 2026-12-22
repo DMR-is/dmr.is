@@ -1,5 +1,5 @@
 {
-  "name": "shared-decorators",
+  "name": "decorators",
   "$schema": "../../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "libs/shared/decorators/src",
   "projectType": "library",

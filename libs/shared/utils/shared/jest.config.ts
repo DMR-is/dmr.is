@@ -1,5 +1,5 @@
 export default {
-  displayName: 'dmr-shared-utils',
+  displayName: 'utils-shared',
   preset: '../../../../jest.preset.js',
   testEnvironment: 'node',
   transform: {

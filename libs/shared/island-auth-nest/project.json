@@ -1,5 +1,5 @@
 {
-  "name": "shared-island-auth-nest",
+  "name": "island-auth-nest",
   "$schema": "../../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "libs/shared/island-auth-nest/src",
   "projectType": "library",

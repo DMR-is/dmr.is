@@ -1,5 +1,5 @@
 export default {
-  displayName: 'shared-pipelines',
+  displayName: 'pipelines',
   preset: '../../../jest.preset.js',
   testEnvironment: 'node',
   transform: {

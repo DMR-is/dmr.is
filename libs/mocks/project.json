@@ -1,5 +1,5 @@
 {
-  "name": "journal-mock",
+  "name": "mocks",
   "$schema": "../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "libs/mocks/src",
   "projectType": "library",

@@ -1,5 +1,5 @@
 {
-  "name": "shared-island-regulations",
+  "name": "island-regulations",
   "$schema": "../../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "libs/shared/island-regulations/src",
   "projectType": "library",

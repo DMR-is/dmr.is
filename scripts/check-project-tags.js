@@ -42,26 +42,9 @@ const PACKAGE_SCOPE = '@dmr.is/'
 // package name when this check was added. Remove an entry when its project is
 // renamed; never add one.
 const NAME_BASELINE = {
-  '@dmr.is/apm': '@dmr.is/apm',
-  'client-utils': '@dmr.is/utils-client',
   'directorate-of-equality-api': '@dmr.is/doe-api',
   'directorate-of-equality-partner-api': 'directorate-of-equality-partner-api',
   'directorate-of-equality-web': '@dmr.is/doe-web',
-  'dmr-logging': '@dmr.is/logging',
-  'dmr-shared-utils': '@dmr.is/utils-shared',
-  dto: '@dmr.is/shared-dto',
-  'journal-mock': '@dmr.is/mocks',
-  schemas: '@dmr.is/legal-gazette-schemas',
-  'server-utils': '@dmr.is/utils-server',
-  'shared-decorators': '@dmr.is/decorators',
-  'shared-dmr-ui': '@dmr.is/ui',
-  'shared-dmr-ui-lazy': '@dmr.is/ui-lazy',
-  'shared-island-auth-nest': '@dmr.is/island-auth-nest',
-  'shared-island-regulations': '@dmr.is/island-regulations',
-  'shared-island-ui-theme': '@dmr.is/island-ui-theme',
-  'shared-pipelines': '@dmr.is/pipelines',
-  'shared-sequelize': '@dmr.is/db',
-  'shared-types-types': '@dmr.is/types',
 }
 
 // graph: the `graph` object of `nx graph --file` output.
