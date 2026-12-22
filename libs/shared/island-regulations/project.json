@@ -1,11 +1,11 @@
 {
-  "name": "shared-island-regulations",
+  "name": "island-regulations",
   "$schema": "../../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "libs/shared/island-regulations/src",
   "projectType": "library",
   "tags": ["scope:shared", "runtime:browser", "type:ui"],
   "metadata": {
-    "description": "Re-export of island.is vanilla-extract styling for regulation content, used by official-journal-web and shared-dmr-ui."
+    "description": "Re-export of island.is vanilla-extract styling for regulation content, used by official-journal-web and ui."
   },
   "targets": {
     "tsc": {

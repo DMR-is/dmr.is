@@ -1,5 +1,5 @@
 export default {
-  displayName: 'journal-mock',
+  displayName: 'mocks',
   preset: '../../jest.preset.js',
   testEnvironment: 'node',
   transform: {

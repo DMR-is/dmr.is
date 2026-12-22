@@ -1,5 +1,5 @@
 {
-  "name": "shared-island-ui-theme",
+  "name": "island-ui-theme",
   "$schema": "../../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "libs/shared/island-ui-theme/src",
   "projectType": "library",

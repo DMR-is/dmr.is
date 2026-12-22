@@ -1,11 +1,11 @@
 {
-  "name": "dmr-shared-utils",
+  "name": "utils-shared",
   "$schema": "../../../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "libs/shared/utils/shared/src",
   "projectType": "library",
   "tags": ["scope:shared", "runtime:universal", "type:util"],
   "metadata": {
-    "description": "Runtime-neutral helpers for dates, debouncing, object access and legacy HTML cleaning and sanitising, used by the APIs, web apps, legal-gazette-html and shared-dmr-ui."
+    "description": "Runtime-neutral helpers for dates, debouncing, object access and legacy HTML cleaning and sanitising, used by the APIs, web apps, legal-gazette-html and ui."
   },
   "targets": {
     "tsc": {

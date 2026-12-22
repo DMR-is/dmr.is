@@ -1,11 +1,11 @@
 {
-  "name": "shared-island-auth-nest",
+  "name": "island-auth-nest",
   "$schema": "../../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "libs/shared/island-auth-nest/src",
   "projectType": "library",
   "tags": ["scope:shared", "runtime:server", "type:platform"],
   "metadata": {
-    "description": "Re-export of island.is auth-nest-tools guards and user types, used by the APIs, domain modules and shared-decorators."
+    "description": "Re-export of island.is auth-nest-tools guards and user types, used by the APIs, domain modules and decorators."
   },
   "targets": {
     "tsc": {

@@ -1,5 +1,5 @@
 export default {
-  displayName: 'server-utils',
+  displayName: 'utils-server',
   preset: '../../../../jest.preset.js',
   testEnvironment: 'node',
   transform: {

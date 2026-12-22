@@ -1,5 +1,5 @@
 export default {
-  displayName: 'shared-dmr-ui',
+  displayName: 'ui',
   preset: '../../../jest.preset.js',
   testEnvironment: 'jsdom',
   transform: {

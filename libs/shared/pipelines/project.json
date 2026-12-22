@@ -1,5 +1,5 @@
 {
-  "name": "shared-pipelines",
+  "name": "pipelines",
   "$schema": "../../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "libs/shared/pipelines/src",
   "projectType": "library",
