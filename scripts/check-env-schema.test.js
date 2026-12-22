@@ -58,6 +58,29 @@ test('reads destructuring, with defaults and renames, but not rest', () => {
   )
 })
 
+test('a comma or brace inside a default is not syntax', () => {
+  assert.deepEqual(
+    extractEnvReads(
+      [
+        "const { SCOPES = 'openid,profile', SHAPE = '{a}',",
+        '  LAST } = process.env',
+      ].join('\n'),
+    ),
+    [
+      { name: 'SCOPES', line: 1 },
+      { name: 'SHAPE', line: 1 },
+      { name: 'LAST', line: 2 },
+    ],
+  )
+})
+
+test('reads through optional chaining', () => {
+  assert.deepEqual(names("process.env?.ALPHA ?? process.env?.['BRAVO']"), [
+    'ALPHA',
+    'BRAVO',
+  ])
+})
+
 test('does not treat destructuring of a property as a read of process.env', () => {
   assert.deepEqual(names('const { A } = process.env.NESTED'), ['NESTED'])
 })

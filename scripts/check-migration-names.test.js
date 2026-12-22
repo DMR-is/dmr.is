@@ -2,12 +2,15 @@
 // job.
 
 const assert = require('node:assert/strict')
+const { execFileSync } = require('node:child_process')
 const fs = require('node:fs')
+const os = require('node:os')
 const path = require('node:path')
 const { test } = require('node:test')
 
 const {
   FOLDERS,
+  addedSince,
   findMigrationNameProblems,
   isRealDate,
 } = require('./check-migration-names')
@@ -25,6 +28,50 @@ test('every configured folder exists', () => {
       fs.statSync(path.join(__dirname, '..', folder)).isDirectory(),
       folder,
     )
+  }
+})
+
+test('every .sequelizerc migrations folder is configured', () => {
+  const root = path.join(__dirname, '..')
+  const folders = fs
+    .readdirSync(path.join(root, 'apps'))
+    .filter((app) =>
+      fs.existsSync(path.join(root, 'apps', app, '.sequelizerc')),
+    )
+    .map((app) => {
+      const rc = fs.readFileSync(
+        path.join(root, 'apps', app, '.sequelizerc'),
+        'utf8',
+      )
+      const folder = /'migrations-path': path\.resolve\('([^']+)'\)/.exec(rc)
+      return path.posix.join('apps', app, folder?.[1] ?? '<not found>')
+    })
+  assert.deepEqual(folders.sort(), Object.keys(FOLDERS).sort())
+})
+
+test('sees an added file whose name git would quote', () => {
+  const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'migration-names-'))
+  const git = (...args) =>
+    execFileSync(
+      'git',
+      ['-c', 'user.name=test', '-c', 'user.email=test@example.com', ...args],
+      { cwd: repo, stdio: 'pipe' },
+    )
+  try {
+    const file = `${LG}/m-20261222-b\u00e6ta-vi\u00f0.js`
+    git('init', '-q')
+    git('commit', '-q', '--no-verify', '--allow-empty', '-m', 'base')
+    git('update-ref', 'refs/remotes/origin/main', 'HEAD')
+    fs.mkdirSync(path.join(repo, LG), { recursive: true })
+    fs.writeFileSync(path.join(repo, file), '')
+    git('add', '.')
+    git('commit', '-q', '--no-verify', '-m', 'add')
+
+    const added = addedSince('main', repo)
+    assert.deepEqual(added, [file])
+    assert.equal(problems(...added).length, 1)
+  } finally {
+    fs.rmSync(repo, { recursive: true, force: true })
   }
 })
 

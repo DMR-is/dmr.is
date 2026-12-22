@@ -90,11 +90,14 @@ const findMigrationNameProblems = (addedFiles) => {
   return problems
 }
 
-const addedSince = (base) =>
+// -z because git otherwise quotes and escapes a path with a non-ASCII letter,
+// which then matches no folder above and is silently skipped.
+const addedSince = (base, cwd = process.cwd()) =>
   execFileSync(
     'git',
     [
       'diff',
+      '-z',
       '--name-only',
       '--diff-filter=A',
       '--no-renames',
@@ -102,9 +105,9 @@ const addedSince = (base) =>
       '--',
       ...Object.keys(FOLDERS),
     ],
-    { encoding: 'utf8' },
+    { cwd, encoding: 'utf8' },
   )
-    .split('\n')
+    .split('\0')
     .filter(Boolean)
 
 const main = () => {
@@ -143,6 +146,7 @@ if (require.main === module) main()
 
 module.exports = {
   FOLDERS,
+  addedSince,
   findMigrationNameProblems,
   isRealDate,
 }

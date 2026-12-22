@@ -16,7 +16,8 @@
 // A barrel is a file that, once comments are removed, holds nothing but
 // re-exports (export * from, export * as x from, export { a } from, export
 // type { a } from) plus, optionally, imports and bare export lists
-// (import { a } from './a' with export { a }), and at least one export.
+// (import { a } from './a' with export { a }), and at least one export. A
+// leading 'use client' or 'use server' does not change that.
 // Anything else, such as a const built from its imports, makes it a module
 // with a job, not a barrel. This is a pattern match over whole statements,
 // not a TypeScript parse; a file it cannot fully account for is not a barrel,
@@ -54,8 +55,10 @@ const IMPORT = new RegExp(
   'g',
 )
 
+const DIRECTIVES = /^(?:\s*(['"])use (?:client|server)\1\s*;?)+/
+
 const isBarrel = (source) => {
-  let rest = stripComments(source)
+  let rest = stripComments(source).replace(DIRECTIVES, ' ')
   let exports = 0
   rest = rest.replace(RE_EXPORT, () => {
     exports += 1

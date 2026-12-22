@@ -19,7 +19,7 @@
 //   those are is the Nx graph's business, not this check's.
 //
 // What counts as a read, after comments are stripped:
-//   process.env.NAME
+//   process.env.NAME     (also process.env?.NAME, here and below)
 //   process.env['NAME']  (also "NAME" and `NAME` without ${})
 //   process.env[CONST]   when the file has `const CONST = 'NAME'`
 //   const { NAME, OTHER = 'x', THIRD: alias } = process.env
@@ -75,6 +75,12 @@ const stripComments = (source) =>
     (match, literal) => literal ?? match.replace(/[^\n]/g, ' '),
   )
 
+const blankStrings = (source) =>
+  source.replace(
+    /"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`/g,
+    (literal) => literal.replace(/[^\n]/g, ' '),
+  )
+
 const lineAt = (source, index) => source.slice(0, index).split('\n').length
 
 // Returns [{ name, line }] for every environment read in a file, in order.
@@ -91,7 +97,7 @@ const extractEnvReads = (rawSource) => {
 
   for (const m of source.matchAll(
     new RegExp(
-      `\\bprocess\\.env(?:\\.(${NAME})|\\[\\s*(?:(['"\`])(${NAME})\\2|(${NAME}))\\s*\\])`,
+      `\\bprocess\\.env(?:\\??\\.(${NAME})|(?:\\?\\.)?\\[\\s*(?:(['"\`])(${NAME})\\2|(${NAME}))\\s*\\])`,
       'g',
     ),
   )) {
@@ -100,8 +106,10 @@ const extractEnvReads = (rawSource) => {
   }
 
   // const { A, B = 'x', C: alias, ...rest } = process.env
-  for (const m of source.matchAll(
-    /\{([^{}]*)\}\s*=\s*process\.env\b(?!\s*[.[])/g,
+  // Matched with string contents blanked, so a comma or brace inside a default
+  // is not taken for syntax.
+  for (const m of blankStrings(source).matchAll(
+    /\{([^{}]*)\}\s*=\s*process\.env\b(?!\s*(?:\?\.|[.[]))/g,
   )) {
     let offset = m.index + 1
     for (const part of m[1].split(',')) {

@@ -89,6 +89,13 @@ test('checks index files under apps/<app>/src/ only', () => {
 
 const barrel = "export * from './a'\n"
 
+test("a leading 'use client' or 'use server' does not hide a barrel", () => {
+  assert.equal(isBarrel(`'use client'\n\n${barrel}`), true)
+  assert.equal(isBarrel(`// note\n"use server";\n${barrel}`), true)
+  assert.equal(isBarrel(`'use strict'\n${barrel}`), false)
+  assert.equal(isBarrel("'use client'\nexport const x = 1\n"), false)
+})
+
 test('reports a barrel missing from the baseline', () => {
   assert.deepEqual(
     findAppBarrels(
