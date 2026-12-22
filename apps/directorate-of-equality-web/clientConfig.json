@@ -9152,6 +9152,10 @@
               { "$ref": "#/components/schemas/CompanyEmailChannelEnum" }
             ]
           },
+          "reportType": {
+            "description": "Which report the message is about, chosen by the admin. Decides the case template a mailbox letter is filed under in One: SALARY → EFTIRLIT-SKYRSLA, EQUALITY → EFTIRLIT-J-AAETLUN. Stored for both channels.",
+            "allOf": [{ "$ref": "#/components/schemas/ReportTypeEnum" }]
+          },
           "companyIds": {
             "description": "Send to these companies explicitly, whatever the register would hide by default — the admin chose each one. Quarantined companies are still skipped. Mutually exclusive with `filter`.",
             "type": "array",
@@ -9179,7 +9183,7 @@
             }
           }
         },
-        "required": ["subject", "bodyHtml", "channel"]
+        "required": ["subject", "bodyHtml", "channel", "reportType"]
       },
       "CompanyEmailDeliverablePreviewDto": {
         "type": "object",
@@ -9722,7 +9726,9 @@
           "EQUALITY_REPORT_DENIED",
           "SALARY_REPORT_DEADLINE_REMINDER",
           "EQUALITY_REPORT_DEADLINE_REMINDER",
-          "COMPANY_MESSAGE"
+          "COMPANY_MESSAGE",
+          "COMPANY_MESSAGE_SALARY",
+          "COMPANY_MESSAGE_EQUALITY"
         ]
       },
       "MailboxDeliveryStatusEnum": {

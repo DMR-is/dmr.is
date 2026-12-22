@@ -7,9 +7,17 @@ SendDocToIslandIs. Each delivery is one row in `mailbox_delivery`.
 Three callers, all in doe-api: the notice dispatcher (`notice-dispatch/`, the
 submission receipt and the approval and denial letters, from `notice_outbox`),
 the deadline-reminder task, and the company-register message send
-(`company-email/`, kind `COMPANY_MESSAGE`, keyed on the batch id).
+(`company-email/`, kind `COMPANY_MESSAGE_SALARY` or `COMPANY_MESSAGE_EQUALITY` by the
+batch's `report_type`, keyed on the batch id; `COMPANY_MESSAGE` for a batch from before
+21 Dec 2026).
 
-A `COMPANY_MESSAGE` key is called again only when a batch is resumed: the
+The two new message kinds each have their own case template (`EFTIRLIT-SKYRSLA`,
+`EFTIRLIT-J-AAETLUN`); the legacy `COMPANY_MESSAGE` keeps the equality-plan one.
+The case is left open, as for the report kinds: CreateCase finds-or-creates by kennitala
+and template, so a company's later messages of the same type go in the same case, and
+Jafnréttisstofa files the company's replies there (their choice, 21 Dec 2026).
+
+A company-message key is called again only when a batch is resumed: the
 `CompanyEmailResumeTask` (doe-api, every five minutes) finishes a QUEUED or
 SENDING batch whose process left it, by its `company_email.heartbeat_at`, under
 the same keys, one batch per run and only batches from the last 24 hours. An
@@ -39,8 +47,9 @@ A company gets a letter only when all three hold:
    dev it names only Jafnréttisstofa's own kennitala.
 3. The kind has a case template and a valid island.is Category/Type in
    `mailbox-delivery.kinds.ts`. Every kind in use has both (`SKYRSLA` salary,
-   `J-AAETLUN` equality, confirmed by Jafnréttisstofa 30 Sep 2026; Atvinna /
-   Tilkynning, chosen 26 Nov 2026). `OVERDUE_NOTICE` and `FINES_PRECURSOR`
+   `J-AAETLUN` equality, confirmed by Jafnréttisstofa 30 Sep 2026;
+   `EFTIRLIT-SKYRSLA` and `EFTIRLIT-J-AAETLUN` for company messages, created
+   17 Dec 2026; Atvinna / Tilkynning, chosen 26 Nov 2026). `OVERDUE_NOTICE` and `FINES_PRECURSOR`
    have neither: nothing sends them yet. A kind without them answers
    `UNCONFIGURED`, logged at error, before it writes a row. (A delivery whose
    template is unset after it reached One, by a rollback, answers as its row

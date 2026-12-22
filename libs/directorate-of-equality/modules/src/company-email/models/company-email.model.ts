@@ -10,6 +10,7 @@ import {
 import { MutableModel, MutableTable } from '@dmr.is/shared-models-base'
 
 import { DoeModels } from '../../constants'
+import { ReportTypeEnum } from '../../report/models/report.enums'
 import type { UserModel as UserModelRef } from '../../user/models/user.model'
 import { UserModel } from '../../user/models/user.model'
 import { CompanyEmailStatusEnum } from './company-email.enums'
@@ -37,6 +38,7 @@ type CompanyEmailAttributes = {
   copySentAt: Date | null
   completedAt: Date | null
   heartbeatAt: Date | null
+  reportType: ReportTypeEnum | null
 }
 
 type CompanyEmailCreateAttributes = {
@@ -49,6 +51,7 @@ type CompanyEmailCreateAttributes = {
   copySentAt?: Date | null
   completedAt?: Date | null
   heartbeatAt?: Date | null
+  reportType?: ReportTypeEnum | null
 }
 
 @MutableTable({ tableName: DoeModels.COMPANY_EMAIL })
@@ -121,6 +124,19 @@ export class CompanyEmailModel extends MutableModel<
    */
   @Column({ type: DataType.DATE, allowNull: true, field: 'heartbeat_at' })
   heartbeatAt!: Date | null
+
+  /**
+   * Which report the message is about, chosen by the admin: it decides the
+   * One case template a mailbox letter is filed under
+   * (`companyMessageKind`). Null on every batch from before 21 Dec 2026,
+   * whose letters went under the equality-plan template.
+   */
+  @Column({
+    type: DataType.ENUM(...Object.values(ReportTypeEnum)),
+    allowNull: true,
+    field: 'report_type',
+  })
+  reportType!: ReportTypeEnum | null
 
   @BelongsTo(() => UserModel, {
     foreignKey: 'createdByUserId',

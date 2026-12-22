@@ -19,6 +19,7 @@ import {
   isMailboxDeliveryEnabled,
 } from '../mailbox-delivery/mailbox-delivery.service.interface'
 import {
+  isCompanyMessageKind,
   MailboxDeliveryKindEnum,
   MailboxDeliveryStatusEnum,
   MailboxDeliveryStepEnum,
@@ -367,7 +368,7 @@ export class NoticeIssuesService implements INoticeIssuesService {
     // The delivery is settled already and cannot be reconciled again, so a
     // failure here must not turn the request into an error that invites a
     // retry the route would refuse: it is logged for a person to fix by hand.
-    if (delivery.kind === MailboxDeliveryKindEnum.COMPANY_MESSAGE) {
+    if (isCompanyMessageKind(delivery.kind)) {
       try {
         await this.companyEmailService.settleReconciledMailbox(
           discriminatorFromKey(delivery.idempotencyKey),

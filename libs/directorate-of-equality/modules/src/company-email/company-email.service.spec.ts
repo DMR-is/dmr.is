@@ -15,6 +15,7 @@ import { CompanyMailRecipient } from '../company/company.service.interface'
 import { CompanyStatusEnum } from '../company/models/company.enums'
 import { CompanyEventTypeEnum } from '../company/models/company-event.model'
 import { ImportUploadBoundary } from '../import-upload/import-upload.service.interface'
+import { ReportTypeEnum } from '../report/models/report.enums'
 import { mergePdfs } from '../report-pdf/lib/merge'
 import { SendCompanyEmailDto } from './dto/send-company-email.dto'
 import {
@@ -103,6 +104,7 @@ describe('CompanyEmailService', () => {
     subject: 'Áminning',
     bodyHtml: '<p>Halló</p>',
     channel: CompanyEmailChannelEnum.EMAIL,
+    reportType: ReportTypeEnum.EQUALITY,
     companyIds: ['company-1'],
   }
 
@@ -328,6 +330,7 @@ describe('CompanyEmailService', () => {
           subject: 'a',
           bodyHtml: '<p>b</p>',
           channel: CompanyEmailChannelEnum.EMAIL,
+          reportType: ReportTypeEnum.EQUALITY,
         }),
       ).rejects.toBeInstanceOf(BadRequestException)
     })
@@ -338,6 +341,7 @@ describe('CompanyEmailService', () => {
           subject: 'a',
           bodyHtml: '<p>b</p>',
           channel: CompanyEmailChannelEnum.EMAIL,
+          reportType: ReportTypeEnum.EQUALITY,
           companyIds: ['company-1'],
           filter: {} as never,
         }),
@@ -353,6 +357,7 @@ describe('CompanyEmailService', () => {
         subject: 'a',
         bodyHtml: '<p>b</p>',
         channel: CompanyEmailChannelEnum.EMAIL,
+        reportType: ReportTypeEnum.EQUALITY,
         filter: { quarantined: false } as never,
       })
 
@@ -1292,12 +1297,15 @@ describe('CompanyEmailService', () => {
 
       await service.send(mailboxDto, 'user-1')
 
+      expect(companyEmailModel.create).toHaveBeenCalledWith(
+        expect.objectContaining({ reportType: ReportTypeEnum.EQUALITY }),
+      )
       expect(mailboxDeliveryService.deliverToMailbox).toHaveBeenCalledWith(
         expect.objectContaining({
-          kind: 'COMPANY_MESSAGE',
+          kind: 'COMPANY_MESSAGE_EQUALITY',
           companyId: row.companyId,
           subject: mailboxDto.subject,
-          idempotencyKey: `mailbox-delivery:v1:COMPANY_MESSAGE:${
+          idempotencyKey: `mailbox-delivery:v1:COMPANY_MESSAGE_EQUALITY:${
             row.companyId
           }:${batchId.toUpperCase()}`,
         }),
@@ -1314,6 +1322,23 @@ describe('CompanyEmailService', () => {
         CompanyEmailChannelEnum.MAILBOX,
         'user-1',
         'sent í stafrænt pósthólf á island.is',
+      )
+    })
+
+    it('files a message about the salary report under its own kind', async () => {
+      recipientModel.findAll.mockResolvedValue([makeMailboxRow()])
+      mailboxDeliveryService.deliverToMailbox.mockResolvedValue({
+        status: 'SENT',
+        deliveryId: 'd-1',
+      })
+
+      await service.send(
+        { ...mailboxDto, reportType: ReportTypeEnum.SALARY },
+        'user-1',
+      )
+
+      expect(mailboxDeliveryService.deliverToMailbox).toHaveBeenCalledWith(
+        expect.objectContaining({ kind: 'COMPANY_MESSAGE_SALARY' }),
       )
     })
 
@@ -2064,14 +2089,15 @@ describe('CompanyEmailService', () => {
       expect(companyEmailModel.update).not.toHaveBeenCalled()
     })
 
-    it('resumes a mailbox row under the delivery key the first run used', async () => {
+    it('resumes a batch from before the case templates under its old key', async () => {
       const row = makeResumeRow({
         channel: CompanyEmailChannelEnum.MAILBOX,
         companyId: '0b1c9f5e-6a43-4c1e-9d2f-1f2a3b4c5d6e',
       })
       companyEmailModel.findOne
         .mockResolvedValueOnce(
-          makeBatch({ id: resumeBatchId, attachments: [] }),
+          // The migration leaves `report_type` NULL on every older batch.
+          makeBatch({ id: resumeBatchId, attachments: [], reportType: null }),
         )
         .mockResolvedValue({ status: CompanyEmailStatusEnum.SENDING })
       recipientModel.findAll.mockResolvedValue([row])
@@ -2085,6 +2111,36 @@ describe('CompanyEmailService', () => {
       expect(mailboxDeliveryService.deliverToMailbox).toHaveBeenCalledWith(
         expect.objectContaining({
           idempotencyKey: `mailbox-delivery:v1:COMPANY_MESSAGE:0b1c9f5e-6a43-4c1e-9d2f-1f2a3b4c5d6e:${resumeBatchId.toUpperCase()}`,
+        }),
+      )
+    })
+
+    it('resumes a mailbox row under the kind of the batch report type', async () => {
+      const row = makeResumeRow({
+        channel: CompanyEmailChannelEnum.MAILBOX,
+        companyId: '0b1c9f5e-6a43-4c1e-9d2f-1f2a3b4c5d6e',
+      })
+      companyEmailModel.findOne
+        .mockResolvedValueOnce(
+          makeBatch({
+            id: resumeBatchId,
+            attachments: [],
+            reportType: ReportTypeEnum.SALARY,
+          }),
+        )
+        .mockResolvedValue({ status: CompanyEmailStatusEnum.SENDING })
+      recipientModel.findAll.mockResolvedValue([row])
+      mailboxDeliveryService.deliverToMailbox.mockResolvedValue({
+        status: 'SENT',
+        deliveryId: 'd-1',
+      })
+
+      await service.resumeBatch(resumeBatchId)
+
+      expect(mailboxDeliveryService.deliverToMailbox).toHaveBeenCalledWith(
+        expect.objectContaining({
+          kind: 'COMPANY_MESSAGE_SALARY',
+          idempotencyKey: `mailbox-delivery:v1:COMPANY_MESSAGE_SALARY:0b1c9f5e-6a43-4c1e-9d2f-1f2a3b4c5d6e:${resumeBatchId.toUpperCase()}`,
         }),
       )
     })

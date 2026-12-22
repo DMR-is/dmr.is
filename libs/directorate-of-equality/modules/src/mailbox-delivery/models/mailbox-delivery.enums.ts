@@ -19,8 +19,30 @@ export enum MailboxDeliveryKindEnum {
   EQUALITY_REPORT_DENIED = 'EQUALITY_REPORT_DENIED',
   SALARY_REPORT_DEADLINE_REMINDER = 'SALARY_REPORT_DEADLINE_REMINDER',
   EQUALITY_REPORT_DEADLINE_REMINDER = 'EQUALITY_REPORT_DEADLINE_REMINDER',
-  /** A free-text message an admin sends from the company register. */
+  /**
+   * A free-text message an admin sent from the company register before the
+   * message case templates (21 Dec 2026). No new batch uses it; a resumed
+   * batch from before then still writes it, so its delivery keys stay the same.
+   */
   COMPANY_MESSAGE = 'COMPANY_MESSAGE',
+  /** A free-text message from the company register about salary reporting. */
+  COMPANY_MESSAGE_SALARY = 'COMPANY_MESSAGE_SALARY',
+  /** A free-text message from the company register about the equality plan. */
+  COMPANY_MESSAGE_EQUALITY = 'COMPANY_MESSAGE_EQUALITY',
+}
+
+/**
+ * The kinds that carry a free-text message from the company register. Its
+ * key's discriminator is the company-email batch id.
+ */
+const COMPANY_MESSAGE_KINDS: readonly MailboxDeliveryKindEnum[] = [
+  MailboxDeliveryKindEnum.COMPANY_MESSAGE,
+  MailboxDeliveryKindEnum.COMPANY_MESSAGE_SALARY,
+  MailboxDeliveryKindEnum.COMPANY_MESSAGE_EQUALITY,
+]
+
+export function isCompanyMessageKind(kind: MailboxDeliveryKindEnum): boolean {
+  return COMPANY_MESSAGE_KINDS.includes(kind)
 }
 
 /**
