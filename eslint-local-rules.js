@@ -737,4 +737,39 @@ module.exports = {
       }
     },
   },
+  /**
+   * The Legal Gazette webs merge their tRPC routers flat with mergeRouters,
+   * so every procedure is called as trpc.<procedure>. Nesting a router inside
+   * router({ ... }) would add a path segment to every call site. Only a value
+   * that names a router (an identifier ending in Router, or an inline
+   * router()/mergeRouters() call) is reported, so procedures assigned from a
+   * variable stay allowed.
+   */
+  'no-nested-trpc-routers': {
+    meta: {
+      type: 'suggestion',
+      docs: {
+        description:
+          'merge tRPC routers flat with mergeRouters instead of nesting them',
+        category: 'Best Practices',
+        recommended: false,
+      },
+      messages: {
+        nestedRouter:
+          'Merge tRPC routers flat with mergeRouters(...) instead of nesting one inside router({ ... }).',
+      },
+      schema: [],
+    },
+    create: function (context) {
+      const report = (node) =>
+        context.report({ node, messageId: 'nestedRouter' })
+      const routerProperty =
+        'CallExpression:matches([callee.name="router"], [callee.property.name="router"]) > ObjectExpression > Property'
+      return {
+        [`${routerProperty} > Identifier.value[name=/Router$/]`]: report,
+        [`${routerProperty} > CallExpression.value:matches([callee.name=/^(router|mergeRouters)$/], [callee.property.name=/^(router|mergeRouters)$/])`]:
+          report,
+      }
+    },
+  },
 }
