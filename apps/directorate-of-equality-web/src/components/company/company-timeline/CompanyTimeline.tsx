@@ -8,6 +8,8 @@ import { Button } from '@dmr.is/ui/components/island-is/Button'
 import { Input } from '@dmr.is/ui/components/island-is/Input'
 import { Text } from '@dmr.is/ui/components/island-is/Text'
 
+import { TimelineFeed } from '#src/components/report/report-tabs/comments/timeline/TimelineFeed'
+import { TimelineItem } from '#src/components/report/report-tabs/comments/timeline/timelineHelpers'
 import {
   ApiKeyDto,
   CommentVisibilityEnum,
@@ -18,17 +20,15 @@ import {
   ReportRoleEnum,
   ReportStatusEnum,
   ReportTimelineItemKindEnum,
-} from '../../../gen/fetch'
-import { formatDateIS } from '../../../lib/constants'
+} from '#src/gen/fetch/index'
+import { formatDateIS } from '#src/lib/constants'
 import {
   companiesText,
   noticeIssuesText,
   reportText,
   sharedText,
-} from '../../../lib/text'
-import { useTRPC } from '../../../lib/trpc/client/trpc'
-import { TimelineFeed } from '../../report/report-tabs/comments/timeline/TimelineFeed'
-import { TimelineItem } from '../../report/report-tabs/comments/timeline/timelineHelpers'
+} from '#src/lib/text'
+import { useTRPC } from '#src/lib/trpc/client/trpc'
 
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 

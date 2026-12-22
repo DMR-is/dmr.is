@@ -6,7 +6,7 @@ import { GridContainer } from '@dmr.is/ui/components/island-is/GridContainer'
 import { GridRow } from '@dmr.is/ui/components/island-is/GridRow'
 import { SkeletonLoader } from '@dmr.is/ui/components/island-is/SkeletonLoader'
 
-import { CompanyDetailContainer } from '../../../../containers/company/CompanyDetailContainer'
+import { CompanyDetailContainer } from '#src/containers/company/CompanyDetailContainer'
 
 export default async function CompanyPage({
   params,

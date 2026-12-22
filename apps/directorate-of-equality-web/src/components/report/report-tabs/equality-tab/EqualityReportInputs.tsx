@@ -2,7 +2,7 @@ import { Box } from '@dmr.is/ui/components/island-is/Box'
 import { DatePicker } from '@dmr.is/ui/components/island-is/DatePicker'
 import { Input } from '@dmr.is/ui/components/island-is/Input'
 
-import { reportText } from '../../../../lib/text'
+import { reportText } from '#src/lib/text'
 interface EqualityReportInputsProps {
   supervisor?: string
   approvalDate?: Date

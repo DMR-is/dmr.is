@@ -12,10 +12,11 @@ import { Text } from '@dmr.is/ui/components/island-is/Text'
 import {
   CompanyEmailCandidateDto,
   CompanyEmailChannelEnum,
-} from '../../gen/fetch'
-import { useAllCompanies } from '../../hooks/useAllCompanies'
-import { companiesText } from '../../lib/text'
-import { formatNationalId } from '../../lib/utils'
+} from '#src/gen/fetch/index'
+import { useAllCompanies } from '#src/hooks/useAllCompanies'
+import { companiesText } from '#src/lib/text'
+import { formatNationalId } from '#src/lib/utils'
+
 import * as styles from './CompanyEmailRecipientPicker.css'
 
 const t = companiesText.sendEmail

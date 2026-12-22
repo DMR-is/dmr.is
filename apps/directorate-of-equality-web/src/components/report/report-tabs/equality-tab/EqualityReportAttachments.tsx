@@ -8,8 +8,8 @@ import { toast } from '@dmr.is/ui/components/island-is/ToastContainer'
 
 import { AlertMessage, Button, Stack, Text } from '@island.is/island-ui/core'
 
-import { reportText } from '../../../../lib/text'
-import { useTRPC } from '../../../../lib/trpc/client/trpc'
+import { reportText } from '#src/lib/text'
+import { useTRPC } from '#src/lib/trpc/client/trpc'
 
 type EqualityReportAttachmentsProps = {
   /** The equality report whose fylgiskjöl to list. */

@@ -23,9 +23,10 @@ import {
   type SalaryChartPointDto,
   type WageGapDecompositionDto,
   type WageGapEmployeeDto,
-} from '../../../../gen/fetch'
-import { reportText, sharedText } from '../../../../lib/text'
-import { formatHourlyRate, formatPercent } from '../../../../lib/utils'
+} from '#src/gen/fetch/index'
+import { reportText, sharedText } from '#src/lib/text'
+import { formatHourlyRate, formatPercent } from '#src/lib/utils'
+
 import { CohortSummary } from './CohortSummary'
 import * as styles from './SalaryDistributionChart.css'
 function formatSalary(v: number) {

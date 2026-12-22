@@ -2,15 +2,16 @@ import { Box } from '@dmr.is/ui/components/island-is/Box'
 import { Stack } from '@dmr.is/ui/components/island-is/Stack'
 import { Text } from '@dmr.is/ui/components/island-is/Text'
 
+import { StatisticCard } from '#src/components/StatisticCard'
 import {
   type NeutralComparisonDto,
   NeutralGapDirectionEnum,
   SalaryDataBasisEnum,
   type WageGapDecompositionDto,
-} from '../../../../gen/fetch'
-import { reportText } from '../../../../lib/text'
-import { formatPercent, formatSalary } from '../../../../lib/utils'
-import { StatisticCard } from '../../../StatisticCard'
+} from '#src/gen/fetch/index'
+import { reportText } from '#src/lib/text'
+import { formatPercent, formatSalary } from '#src/lib/utils'
+
 import { SalaryDataBasis } from './SalaryDataBasis'
 
 const t = reportText.salaryTab

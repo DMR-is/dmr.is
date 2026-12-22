@@ -4,12 +4,12 @@ import { useState } from 'react'
 
 import { Tabs } from '@island.is/island-ui/core'
 
-import { CompanyApiKeysTab } from '../../components/company/company-tabs/api-keys-tab/CompanyApiKeysTab'
-import { CompanyDetailInfoTab } from '../../components/company/company-tabs/info-tab/CompanyDetailInfoTab'
-import { CompanyLegacyTab } from '../../components/company/company-tabs/legacy-tab/CompanyLegacyTab'
-import { CompanyReportsTab } from '../../components/company/company-tabs/reports-tab/CompanyReportsTab'
-import { CompanyDto } from '../../gen/fetch'
-import { companiesText } from '../../lib/text'
+import { CompanyApiKeysTab } from '#src/components/company/company-tabs/api-keys-tab/CompanyApiKeysTab'
+import { CompanyDetailInfoTab } from '#src/components/company/company-tabs/info-tab/CompanyDetailInfoTab'
+import { CompanyLegacyTab } from '#src/components/company/company-tabs/legacy-tab/CompanyLegacyTab'
+import { CompanyReportsTab } from '#src/components/company/company-tabs/reports-tab/CompanyReportsTab'
+import { CompanyDto } from '#src/gen/fetch/index'
+import { companiesText } from '#src/lib/text'
 
 const t = companiesText.detailView
 

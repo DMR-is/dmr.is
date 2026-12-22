@@ -14,10 +14,10 @@ import {
   CompanyDto,
   CompanySizeEnum,
   ReportTypeEnum,
-} from '../../../../gen/fetch'
-import { companiesText } from '../../../../lib/text'
-import { useTRPC } from '../../../../lib/trpc/client/trpc'
-import { formatTimestampDate } from '../../../../lib/utils'
+} from '#src/gen/fetch/index'
+import { companiesText } from '#src/lib/text'
+import { useTRPC } from '#src/lib/trpc/client/trpc'
+import { formatTimestampDate } from '#src/lib/utils'
 
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 

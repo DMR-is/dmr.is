@@ -5,14 +5,15 @@ import { Button } from '@dmr.is/ui/components/island-is/Button'
 import { Tag } from '@dmr.is/ui/components/island-is/Tag'
 import { Text } from '@dmr.is/ui/components/island-is/Text'
 
+import { CompanyEmailDetail } from '#src/components/company/company-timeline/CompanyEmailDetail'
 import {
   CommentVisibilityEnum,
   ReportEventTypeEnum,
   ReportTimelineItemKindEnum,
   ReportTypeEnum,
-} from '../../../../../gen/fetch'
-import { reportText, sharedText } from '../../../../../lib/text'
-import { CompanyEmailDetail } from '../../../../company/company-timeline/CompanyEmailDetail'
+} from '#src/gen/fetch/index'
+import { reportText, sharedText } from '#src/lib/text'
+
 import { TimelineEntryIcon } from './TimelineEntryIcon'
 import {
   formatRelativeDate,

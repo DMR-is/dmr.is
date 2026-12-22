@@ -10,9 +10,10 @@ import { Inline } from '@dmr.is/ui/components/island-is/Inline'
 import { Tag } from '@dmr.is/ui/components/island-is/Tag'
 import { Text } from '@dmr.is/ui/components/island-is/Text'
 
-import { companiesText } from '../../lib/text'
-import { useTRPC } from '../../lib/trpc/client/trpc'
-import { EMPLOYEE_RANGES } from '../../lib/utils'
+import { companiesText } from '#src/lib/text'
+import { useTRPC } from '#src/lib/trpc/client/trpc'
+import { EMPLOYEE_RANGES } from '#src/lib/utils'
+
 import { type CompanyFilters, type FilterOption } from './CompanyFilter'
 import {
   EXPIRES_FILTER_OPTIONS,

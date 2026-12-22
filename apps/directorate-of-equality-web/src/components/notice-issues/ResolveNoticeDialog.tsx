@@ -17,10 +17,11 @@ import {
   NoticeIssueActionEnum,
   type NoticeIssueRowDto,
   NoticeReasonEnum,
-} from '../../gen/fetch/types.gen'
-import { formatDateIS, NAV_PATHS } from '../../lib/constants'
-import { noticeIssuesText, sharedText } from '../../lib/text'
-import { useTRPC } from '../../lib/trpc/client/trpc'
+} from '#src/gen/fetch/types.gen'
+import { formatDateIS, NAV_PATHS } from '#src/lib/constants'
+import { noticeIssuesText, sharedText } from '#src/lib/text'
+import { useTRPC } from '#src/lib/trpc/client/trpc'
+
 import { hasNoRecipient, isReminder } from './noticeIssueLabels'
 
 import { useMutation, useQueryClient } from '@tanstack/react-query'

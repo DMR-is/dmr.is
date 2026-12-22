@@ -6,8 +6,9 @@ import { GridColumn } from '@dmr.is/ui/components/island-is/GridColumn'
 import { GridContainer } from '@dmr.is/ui/components/island-is/GridContainer'
 import { GridRow } from '@dmr.is/ui/components/island-is/GridRow'
 
-import { ReportDetailDto } from '../../gen/fetch'
-import { reportText } from '../../lib/text'
+import { ReportDetailDto } from '#src/gen/fetch/index'
+import { reportText } from '#src/lib/text'
+
 import { ReportFormContainer } from './ReportFormContainer'
 import { ReportSidebarContainer } from './ReportSidebarContainer'
 

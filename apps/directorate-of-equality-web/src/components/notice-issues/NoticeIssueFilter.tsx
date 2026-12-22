@@ -18,10 +18,10 @@ import {
   NoticeIssueChannelEnum,
   type NoticeIssueRowDto,
   NoticeIssueStatusEnum,
-} from '../../gen/fetch/types.gen'
-import { useIsMobile } from '../../hooks/useIsMobile'
-import { useIsTablet } from '../../hooks/useIsTablet'
-import { noticeIssuesText, sharedText } from '../../lib/text'
+} from '#src/gen/fetch/types.gen'
+import { useIsMobile } from '#src/hooks/useIsMobile'
+import { useIsTablet } from '#src/hooks/useIsTablet'
+import { noticeIssuesText, sharedText } from '#src/lib/text'
 
 const t = noticeIssuesText
 

@@ -3,10 +3,10 @@
 import { Box } from '@dmr.is/ui/components/island-is/Box'
 import { Table } from '@dmr.is/ui/components/Tables/Table/Table'
 
-import { Paging } from '../../../gen/fetch'
-import { type Case, DETAIL_FIELDS } from '../../../lib/constants'
-import { COMPANY_SIZE_LABEL, mapGender } from '../../../lib/utils'
-import { DetailGrid } from '../../detail-grid/DetailGrid'
+import { DetailGrid } from '#src/components/detail-grid/DetailGrid'
+import { Paging } from '#src/gen/fetch/index'
+import { type Case, DETAIL_FIELDS } from '#src/lib/constants'
+import { COMPANY_SIZE_LABEL, mapGender } from '#src/lib/utils'
 
 import { type ColumnDef } from '@tanstack/react-table'
 

@@ -11,8 +11,9 @@ import { LinkV2 } from '@dmr.is/ui/components/island-is/LinkV2'
 import { Stack } from '@dmr.is/ui/components/island-is/Stack'
 import { Text } from '@dmr.is/ui/components/island-is/Text'
 
-import { NAV_PATHS, type NavPath } from '../../lib/constants'
-import { headerText } from '../../lib/text'
+import { NAV_PATHS, type NavPath } from '#src/lib/constants'
+import { headerText } from '#src/lib/text'
+
 import * as styles from './ControlPanel.css'
 
 export const ControlPanel = () => {

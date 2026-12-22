@@ -12,10 +12,11 @@ import { Text } from '@dmr.is/ui/components/island-is/Text'
 import { toast } from '@dmr.is/ui/components/island-is/ToastContainer'
 import { Modal } from '@dmr.is/ui/components/Modal/Modal'
 
-import { MAILBOX_ALLOWLIST_CONFIG_KEY } from '../../lib/constants'
-import { sharedText, systemSettingsText } from '../../lib/text'
-import { useTRPC } from '../../lib/trpc/client/trpc'
-import { formatNationalId } from '../../lib/utils'
+import { MAILBOX_ALLOWLIST_CONFIG_KEY } from '#src/lib/constants'
+import { sharedText, systemSettingsText } from '#src/lib/text'
+import { useTRPC } from '#src/lib/trpc/client/trpc'
+import { formatNationalId } from '#src/lib/utils'
+
 import {
   invalidNationalIds,
   type MailboxAllowlistMode,

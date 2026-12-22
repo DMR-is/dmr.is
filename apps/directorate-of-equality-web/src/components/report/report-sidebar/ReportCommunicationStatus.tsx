@@ -3,9 +3,9 @@
 import { Box } from '@dmr.is/ui/components/island-is/Box'
 import { Input } from '@dmr.is/ui/components/island-is/Input'
 
-import { CommunicationStatusEnum } from '../../../gen/fetch'
-import { CommunicationStatusTranslatedEnum } from '../../../lib/constants'
-import { reportText } from '../../../lib/text'
+import { CommunicationStatusEnum } from '#src/gen/fetch/index'
+import { CommunicationStatusTranslatedEnum } from '#src/lib/constants'
+import { reportText } from '#src/lib/text'
 
 const t = reportText.communicationStatus
 

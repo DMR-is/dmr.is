@@ -7,7 +7,7 @@ import { GridRow } from '@dmr.is/ui/components/island-is/GridRow'
 import { Stack } from '@dmr.is/ui/components/island-is/Stack'
 import { Text } from '@dmr.is/ui/components/island-is/Text'
 
-import { errorPageText } from '../../lib/text'
+import { errorPageText } from '#src/lib/text'
 
 export default function ErrorPage() {
   const params = useSearchParams()

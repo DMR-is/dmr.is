@@ -8,7 +8,7 @@ import { NuqsAdapter } from 'nuqs/adapters/next'
 import { ReakitIdProvider } from '@dmr.is/ui/components/client-components/ReakitIdProvider'
 import { ToastContainer } from '@dmr.is/ui/components/island-is/ToastContainer'
 
-import { TRPCReactProvider } from '../../lib/trpc/client/Provider'
+import { TRPCReactProvider } from '#src/lib/trpc/client/Provider'
 
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools'
 

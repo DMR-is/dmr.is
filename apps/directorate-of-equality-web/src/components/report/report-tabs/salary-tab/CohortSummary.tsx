@@ -1,7 +1,7 @@
 import { Text } from '@dmr.is/ui/components/island-is/Text'
 
-import { type SalaryTotalsDto } from '../../../../gen/fetch'
-import { reportText } from '../../../../lib/text'
+import { type SalaryTotalsDto } from '#src/gen/fetch/index'
+import { reportText } from '#src/lib/text'
 
 const t = reportText.salaryTab.cohort
 

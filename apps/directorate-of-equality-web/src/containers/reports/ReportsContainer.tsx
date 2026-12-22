@@ -16,30 +16,30 @@ import { Text } from '@dmr.is/ui/components/island-is/Text'
 import { Tooltip } from '@dmr.is/ui/components/island-is/Tooltip'
 import { TableCell } from '@dmr.is/ui/components/Tables/Table'
 
-import { CreateEqualityReportDrawer } from '../../components/reports/CreateEqualityReportDrawer'
-import { CreateSalaryReportDrawer } from '../../components/reports/CreateSalaryReportDrawer'
+import { CreateEqualityReportDrawer } from '#src/components/reports/CreateEqualityReportDrawer'
+import { CreateSalaryReportDrawer } from '#src/components/reports/CreateSalaryReportDrawer'
 import {
   type FilterOption,
   ReportFilter,
-} from '../../components/reports/filter/ReportFilter'
-import { ReportReviewerSelect } from '../../components/reports/ReportReviewerSelect'
-import { TabContent } from '../../components/reports/tabs/TabContent'
+} from '#src/components/reports/filter/ReportFilter'
+import { ReportReviewerSelect } from '#src/components/reports/ReportReviewerSelect'
+import { TabContent } from '#src/components/reports/tabs/TabContent'
 import {
   CommunicationStatusEnum,
   type ReportListItemDto,
   ReportStatusEnum,
-} from '../../gen/fetch/types.gen'
-import { useIsMobile } from '../../hooks/useIsMobile'
-import { useReports } from '../../hooks/useReports'
-import { reviewerFullName, useReviewerOptions } from '../../hooks/useReviewers'
+} from '#src/gen/fetch/types.gen'
+import { useIsMobile } from '#src/hooks/useIsMobile'
+import { useReports } from '#src/hooks/useReports'
+import { reviewerFullName, useReviewerOptions } from '#src/hooks/useReviewers'
 import {
   Case,
   COLUMN_REVIEWER,
   COLUMN_STATUS,
   COLUMNS,
-} from '../../lib/constants'
-import { overviewText, serverErrorText, sharedText } from '../../lib/text'
-import { formatNationalId, formatTimestampDate } from '../../lib/utils'
+} from '#src/lib/constants'
+import { overviewText, serverErrorText, sharedText } from '#src/lib/text'
+import { formatNationalId, formatTimestampDate } from '#src/lib/utils'
 
 import { type ColumnDef } from '@tanstack/react-table'
 

@@ -16,18 +16,18 @@ import { Text } from '@dmr.is/ui/components/island-is/Text'
 import { toast } from '@dmr.is/ui/components/island-is/ToastContainer'
 import { Table } from '@dmr.is/ui/components/Tables/Table/Table'
 
-import { WithholdingTaxExpandedRow } from '../../components/withholding-tax/WithholdingTaxExpandedRow'
+import { WithholdingTaxExpandedRow } from '#src/components/withholding-tax/WithholdingTaxExpandedRow'
 import {
   EMPTY_WITHHOLDING_TAX_FILTERS,
   type FilterOption,
   WithholdingTaxFilter,
   type WithholdingTaxFilters,
-} from '../../components/withholding-tax/WithholdingTaxFilter'
-import { type WithholdingTaxJobCountDto } from '../../gen/fetch/types.gen'
-import { useIsMobile } from '../../hooks/useIsMobile'
-import { withholdingTaxText } from '../../lib/text'
-import { useTRPC } from '../../lib/trpc/client/trpc'
-import { formatNationalId } from '../../lib/utils'
+} from '#src/components/withholding-tax/WithholdingTaxFilter'
+import { type WithholdingTaxJobCountDto } from '#src/gen/fetch/types.gen'
+import { useIsMobile } from '#src/hooks/useIsMobile'
+import { withholdingTaxText } from '#src/lib/text'
+import { useTRPC } from '#src/lib/trpc/client/trpc'
+import { formatNationalId } from '#src/lib/utils'
 
 import { useMutation } from '@tanstack/react-query'
 import { type ColumnDef, type SortingState } from '@tanstack/react-table'

@@ -12,24 +12,20 @@ import { LinkV2 } from '@dmr.is/ui/components/island-is/LinkV2'
 import { Text } from '@dmr.is/ui/components/island-is/Text'
 import { Table } from '@dmr.is/ui/components/Tables/Table'
 
-import { type EmployeeCountHistoryEntryDto } from '../../../../gen/fetch'
+import { type EmployeeCountHistoryEntryDto } from '#src/gen/fetch/index'
 import {
   EMPLOYEE_COUNT_HISTORY_ANCHOR,
   NAV_PATHS,
   ReportStatusTranslatedEnum,
-} from '../../../../lib/constants'
-import {
-  companiesText,
-  serverErrorText,
-  sharedText,
-} from '../../../../lib/text'
-import { useTRPC } from '../../../../lib/trpc/client/trpc'
+} from '#src/lib/constants'
+import { companiesText, serverErrorText, sharedText } from '#src/lib/text'
+import { useTRPC } from '#src/lib/trpc/client/trpc'
 import {
   COMPANY_SIZE_LABEL,
   formatEmployeeCount,
   formatTimestampDate,
   reportTypeLabel,
-} from '../../../../lib/utils'
+} from '#src/lib/utils'
 
 import { type ColumnDef } from '@tanstack/react-table'
 

@@ -11,13 +11,14 @@ import { toast } from '@dmr.is/ui/components/island-is/ToastContainer'
 
 import { AlertMessage } from '@island.is/island-ui/core'
 
-import { SendCompanyEmailModal } from '../../components/companies/SendCompanyEmailModal'
-import { CompanyConfirmationModal } from '../../components/company/CompanyConfirmationModal'
-import { CompanyObligationTags } from '../../components/company/CompanyObligationTags'
-import { CompanyDto } from '../../gen/fetch'
-import { NAV_PATHS } from '../../lib/constants'
-import { companiesText, headerText } from '../../lib/text'
-import { useTRPC } from '../../lib/trpc/client/trpc'
+import { SendCompanyEmailModal } from '#src/components/companies/SendCompanyEmailModal'
+import { CompanyConfirmationModal } from '#src/components/company/CompanyConfirmationModal'
+import { CompanyObligationTags } from '#src/components/company/CompanyObligationTags'
+import { CompanyDto } from '#src/gen/fetch/index'
+import { NAV_PATHS } from '#src/lib/constants'
+import { companiesText, headerText } from '#src/lib/text'
+import { useTRPC } from '#src/lib/trpc/client/trpc'
+
 import { CompanyTabsContainer } from './CompanyTabsContainer'
 
 import { useMutation, useQueryClient } from '@tanstack/react-query'

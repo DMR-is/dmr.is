@@ -2,11 +2,8 @@
 
 import { Select } from '@dmr.is/ui/components/island-is/Select'
 
-import {
-  useAssignReviewer,
-  useReviewerOptions,
-} from '../../../hooks/useReviewers'
-import { reportText } from '../../../lib/text'
+import { useAssignReviewer, useReviewerOptions } from '#src/hooks/useReviewers'
+import { reportText } from '#src/lib/text'
 
 type Props = {
   reportId: string

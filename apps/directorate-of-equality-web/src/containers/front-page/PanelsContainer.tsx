@@ -2,8 +2,8 @@ import { ImagePanel } from '@dmr.is/ui/components/ImagePanel/ImagePanel'
 import { Stack } from '@dmr.is/ui/components/island-is/Stack'
 import { Section } from '@dmr.is/ui/components/Section/Section'
 
-import { NAV_PATHS } from '../../lib/constants'
-import { frontPageText } from '../../lib/text'
+import { NAV_PATHS } from '#src/lib/constants'
+import { frontPageText } from '#src/lib/text'
 
 export const PanelsContainer = () => {
   return (

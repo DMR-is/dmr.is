@@ -15,8 +15,9 @@ import { GridRow } from '@dmr.is/ui/components/island-is/GridRow'
 import { Hidden } from '@dmr.is/ui/components/island-is/Hidden'
 import { Inline } from '@dmr.is/ui/components/island-is/Inline'
 
-import { useIsMobile } from '../../hooks/useIsMobile'
-import { headerText } from '../../lib/text'
+import { useIsMobile } from '#src/hooks/useIsMobile'
+import { headerText } from '#src/lib/text'
+
 import { ControlPanel } from './ControlPanel'
 import * as styles from './Header.css'
 

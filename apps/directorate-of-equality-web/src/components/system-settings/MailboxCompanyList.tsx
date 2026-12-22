@@ -8,10 +8,10 @@ import { Stack } from '@dmr.is/ui/components/island-is/Stack'
 import { Text } from '@dmr.is/ui/components/island-is/Text'
 import { toast } from '@dmr.is/ui/components/island-is/ToastContainer'
 
-import { MAILBOX_ALLOWLIST_CONFIG_KEY } from '../../lib/constants'
-import { systemSettingsText } from '../../lib/text'
-import { useTRPC } from '../../lib/trpc/client/trpc'
-import { formatNationalId } from '../../lib/utils'
+import { MAILBOX_ALLOWLIST_CONFIG_KEY } from '#src/lib/constants'
+import { systemSettingsText } from '#src/lib/text'
+import { useTRPC } from '#src/lib/trpc/client/trpc'
+import { formatNationalId } from '#src/lib/utils'
 
 import { useMutation, useQueries, useQueryClient } from '@tanstack/react-query'
 

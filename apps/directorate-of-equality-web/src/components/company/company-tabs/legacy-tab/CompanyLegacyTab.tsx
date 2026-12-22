@@ -7,19 +7,15 @@ import { SkeletonLoader } from '@dmr.is/ui/components/island-is/SkeletonLoader'
 import { Stack } from '@dmr.is/ui/components/island-is/Stack'
 import { Text } from '@dmr.is/ui/components/island-is/Text'
 
-import { LegacyReportDto } from '../../../../gen/fetch'
-import {
-  companiesText,
-  serverErrorText,
-  sharedText,
-} from '../../../../lib/text'
-import { useTRPC } from '../../../../lib/trpc/client/trpc'
+import { InfoItems } from '#src/components/report/report-tabs/company-tab/InfoItems'
+import { LegacyReportDto } from '#src/gen/fetch/index'
+import { companiesText, serverErrorText, sharedText } from '#src/lib/text'
+import { useTRPC } from '#src/lib/trpc/client/trpc'
 import {
   formatIsoDate,
   formatNationalId,
   formatTimestampDate,
-} from '../../../../lib/utils'
-import { InfoItems } from '../../../report/report-tabs/company-tab/InfoItems'
+} from '#src/lib/utils'
 
 const t = companiesText.detailView.legacy
 

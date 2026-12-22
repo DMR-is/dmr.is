@@ -6,14 +6,15 @@ import { GridColumn } from '@dmr.is/ui/components/island-is/GridColumn'
 
 import { Button, GridRow, Text } from '@island.is/island-ui/core'
 
+import { Empty } from '#src/components/Empty'
 import {
   EqualityContentTypeEnum,
   EqualityReportDto,
   ReportEqualitySourceEnum,
-} from '../../../../gen/fetch'
-import { formatCalendarDateIS } from '../../../../lib/constants'
-import { reportText } from '../../../../lib/text'
-import { Empty } from '../../../Empty'
+} from '#src/gen/fetch/index'
+import { formatCalendarDateIS } from '#src/lib/constants'
+import { reportText } from '#src/lib/text'
+
 import { EqualityReportAttachments } from './EqualityReportAttachments'
 import { EqualityReportInputs } from './EqualityReportInputs'
 

@@ -3,9 +3,9 @@ import { cache } from 'react'
 import { bindSdk } from '@dmr.is/trpc/utils/bindSdk'
 import { apiErrorMiddleware } from '@dmr.is/trpc/utils/errorHandler'
 
-import * as doeApiSdk from '../../../gen/fetch/sdk.gen'
-import { getServerClient } from '../../api/serverClient'
-import { getServerIdToken } from '../../auth/getServerToken'
+import * as doeApiSdk from '#src/gen/fetch/sdk.gen'
+import { getServerClient } from '#src/lib/api/serverClient'
+import { getServerIdToken } from '#src/lib/auth/getServerToken'
 
 import { initTRPC, TRPCError } from '@trpc/server'
 
