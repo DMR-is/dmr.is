@@ -1,4 +1,4 @@
-import { CommunicationChannelDto } from '#lg-api/models/communication-channel.model'
+import { CommunicationChannelDto } from '#src/models/communication-channel.model'
 
 import {
   CreateCommunicationChannelDto,

@@ -1,6 +1,6 @@
 import { Stack } from '@dmr.is/ui/components/island-is/Stack'
 
-import { AdvertChannel } from '#lg-web/lib/trpc/types'
+import { AdvertChannel } from '#src/lib/trpc/types'
 
 import { CommunicationChannelTable } from '../communication-channel/CommunicationChannelTable'
 

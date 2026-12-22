@@ -1,6 +1,6 @@
 import { DataTable } from '@dmr.is/ui/components/Tables/DataTable'
 
-import { CommunicationChannelDto } from '#lg-web/gen/fetch/index'
+import { CommunicationChannelDto } from '#src/gen/fetch/index'
 
 import { CreateCommunicationChannel } from './CreateCommunicationChannel'
 import { DeleteCommunicationChannel } from './DeleteCommunicationChannel'

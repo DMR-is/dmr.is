@@ -1,4 +1,4 @@
-import { CommentDto } from '#lg-api/models/comment.dto'
+import { CommentDto } from '#src/models/comment.dto'
 
 import {
   CreateAddPublicationCommentDto,

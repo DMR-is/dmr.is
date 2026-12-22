@@ -10,7 +10,7 @@ import {
   getLimitAndOffset,
 } from '@dmr.is/utils-server/serverUtils'
 
-import { IssueModel } from '#lg-api/models/issues.model'
+import { IssueModel } from '#src/models/issues.model'
 
 import { GetIssuesDto, GetIssuesQuery } from './dto/issues.dto'
 import { IIssuesService } from './issues.service.interface'

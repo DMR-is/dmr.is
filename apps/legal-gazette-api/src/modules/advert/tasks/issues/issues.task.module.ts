@@ -1,10 +1,10 @@
 import { Module } from '@nestjs/common'
 import { SequelizeModule } from '@nestjs/sequelize'
 
-import { AdvertPublicationModel } from '#lg-api/models/advert-publication.model'
-import { IssueModel } from '#lg-api/models/issues.model'
-import { IssueSettingsModel } from '#lg-api/models/issues-settings.model'
-import { PdfProviderModule } from '#lg-api/modules/advert/pdf/pdf.provider.module'
+import { AdvertPublicationModel } from '#src/models/advert-publication.model'
+import { IssueModel } from '#src/models/issues.model'
+import { IssueSettingsModel } from '#src/models/issues-settings.model'
+import { PdfProviderModule } from '#src/modules/advert/pdf/pdf.provider.module'
 
 import { PgAdvisoryLockModule } from '../lock.module'
 import { IssuesTaskService } from './issues.task'

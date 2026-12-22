@@ -2,8 +2,8 @@ import React from 'react'
 
 import { Tag } from '@dmr.is/ui/components/island-is/Tag'
 
-import { StatusDto } from '#lg-web/gen/fetch/index'
-import { StatusEnum } from '#lg-web/lib/constants'
+import { StatusDto } from '#src/gen/fetch/index'
+import { StatusEnum } from '#src/lib/constants'
 
 type Props = {
   status: StatusDto

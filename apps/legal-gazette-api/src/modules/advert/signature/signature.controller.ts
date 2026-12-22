@@ -11,10 +11,10 @@ import { ApiBearerAuth, ApiParam } from '@nestjs/swagger'
 
 import { TokenJwtAuthGuard } from '@dmr.is/shared-modules'
 
-import { AdminAccess } from '#lg-api/core/decorators/admin.decorator'
-import { LGResponse } from '#lg-api/core/decorators/lg-response.decorator'
-import { AuthorizationGuard } from '#lg-api/core/guards/authorization.guard'
-import { SignatureDto } from '#lg-api/models/signature.model'
+import { AdminAccess } from '#src/core/decorators/admin.decorator'
+import { LGResponse } from '#src/core/decorators/lg-response.decorator'
+import { AuthorizationGuard } from '#src/core/guards/authorization.guard'
+import { SignatureDto } from '#src/models/signature.model'
 
 import { CreateSignatureDto, UpdateSignatureDto } from './dto/signature.dto'
 import { ISignatureService } from './signature.service.interface'

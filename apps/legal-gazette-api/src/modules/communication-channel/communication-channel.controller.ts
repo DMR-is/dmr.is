@@ -12,10 +12,10 @@ import { ApiBearerAuth } from '@nestjs/swagger'
 
 import { TokenJwtAuthGuard } from '@dmr.is/shared-modules'
 
-import { AdminAccess } from '#lg-api/core/decorators/admin.decorator'
-import { LGResponse } from '#lg-api/core/decorators/lg-response.decorator'
-import { AuthorizationGuard } from '#lg-api/core/guards/authorization.guard'
-import { CommunicationChannelDto } from '#lg-api/models/communication-channel.model'
+import { AdminAccess } from '#src/core/decorators/admin.decorator'
+import { LGResponse } from '#src/core/decorators/lg-response.decorator'
+import { AuthorizationGuard } from '#src/core/guards/authorization.guard'
+import { CommunicationChannelDto } from '#src/models/communication-channel.model'
 
 import {
   CreateCommunicationChannelDto,

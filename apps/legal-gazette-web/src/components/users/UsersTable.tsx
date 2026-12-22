@@ -6,7 +6,7 @@ import { Tag } from '@dmr.is/ui/components/island-is/Tag'
 import { DataTable } from '@dmr.is/ui/components/Tables/DataTable'
 import { DataTableColumnProps } from '@dmr.is/ui/components/Tables/DataTable/types'
 
-import { Paging } from '#lg-web/gen/fetch/index'
+import { Paging } from '#src/gen/fetch/index'
 
 import { TRPCErrorAlert } from '../trpc/TRPCErrorAlert'
 

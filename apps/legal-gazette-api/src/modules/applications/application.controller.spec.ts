@@ -5,11 +5,11 @@ import { Test, TestingModule } from '@nestjs/testing'
 
 import { LOGGER_PROVIDER } from '@dmr.is/logging'
 
-import { OwnershipGuard } from '#lg-api/core/guards/ownership.guard'
-import { SCOPES_KEY } from '#lg-api/core/guards/scope-guards/scopes.decorator'
-import { AdvertModel } from '#lg-api/models/advert.model'
-import { ApplicationModel } from '#lg-api/models/application.model'
-import { CaseModel } from '#lg-api/models/case.model'
+import { OwnershipGuard } from '#src/core/guards/ownership.guard'
+import { SCOPES_KEY } from '#src/core/guards/scope-guards/scopes.decorator'
+import { AdvertModel } from '#src/models/advert.model'
+import { ApplicationModel } from '#src/models/application.model'
+import { CaseModel } from '#src/models/case.model'
 
 import { ApplicationController } from './application.controller'
 // Test constants

@@ -1,4 +1,4 @@
-import { CategoryOverviewDto, TypeOverviewDto } from '#lg-web/gen/fetch/index'
+import { CategoryOverviewDto, TypeOverviewDto } from '#src/gen/fetch/index'
 
 export type TreeSelection =
   | { kind: 'category'; id: string }

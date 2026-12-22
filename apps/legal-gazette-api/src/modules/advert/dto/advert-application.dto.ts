@@ -23,8 +23,8 @@ import {
 } from '@dmr.is/decorators'
 import { SettlementType } from '@dmr.is/legal-gazette-schemas'
 
-import { ApplicationRequirementStatementEnum } from '#lg-api/models/application.model'
-import { CreateCommunicationChannelDto } from '#lg-api/modules/communication-channel/dto/communication-channel.dto'
+import { ApplicationRequirementStatementEnum } from '#src/models/application.model'
+import { CreateCommunicationChannelDto } from '#src/modules/communication-channel/dto/communication-channel.dto'
 
 import { CreateSignatureDto } from '../signature/dto/signature.dto'
 

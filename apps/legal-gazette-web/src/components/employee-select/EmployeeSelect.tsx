@@ -5,9 +5,9 @@ import { useMemo } from 'react'
 import { useQuery, useSuspenseQuery } from '@dmr.is/trpc/client/trpc'
 import { Select } from '@dmr.is/ui/components/island-is/Select'
 
-import { useUpdateAdvert } from '#lg-web/hooks/useUpdateAdvert'
-import { StatusIdEnum } from '#lg-web/lib/constants'
-import { useTRPC } from '#lg-web/lib/trpc/client/trpc'
+import { useUpdateAdvert } from '#src/hooks/useUpdateAdvert'
+import { StatusIdEnum } from '#src/lib/constants'
+import { useTRPC } from '#src/lib/trpc/client/trpc'
 
 type Props = {
   advertId: string

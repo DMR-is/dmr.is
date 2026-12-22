@@ -10,8 +10,8 @@ import {
   toCalendarDateIso,
 } from '@dmr.is/utils-shared/date/calendarDate'
 
-import { useUpdateSignature } from '#lg-web/hooks/useUpdateSignature'
-import { AdvertSignature } from '#lg-web/lib/trpc/types'
+import { useUpdateSignature } from '#src/hooks/useUpdateSignature'
+import { AdvertSignature } from '#src/lib/trpc/types'
 
 type SignatureFieldsProps = {
   signature: AdvertSignature

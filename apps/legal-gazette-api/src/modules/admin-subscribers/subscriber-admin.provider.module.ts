@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common'
 import { SequelizeModule } from '@nestjs/sequelize'
 
-import { SubscriberModel } from '#lg-api/models/subscriber.model'
+import { SubscriberModel } from '#src/models/subscriber.model'
 
 import { LGNationalRegistryProviderModule } from '../national-registry/national-registry.provider.module'
 import { SubscriberAdminService } from './subscriber-admin.service'

@@ -31,14 +31,14 @@ import {
   AdvertDetailedDto,
   AdvertDto,
   ExternalAdvertDto,
-} from '#lg-api/models/advert.dto'
-import { AdvertTemplateType } from '#lg-api/models/advert.model'
-import { CategoryDto } from '#lg-api/models/category.model'
-import { StatusDto } from '#lg-api/models/status.model'
-import { TypeDto } from '#lg-api/models/type.model'
-import { CreateCommunicationChannelDto } from '#lg-api/modules/communication-channel/dto/communication-channel.dto'
-import { CreateSettlementDto } from '#lg-api/modules/settlement/dto/settlement.dto'
-import { QueryDto } from '#lg-api/modules/shared/dto/query.dto'
+} from '#src/models/advert.dto'
+import { AdvertTemplateType } from '#src/models/advert.model'
+import { CategoryDto } from '#src/models/category.model'
+import { StatusDto } from '#src/models/status.model'
+import { TypeDto } from '#src/models/type.model'
+import { CreateCommunicationChannelDto } from '#src/modules/communication-channel/dto/communication-channel.dto'
+import { CreateSettlementDto } from '#src/modules/settlement/dto/settlement.dto'
+import { QueryDto } from '#src/modules/shared/dto/query.dto'
 
 import { CreateSignatureDto } from '../signature/dto/signature.dto'
 

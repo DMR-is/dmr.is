@@ -12,7 +12,7 @@ import {
 import {
   TBRCompanySettingsItemDto,
   TBRCompanySettingsModel,
-} from '#lg-api/models/tbr-company-settings.model'
+} from '#src/models/tbr-company-settings.model'
 
 import {
   CreateTBRCompanySettingsDto,

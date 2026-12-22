@@ -5,7 +5,7 @@ import { ApiProperty } from '@nestjs/swagger'
 import { ApiDateTime, ApiString } from '@dmr.is/decorators'
 import { Paging } from '@dmr.is/shared-dto'
 
-import { SubscriberDto } from '#lg-api/models/subscriber.model'
+import { SubscriberDto } from '#src/models/subscriber.model'
 
 export class GetSubscribersWithPagingResponse {
   @ApiProperty({

@@ -11,7 +11,7 @@ import { Stack } from '@dmr.is/ui/components/island-is/Stack'
 import { Tag } from '@dmr.is/ui/components/island-is/Tag'
 import { Text } from '@dmr.is/ui/components/island-is/Text'
 
-import { CategoryOverviewDto, TypeOverviewDto } from '#lg-web/gen/fetch/index'
+import { CategoryOverviewDto, TypeOverviewDto } from '#src/gen/fetch/index'
 
 import * as styles from './CategoryTypeTree.css'
 import {

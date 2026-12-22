@@ -5,16 +5,16 @@ import { Test, TestingModule } from '@nestjs/testing'
 
 import { type Logger, LOGGER_PROVIDER } from '@dmr.is/logging'
 
-import { TASK_JOB_IDS } from '#lg-api/core/constants'
-import { AdvertModel } from '#lg-api/models/advert.model'
+import { TASK_JOB_IDS } from '#src/core/constants'
+import { AdvertModel } from '#src/models/advert.model'
 import {
   TBRTransactionModel,
   TBRTransactionStatus,
   TBRTransactionType,
-} from '#lg-api/models/tbr-transactions.model'
-import { IPriceCalculatorService } from '#lg-api/modules/advert/calculator/price-calculator.service.interface'
-import { TBRGetPaymentResponseDto } from '#lg-api/modules/tbr/dto/tbr.dto'
-import { ITBRService } from '#lg-api/modules/tbr/tbr.service.interface'
+} from '#src/models/tbr-transactions.model'
+import { IPriceCalculatorService } from '#src/modules/advert/calculator/price-calculator.service.interface'
+import { TBRGetPaymentResponseDto } from '#src/modules/tbr/dto/tbr.dto'
+import { ITBRService } from '#src/modules/tbr/tbr.service.interface'
 
 import { PgAdvisoryLockService } from '../lock.service'
 import { PaymentTaskService } from './payment.task'

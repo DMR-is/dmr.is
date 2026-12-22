@@ -1,7 +1,7 @@
 import { Controller, Get } from '@nestjs/common'
 
-import { LGResponse } from '#lg-api/core/decorators/lg-response.decorator'
-import { PublicController } from '#lg-api/core/decorators/public-controller.decorator'
+import { LGResponse } from '#src/core/decorators/lg-response.decorator'
+import { PublicController } from '#src/core/decorators/public-controller.decorator'
 
 import { SubscriptionFeeDto } from './dto/subscription-fee.dto'
 import { SUBSCRIPTION_AMOUNT } from './subscription-fee.config'

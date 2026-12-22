@@ -1,8 +1,8 @@
 import { useQuery } from '@dmr.is/trpc/client/trpc'
 import { Select } from '@dmr.is/ui/components/island-is/Select'
 
-import { CategoryDto } from '#lg-web/gen/fetch/index'
-import { useTRPC } from '#lg-web/lib/trpc/client/trpc'
+import { CategoryDto } from '#src/gen/fetch/index'
+import { useTRPC } from '#src/lib/trpc/client/trpc'
 
 type Props = {
   typeId?: string

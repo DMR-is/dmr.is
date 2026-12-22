@@ -17,16 +17,16 @@ import { LOGGER_PROVIDER } from '@dmr.is/logging'
 import {
   RECALL_BANKRUPTCY_ADVERT_TYPE_ID,
   RECALL_DECEASED_ADVERT_TYPE_ID,
-} from '#lg-api/core/constants'
-import { AdvertModel, AdvertTemplateType } from '#lg-api/models/advert.model'
+} from '#src/core/constants'
+import { AdvertModel, AdvertTemplateType } from '#src/models/advert.model'
 import {
   ApplicationModel,
   ApplicationStatusEnum,
-} from '#lg-api/models/application.model'
-import { CategoryDefaultIdEnum } from '#lg-api/models/category.model'
-import { StatusIdEnum } from '#lg-api/models/status.model'
-import { TypeIdEnum } from '#lg-api/models/type.model'
-import { IAdvertService } from '#lg-api/modules/advert/advert.service.interface'
+} from '#src/models/application.model'
+import { CategoryDefaultIdEnum } from '#src/models/category.model'
+import { StatusIdEnum } from '#src/models/status.model'
+import { TypeIdEnum } from '#src/models/type.model'
+import { IAdvertService } from '#src/modules/advert/advert.service.interface'
 
 import { RecallApplicationService } from './recall-application.service'
 

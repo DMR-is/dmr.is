@@ -3,7 +3,7 @@ import { NextRequest } from 'next/server'
 
 import { GET } from './route'
 
-jest.mock('#lg-web/lib/auth/authOptions', () => ({
+jest.mock('#src/lib/auth/authOptions', () => ({
   AUTH_COOKIE_PREFIX: 'lg-web',
 }))
 

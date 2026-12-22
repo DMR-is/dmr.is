@@ -6,10 +6,10 @@ import { InjectModel } from '@nestjs/sequelize'
 import { type DMRUser } from '@dmr.is/island-auth-nest/dmrUser'
 import { type Logger, LOGGER_PROVIDER } from '@dmr.is/logging'
 
-import { AdvertModel } from '#lg-api/models/advert.model'
-import { AdvertPublicationModel } from '#lg-api/models/advert-publication.model'
-import { BackfilledPublicationModel } from '#lg-api/models/backfilled-publication.model'
-import { TypeModel } from '#lg-api/models/type.model'
+import { AdvertModel } from '#src/models/advert.model'
+import { AdvertPublicationModel } from '#src/models/advert-publication.model'
+import { BackfilledPublicationModel } from '#src/models/backfilled-publication.model'
+import { TypeModel } from '#src/models/type.model'
 
 import {
   BackfilledPublicationItemDto,

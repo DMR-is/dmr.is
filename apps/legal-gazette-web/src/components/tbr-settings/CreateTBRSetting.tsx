@@ -10,8 +10,8 @@ import { Text } from '@dmr.is/ui/components/island-is/Text'
 import { toast } from '@dmr.is/ui/components/island-is/ToastContainer'
 import { Modal } from '@dmr.is/ui/components/Modal/Modal'
 
-import { useTRPC } from '#lg-web/lib/trpc/client/trpc'
-import { TbrSettingsResult } from '#lg-web/lib/trpc/types'
+import { useTRPC } from '#src/lib/trpc/client/trpc'
+import { TbrSettingsResult } from '#src/lib/trpc/types'
 
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 

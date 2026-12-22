@@ -3,7 +3,7 @@ import * as z from 'zod'
 import {
   TBRTransactionStatus,
   TBRTransactionType,
-} from '#lg-web/gen/fetch/index'
+} from '#src/gen/fetch/index'
 
 import { protectedProcedure, router } from '../trpc'
 

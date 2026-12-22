@@ -4,8 +4,8 @@ import { Test, TestingModule } from '@nestjs/testing'
 import { type DMRUser } from '@dmr.is/island-auth-nest/dmrUser'
 import { TokenJwtAuthGuard } from '@dmr.is/shared-modules'
 
-import { AuthorizationGuard } from '#lg-api/core/guards/authorization.guard'
-import { OwnershipGuard } from '#lg-api/core/guards/ownership.guard'
+import { AuthorizationGuard } from '#src/core/guards/authorization.guard'
+import { OwnershipGuard } from '#src/core/guards/ownership.guard'
 
 import {
   CreateDivisionEndingDto,

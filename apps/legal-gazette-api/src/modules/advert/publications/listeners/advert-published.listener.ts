@@ -8,17 +8,17 @@ import { type Logger, LOGGER_PROVIDER } from '@dmr.is/logging'
 import { IAWSService } from '@dmr.is/shared-modules'
 import { withRetry } from '@dmr.is/utils-server/withRetry'
 
-import { LegalGazetteEvents } from '#lg-api/core/constants'
-import { AdvertVersionEnum } from '#lg-api/core/enums/advert-version.enum'
-import { AdvertModel } from '#lg-api/models/advert.model'
+import { LegalGazetteEvents } from '#src/core/constants'
+import { AdvertVersionEnum } from '#src/core/enums/advert-version.enum'
+import { AdvertModel } from '#src/models/advert.model'
 import {
   TBRTransactionModel,
   TBRTransactionStatus,
   TBRTransactionType,
-} from '#lg-api/models/tbr-transactions.model'
-import { IPriceCalculatorService } from '#lg-api/modules/advert/calculator/price-calculator.service.interface'
-import { PdfService } from '#lg-api/modules/advert/pdf/pdf.service'
-import { ITBRService } from '#lg-api/modules/tbr/tbr.service.interface'
+} from '#src/models/tbr-transactions.model'
+import { IPriceCalculatorService } from '#src/modules/advert/calculator/price-calculator.service.interface'
+import { PdfService } from '#src/modules/advert/pdf/pdf.service'
+import { ITBRService } from '#src/modules/tbr/tbr.service.interface'
 
 import { AdvertPublishedEvent } from '../events/advert-published.event'
 

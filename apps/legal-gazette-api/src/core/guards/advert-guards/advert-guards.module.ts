@@ -3,8 +3,8 @@ import { SequelizeModule } from '@nestjs/sequelize'
 
 import { LoggingModule } from '@dmr.is/logging'
 
-import { AdvertModel } from '#lg-api/models/advert.model'
-import { AdvertPublicationModel } from '#lg-api/models/advert-publication.model'
+import { AdvertModel } from '#src/models/advert.model'
+import { AdvertPublicationModel } from '#src/models/advert-publication.model'
 
 import { AdvertGuardUtils } from './advert-guard-utils.module'
 import { CanEditGuard } from './can-edit.guard'

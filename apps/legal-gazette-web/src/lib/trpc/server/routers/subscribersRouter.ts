@@ -3,7 +3,7 @@ import * as z from 'zod'
 import {
   createSubscriberInput,
   updateSubscriberEndDateInput,
-} from '#lg-web/lib/inputs'
+} from '#src/lib/inputs'
 
 import { protectedProcedure, router } from '../trpc'
 

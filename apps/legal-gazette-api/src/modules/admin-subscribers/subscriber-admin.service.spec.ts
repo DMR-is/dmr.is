@@ -6,7 +6,7 @@ import { Test, TestingModule } from '@nestjs/testing'
 import { type DMRUser } from '@dmr.is/island-auth-nest/dmrUser'
 import { LOGGER_PROVIDER } from '@dmr.is/logging'
 
-import { SubscriberModel } from '#lg-api/models/subscriber.model'
+import { SubscriberModel } from '#src/models/subscriber.model'
 
 import { ILGNationalRegistryService } from '../national-registry/national-registry.service.interface'
 import { SubscriberAdminService } from './subscriber-admin.service'

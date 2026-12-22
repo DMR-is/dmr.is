@@ -14,9 +14,9 @@ import { Text } from '@dmr.is/ui/components/island-is/Text'
 import { toast } from '@dmr.is/ui/components/island-is/ToastContainer'
 import { Route } from '@dmr.is/ui/hooks/constants'
 
-import { useUpdateAdvert } from '#lg-web/hooks/useUpdateAdvert'
-import { StatusIdEnum } from '#lg-web/lib/constants'
-import { useTRPC } from '#lg-web/lib/trpc/client/trpc'
+import { useUpdateAdvert } from '#src/hooks/useUpdateAdvert'
+import { StatusIdEnum } from '#src/lib/constants'
+import { useTRPC } from '#src/lib/trpc/client/trpc'
 
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 

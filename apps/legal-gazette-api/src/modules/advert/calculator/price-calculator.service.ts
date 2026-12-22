@@ -19,17 +19,17 @@ import { getHtmlTextLength } from '@dmr.is/utils-server/serverUtils'
 import {
   RECALL_BANKRUPTCY_ADVERT_TYPE_ID,
   RECALL_DECEASED_ADVERT_TYPE_ID,
-} from '#lg-api/core/constants'
-import { AdvertVersionEnum } from '#lg-api/core/enums/advert-version.enum'
-import { StatusIdEnum } from '#lg-api/core/enums/status.enum'
-import { resolveFeeQuantity } from '#lg-api/core/utils/fee-quantity.util'
-import { AdvertModel } from '#lg-api/models/advert.model'
-import { FeeCodeModel } from '#lg-api/models/fee-code.model'
-import { TBRCompanySettingsModel } from '#lg-api/models/tbr-company-settings.model'
-import { TypeModel } from '#lg-api/models/type.model'
-import { IApplicationService } from '#lg-api/modules/applications/application.service.interface'
-import { GetApplicationAdvertPriceDto } from '#lg-api/modules/applications/dto/application-extra.dto'
-import { GetPaymentDataResponseDto } from '#lg-api/modules/tbr/dto/tbr.dto'
+} from '#src/core/constants'
+import { AdvertVersionEnum } from '#src/core/enums/advert-version.enum'
+import { StatusIdEnum } from '#src/core/enums/status.enum'
+import { resolveFeeQuantity } from '#src/core/utils/fee-quantity.util'
+import { AdvertModel } from '#src/models/advert.model'
+import { FeeCodeModel } from '#src/models/fee-code.model'
+import { TBRCompanySettingsModel } from '#src/models/tbr-company-settings.model'
+import { TypeModel } from '#src/models/type.model'
+import { IApplicationService } from '#src/modules/applications/application.service.interface'
+import { GetApplicationAdvertPriceDto } from '#src/modules/applications/dto/application-extra.dto'
+import { GetPaymentDataResponseDto } from '#src/modules/tbr/dto/tbr.dto'
 
 import { IPriceCalculatorService } from './price-calculator.service.interface'
 

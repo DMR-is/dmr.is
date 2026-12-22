@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common'
 import { SequelizeModule } from '@nestjs/sequelize'
 
-import { TypeModel } from '#lg-api/models/type.model'
+import { TypeModel } from '#src/models/type.model'
 
 import { TypeController } from './type.controller'
 

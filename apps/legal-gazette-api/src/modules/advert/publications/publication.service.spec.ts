@@ -9,9 +9,9 @@ import { Test, TestingModule } from '@nestjs/testing'
 
 import { LOGGER_PROVIDER } from '@dmr.is/logging'
 
-import { UserContext } from '#lg-api/core/context/user/user.context'
-import { AdvertModel } from '#lg-api/models/advert.model'
-import { AdvertPublicationModel } from '#lg-api/models/advert-publication.model'
+import { UserContext } from '#src/core/context/user/user.context'
+import { AdvertModel } from '#src/models/advert.model'
+import { AdvertPublicationModel } from '#src/models/advert-publication.model'
 
 import { PublicationService } from './publication.service'
 import { IPublicationService } from './publication.service.interface'

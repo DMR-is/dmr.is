@@ -3,10 +3,10 @@ import { Op } from 'sequelize'
 import { Injectable } from '@nestjs/common'
 import { InjectModel } from '@nestjs/sequelize'
 
-import { AdvertModel } from '#lg-api/models/advert.model'
-import { AdvertPublicationModel } from '#lg-api/models/advert-publication.model'
-import { CommentModel, CommentTypeEnum } from '#lg-api/models/comment.model'
-import { StatusIdEnum } from '#lg-api/models/status.model'
+import { AdvertModel } from '#src/models/advert.model'
+import { AdvertPublicationModel } from '#src/models/advert-publication.model'
+import { CommentModel, CommentTypeEnum } from '#src/models/comment.model'
+import { StatusIdEnum } from '#src/models/status.model'
 
 import {
   GetAdvertsInProgressStatsDto,

@@ -8,7 +8,7 @@ import {
 import {
   TBRTransactionStatus,
   TBRTransactionType,
-} from '#lg-web/gen/fetch/index'
+} from '#src/gen/fetch/index'
 
 export const paymentsParams = {
   page: parseAsInteger.withDefault(1),

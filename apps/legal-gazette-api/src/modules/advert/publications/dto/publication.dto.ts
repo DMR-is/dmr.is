@@ -11,12 +11,12 @@ import {
 } from '@dmr.is/decorators'
 import { Paging, PagingQuery } from '@dmr.is/shared-dto'
 
-import { AdvertVersionEnum } from '#lg-api/core/enums/advert-version.enum'
-import { AdvertDto } from '#lg-api/models/advert.dto'
+import { AdvertVersionEnum } from '#src/core/enums/advert-version.enum'
+import { AdvertDto } from '#src/models/advert.dto'
 import {
   AdvertPublicationDto,
   PublishedPublicationDto,
-} from '#lg-api/models/advert-publication.model'
+} from '#src/models/advert-publication.model'
 
 export class AdvertPublicationDetailedDto {
   @ApiProperty({ type: () => AdvertPublicationDto })

@@ -1,7 +1,7 @@
 import { AlertMessage } from '@dmr.is/ui/components/island-is/AlertMessage'
 
-import { StatusDto } from '#lg-web/gen/fetch/index'
-import { StatusIdEnum } from '#lg-web/lib/constants'
+import { StatusDto } from '#src/gen/fetch/index'
+import { StatusIdEnum } from '#src/lib/constants'
 
 type Props = {
   status: StatusDto

@@ -10,7 +10,7 @@ import {
   toReykjavikDateTimeIso,
 } from '@dmr.is/utils-shared/date/calendarDate'
 
-import { useUpdateAdvert } from '#lg-web/hooks/useUpdateAdvert'
+import { useUpdateAdvert } from '#src/hooks/useUpdateAdvert'
 
 type DivisionMeetingFieldsProps = {
   id: string

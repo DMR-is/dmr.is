@@ -1,4 +1,4 @@
-import { SubscriberDto } from '#lg-api/models/subscriber.model'
+import { SubscriberDto } from '#src/models/subscriber.model'
 
 export class SubscriberCreatedEvent {
   subscriber!: SubscriberDto

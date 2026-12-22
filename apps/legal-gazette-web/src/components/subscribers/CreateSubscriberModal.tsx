@@ -12,7 +12,7 @@ import { Inline } from '@dmr.is/ui/components/island-is/Inline'
 import { Input } from '@dmr.is/ui/components/island-is/Input'
 import { Modal } from '@dmr.is/ui/components/Modal/Modal'
 
-import { createSubscriberInput } from '#lg-web/lib/inputs'
+import { createSubscriberInput } from '#src/lib/inputs'
 
 type Props = {
   initiallyVisible?: boolean

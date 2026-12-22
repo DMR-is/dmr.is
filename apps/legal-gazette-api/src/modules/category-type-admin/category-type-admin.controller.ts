@@ -19,11 +19,11 @@ import { type DMRUser } from '@dmr.is/island-auth-nest/dmrUser'
 import { UUIDValidationPipe } from '@dmr.is/pipelines'
 import { TokenJwtAuthGuard } from '@dmr.is/shared-modules'
 
-import { AdminAccess } from '#lg-api/core/decorators/admin.decorator'
-import { LGResponse } from '#lg-api/core/decorators/lg-response.decorator'
-import { AuthorizationGuard } from '#lg-api/core/guards/authorization.guard'
-import { CategoryDto } from '#lg-api/models/category.model'
-import { TypeDto } from '#lg-api/models/type.model'
+import { AdminAccess } from '#src/core/decorators/admin.decorator'
+import { LGResponse } from '#src/core/decorators/lg-response.decorator'
+import { AuthorizationGuard } from '#src/core/guards/authorization.guard'
+import { CategoryDto } from '#src/models/category.model'
+import { TypeDto } from '#src/models/type.model'
 
 import {
   CategoryTypeActor,

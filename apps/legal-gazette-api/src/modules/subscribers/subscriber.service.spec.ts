@@ -8,8 +8,8 @@ import { Test, TestingModule } from '@nestjs/testing'
 import { type DMRUser } from '@dmr.is/island-auth-nest/dmrUser'
 import { LOGGER_PROVIDER } from '@dmr.is/logging'
 
-import { LegalGazetteEvents } from '#lg-api/core/constants'
-import { SubscriberModel } from '#lg-api/models/subscriber.model'
+import { LegalGazetteEvents } from '#src/core/constants'
+import { SubscriberModel } from '#src/models/subscriber.model'
 
 import { PgAdvisoryLockService } from '../advert/tasks/lock.service'
 import { SubscriberService } from './subscriber.service'

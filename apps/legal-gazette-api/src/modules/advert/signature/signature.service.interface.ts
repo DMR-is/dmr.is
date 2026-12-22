@@ -1,4 +1,4 @@
-import { SignatureDto } from '#lg-api/models/signature.model'
+import { SignatureDto } from '#src/models/signature.model'
 
 import { CreateSignatureDto, UpdateSignatureDto } from './dto/signature.dto'
 

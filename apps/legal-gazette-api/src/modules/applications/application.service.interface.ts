@@ -4,7 +4,7 @@ import { ApplicationTypeEnum } from '@dmr.is/legal-gazette-schemas'
 import {
   ApplicationDetailedDto,
   ApplicationDto,
-} from '#lg-api/models/application.dto'
+} from '#src/models/application.dto'
 
 import { GetMyApplicationsQueryDto } from './dto/application.dto'
 import {

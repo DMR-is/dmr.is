@@ -19,9 +19,9 @@ import {
   TBRGetPaymentResponseDto,
   TBRTransactionStatus,
   TBRTransactionType,
-} from '#lg-web/gen/fetch/index'
-import { useTRPC } from '#lg-web/lib/trpc/client/trpc'
-import { PaymentItem, PaymentsPaging } from '#lg-web/lib/trpc/types'
+} from '#src/gen/fetch/index'
+import { useTRPC } from '#src/lib/trpc/client/trpc'
+import { PaymentItem, PaymentsPaging } from '#src/lib/trpc/types'
 
 import { useMutation } from '@tanstack/react-query'
 

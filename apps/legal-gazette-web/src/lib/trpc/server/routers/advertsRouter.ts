@@ -5,13 +5,13 @@ import {
   RecallDeceasedFieldsDtoRequirementStatementEnum,
   RecallDeceasedFieldsDtoSettlementTypeEnum,
   SortDirectionEnum,
-} from '#lg-web/gen/fetch/index'
-import { StatusIdEnum } from '#lg-web/lib/constants'
+} from '#src/gen/fetch/index'
+import { StatusIdEnum } from '#src/lib/constants'
 import {
   createAdvertAndCommonApplicationInput,
   createAdvertAndDeceasedApplicationInput,
   createAdvertAndRecallBankruptcyApplicationInput,
-} from '#lg-web/lib/inputs'
+} from '#src/lib/inputs'
 
 import { protectedProcedure, router } from '../trpc'
 

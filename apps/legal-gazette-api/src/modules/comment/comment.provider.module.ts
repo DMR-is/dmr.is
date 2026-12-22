@@ -1,10 +1,10 @@
 import { Module } from '@nestjs/common'
 import { SequelizeModule } from '@nestjs/sequelize'
 
-import { AdvertModel } from '#lg-api/models/advert.model'
-import { CommentModel } from '#lg-api/models/comment.model'
-import { StatusModel } from '#lg-api/models/status.model'
-import { UserModel } from '#lg-api/models/users.model'
+import { AdvertModel } from '#src/models/advert.model'
+import { CommentModel } from '#src/models/comment.model'
+import { StatusModel } from '#src/models/status.model'
+import { UserModel } from '#src/models/users.model'
 
 import { LGNationalRegistryProviderModule } from '../national-registry/national-registry.provider.module'
 import { CommentListener } from './listeners/comment.listener'

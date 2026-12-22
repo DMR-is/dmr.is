@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common'
 import { InjectModel } from '@nestjs/sequelize'
 
-import { assertAdvertEditable } from '#lg-api/core/utils/advert-status.util'
-import { AdvertModel } from '#lg-api/models/advert.model'
-import { SignatureDto, SignatureModel } from '#lg-api/models/signature.model'
+import { assertAdvertEditable } from '#src/core/utils/advert-status.util'
+import { AdvertModel } from '#src/models/advert.model'
+import { SignatureDto, SignatureModel } from '#src/models/signature.model'
 
 import { CreateSignatureDto, UpdateSignatureDto } from './dto/signature.dto'
 import { ISignatureService } from './signature.service.interface'

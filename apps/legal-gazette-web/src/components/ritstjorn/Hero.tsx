@@ -2,8 +2,8 @@
 
 import Hero from '@dmr.is/ui/components/Hero/Hero'
 
-import { Route, Routes } from '#lg-web/lib/constants'
-import { routesToBreadcrumbs } from '#lg-web/lib/utils'
+import { Route, Routes } from '#src/lib/constants'
+import { routesToBreadcrumbs } from '#src/lib/utils'
 
 export const RitstjornHero = () => {
   const breadcrumbs = routesToBreadcrumbs(Routes, Route.RITSTJORN)

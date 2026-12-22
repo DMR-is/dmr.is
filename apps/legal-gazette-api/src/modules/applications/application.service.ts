@@ -24,19 +24,19 @@ import {
   getLimitAndOffset,
 } from '@dmr.is/utils-server/serverUtils'
 
-import { AdvertModel } from '#lg-api/models/advert.model'
+import { AdvertModel } from '#src/models/advert.model'
 import {
   ApplicationDetailedDto,
   ApplicationDto,
-} from '#lg-api/models/application.dto'
+} from '#src/models/application.dto'
 import {
   ApplicationModel,
   ApplicationStatusEnum,
-} from '#lg-api/models/application.model'
-import { CaseModel } from '#lg-api/models/case.model'
-import { CategoryModel } from '#lg-api/models/category.model'
-import { DELETABLE_ADVERT_STATUS_IDS } from '#lg-api/models/status.model'
-import { TypeModel } from '#lg-api/models/type.model'
+} from '#src/models/application.model'
+import { CaseModel } from '#src/models/case.model'
+import { CategoryModel } from '#src/models/category.model'
+import { DELETABLE_ADVERT_STATUS_IDS } from '#src/models/status.model'
+import { TypeModel } from '#src/models/type.model'
 
 import { IAdvertService } from '../advert/advert.service.interface'
 import { GetMyApplicationsQueryDto } from './dto/application.dto'

@@ -8,8 +8,8 @@ import { GridRow } from '@dmr.is/ui/components/island-is/GridRow'
 import { Input } from '@dmr.is/ui/components/island-is/Input'
 import { debounce } from '@dmr.is/utils-shared/lodash/debounce'
 
-import { useTRPC } from '#lg-web/lib/trpc/client/trpc'
-import { AdvertChannel, AdvertDetails } from '#lg-web/lib/trpc/types'
+import { useTRPC } from '#src/lib/trpc/client/trpc'
+import { AdvertChannel, AdvertDetails } from '#src/lib/trpc/types'
 
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 

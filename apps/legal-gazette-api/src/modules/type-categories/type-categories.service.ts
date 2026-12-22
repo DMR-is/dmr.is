@@ -3,8 +3,8 @@ import { Op } from 'sequelize'
 import { Injectable } from '@nestjs/common'
 import { InjectModel } from '@nestjs/sequelize'
 
-import { CategoryModel } from '#lg-api/models/category.model'
-import { TypeModel } from '#lg-api/models/type.model'
+import { CategoryModel } from '#src/models/category.model'
+import { TypeModel } from '#src/models/type.model'
 
 import { TypeWithCategoriesResponseDto } from './dto/type-categories.dto'
 import {

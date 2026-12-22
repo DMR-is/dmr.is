@@ -9,11 +9,11 @@ import {
   getSearchAnalyticsOverviewMock,
   getSearchAnalyticsQueriesMock,
   getSearchAnalyticsTrendsMock,
-} from '#lg-web/lib/search-analytics/mock-data'
+} from '#src/lib/search-analytics/mock-data'
 import {
   SearchAnalyticsInterval,
   SearchAnalyticsQueryTableType,
-} from '#lg-web/lib/search-analytics/types'
+} from '#src/lib/search-analytics/types'
 
 import { protectedProcedure, router } from '../trpc'
 

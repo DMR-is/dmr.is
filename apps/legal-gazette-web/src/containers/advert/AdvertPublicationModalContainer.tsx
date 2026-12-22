@@ -2,8 +2,8 @@
 
 import { useQuery } from '@dmr.is/trpc/client/trpc'
 
-import { AdvertPublicationModal } from '#lg-web/components/modals/AdvertPublicationModal'
-import { useTRPC } from '#lg-web/lib/trpc/client/trpc'
+import { AdvertPublicationModal } from '#src/components/modals/AdvertPublicationModal'
+import { useTRPC } from '#src/lib/trpc/client/trpc'
 
 type Props = {
   advertId: string

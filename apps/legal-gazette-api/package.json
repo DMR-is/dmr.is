@@ -3,7 +3,7 @@
   "version": "0.0.1",
   "private": true,
   "imports": {
-    "#lg-api/*": "./src/*.ts"
+    "#src/*": "./src/*.ts"
   },
   "dependencies": {
     "@dmr.is/apm": "*",

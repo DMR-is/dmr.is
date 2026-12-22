@@ -18,23 +18,23 @@ import { InjectModel } from '@nestjs/sequelize'
 
 import { type Logger, LOGGER_PROVIDER } from '@dmr.is/logging'
 
-import { lockAdvertRows } from '#lg-api/core/utils/advert-lock'
+import { lockAdvertRows } from '#src/core/utils/advert-lock'
 import {
   feeQuantityForChange,
   warnOnZeroFeeQuantity,
-} from '#lg-api/core/utils/fee-quantity.util'
-import { AdvertModel } from '#lg-api/models/advert.model'
-import { CategoryDto, CategoryModel } from '#lg-api/models/category.model'
+} from '#src/core/utils/fee-quantity.util'
+import { AdvertModel } from '#src/models/advert.model'
+import { CategoryDto, CategoryModel } from '#src/models/category.model'
 import {
   CategoryTypeChangeLogModel,
   ChangeLogAction,
   ChangeLogEntity,
   ChangeLogSnapshot,
-} from '#lg-api/models/category-type-change-log.model'
-import { ForeclosureModel } from '#lg-api/models/foreclosure.model'
-import { ForeclosurePropertyModel } from '#lg-api/models/foreclosure-property.model'
-import { TypeDto, TypeModel } from '#lg-api/models/type.model'
-import { TypeCategoriesModel } from '#lg-api/models/type-categories.model'
+} from '#src/models/category-type-change-log.model'
+import { ForeclosureModel } from '#src/models/foreclosure.model'
+import { ForeclosurePropertyModel } from '#src/models/foreclosure-property.model'
+import { TypeDto, TypeModel } from '#src/models/type.model'
+import { TypeCategoriesModel } from '#src/models/type-categories.model'
 
 import {
   CategoryTypeActor,

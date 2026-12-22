@@ -1,5 +1,5 @@
-import { CategoryDto } from '#lg-api/models/category.model'
-import { TypeDto } from '#lg-api/models/type.model'
+import { CategoryDto } from '#src/models/category.model'
+import { TypeDto } from '#src/models/type.model'
 
 import {
   CategoryTypeActor,

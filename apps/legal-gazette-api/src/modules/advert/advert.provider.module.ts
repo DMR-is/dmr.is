@@ -1,11 +1,11 @@
 import { forwardRef, Module } from '@nestjs/common'
 import { SequelizeModule } from '@nestjs/sequelize'
 
-import { AdvertModel } from '#lg-api/models/advert.model'
-import { AdvertPublicationModel } from '#lg-api/models/advert-publication.model'
-import { ApplicationModel } from '#lg-api/models/application.model'
-import { CaseModel } from '#lg-api/models/case.model'
-import { UserModel } from '#lg-api/models/users.model'
+import { AdvertModel } from '#src/models/advert.model'
+import { AdvertPublicationModel } from '#src/models/advert-publication.model'
+import { ApplicationModel } from '#src/models/application.model'
+import { CaseModel } from '#src/models/case.model'
+import { UserModel } from '#src/models/users.model'
 
 import { LGNationalRegistryProviderModule } from '../national-registry/national-registry.provider.module'
 import { TypeCategoriesProviderModule } from '../type-categories/type-categories.provider.module'

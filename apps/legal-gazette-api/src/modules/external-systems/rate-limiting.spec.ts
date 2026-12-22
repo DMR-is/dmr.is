@@ -5,7 +5,7 @@ import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler'
 
 import { TokenJwtAuthGuard } from '@dmr.is/shared-modules'
 
-import { MachineClientGuard } from '#lg-api/core/guards/machine-client.guard'
+import { MachineClientGuard } from '#src/core/guards/machine-client.guard'
 
 import { IAdvertService } from '../advert/advert.service.interface'
 import { CompanyController } from './company/company.controller'

@@ -2,7 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing'
 
 import { TokenJwtAuthGuard } from '@dmr.is/shared-modules'
 
-import { AuthorizationGuard } from '#lg-api/core/guards/authorization.guard'
+import { AuthorizationGuard } from '#src/core/guards/authorization.guard'
 
 import { HtmlAdminController } from './html-admin.controller'
 import { IHtmlAdminService } from './html-admin.service.interface'

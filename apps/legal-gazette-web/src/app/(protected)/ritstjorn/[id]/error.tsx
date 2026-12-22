@@ -5,7 +5,7 @@ import { Button } from '@dmr.is/ui/components/island-is/Button'
 import { LinkV2 } from '@dmr.is/ui/components/island-is/LinkV2'
 import { Text } from '@dmr.is/ui/components/island-is/Text'
 
-import { Route } from '#lg-web/lib/constants'
+import { Route } from '#src/lib/constants'
 
 export default function Error({ error }: { error: Error }) {
   return (

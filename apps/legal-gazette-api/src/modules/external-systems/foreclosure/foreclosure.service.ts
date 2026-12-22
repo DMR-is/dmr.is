@@ -6,23 +6,23 @@ import { InjectModel } from '@nestjs/sequelize'
 
 import { type Logger, LOGGER_PROVIDER } from '@dmr.is/logging'
 
-import { escapeHtml } from '#lg-api/core/html/escapeHtml'
-import { lockAdvertRow } from '#lg-api/core/utils/advert-lock'
-import { assertAdvertEditable } from '#lg-api/core/utils/advert-status.util'
+import { escapeHtml } from '#src/core/html/escapeHtml'
+import { lockAdvertRow } from '#src/core/utils/advert-lock'
+import { assertAdvertEditable } from '#src/core/utils/advert-status.util'
 import {
   feeQuantityForChange,
   warnOnZeroFeeQuantity,
-} from '#lg-api/core/utils/fee-quantity.util'
-import { AdvertModel, AdvertTemplateType } from '#lg-api/models/advert.model'
-import { CategoryDefaultIdEnum } from '#lg-api/models/category.model'
-import { ForeclosureDto } from '#lg-api/models/foreclosure.dto'
-import { ForeclosureModel } from '#lg-api/models/foreclosure.model'
+} from '#src/core/utils/fee-quantity.util'
+import { AdvertModel, AdvertTemplateType } from '#src/models/advert.model'
+import { CategoryDefaultIdEnum } from '#src/models/category.model'
+import { ForeclosureDto } from '#src/models/foreclosure.dto'
+import { ForeclosureModel } from '#src/models/foreclosure.model'
 import {
   ForeclosurePropertyDto,
   ForeclosurePropertyModel,
-} from '#lg-api/models/foreclosure-property.model'
-import { TypeIdEnum } from '#lg-api/models/type.model'
-import { IAdvertService } from '#lg-api/modules/advert/advert.service.interface'
+} from '#src/models/foreclosure-property.model'
+import { TypeIdEnum } from '#src/models/type.model'
+import { IAdvertService } from '#src/modules/advert/advert.service.interface'
 
 import {
   CreateForeclosurePropertyDto,

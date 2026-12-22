@@ -14,7 +14,7 @@ import {
 import {
   TBRTransactionModel,
   TBRTransactionStatus,
-} from '#lg-api/models/tbr-transactions.model'
+} from '#src/models/tbr-transactions.model'
 
 import { TBRGetPaymentResponseDto } from '../tbr/dto/tbr.dto'
 import { TBRService } from '../tbr/tbr.service'

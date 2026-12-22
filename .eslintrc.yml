@@ -16,7 +16,7 @@ overrides:
       '@nx/enforce-module-boundaries':
         - error
         - enforceBuildableLibDependency: true # Can be used to enforce module boundaries as needed
-          # Node subpath imports (package.json "imports", '#app/...') only
+          # Node subpath imports (package.json "imports", '#src/...') only
           # resolve inside the importing package, so they cannot cross a
           # project boundary. The rule only accepts relative paths for
           # same-project imports and would otherwise reject every one.

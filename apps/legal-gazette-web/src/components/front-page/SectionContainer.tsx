@@ -15,8 +15,8 @@ import {
   GetAdvertsInProgressStatsDto,
   GetAdvertsToBePublishedStatsDto,
   GetCountByStatusesDto,
-} from '#lg-web/gen/fetch/index'
-import { Route } from '#lg-web/lib/constants'
+} from '#src/gen/fetch/index'
+import { Route } from '#src/lib/constants'
 
 const PieChart = dynamic(
   () =>

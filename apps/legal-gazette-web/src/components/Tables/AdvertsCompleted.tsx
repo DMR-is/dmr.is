@@ -6,9 +6,9 @@ import { Box } from '@dmr.is/ui/components/island-is/Box'
 import { DataTable } from '@dmr.is/ui/components/Tables/DataTable'
 import { formatDate } from '@dmr.is/utils-shared/format/date'
 
-import { useFilterContext } from '#lg-web/hooks/useFilters'
-import { ritstjornTableMessages } from '#lg-web/lib/messages/ritstjorn/tables'
-import { useTRPC } from '#lg-web/lib/trpc/client/trpc'
+import { useFilterContext } from '#src/hooks/useFilters'
+import { ritstjornTableMessages } from '#src/lib/messages/ritstjorn/tables'
+import { useTRPC } from '#src/lib/trpc/client/trpc'
 
 import { StatusTag } from '../status-tag/StatusTag'
 

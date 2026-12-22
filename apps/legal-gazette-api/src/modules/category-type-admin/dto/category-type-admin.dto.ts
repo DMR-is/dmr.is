@@ -24,7 +24,7 @@ import {
 import {
   CategoryTypeChangeLogDto,
   ChangeLogEntity,
-} from '#lg-api/models/category-type-change-log.model'
+} from '#src/models/category-type-change-log.model'
 
 /**
  * Slugs are public URL segments, so they are constrained to the same shape the

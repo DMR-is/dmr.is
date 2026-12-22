@@ -1,7 +1,7 @@
 import { type DMRUser } from '@dmr.is/island-auth-nest/dmrUser'
 import { PagingQuery } from '@dmr.is/shared-dto'
 
-import { AdvertDetailedDto } from '#lg-api/models/advert.dto'
+import { AdvertDetailedDto } from '#src/models/advert.dto'
 
 import {
   CreateAdvertInternalDto,

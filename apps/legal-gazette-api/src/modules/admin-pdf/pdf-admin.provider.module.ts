@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common'
 import { SequelizeModule } from '@nestjs/sequelize'
 
-import { AdvertPublicationModel } from '#lg-api/models/advert-publication.model'
+import { AdvertPublicationModel } from '#src/models/advert-publication.model'
 
 import { PdfProviderModule } from '../advert/pdf/pdf.provider.module'
 import { PdfAdminService } from './pdf-admin.service'

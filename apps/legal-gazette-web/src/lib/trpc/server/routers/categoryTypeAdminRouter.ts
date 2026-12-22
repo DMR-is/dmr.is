@@ -1,6 +1,6 @@
 import * as z from 'zod'
 
-import { ChangeLogEntity } from '#lg-web/gen/fetch/index'
+import { ChangeLogEntity } from '#src/gen/fetch/index'
 
 import { protectedProcedure, router } from '../trpc'
 

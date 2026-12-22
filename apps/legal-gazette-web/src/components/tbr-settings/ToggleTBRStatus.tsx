@@ -4,7 +4,7 @@ import { toast } from '@dmr.is/ui/components/island-is/ToastContainer'
 import { Tooltip } from '@dmr.is/ui/components/island-is/Tooltip'
 import { DMRTag } from '@dmr.is/ui/components/Tag/Tag'
 
-import { useTRPC } from '#lg-web/lib/trpc/client/trpc'
+import { useTRPC } from '#src/lib/trpc/client/trpc'
 
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 

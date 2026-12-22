@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common'
 import { SequelizeModule } from '@nestjs/sequelize'
 
-import { TBRCompanySettingsModel } from '#lg-api/models/tbr-company-settings.model'
+import { TBRCompanySettingsModel } from '#src/models/tbr-company-settings.model'
 
 import { TBRCompanySettingsService } from './tbr-company-settings.service'
 import { ITBRCompanySettingsService } from './tbr-company-settings.service.interface'

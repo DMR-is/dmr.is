@@ -1,4 +1,4 @@
-import { AdvertVersionEnum } from '#lg-api/core/enums/advert-version.enum'
+import { AdvertVersionEnum } from '#src/core/enums/advert-version.enum'
 
 import {
   AdvertPublicationDetailedDto,

@@ -1,4 +1,4 @@
-import { TBRCompanySettingsItemDto } from '#lg-api/models/tbr-company-settings.model'
+import { TBRCompanySettingsItemDto } from '#src/models/tbr-company-settings.model'
 
 import {
   CreateTBRCompanySettingsDto,

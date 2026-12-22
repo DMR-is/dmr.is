@@ -11,8 +11,8 @@ import { Input } from '@dmr.is/ui/components/island-is/Input'
 import { Stack } from '@dmr.is/ui/components/island-is/Stack'
 import { debounce } from '@dmr.is/utils-shared/lodash/debounce'
 
-import { useFilterContext } from '#lg-web/hooks/useFilters'
-import { messages } from '#lg-web/lib/messages/messages'
+import { useFilterContext } from '#src/hooks/useFilters'
+import { messages } from '#src/lib/messages/messages'
 
 const FilterMenu = dynamic(() => import('../FilterMenu/FilterMenu'), {
   ssr: false,

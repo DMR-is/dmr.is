@@ -14,43 +14,43 @@ import {
   getLimitAndOffset,
 } from '@dmr.is/utils-server/serverUtils'
 
-import { LegalGazetteEvents } from '#lg-api/core/constants'
-import { sanitizeLegalGazetteHtml } from '#lg-api/core/html/sanitizeLegalGazetteHtml'
+import { LegalGazetteEvents } from '#src/core/constants'
+import { sanitizeLegalGazetteHtml } from '#src/core/html/sanitizeLegalGazetteHtml'
 import {
   lockAdvertRow,
   resolveTransaction,
-} from '#lg-api/core/utils/advert-lock'
-import { assertAdvertEditable } from '#lg-api/core/utils/advert-status.util'
+} from '#src/core/utils/advert-lock'
+import { assertAdvertEditable } from '#src/core/utils/advert-status.util'
 import {
   feeQuantityForChange,
   isFeeQuantityFrozen,
   resolveFeeQuantity,
   warnOnZeroFeeQuantity,
-} from '#lg-api/core/utils/fee-quantity.util'
-import { idEquals } from '#lg-api/core/utils/id.util'
-import { AdvertDetailedDto } from '#lg-api/models/advert.dto'
-import { AdvertModel, AdvertTemplateType } from '#lg-api/models/advert.model'
-import { AdvertPublicationModel } from '#lg-api/models/advert-publication.model'
+} from '#src/core/utils/fee-quantity.util'
+import { idEquals } from '#src/core/utils/id.util'
+import { AdvertDetailedDto } from '#src/models/advert.dto'
+import { AdvertModel, AdvertTemplateType } from '#src/models/advert.model'
+import { AdvertPublicationModel } from '#src/models/advert-publication.model'
 import {
   type ApplicationAnswers,
   ApplicationModel,
   ApplicationStatusEnum,
-} from '#lg-api/models/application.model'
-import { CaseModel } from '#lg-api/models/case.model'
+} from '#src/models/application.model'
+import { CaseModel } from '#src/models/case.model'
 import {
   CategoryDefaultIdEnum,
   CategoryModel,
-} from '#lg-api/models/category.model'
-import { CommunicationChannelModel } from '#lg-api/models/communication-channel.model'
-import { SettlementModel } from '#lg-api/models/settlement.model'
-import { SignatureModel } from '#lg-api/models/signature.model'
+} from '#src/models/category.model'
+import { CommunicationChannelModel } from '#src/models/communication-channel.model'
+import { SettlementModel } from '#src/models/settlement.model'
+import { SignatureModel } from '#src/models/signature.model'
 import {
   DELETABLE_ADVERT_STATUS_IDS,
   StatusIdEnum,
   StatusModel,
-} from '#lg-api/models/status.model'
-import { TypeIdEnum, TypeModel } from '#lg-api/models/type.model'
-import { UserModel } from '#lg-api/models/users.model'
+} from '#src/models/status.model'
+import { TypeIdEnum, TypeModel } from '#src/models/type.model'
+import { UserModel } from '#src/models/users.model'
 
 import { ILGNationalRegistryService } from '../national-registry/national-registry.service.interface'
 import { ITypeCategoriesService } from '../type-categories/type-categories.service.interface'

@@ -1,6 +1,6 @@
 import * as z from 'zod'
 
-import { createUserInput, updateUserInput } from '#lg-web/lib/inputs'
+import { createUserInput, updateUserInput } from '#src/lib/inputs'
 
 import { protectedProcedure, router } from '../trpc'
 

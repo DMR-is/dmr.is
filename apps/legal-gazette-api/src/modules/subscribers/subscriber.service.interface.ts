@@ -1,6 +1,6 @@
 import { type DMRUser } from '@dmr.is/island-auth-nest/dmrUser'
 
-import { SubscriberDto } from '#lg-api/models/subscriber.model'
+import { SubscriberDto } from '#src/models/subscriber.model'
 
 import { MutationResponse } from '../shared/dto/mutation.dto'
 export interface ISubscriberService {

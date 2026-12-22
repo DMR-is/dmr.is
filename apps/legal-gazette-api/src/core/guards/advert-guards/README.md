@@ -60,7 +60,7 @@ All guards support nested resource resolution:
 
 ```typescript
 import { Module } from '@nestjs/common'
-import { AdvertGuardsModule } from '#lg-api/core/guards/advert-guards/advert-guards.module'
+import { AdvertGuardsModule } from '#src/core/guards/advert-guards/advert-guards.module'
 import { MyController } from './my.controller'
 import { MyProviderModule } from './my.provider.module'
 
@@ -79,11 +79,11 @@ export class MyControllerModule {}
 ```typescript
 import { Controller, UseGuards } from '@nestjs/common'
 import { TokenJwtAuthGuard } from '@dmr.is/modules/guards/auth'
-import { AdminAccess } from '#lg-api/core/decorators/admin.decorator'
-import { CanEditOrPublishGuard } from '#lg-api/core/guards/advert-guards/can-edit-or-publish.guard'
-import { CanEditGuard } from '#lg-api/core/guards/advert-guards/can-edit.guard'
-import { CanPublishGuard } from '#lg-api/core/guards/advert-guards/can-publish.guard'
-import { AuthorizationGuard } from '#lg-api/core/guards/authorization.guard'
+import { AdminAccess } from '#src/core/decorators/admin.decorator'
+import { CanEditOrPublishGuard } from '#src/core/guards/advert-guards/can-edit-or-publish.guard'
+import { CanEditGuard } from '#src/core/guards/advert-guards/can-edit.guard'
+import { CanPublishGuard } from '#src/core/guards/advert-guards/can-publish.guard'
+import { AuthorizationGuard } from '#src/core/guards/authorization.guard'
 
 @Controller('adverts')
 @UseGuards(TokenJwtAuthGuard, AuthorizationGuard)

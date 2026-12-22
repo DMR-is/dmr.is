@@ -9,9 +9,9 @@ import { IntlProvider } from 'react-intl'
 import { ReakitIdProvider } from '@dmr.is/ui/components/client-components/ReakitIdProvider'
 import { ToastContainer } from '@dmr.is/ui/components/island-is/ToastContainer'
 
-import { allMessages } from '#lg-web/lib/messages/index'
-import { TRPCReactProvider } from '#lg-web/lib/trpc/client/Provider'
-import { flattenMessages } from '#lg-web/lib/utils'
+import { allMessages } from '#src/lib/messages/index'
+import { TRPCReactProvider } from '#src/lib/trpc/client/Provider'
+import { flattenMessages } from '#src/lib/utils'
 
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools'
 

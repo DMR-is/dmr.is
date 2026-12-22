@@ -4,9 +4,9 @@ import { Test, TestingModule } from '@nestjs/testing'
 
 import { LOGGER_PROVIDER } from '@dmr.is/logging'
 
-import { AdvertModel } from '#lg-api/models/advert.model'
-import { SettlementModel } from '#lg-api/models/settlement.model'
-import { StatusIdEnum } from '#lg-api/models/status.model'
+import { AdvertModel } from '#src/models/advert.model'
+import { SettlementModel } from '#src/models/settlement.model'
+import { StatusIdEnum } from '#src/models/status.model'
 
 import { UpdateSettlementDto } from './dto/settlement.dto'
 import { SettlementService } from './settlement.service'

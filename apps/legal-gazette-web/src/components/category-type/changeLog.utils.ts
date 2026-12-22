@@ -1,6 +1,6 @@
 import { TagVariant } from '@dmr.is/ui/components/island-is/Tag'
 
-import { ChangeLogAction, ChangeLogEntity } from '#lg-web/gen/fetch/index'
+import { ChangeLogAction, ChangeLogEntity } from '#src/gen/fetch/index'
 
 /** Snapshot values are free-form JSON; only these shapes are rendered. */
 type Snapshot = Record<string, unknown> | undefined

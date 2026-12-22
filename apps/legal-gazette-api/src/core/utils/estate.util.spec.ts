@@ -1,4 +1,4 @@
-import { TypeIdEnum } from '#lg-api/models/type.model'
+import { TypeIdEnum } from '#src/models/type.model'
 
 import { StatusIdEnum } from '../enums/status.enum'
 import { isEstateOpen } from './estate.util'

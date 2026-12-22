@@ -4,7 +4,7 @@ import { useState } from 'react'
 
 import { makeQueryClient } from '@dmr.is/trpc/client/query-client'
 
-import { getBaseUrlFromServerSide } from '#lg-web/lib/utils'
+import { getBaseUrlFromServerSide } from '#src/lib/utils'
 
 import type { AppRouter } from '../server/routers/_app'
 import { TRPCProvider } from './trpc'

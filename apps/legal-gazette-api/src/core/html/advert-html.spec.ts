@@ -1,6 +1,6 @@
-import type { AdvertModel } from '#lg-api/models/advert.model'
-import { AdvertTemplateType } from '#lg-api/models/advert.model'
-import { formatCompanyAnnouncement } from '#lg-api/modules/external-systems/company/utils'
+import type { AdvertModel } from '#src/models/advert.model'
+import { AdvertTemplateType } from '#src/models/advert.model'
+import { formatCompanyAnnouncement } from '#src/modules/external-systems/company/utils'
 
 import { PENDING_PUBLICATION_NUMBER } from '../constants'
 import { AdvertVersionEnum } from '../enums/advert-version.enum'

@@ -8,11 +8,11 @@ import { Test, TestingModule } from '@nestjs/testing'
 
 import { LOGGER_PROVIDER } from '@dmr.is/logging'
 
-import { LegalGazetteEvents } from '#lg-api/core/constants'
-import { AdvertVersionEnum } from '#lg-api/core/enums/advert-version.enum'
-import { AdvertModel } from '#lg-api/models/advert.model'
-import { AdvertPublicationModel } from '#lg-api/models/advert-publication.model'
-import { StatusIdEnum } from '#lg-api/models/status.model'
+import { LegalGazetteEvents } from '#src/core/constants'
+import { AdvertVersionEnum } from '#src/core/enums/advert-version.enum'
+import { AdvertModel } from '#src/models/advert.model'
+import { AdvertPublicationModel } from '#src/models/advert-publication.model'
+import { StatusIdEnum } from '#src/models/status.model'
 
 import { PgAdvisoryLockService } from '../lock.service'
 import { PublishingTaskService } from './publishing.task'

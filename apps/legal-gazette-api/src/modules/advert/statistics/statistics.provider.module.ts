@@ -1,8 +1,8 @@
 import { Module } from '@nestjs/common'
 import { SequelizeModule } from '@nestjs/sequelize'
 
-import { AdvertModel } from '#lg-api/models/advert.model'
-import { CommentModel } from '#lg-api/models/comment.model'
+import { AdvertModel } from '#src/models/advert.model'
+import { CommentModel } from '#src/models/comment.model'
 
 import { StatisticsService } from './statistics.service'
 import { IStatisticsService } from './statistics.service.interface'

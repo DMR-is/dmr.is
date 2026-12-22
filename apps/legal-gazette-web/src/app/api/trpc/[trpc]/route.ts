@@ -1,5 +1,5 @@
-import { appRouter } from '#lg-web/lib/trpc/server/routers/_app'
-import { createTRPCContext } from '#lg-web/lib/trpc/server/trpc'
+import { appRouter } from '#src/lib/trpc/server/routers/_app'
+import { createTRPCContext } from '#src/lib/trpc/server/trpc'
 
 import { fetchRequestHandler } from '@trpc/server/adapters/fetch'
 

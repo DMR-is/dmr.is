@@ -3,7 +3,7 @@ import { Test, TestingModule } from '@nestjs/testing'
 
 import { LOGGER_PROVIDER } from '@dmr.is/logging'
 
-import { PublicationSearchEventModel } from '#lg-api/models/publication-search-event.model'
+import { PublicationSearchEventModel } from '#src/models/publication-search-event.model'
 
 import { GetPublicationsQueryDto } from './dto/publication.dto'
 import { PublicationSearchQueryKind } from './dto/publication-search-tracking.dto'

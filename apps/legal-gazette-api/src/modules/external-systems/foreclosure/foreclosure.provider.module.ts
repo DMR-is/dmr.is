@@ -1,10 +1,10 @@
 import { Module } from '@nestjs/common'
 import { SequelizeModule } from '@nestjs/sequelize'
 
-import { AdvertModel } from '#lg-api/models/advert.model'
-import { ForeclosureModel } from '#lg-api/models/foreclosure.model'
-import { ForeclosurePropertyModel } from '#lg-api/models/foreclosure-property.model'
-import { AdvertProviderModule } from '#lg-api/modules/advert/advert.provider.module'
+import { AdvertModel } from '#src/models/advert.model'
+import { ForeclosureModel } from '#src/models/foreclosure.model'
+import { ForeclosurePropertyModel } from '#src/models/foreclosure-property.model'
+import { AdvertProviderModule } from '#src/modules/advert/advert.provider.module'
 
 import { ForeclosureService } from './foreclosure.service'
 import { IForeclosureService } from './foreclosure.service.interface'

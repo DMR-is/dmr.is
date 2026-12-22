@@ -12,10 +12,10 @@ import { ThrottlerGuard } from '@nestjs/throttler'
 
 import { TokenJwtAuthGuard } from '@dmr.is/shared-modules'
 
-import { LGResponse } from '#lg-api/core/decorators/lg-response.decorator'
-import { MachineClientGuard } from '#lg-api/core/guards/machine-client.guard'
-import { IAdvertService } from '#lg-api/modules/advert/advert.service.interface'
-import { GetExternalAdvertsDto } from '#lg-api/modules/advert/dto/advert.dto'
+import { LGResponse } from '#src/core/decorators/lg-response.decorator'
+import { MachineClientGuard } from '#src/core/guards/machine-client.guard'
+import { IAdvertService } from '#src/modules/advert/advert.service.interface'
+import { GetExternalAdvertsDto } from '#src/modules/advert/dto/advert.dto'
 
 import {
   CreateAdditionalAnnouncementsDto,

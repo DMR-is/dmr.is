@@ -9,8 +9,8 @@ import { Test, TestingModule } from '@nestjs/testing'
 
 import { getLogger } from '@dmr.is/logging'
 
-import { UserDto } from '#lg-api/models/users.model'
-import { IUsersService } from '#lg-api/modules/users/users.service.interface'
+import { UserDto } from '#src/models/users.model'
+import { IUsersService } from '#src/modules/users/users.service.interface'
 
 import { UserContext } from '../context/user/user.context'
 import { ADMIN_KEY } from '../decorators/admin.decorator'

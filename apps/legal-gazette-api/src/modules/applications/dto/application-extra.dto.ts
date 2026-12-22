@@ -25,8 +25,8 @@ import { Paging } from '@dmr.is/shared-dto'
 import {
   ApplicationDetailedDto,
   ApplicationDto,
-} from '#lg-api/models/application.dto'
-import { CreateSignatureDto } from '#lg-api/modules/advert/signature/dto/signature.dto'
+} from '#src/models/application.dto'
+import { CreateSignatureDto } from '#src/modules/advert/signature/dto/signature.dto'
 
 export class GetApplicationsDto {
   @ApiProperty({ type: [ApplicationDto] })

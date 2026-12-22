@@ -1,11 +1,11 @@
 import { InjectModel } from '@nestjs/sequelize'
 
-import { assertAdvertEditable } from '#lg-api/core/utils/advert-status.util'
-import { AdvertModel } from '#lg-api/models/advert.model'
+import { assertAdvertEditable } from '#src/core/utils/advert-status.util'
+import { AdvertModel } from '#src/models/advert.model'
 import {
   CommunicationChannelDto,
   CommunicationChannelModel,
-} from '#lg-api/models/communication-channel.model'
+} from '#src/models/communication-channel.model'
 
 import {
   CreateCommunicationChannelDto,

@@ -1,7 +1,7 @@
 import { HydrateClient, prefetch } from '@dmr.is/trpc/client/server'
 
-import { PageContainer } from '#lg-web/components/ritstjorn/PageContainer'
-import { trpc } from '#lg-web/lib/trpc/client/server'
+import { PageContainer } from '#src/components/ritstjorn/PageContainer'
+import { trpc } from '#src/lib/trpc/client/server'
 
 export default async function Ritstjorn() {
   // Unawaited on purpose: `PageContainer` reads this through

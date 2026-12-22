@@ -1,9 +1,9 @@
 import { Module } from '@nestjs/common'
 import { SequelizeModule } from '@nestjs/sequelize'
 
-import { AdvertModel } from '#lg-api/models/advert.model'
-import { ApplicationModel } from '#lg-api/models/application.model'
-import { CaseModel } from '#lg-api/models/case.model'
+import { AdvertModel } from '#src/models/advert.model'
+import { ApplicationModel } from '#src/models/application.model'
+import { CaseModel } from '#src/models/case.model'
 
 import { AdvertController } from './controllers/advert.controller'
 import { AdvertCreateController } from './controllers/advert-create.controller'

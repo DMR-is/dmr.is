@@ -3,9 +3,9 @@ import { Test, TestingModule } from '@nestjs/testing'
 
 import { LOGGER_PROVIDER } from '@dmr.is/logging'
 
-import { AdvertModel } from '#lg-api/models/advert.model'
-import { AdvertPublicationModel } from '#lg-api/models/advert-publication.model'
-import { BackfilledPublicationModel } from '#lg-api/models/backfilled-publication.model'
+import { AdvertModel } from '#src/models/advert.model'
+import { AdvertPublicationModel } from '#src/models/advert-publication.model'
+import { BackfilledPublicationModel } from '#src/models/backfilled-publication.model'
 
 import { HtmlAdminService } from './html-admin.service'
 

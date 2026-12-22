@@ -13,10 +13,10 @@ import { CurrentUser } from '@dmr.is/decorators'
 import { type DMRUser } from '@dmr.is/island-auth-nest/dmrUser'
 import { TokenJwtAuthGuard } from '@dmr.is/shared-modules'
 
-import { LGResponse } from '#lg-api/core/decorators/lg-response.decorator'
-import { AuthorizationGuard } from '#lg-api/core/guards/authorization.guard'
-import { OwnershipGuard } from '#lg-api/core/guards/ownership.guard'
-import { ApplicationWebScopes } from '#lg-api/core/guards/scope-guards/scopes.decorator'
+import { LGResponse } from '#src/core/decorators/lg-response.decorator'
+import { AuthorizationGuard } from '#src/core/guards/authorization.guard'
+import { OwnershipGuard } from '#src/core/guards/ownership.guard'
+import { ApplicationWebScopes } from '#src/core/guards/scope-guards/scopes.decorator'
 
 import {
   CreateDivisionEndingDto,

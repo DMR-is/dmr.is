@@ -6,13 +6,13 @@ import {
 import { Reflector } from '@nestjs/core'
 import { Test, TestingModule } from '@nestjs/testing'
 
-import { UserContext } from '#lg-api/core/context/user/user.context'
-import { ADMIN_KEY } from '#lg-api/core/decorators/admin.decorator'
-import { AuthorizationGuard } from '#lg-api/core/guards/authorization.guard'
-import { SCOPES_KEY } from '#lg-api/core/guards/scope-guards/scopes.decorator'
-import { asStaffToken } from '#lg-api/core/guards/token-surface/staff-token.testing'
-import { UserDto } from '#lg-api/models/users.model'
-import { IUsersService } from '#lg-api/modules/users/users.service.interface'
+import { UserContext } from '#src/core/context/user/user.context'
+import { ADMIN_KEY } from '#src/core/decorators/admin.decorator'
+import { AuthorizationGuard } from '#src/core/guards/authorization.guard'
+import { SCOPES_KEY } from '#src/core/guards/scope-guards/scopes.decorator'
+import { asStaffToken } from '#src/core/guards/token-surface/staff-token.testing'
+import { UserDto } from '#src/models/users.model'
+import { IUsersService } from '#src/modules/users/users.service.interface'
 
 import { AdvertPublicationController } from './publication.controller'
 // Test constants

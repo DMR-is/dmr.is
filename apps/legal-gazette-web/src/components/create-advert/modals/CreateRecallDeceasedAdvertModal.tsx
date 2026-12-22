@@ -13,8 +13,8 @@ import { GridContainer } from '@dmr.is/ui/components/island-is/GridContainer'
 import { GridRow } from '@dmr.is/ui/components/island-is/GridRow'
 import { toast } from '@dmr.is/ui/components/island-is/ToastContainer'
 
-import { createAdvertAndDeceasedApplicationInput } from '#lg-web/lib/inputs'
-import { useTRPC } from '#lg-web/lib/trpc/client/trpc'
+import { createAdvertAndDeceasedApplicationInput } from '#src/lib/inputs'
+import { useTRPC } from '#src/lib/trpc/client/trpc'
 
 import { CreateAdvertAdditionalText } from '../CreateAdvertAdditionalText'
 import { CreateAdvertApplicant } from '../CreateAdvertApplicant'
