@@ -278,6 +278,8 @@ module.exports = {
           'Cannot mix AuthorizationGuard with MachineClientGuard. Use one or the other.',
         unnecessaryAuthDecorator:
           '@AdminAccess() and scope decorators (@ApplicationWebScopes, @PublicWebScopes, etc.) should only be used with AuthorizationGuard. Remove these decorators when using MachineClientGuard.',
+        rawScopesDecorator:
+          'Use a named scope decorator (@ApplicationWebScopes(), @PublicWebScopes(), @PublicOrApplicationWebScopes()) instead of @Scopes(...) on a controller.',
       },
       schema: [],
     },
@@ -288,6 +290,9 @@ module.exports = {
         'PublicOrApplicationWebScopes',
       ]
       const authDecorators = ['AdminAccess', ...scopeDecorators]
+      // The class-level check below reports the first @UseGuards() of a
+      // controller itself; the Decorator visitor skips the ones it reported.
+      const reportedGuardDecorators = new Set()
 
       function hasDecorator(decorators, name) {
         if (!decorators) return false
@@ -326,6 +331,7 @@ module.exports = {
               .map((arg) => arg.name)
 
             return {
+              decorator,
               hasUseGuards: true,
               hasTokenJwt: guardNames.includes('TokenJwtAuthGuard'),
               hasAuthGuard: guardNames.includes('AuthorizationGuard'),
@@ -419,6 +425,7 @@ module.exports = {
 
           // Must have either AuthorizationGuard or MachineClientGuard
           if (!guards.hasAuthGuard && !guards.hasMachineClient) {
+            reportedGuardDecorators.add(guards.decorator)
             context.report({
               node,
               messageId: 'missingSecondGuard',
@@ -482,6 +489,41 @@ module.exports = {
                 node,
                 messageId: 'missingAuthorizationDecorator',
               })
+            }
+          }
+        },
+
+        // Every @UseGuards() that authenticates with TokenJwtAuthGuard must
+        // also authorize, wherever it sits: a method, a second class-level
+        // @UseGuards(), or a class the controller check above skips.
+        // A raw @Scopes(...) on a controller bypasses the named scope
+        // decorators this rule recognises.
+        Decorator: (node) => {
+          const expr = node.expression
+          if (expr?.type !== 'CallExpression') return
+
+          if (expr.callee?.name === 'UseGuards') {
+            if (reportedGuardDecorators.has(node)) return
+            const guardNames = (expr.arguments || [])
+              .filter((arg) => arg.type === 'Identifier')
+              .map((arg) => arg.name)
+            if (
+              guardNames.includes('TokenJwtAuthGuard') &&
+              !guardNames.includes('AuthorizationGuard') &&
+              !guardNames.includes('MachineClientGuard')
+            ) {
+              context.report({ node, messageId: 'missingSecondGuard' })
+            }
+            return
+          }
+
+          if (expr.callee?.name === 'Scopes') {
+            const classNode =
+              node.parent?.type === 'MethodDefinition'
+                ? node.parent.parent?.parent
+                : node.parent
+            if (hasDecorator(classNode?.decorators, 'Controller')) {
+              context.report({ node, messageId: 'rawScopesDecorator' })
             }
           }
         },
