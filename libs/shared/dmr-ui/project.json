@@ -5,7 +5,7 @@
   "projectType": "library",
   "tags": ["scope:shared", "runtime:browser", "type:ui"],
   "metadata": {
-    "description": "React component library built on island-ui, used by every Next.js web app and shared-dmr-ui-lazy."
+    "description": "React component library built on island-ui, used by every Next.js web app and ui-lazy."
   },
   "targets": {
     "tsc": {

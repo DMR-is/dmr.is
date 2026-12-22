@@ -5,7 +5,7 @@
   "projectType": "library",
   "tags": ["scope:shared", "runtime:browser", "type:ui"],
   "metadata": {
-    "description": "Re-export of island.is vanilla-extract styling for regulation content, used by official-journal-web and shared-dmr-ui."
+    "description": "Re-export of island.is vanilla-extract styling for regulation content, used by official-journal-web and ui."
   },
   "targets": {
     "tsc": {

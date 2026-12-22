@@ -5,7 +5,7 @@
   "projectType": "library",
   "tags": ["scope:shared", "runtime:mixed", "type:platform"],
   "metadata": {
-    "description": "NextAuth identity-server configuration, token refresh, session-cookie middleware and logout helpers for every Next.js web app, trpc and shared-dmr-ui."
+    "description": "NextAuth identity-server configuration, token refresh, session-cookie middleware and logout helpers for every Next.js web app, trpc and ui."
   },
   "targets": {
     "lint": {
