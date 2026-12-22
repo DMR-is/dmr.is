@@ -3,15 +3,16 @@
   "$schema": "../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "apps/directorate-of-equality-web",
   "projectType": "application",
-  "tags": [],
+  "tags": ["scope:doe", "runtime:mixed", "type:app"],
+  "metadata": {
+    "description": "Next.js App Router web app for the Directorate of Equality, using an openapi-ts client generated from directorate-of-equality-api."
+  },
   "targets": {
     "tsc": {
       "executor": "nx:run-commands",
       "dependsOn": ["codegen"],
       "options": {
-        "commands": ["tsc -p tsconfig.json --noEmit"],
-        "cwd": "apps/directorate-of-equality-web",
-        "forwardAllArgs": false
+        "commands": ["tsc -p tsconfig.json --noEmit"]
       }
     },
     "build": {
@@ -101,14 +102,7 @@
     },
     "container": {
       "executor": "@nx-tools/nx-container:build",
-      "dependsOn": ["flatten-env"],
-      "options": {
-        "engine": "docker",
-        "metadata": {
-          "load": true
-        },
-        "file": "apps/directorate-of-equality-web/Dockerfile"
-      }
+      "dependsOn": ["flatten-env"]
     },
     "flatten-env": {
       "executor": "nx:run-commands",

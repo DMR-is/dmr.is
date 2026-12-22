@@ -1,5 +1,4 @@
-import { getNamespace } from 'cls-hooked'
-import { Op, Transaction } from 'sequelize'
+import { Op } from 'sequelize'
 
 import {
   BadRequestException,
@@ -10,10 +9,9 @@ import {
 } from '@nestjs/common'
 import { InjectModel } from '@nestjs/sequelize'
 
-import { CLS_NAMESPACE } from '@dmr.is/constants'
 import { Logger, LOGGER_PROVIDER } from '@dmr.is/logging'
 import { IAWSService } from '@dmr.is/shared-modules'
-import { simpleSanitize } from '@dmr.is/utils-server/cleanLegacyHtml'
+import { simpleSanitize } from '@dmr.is/utils-shared/html/cleanLegacyHtml'
 
 import {
   CompanyMailRecipient,
@@ -54,6 +52,10 @@ import { NoticeOutboxChannelEnum } from '../notice-outbox/models/notice-outbox.e
 import { IPdfRenderService } from '../pdf-render/pdf-render.service.interface'
 import { ReportTypeEnum } from '../report/models/report.enums'
 import { mergePdfs } from '../report-pdf/lib/merge'
+import {
+  type AfterCommitRunner,
+  createAfterCommitRunner,
+} from '../run-after-commit'
 import { UserModel } from '../user/models/user.model'
 import {
   CompanyEmailAttachmentDto,
@@ -240,6 +242,8 @@ function companyMessageKind(
 
 @Injectable()
 export class CompanyEmailService implements ICompanyEmailService {
+  private readonly runAfterCommit: AfterCommitRunner
+
   constructor(
     @Inject(LOGGER_PROVIDER) private readonly logger: Logger,
     @Inject(ICompanyService) private readonly companyService: ICompanyService,
@@ -259,7 +263,9 @@ export class CompanyEmailService implements ICompanyEmailService {
     private readonly recipientModel: typeof CompanyEmailRecipientModel,
     @InjectModel(CompanyEmailAttachmentModel)
     private readonly attachmentModel: typeof CompanyEmailAttachmentModel,
-  ) {}
+  ) {
+    this.runAfterCommit = createAfterCommitRunner(logger, LOGGING_CONTEXT)
+  }
 
   async presignAttachment(
     dto: PresignCompanyEmailAttachmentDto,
@@ -1476,35 +1482,6 @@ export class CompanyEmailService implements ICompanyEmailService {
     }
 
     return counts
-  }
-
-  /**
-   * Run `work` once the ambient transaction commits, or immediately when there
-   * is none — tests and callers outside the HTTP pipeline.
-   */
-  private async runAfterCommit(
-    label: string,
-    work: () => Promise<void>,
-  ): Promise<void> {
-    const transaction = getNamespace(CLS_NAMESPACE)?.get('transaction') as
-      | Transaction
-      | undefined
-
-    if (!transaction) {
-      await work()
-      return
-    }
-
-    transaction.afterCommit(async () => {
-      try {
-        await work()
-      } catch (error) {
-        this.logger.error(`Post-commit ${label} failed`, {
-          context: LOGGING_CONTEXT,
-          message: error instanceof Error ? error.message : String(error),
-        })
-      }
-    })
   }
 }
 

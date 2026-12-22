@@ -100,16 +100,27 @@
         "^production",
         "{workspaceRoot}/scripts/docker/**"
       ],
-      "cache": false
+      "cache": false,
+      "options": {
+        "engine": "docker",
+        "metadata": {
+          "load": true
+        },
+        "file": "{projectRoot}/Dockerfile"
+      }
     },
     "e2e": {
       "inputs": ["default", "^production"]
     },
     "lint": {
-      "inputs": ["default", "{workspaceRoot}/.eslintrc.json"]
+      "inputs": ["default", "^projectConfig", "{workspaceRoot}/.eslintrc.yml"]
     },
     "tsc": {
-      "inputs": ["default", "^production"]
+      "inputs": ["default", "^production"],
+      "options": {
+        "cwd": "{projectRoot}",
+        "forwardAllArgs": false
+      }
     },
     "test": {
       "dependsOn": ["^codegen"],
@@ -143,7 +154,9 @@
       "cache": true,
       "dependsOn": ["^codegen"],
       "inputs": ["default", "^production", "{workspaceRoot}/jest.preset.js"],
+      "outputs": ["{workspaceRoot}/coverage/{projectRoot}"],
       "options": {
+        "jestConfig": "{projectRoot}/jest.config.ts",
         "passWithNoTests": true
       },
       "configurations": {
@@ -175,6 +188,7 @@
     }
   },
   "namedInputs": {
+    "projectConfig": ["{projectRoot}/project.json"],
     "default": ["{projectRoot}/**/*", "sharedGlobals"],
     "sharedGlobals": [
       "{workspaceRoot}/eslint-local-rules.js",

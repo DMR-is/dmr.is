@@ -3,7 +3,10 @@
   "$schema": "../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "apps/official-journal-api/src",
   "projectType": "application",
-  "tags": [],
+  "tags": ["scope:ojoi", "runtime:server", "type:app"],
+  "metadata": {
+    "description": "Main NestJS API for Official Journal adverts, cases and reference data."
+  },
   "targets": {
     "tsc": {
       "executor": "nx:run-commands",
@@ -11,9 +14,7 @@
         "commands": [
           "tsc -p tsconfig.app.json --noEmit",
           "tsc -p tsconfig.spec.json --noEmit"
-        ],
-        "cwd": "apps/official-journal-api",
-        "forwardAllArgs": false
+        ]
       }
     },
     "build": {
@@ -55,22 +56,10 @@
       "outputs": ["{options.outputFile}"]
     },
     "test": {
-      "executor": "@nx/jest:jest",
-      "outputs": ["{workspaceRoot}/coverage/{projectRoot}"],
-      "options": {
-        "jestConfig": "apps/official-journal-api/jest.config.ts"
-      }
+      "executor": "@nx/jest:jest"
     },
     "container": {
-      "executor": "@nx-tools/nx-container:build",
-      "dependsOn": ["build"],
-      "options": {
-        "engine": "docker",
-        "metadata": {
-          "load": true
-        },
-        "file": "apps/official-journal-api/Dockerfile"
-      }
+      "executor": "@nx-tools/nx-container:build"
     },
     "dev-services": {
       "executor": "nx:run-commands",

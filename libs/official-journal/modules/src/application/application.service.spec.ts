@@ -24,7 +24,10 @@ const APPLICATION = {
   id: APPLICATION_ID,
   answers: { advert: { title: 'Titill' } },
 } as never
-const CALLER = { nationalId: '0101010000', involvedPartyIds: ['party-1'] }
+const CASE_PARTY_ID = 'party-1'
+const ANSWERS_PARTY_ID = 'party-2'
+const CALLER = { nationalId: '0101010000', involvedPartyIds: [CASE_PARTY_ID] }
+const FORBIDDEN = { code: 403, message: 'refused' }
 
 const islandIsResponse = (status: number, body: unknown = {}) => ({
   ok: status >= 200 && status < 300,
@@ -43,7 +46,7 @@ const setup = async () => {
       ResultWrapper.ok({
         id: CASE_ID,
         advertId: null,
-        involvedParty: { id: 'party-1' },
+        involvedParty: { id: CASE_PARTY_ID, nationalId: '5501010000' },
       }),
     ),
     caseCommunicationStatusLookup: jest
@@ -52,6 +55,7 @@ const setup = async () => {
   }
   const caseService = {
     createCaseByApplication: jest.fn().mockResolvedValue(ResultWrapper.ok()),
+    checkSubmitterMayFileFor: jest.fn().mockResolvedValue(ResultWrapper.ok()),
     updateCase: jest.fn().mockResolvedValue(ResultWrapper.ok()),
     updateCaseCommunicationStatus: jest
       .fn()
@@ -112,6 +116,8 @@ const setup = async () => {
     ownTransaction,
     utilityService,
     caseService,
+    commentService,
+    additionalPartiesService,
     authService,
     priceService,
   }
@@ -152,6 +158,62 @@ describe('ApplicationService.postApplication', () => {
     expect(caseService.updateCase).toHaveBeenCalled()
     expect(caseService.createCaseByApplication).not.toHaveBeenCalled()
     expect(ownTransaction.commit).toHaveBeenCalled()
+  })
+
+  describe('a re-post', () => {
+    const application = {
+      id: APPLICATION_ID,
+      answers: {
+        advert: { title: 'Titill', involvedPartyId: ANSWERS_PARTY_ID },
+      },
+    } as never
+
+    it("checks the caller against the case's own institution", async () => {
+      const { service, caseService } = await setup()
+
+      await service.postApplication(application, CALLER)
+
+      expect(caseService.checkSubmitterMayFileFor).toHaveBeenCalledWith(
+        application,
+        CALLER,
+        CASE_PARTY_ID,
+        '5501010000',
+      )
+    })
+
+    it("refuses a caller not linked to the case's institution, and writes nothing", async () => {
+      const { service, caseService, commentService, additionalPartiesService } =
+        await setup()
+      caseService.checkSubmitterMayFileFor.mockResolvedValue(
+        ResultWrapper.err(FORBIDDEN),
+      )
+      const caller = { ...CALLER, involvedPartyIds: [ANSWERS_PARTY_ID] }
+
+      const result = await service.postApplication(application, caller)
+
+      expect(result.result.ok).toBe(false)
+      if (!result.result.ok) {
+        expect(result.result.error).toMatchObject(FORBIDDEN)
+      }
+      expect(caseService.updateCase).not.toHaveBeenCalled()
+      expect(
+        additionalPartiesService.syncCaseAdditionalParties,
+      ).not.toHaveBeenCalled()
+      expect(caseService.updateCaseCommunicationStatus).not.toHaveBeenCalled()
+      expect(commentService.createSubmitComment).not.toHaveBeenCalled()
+      expect(caseService.createCaseHistory).not.toHaveBeenCalled()
+      expect(caseService.createCaseByApplication).not.toHaveBeenCalled()
+    })
+
+    it('goes ahead for a caller who may file for the case', async () => {
+      const { service, caseService } = await setup()
+
+      const result = await service.postApplication(application, CALLER)
+
+      expect(result.result.ok).toBe(true)
+      expect(caseService.updateCase).toHaveBeenCalled()
+      expect(caseService.createCaseHistory).toHaveBeenCalled()
+    })
   })
 
   it('uses the application it was given instead of reading it again', async () => {

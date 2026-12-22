@@ -1,3 +1,5 @@
+// Imports nothing on purpose: logging-next runs in the Edge runtime.
+
 // borrowed from here https://github.com/HermannBjorgvin/Kennitala/blob/1.2.6/kennitala.js#L150
 function isPerson(kt: string) {
   const d = Number.parseInt(kt.substring(0, 2), 10)
@@ -8,7 +10,10 @@ function isPerson(kt: string) {
 
 const nationalIdRegexp = /\b\d{6}-?\d{4}\b/g
 
-export const maskNationalId = (text: string) => {
+// A callback replace masks each match where it was found. Replacing by the
+// matched string would hit its first occurrence instead, even inside a longer
+// token, and leave the real one in place.
+export const maskNationalId = (text: string): string => {
   const isProd = process.env['NODE_ENV'] === 'production'
 
   return text.replace(nationalIdRegexp, (match) => {

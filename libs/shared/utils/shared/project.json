@@ -3,7 +3,10 @@
   "$schema": "../../../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "libs/shared/utils/shared/src",
   "projectType": "library",
-  "tags": [],
+  "tags": ["scope:shared", "runtime:universal", "type:util"],
+  "metadata": {
+    "description": "Runtime-neutral helpers for dates, debouncing, object access and legacy HTML cleaning and sanitising, used by the APIs, web apps, legal-gazette-html and shared-dmr-ui."
+  },
   "targets": {
     "tsc": {
       "executor": "nx:run-commands",
@@ -11,9 +14,7 @@
         "commands": [
           "tsc -p tsconfig.lib.json --noEmit",
           "tsc -p tsconfig.spec.json --noEmit"
-        ],
-        "cwd": "libs/shared/utils/shared",
-        "forwardAllArgs": false
+        ]
       }
     },
     "lint": {
@@ -21,11 +22,7 @@
       "outputs": ["{options.outputFile}"]
     },
     "test": {
-      "executor": "@nx/jest:jest",
-      "outputs": ["{workspaceRoot}/coverage/{projectRoot}"],
-      "options": {
-        "jestConfig": "libs/shared/utils/shared/jest.config.ts"
-      }
+      "executor": "@nx/jest:jest"
     }
   }
 }

@@ -3,14 +3,15 @@
   "$schema": "../../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "libs/shared/island-auth-nest/src",
   "projectType": "library",
-  "tags": [],
+  "tags": ["scope:shared", "runtime:server", "type:platform"],
+  "metadata": {
+    "description": "Re-export of island.is auth-nest-tools guards and user types, used by the APIs, domain modules and shared-decorators."
+  },
   "targets": {
     "tsc": {
       "executor": "nx:run-commands",
       "options": {
-        "commands": ["tsc -p tsconfig.lib.json --noEmit"],
-        "cwd": "libs/shared/island-auth-nest",
-        "forwardAllArgs": false
+        "commands": ["tsc -p tsconfig.lib.json --noEmit"]
       }
     },
     "lint": {

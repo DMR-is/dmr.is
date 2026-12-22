@@ -1,3 +1,4 @@
+import { createNamespace, destroyNamespace } from 'cls-hooked'
 import { Op } from 'sequelize'
 
 import {
@@ -7,6 +8,7 @@ import {
   ValidationPipe,
 } from '@nestjs/common'
 
+import { CLS_NAMESPACE } from '@dmr.is/constants'
 import { ResultWrapper } from '@dmr.is/types'
 
 import { CompanyMailRecipient } from '../company/company.service.interface'
@@ -622,6 +624,33 @@ describe('CompanyEmailService', () => {
       })
       return row
     }
+
+    it('delivers and records the queued email only after commit', async () => {
+      const hooks: (() => Promise<void>)[] = []
+      recipientModel.findAll.mockResolvedValue([makeRow()])
+      const ns = createNamespace(CLS_NAMESPACE)
+      try {
+        await ns.runPromise(async () => {
+          ns.set('transaction', {
+            afterCommit: (hook: () => Promise<void>) => hooks.push(hook),
+          })
+          await service.send(validDto, 'user-1')
+        })
+      } finally {
+        destroyNamespace(CLS_NAMESPACE)
+      }
+
+      expect(recipientModel.bulkCreate).toHaveBeenCalledTimes(1)
+      expect(mailService.sendCustomEmail).not.toHaveBeenCalled()
+      expect(companyEventService.emitCustomEmailOutcome).not.toHaveBeenCalled()
+
+      for (const hook of hooks) await hook()
+
+      expect(mailService.sendCustomEmail).toHaveBeenCalledTimes(1)
+      expect(companyEventService.emitCustomEmailOutcome).toHaveBeenCalledTimes(
+        1,
+      )
+    })
 
     it('marks a delivered recipient SENT and records it on the timeline', async () => {
       const row = makeRow()

@@ -3,7 +3,10 @@
   "$schema": "../../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "libs/clients/national-registry/src",
   "projectType": "library",
-  "tags": [],
+  "tags": ["scope:shared", "runtime:server", "type:integration"],
+  "metadata": {
+    "description": "NestJS client for the Icelandic national registry lookup service, used by the Legal Gazette and Directorate of Equality APIs."
+  },
   "generators": {},
   "targets": {
     "tsc": {
@@ -12,9 +15,7 @@
         "commands": [
           "tsc -p tsconfig.lib.json --noEmit",
           "tsc -p tsconfig.spec.json --noEmit"
-        ],
-        "cwd": "libs/clients/national-registry",
-        "forwardAllArgs": false
+        ]
       }
     },
     "lint": {
@@ -27,10 +28,6 @@
     },
     "test": {
       "executor": "@nx/jest:jest",
-      "options": {
-        "jestConfig": "libs/clients/national-registry/jest.config.ts",
-        "passWithNoTests": true
-      },
       "outputs": ["{workspaceRoot}/coverage/libs/clients/national-registry"]
     }
   }

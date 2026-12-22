@@ -575,8 +575,10 @@ admin chose (`company_email.report_type`), keyed on the message's id. Each kind 
 One case template (EFTIRLIT-SKYRSLA, EFTIRLIT-J-AAETLUN). The case is left open: One's
 CreateCase reuses an open case for the same kennitala and template, so a company's
 messages of one type share a case, apart from its reports'. Batches from before 21 Dec 2026
-have no `report_type` and keep kind `COMPANY_MESSAGE` (the equality-plan template). They never fall back to
-email.
+have no `report_type` and keep kind `COMPANY_MESSAGE` (the equality-plan template). They
+never fall back to email: the send is refused if any selected company that is not
+quarantined has no open mailbox, and a recipient whose mailbox closes after that is
+`FAILED`.
 `company_email_recipient.channel` records the chosen channel. A confirmed send also
 records it on `company_event.channel` for the individual company's timeline.
 `MAILBOX_UNCONFIRMED` is the recipient status for a letter One
@@ -1843,10 +1845,10 @@ Updates are **supersede-and-insert**: the old row gets `superseded_at` stamped a
 
 Current entries:
 
-| key                                   | value  | description                                                                                                                                                                                                                                                        |
-| ------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `salary_difference_threshold_percent` | `3.9`  | Annual gender salary difference threshold (%). Updated each February.                                                                                                                                                                                              |
-| `onesystems_mailbox_allowlist`        | `none` | Companies that may receive island.is mailbox notices through One: `none`, `*` (all) or comma-separated kennitölur. Others get email, as with `ONESYSTEMS_ENABLED` off. Validated and normalised on update. Migration `m-20261111-onesystems-mailbox-allowlist.js`. |
+| key                                   | value  | description                                                                                                                                                                                                                                                                                                                                                     |
+| ------------------------------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `salary_difference_threshold_percent` | `3.9`  | Annual gender salary difference threshold (%). Updated each February.                                                                                                                                                                                                                                                                                           |
+| `onesystems_mailbox_allowlist`        | `none` | Companies that may receive island.is mailbox letters through One: `none`, `*` (all) or comma-separated kennitölur. Others are treated as with `ONESYSTEMS_ENABLED` off, except for [company-register messages](#mailbox-delivery-islandis-pósthólf-via-onesystems). Validated and normalised on update. Migration `m-20261111-onesystems-mailbox-allowlist.js`. |
 
 No FKs, no relationships. Standalone lookup table.
 

@@ -1,4 +1,5 @@
 import { maskNationalId } from './maskNationalId'
+
 describe('maskNationalId', () => {
   let originalNodeEnv: string | undefined
   beforeEach(() => {
@@ -6,6 +7,12 @@ describe('maskNationalId', () => {
   })
   afterEach(() => {
     process.env['NODE_ENV'] = originalNodeEnv
+  })
+  it('masks the standalone occurrence, not the same digits inside a longer token', () => {
+    process.env['NODE_ENV'] = 'production'
+    expect(maskNationalId('ref1801000000 1801000000')).toBe(
+      'ref1801000000 --MASKED--',
+    )
   })
   describe('in production', () => {
     beforeEach(() => {
