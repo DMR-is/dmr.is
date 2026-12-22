@@ -108,7 +108,11 @@ const addedSince = (base) =>
     .filter(Boolean)
 
 const main = () => {
-  const base = process.argv[2] || process.env.GITHUB_BASE_REF
+  // Accept `main` (as GITHUB_BASE_REF gives it) or `origin/main`.
+  const base = (process.argv[2] || process.env.GITHUB_BASE_REF || '').replace(
+    /^origin\//,
+    '',
+  )
   if (!base) {
     console.log(
       'No base branch (not a pull request run and none given), so there are no added migrations to check.',
