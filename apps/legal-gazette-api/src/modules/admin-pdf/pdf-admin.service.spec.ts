@@ -4,10 +4,11 @@ import { Test, TestingModule } from '@nestjs/testing'
 
 import { LOGGER_PROVIDER } from '@dmr.is/logging'
 
-import { AdvertModel } from '../../models/advert.model'
-import { AdvertPublicationModel } from '../../models/advert-publication.model'
 import { PdfService } from '../advert/pdf/pdf.service'
 import { PdfAdminService } from './pdf-admin.service'
+
+import { AdvertModel } from '#lg-api/models/advert.model'
+import { AdvertPublicationModel } from '#lg-api/models/advert-publication.model'
 const mockLogger = {
   info: jest.fn(),
   debug: jest.fn(),

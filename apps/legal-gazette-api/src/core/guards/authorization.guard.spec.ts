@@ -9,8 +9,6 @@ import { Test, TestingModule } from '@nestjs/testing'
 
 import { getLogger } from '@dmr.is/logging'
 
-import { UserDto } from '../../models/users.model'
-import { IUsersService } from '../../modules/users/users.service.interface'
 import { UserContext } from '../context/user/user.context'
 import { ADMIN_KEY } from '../decorators/admin.decorator'
 import { SCOPES_KEY } from './scope-guards/scopes.decorator'
@@ -19,6 +17,9 @@ import {
   STAFF_CLIENT_ID,
 } from './token-surface/staff-token.testing'
 import { AuthorizationGuard } from './authorization.guard'
+
+import { UserDto } from '#lg-api/models/users.model'
+import { IUsersService } from '#lg-api/modules/users/users.service.interface'
 
 // One logger for every category, so a spec can count the refusal logs
 jest.mock('@dmr.is/logging', () => {

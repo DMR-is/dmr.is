@@ -1,8 +1,9 @@
 import { Module } from '@nestjs/common'
 import { SequelizeModule } from '@nestjs/sequelize'
 
-import { CategoryModel } from '../../../models/category.model'
 import { CategoryController } from './category.controller'
+
+import { CategoryModel } from '#lg-api/models/category.model'
 
 @Module({
   imports: [SequelizeModule.forFeature([CategoryModel])],

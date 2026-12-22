@@ -5,9 +5,8 @@ import { Stack } from '@dmr.is/ui/components/island-is/Stack'
 import { Text } from '@dmr.is/ui/components/island-is/Text'
 import { toast } from '@dmr.is/ui/components/island-is/ToastContainer'
 
-import { useTRPC } from '../../lib/trpc/client/trpc'
-
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useTRPC } from '#lg-web/lib/trpc/client/trpc'
 
 type Props = {
   advertId: string

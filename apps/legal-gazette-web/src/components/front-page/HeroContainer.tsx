@@ -5,7 +5,7 @@ import { GridColumn } from '@dmr.is/ui/components/island-is/GridColumn'
 import { GridRow } from '@dmr.is/ui/components/island-is/GridRow'
 import { LinkCard } from '@dmr.is/ui/components/LinkCard/LinkCard'
 
-import { Route } from '../../lib/constants'
+import { Route } from '#lg-web/lib/constants'
 
 export const HeroContainer = () => {
   return (

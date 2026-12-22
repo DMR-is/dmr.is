@@ -7,7 +7,7 @@ import { DataTable } from '@dmr.is/ui/components/Tables/DataTable'
 import { DataTableColumnProps } from '@dmr.is/ui/components/Tables/DataTable/types'
 import { formatDateInIceland } from '@dmr.is/utils-shared/format/date'
 
-import { Paging } from '../../gen/fetch'
+import { Paging } from '#lg-web/gen/fetch/index'
 
 type SubscriberItem = {
   id: string

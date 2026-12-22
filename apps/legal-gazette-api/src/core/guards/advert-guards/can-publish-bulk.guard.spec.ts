@@ -8,9 +8,10 @@ import { Test, TestingModule } from '@nestjs/testing'
 
 import { type Logger, LOGGER_PROVIDER } from '@dmr.is/logging'
 
-import { AdvertModel } from '../../../models/advert.model'
-import { StatusIdEnum } from '../../../models/status.model'
 import { CanPublishBulkGuard } from './can-publish-bulk.guard'
+
+import { AdvertModel } from '#lg-api/models/advert.model'
+import { StatusIdEnum } from '#lg-api/models/status.model'
 describe('CanPublishBulkGuard', () => {
   let guard: CanPublishBulkGuard
   let advertModel: typeof AdvertModel

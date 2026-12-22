@@ -1,5 +1,7 @@
 import { z } from 'zod'
 
+import { protectedProcedure, router } from '../trpc'
+
 import {
   getEmptySearchAnalyticsBreakdowns,
   getEmptySearchAnalyticsOverview,
@@ -9,12 +11,11 @@ import {
   getSearchAnalyticsOverviewMock,
   getSearchAnalyticsQueriesMock,
   getSearchAnalyticsTrendsMock,
-} from '../../../search-analytics/mock-data'
+} from '#lg-web/lib/search-analytics/mock-data'
 import {
   SearchAnalyticsInterval,
   SearchAnalyticsQueryTableType,
-} from '../../../search-analytics/types'
-import { protectedProcedure, router } from '../trpc'
+} from '#lg-web/lib/search-analytics/types'
 
 const useSearchAnalyticsMocks = process.env.NODE_ENV !== 'production'
 

@@ -24,27 +24,28 @@ import {
   getLimitAndOffset,
 } from '@dmr.is/utils-server/serverUtils'
 
-import { AdvertModel } from '../../models/advert.model'
-import {
-  ApplicationDetailedDto,
-  ApplicationDto,
-} from '../../models/application.dto'
-import {
-  ApplicationModel,
-  ApplicationStatusEnum,
-} from '../../models/application.model'
-import { CaseModel } from '../../models/case.model'
-import { CategoryModel } from '../../models/category.model'
-import { DELETABLE_ADVERT_STATUS_IDS } from '../../models/status.model'
-import { TypeModel } from '../../models/type.model'
-import { GetMyApplicationsQueryDto } from '../../modules/applications/dto/application.dto'
+import { IAdvertService } from '../advert/advert.service.interface'
+import { GetMyApplicationsQueryDto } from './dto/application.dto'
 import {
   GetApplicationsDto,
   UpdateApplicationDto,
-} from '../../modules/applications/dto/application-extra.dto'
-import { IAdvertService } from '../advert/advert.service.interface'
+} from './dto/application-extra.dto'
 import { IRecallApplicationService } from './recall/recall-application.service.interface'
 import { IApplicationService } from './application.service.interface'
+
+import { AdvertModel } from '#lg-api/models/advert.model'
+import {
+  ApplicationDetailedDto,
+  ApplicationDto,
+} from '#lg-api/models/application.dto'
+import {
+  ApplicationModel,
+  ApplicationStatusEnum,
+} from '#lg-api/models/application.model'
+import { CaseModel } from '#lg-api/models/case.model'
+import { CategoryModel } from '#lg-api/models/category.model'
+import { DELETABLE_ADVERT_STATUS_IDS } from '#lg-api/models/status.model'
+import { TypeModel } from '#lg-api/models/type.model'
 
 const LOGGER_CONTEXT = 'ApplicationService'
 

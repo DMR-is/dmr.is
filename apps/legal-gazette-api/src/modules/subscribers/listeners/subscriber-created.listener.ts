@@ -7,22 +7,23 @@ import { InjectModel } from '@nestjs/sequelize'
 
 import { getLogger } from '@dmr.is/logging'
 
-import { LegalGazetteEvents } from '../../../core/constants'
-import { FeeCodeModel } from '../../../models/fee-code.model'
-import { SubscriberModel } from '../../../models/subscriber.model'
-import { SubscriberTransactionModel } from '../../../models/subscriber-transaction.model'
-import {
-  TBRTransactionModel,
-  TBRTransactionStatus,
-  TBRTransactionType,
-} from '../../../models/tbr-transactions.model'
-import { IPriceCalculatorService } from '../../advert/calculator/price-calculator.service.interface'
-import { ITBRService } from '../../tbr/tbr.service.interface'
 import { SubscriberCreatedEvent } from '../events/subscriber-created.event'
 import {
   SUBSCRIPTION_AMOUNT,
   SUBSCRIPTION_FEE_CODE,
 } from '../subscription-fee.config'
+
+import { LegalGazetteEvents } from '#lg-api/core/constants'
+import { FeeCodeModel } from '#lg-api/models/fee-code.model'
+import { SubscriberModel } from '#lg-api/models/subscriber.model'
+import { SubscriberTransactionModel } from '#lg-api/models/subscriber-transaction.model'
+import {
+  TBRTransactionModel,
+  TBRTransactionStatus,
+  TBRTransactionType,
+} from '#lg-api/models/tbr-transactions.model'
+import { IPriceCalculatorService } from '#lg-api/modules/advert/calculator/price-calculator.service.interface'
+import { ITBRService } from '#lg-api/modules/tbr/tbr.service.interface'
 
 const logger = getLogger('SubscriberCreatedListener')
 

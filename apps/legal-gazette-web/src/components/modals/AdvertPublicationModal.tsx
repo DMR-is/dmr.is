@@ -11,10 +11,9 @@ import { Text } from '@dmr.is/ui/components/island-is/Text'
 import { toast } from '@dmr.is/ui/components/island-is/ToastContainer'
 import { Modal } from '@dmr.is/ui/components/Modal/Modal'
 
-import { useTRPC } from '../../lib/trpc/client/trpc'
-import { AdvertPublication } from '../../lib/trpc/types'
-
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useTRPC } from '#lg-web/lib/trpc/client/trpc'
+import { AdvertPublication } from '#lg-web/lib/trpc/types'
 
 type Props = {
   advertId: string

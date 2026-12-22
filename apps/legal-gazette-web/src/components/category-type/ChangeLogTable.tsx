@@ -8,7 +8,6 @@ import { Text } from '@dmr.is/ui/components/island-is/Text'
 import { Table } from '@dmr.is/ui/components/Tables/Table'
 import { formatDate } from '@dmr.is/utils-shared/format/date'
 
-import { ChangeLogAction } from '../../gen/fetch'
 import * as styles from './CategoryTypeTree.css'
 import {
   buildTitleResolver,
@@ -22,6 +21,7 @@ import {
 import { changeLogActionLabels } from './labels'
 
 import { type ColumnDef } from '@tanstack/react-table'
+import { ChangeLogAction } from '#lg-web/gen/fetch/index'
 
 export type { ChangeLogEntry } from './changeLog.utils'
 

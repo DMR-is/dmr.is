@@ -7,12 +7,12 @@ import { Tooltip } from '@dmr.is/ui/components/island-is/Tooltip'
 import { DataTable } from '@dmr.is/ui/components/Tables/DataTable'
 import { formatDate } from '@dmr.is/utils-shared/format/date'
 
-import { useFilterContext } from '../../hooks/useFilters'
-import { ritstjornTableMessages } from '../../lib/messages/ritstjorn/tables'
-import { useTRPC } from '../../lib/trpc/client/trpc'
 import { StatusTag } from '../status-tag/StatusTag'
 
 import { useQuery } from '@tanstack/react-query'
+import { useFilterContext } from '#lg-web/hooks/useFilters'
+import { ritstjornTableMessages } from '#lg-web/lib/messages/ritstjorn/tables'
+import { useTRPC } from '#lg-web/lib/trpc/client/trpc'
 
 export const AdvertsInProgress = () => {
   const { params, setParams, handleSort } = useFilterContext()

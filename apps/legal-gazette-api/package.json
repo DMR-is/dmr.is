@@ -2,6 +2,9 @@
   "name": "@dmr.is/legal-gazette-api",
   "version": "0.0.1",
   "private": true,
+  "imports": {
+    "#lg-api/*": "./src/*.ts"
+  },
   "dependencies": {
     "@dmr.is/apm": "*",
     "@dmr.is/clients-national-registry": "*",

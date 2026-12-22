@@ -1,6 +1,7 @@
-import { TypeIdEnum } from '../../models/type.model'
 import { StatusIdEnum } from '../enums/status.enum'
 import { isEstateOpen } from './estate.util'
+
+import { TypeIdEnum } from '#lg-api/models/type.model'
 
 describe('isEstateOpen', () => {
   // Postgres returns UUID columns lower-cased, so that is what a loaded advert

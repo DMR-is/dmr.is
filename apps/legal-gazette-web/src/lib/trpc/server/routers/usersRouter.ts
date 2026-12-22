@@ -1,7 +1,8 @@
 import * as z from 'zod'
 
-import { createUserInput, updateUserInput } from '../../../inputs'
 import { protectedProcedure, router } from '../trpc'
+
+import { createUserInput, updateUserInput } from '#lg-web/lib/inputs'
 
 export const pagingInput = z.object({
   page: z.number().min(1).default(1),

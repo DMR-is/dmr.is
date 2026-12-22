@@ -13,7 +13,7 @@ import { GridRow } from '@dmr.is/ui/components/island-is/GridRow'
 import { Stack } from '@dmr.is/ui/components/island-is/Stack'
 import { Text } from '@dmr.is/ui/components/island-is/Text'
 
-import { SIGNIN_ERROR_COOKIE } from '../../lib/auth/signinError'
+import { SIGNIN_ERROR_COOKIE } from '#lg-web/lib/auth/signinError'
 
 export default function Login() {
   const [loading, setLoading] = useState(false)

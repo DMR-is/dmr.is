@@ -8,10 +8,9 @@ import { GridRow } from '@dmr.is/ui/components/island-is/GridRow'
 import { Input } from '@dmr.is/ui/components/island-is/Input'
 import { debounce } from '@dmr.is/utils-shared/lodash/debounce'
 
-import { useTRPC } from '../../lib/trpc/client/trpc'
-import { AdvertChannel, AdvertDetails } from '../../lib/trpc/types'
-
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useTRPC } from '#lg-web/lib/trpc/client/trpc'
+import { AdvertChannel, AdvertDetails } from '#lg-web/lib/trpc/types'
 
 type Props = {
   advertId: string

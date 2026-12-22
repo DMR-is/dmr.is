@@ -14,40 +14,8 @@ import {
   getLimitAndOffset,
 } from '@dmr.is/utils-server/serverUtils'
 
-import { LegalGazetteEvents } from '../../core/constants'
-import { sanitizeLegalGazetteHtml } from '../../core/html/sanitizeLegalGazetteHtml'
-import { lockAdvertRow, resolveTransaction } from '../../core/utils/advert-lock'
-import { assertAdvertEditable } from '../../core/utils/advert-status.util'
-import {
-  feeQuantityForChange,
-  isFeeQuantityFrozen,
-  resolveFeeQuantity,
-  warnOnZeroFeeQuantity,
-} from '../../core/utils/fee-quantity.util'
-import { idEquals } from '../../core/utils/id.util'
-import { AdvertDetailedDto } from '../../models/advert.dto'
-import { AdvertModel, AdvertTemplateType } from '../../models/advert.model'
-import { AdvertPublicationModel } from '../../models/advert-publication.model'
-import {
-  type ApplicationAnswers,
-  ApplicationModel,
-  ApplicationStatusEnum,
-} from '../../models/application.model'
-import { CaseModel } from '../../models/case.model'
-import {
-  CategoryDefaultIdEnum,
-  CategoryModel,
-} from '../../models/category.model'
-import { CommunicationChannelModel } from '../../models/communication-channel.model'
-import { SettlementModel } from '../../models/settlement.model'
-import { SignatureModel } from '../../models/signature.model'
-import {
-  DELETABLE_ADVERT_STATUS_IDS,
-  StatusIdEnum,
-  StatusModel,
-} from '../../models/status.model'
-import { TypeIdEnum, TypeModel } from '../../models/type.model'
-import { UserModel } from '../../models/users.model'
+import { ILGNationalRegistryService } from '../national-registry/national-registry.service.interface'
+import { ITypeCategoriesService } from '../type-categories/type-categories.service.interface'
 import {
   CreateAdvertInternalDto,
   GetAdvertsDto,
@@ -57,15 +25,51 @@ import {
   GetMyAdvertsDto,
   MyAdvertListItemDto,
   UpdateAdvertDto,
-} from '../../modules/advert/dto/advert.dto'
+} from './dto/advert.dto'
 import {
   CreateCommonAdvertAndApplicationDto,
   CreateRecallBankruptcyAdvertAndApplicationDto,
   CreateRecallDeceasedAdvertAndApplicationDto,
-} from '../../modules/advert/dto/advert-application.dto'
-import { ILGNationalRegistryService } from '../national-registry/national-registry.service.interface'
-import { ITypeCategoriesService } from '../type-categories/type-categories.service.interface'
+} from './dto/advert-application.dto'
 import { IAdvertService } from './advert.service.interface'
+
+import { LegalGazetteEvents } from '#lg-api/core/constants'
+import { sanitizeLegalGazetteHtml } from '#lg-api/core/html/sanitizeLegalGazetteHtml'
+import {
+  lockAdvertRow,
+  resolveTransaction,
+} from '#lg-api/core/utils/advert-lock'
+import { assertAdvertEditable } from '#lg-api/core/utils/advert-status.util'
+import {
+  feeQuantityForChange,
+  isFeeQuantityFrozen,
+  resolveFeeQuantity,
+  warnOnZeroFeeQuantity,
+} from '#lg-api/core/utils/fee-quantity.util'
+import { idEquals } from '#lg-api/core/utils/id.util'
+import { AdvertDetailedDto } from '#lg-api/models/advert.dto'
+import { AdvertModel, AdvertTemplateType } from '#lg-api/models/advert.model'
+import { AdvertPublicationModel } from '#lg-api/models/advert-publication.model'
+import {
+  type ApplicationAnswers,
+  ApplicationModel,
+  ApplicationStatusEnum,
+} from '#lg-api/models/application.model'
+import { CaseModel } from '#lg-api/models/case.model'
+import {
+  CategoryDefaultIdEnum,
+  CategoryModel,
+} from '#lg-api/models/category.model'
+import { CommunicationChannelModel } from '#lg-api/models/communication-channel.model'
+import { SettlementModel } from '#lg-api/models/settlement.model'
+import { SignatureModel } from '#lg-api/models/signature.model'
+import {
+  DELETABLE_ADVERT_STATUS_IDS,
+  StatusIdEnum,
+  StatusModel,
+} from '#lg-api/models/status.model'
+import { TypeIdEnum, TypeModel } from '#lg-api/models/type.model'
+import { UserModel } from '#lg-api/models/users.model'
 
 // Search pattern constants
 const NATIONAL_ID_PATTERN = /^\d{6}-?\d{4}$/

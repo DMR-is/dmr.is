@@ -1,7 +1,6 @@
 import { type DMRUser } from '@dmr.is/island-auth-nest/dmrUser'
 import { PagingQuery } from '@dmr.is/shared-dto'
 
-import { AdvertDetailedDto } from '../../models/advert.dto'
 import {
   CreateAdvertInternalDto,
   GetAdvertsDto,
@@ -10,12 +9,14 @@ import {
   GetExternalAdvertsDto,
   GetMyAdvertsDto,
   UpdateAdvertDto,
-} from '../../modules/advert/dto/advert.dto'
+} from './dto/advert.dto'
 import {
   CreateCommonAdvertAndApplicationDto,
   CreateRecallBankruptcyAdvertAndApplicationDto,
   CreateRecallDeceasedAdvertAndApplicationDto,
-} from '../../modules/advert/dto/advert-application.dto'
+} from './dto/advert-application.dto'
+
+import { AdvertDetailedDto } from '#lg-api/models/advert.dto'
 
 export interface IAdvertService {
   getAdverts(query: GetAdvertsQueryDto): Promise<GetAdvertsDto>

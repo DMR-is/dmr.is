@@ -11,7 +11,6 @@ import {
   getLimitAndOffset,
 } from '@dmr.is/utils-server/serverUtils'
 
-import { UserDto, UserModel } from '../../models/users.model'
 import { LGNationalRegistryService } from '../national-registry/national-registry.service'
 import { ILGNationalRegistryService } from '../national-registry/national-registry.service.interface'
 import {
@@ -21,6 +20,8 @@ import {
   UpdateUserDto,
 } from './dto/users.dto'
 import { IUsersService } from './users.service.interface'
+
+import { UserDto, UserModel } from '#lg-api/models/users.model'
 
 const LOGGING_CONTEXT = 'UsersService'
 

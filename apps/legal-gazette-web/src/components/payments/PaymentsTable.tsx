@@ -15,15 +15,14 @@ import { DataTable } from '@dmr.is/ui/components/Tables/DataTable'
 import { DataTableColumnProps } from '@dmr.is/ui/components/Tables/DataTable/types'
 import { formatDateInIceland } from '@dmr.is/utils-shared/format/date'
 
+import { useMutation } from '@tanstack/react-query'
 import {
   TBRGetPaymentResponseDto,
   TBRTransactionStatus,
   TBRTransactionType,
-} from '../../gen/fetch'
-import { useTRPC } from '../../lib/trpc/client/trpc'
-import { PaymentItem, PaymentsPaging } from '../../lib/trpc/types'
-
-import { useMutation } from '@tanstack/react-query'
+} from '#lg-web/gen/fetch/index'
+import { useTRPC } from '#lg-web/lib/trpc/client/trpc'
+import { PaymentItem, PaymentsPaging } from '#lg-web/lib/trpc/types'
 
 type Props = {
   payments?: PaymentItem[]

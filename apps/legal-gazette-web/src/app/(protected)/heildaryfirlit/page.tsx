@@ -1,12 +1,12 @@
 import { fetchQuery, HydrateClient } from '@dmr.is/trpc/client/server'
 
-import { resolveSearchDashboardFilters } from '../../../containers/search-dashboard.utils'
-import { StatisticsPageContainer } from '../../../containers/StatisticsPageContainer'
+import { resolveSearchDashboardFilters } from '#lg-web/containers/search-dashboard.utils'
+import { StatisticsPageContainer } from '#lg-web/containers/StatisticsPageContainer'
 import {
   SearchAnalyticsInterval,
   SearchAnalyticsQueryTableType,
-} from '../../../lib/search-analytics/types'
-import { trpc } from '../../../lib/trpc/client/server'
+} from '#lg-web/lib/search-analytics/types'
+import { trpc } from '#lg-web/lib/trpc/client/server'
 
 type StatisticsPageSearchParams = {
   from?: string

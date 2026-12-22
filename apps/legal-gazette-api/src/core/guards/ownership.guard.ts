@@ -10,9 +10,9 @@ import { InjectModel } from '@nestjs/sequelize'
 import { type DMRUser } from '@dmr.is/island-auth-nest/dmrUser'
 import { type Logger, LOGGER_PROVIDER } from '@dmr.is/logging'
 
-import { AdvertModel } from '../../models/advert.model'
-import { ApplicationModel } from '../../models/application.model'
-import { CaseModel } from '../../models/case.model'
+import { AdvertModel } from '#lg-api/models/advert.model'
+import { ApplicationModel } from '#lg-api/models/application.model'
+import { CaseModel } from '#lg-api/models/case.model'
 
 /**
  * Guard that validates application ownership.

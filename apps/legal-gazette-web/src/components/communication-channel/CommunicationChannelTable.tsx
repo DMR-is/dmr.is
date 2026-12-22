@@ -1,9 +1,10 @@
 import { DataTable } from '@dmr.is/ui/components/Tables/DataTable'
 
-import { CommunicationChannelDto } from '../../gen/fetch'
 import { CreateCommunicationChannel } from './CreateCommunicationChannel'
 import { DeleteCommunicationChannel } from './DeleteCommunicationChannel'
 import { UpdateCommunicationChannel } from './UpdateCommunicationChannel'
+
+import { CommunicationChannelDto } from '#lg-web/gen/fetch/index'
 
 type Props = {
   advertId: string

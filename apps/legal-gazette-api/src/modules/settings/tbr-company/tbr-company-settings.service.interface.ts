@@ -1,10 +1,11 @@
-import { TBRCompanySettingsItemDto } from '../../../models/tbr-company-settings.model'
 import {
   CreateTBRCompanySettingsDto,
   GetTBRCompanySettingsQueryDto,
   TBRCompanySettingsListDto,
   UpdateTbrCompanySettingsDto,
 } from './dto/tbr-company-settings.dto'
+
+import { TBRCompanySettingsItemDto } from '#lg-api/models/tbr-company-settings.model'
 
 export interface ITBRCompanySettingsService {
   getSettings(

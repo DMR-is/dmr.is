@@ -3,13 +3,14 @@ import { InjectModel } from '@nestjs/sequelize'
 
 import { type Logger, LOGGER_PROVIDER } from '@dmr.is/logging'
 
-import { PublicationSearchEventModel } from '../../../models/publication-search-event.model'
 import { GetPublicationsQueryDto } from './dto/publication.dto'
 import {
   PublicationSearchTrackingEventDto,
   PublicationSearchTrackingResultDto,
 } from './dto/publication-search-tracking.dto'
 import { buildPublicationSearchTrackingEvent } from './publication-search-tracking.utils'
+
+import { PublicationSearchEventModel } from '#lg-api/models/publication-search-event.model'
 
 const LOGGING_CONTEXT = 'PublicationSearchTrackingService'
 

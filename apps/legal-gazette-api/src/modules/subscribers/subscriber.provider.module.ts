@@ -1,16 +1,17 @@
 import { Module } from '@nestjs/common'
 import { SequelizeModule } from '@nestjs/sequelize'
 
-import { FeeCodeModel } from '../../models/fee-code.model'
-import { SubscriberModel } from '../../models/subscriber.model'
-import { SubscriberTransactionModel } from '../../models/subscriber-transaction.model'
-import { TBRTransactionModel } from '../../models/tbr-transactions.model'
 import { PriceCalculatorProviderModule } from '../advert/calculator/price-calculator.provider.module'
 import { PgAdvisoryLockModule } from '../advert/tasks/lock.module'
 import { TBRSharedModule } from '../tbr/tbr.shared-module'
 import { SubscriberCreatedListener } from './listeners/subscriber-created.listener'
 import { SubscriberService } from './subscriber.service'
 import { ISubscriberService } from './subscriber.service.interface'
+
+import { FeeCodeModel } from '#lg-api/models/fee-code.model'
+import { SubscriberModel } from '#lg-api/models/subscriber.model'
+import { SubscriberTransactionModel } from '#lg-api/models/subscriber-transaction.model'
+import { TBRTransactionModel } from '#lg-api/models/tbr-transactions.model'
 
 @Module({
   imports: [

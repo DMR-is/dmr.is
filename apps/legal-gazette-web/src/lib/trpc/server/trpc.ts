@@ -4,10 +4,9 @@ import { cache } from 'react'
 
 import { apiErrorMiddleware } from '@dmr.is/trpc/utils/errorHandler'
 
-import { getServerClient } from '../../api/serverClient'
-import { authOptions } from '../../auth/authOptions'
-
 import { initTRPC, TRPCError } from '@trpc/server'
+import { getServerClient } from '#lg-web/lib/api/serverClient'
+import { authOptions } from '#lg-web/lib/auth/authOptions'
 
 export const createTRPCContext = cache(async () => {
   const session = await getServerSession(authOptions)

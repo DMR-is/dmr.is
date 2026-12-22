@@ -1,6 +1,6 @@
 import NextAuth from 'next-auth'
 
-import { authOptions } from '../../../../lib/auth/authOptions'
+import { authOptions } from '#lg-web/lib/auth/authOptions'
 
 const handler = NextAuth(authOptions)
 

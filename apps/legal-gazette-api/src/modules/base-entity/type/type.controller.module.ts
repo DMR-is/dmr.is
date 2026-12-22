@@ -1,8 +1,9 @@
 import { Module } from '@nestjs/common'
 import { SequelizeModule } from '@nestjs/sequelize'
 
-import { TypeModel } from '../../../models/type.model'
 import { TypeController } from './type.controller'
+
+import { TypeModel } from '#lg-api/models/type.model'
 
 @Module({
   imports: [SequelizeModule.forFeature([TypeModel])],

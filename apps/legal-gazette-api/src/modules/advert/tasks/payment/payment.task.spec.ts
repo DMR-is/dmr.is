@@ -5,18 +5,19 @@ import { Test, TestingModule } from '@nestjs/testing'
 
 import { type Logger, LOGGER_PROVIDER } from '@dmr.is/logging'
 
-import { TASK_JOB_IDS } from '../../../../core/constants'
-import { AdvertModel } from '../../../../models/advert.model'
+import { PgAdvisoryLockService } from '../lock.service'
+import { PaymentTaskService } from './payment.task'
+
+import { TASK_JOB_IDS } from '#lg-api/core/constants'
+import { AdvertModel } from '#lg-api/models/advert.model'
 import {
   TBRTransactionModel,
   TBRTransactionStatus,
   TBRTransactionType,
-} from '../../../../models/tbr-transactions.model'
-import { TBRGetPaymentResponseDto } from '../../../tbr/dto/tbr.dto'
-import { ITBRService } from '../../../tbr/tbr.service.interface'
-import { IPriceCalculatorService } from '../../calculator/price-calculator.service.interface'
-import { PgAdvisoryLockService } from '../lock.service'
-import { PaymentTaskService } from './payment.task'
+} from '#lg-api/models/tbr-transactions.model'
+import { IPriceCalculatorService } from '#lg-api/modules/advert/calculator/price-calculator.service.interface'
+import { TBRGetPaymentResponseDto } from '#lg-api/modules/tbr/dto/tbr.dto'
+import { ITBRService } from '#lg-api/modules/tbr/tbr.service.interface'
 // Test constants
 const MOCK_TBR_PERSON_CATEGORY = 'LR1'
 const MOCK_CONTAINER_ID = 'container-1'

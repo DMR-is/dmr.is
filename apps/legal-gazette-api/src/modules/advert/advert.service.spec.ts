@@ -10,17 +10,18 @@ import { Test, TestingModule } from '@nestjs/testing'
 
 import { type Logger, LOGGER_PROVIDER } from '@dmr.is/logging'
 
-import { AdvertModel, AdvertTemplateType } from '../../models/advert.model'
-import { AdvertPublicationModel } from '../../models/advert-publication.model'
-import { ApplicationModel } from '../../models/application.model'
-import { CaseModel } from '../../models/case.model'
-import { StatusIdEnum } from '../../models/status.model'
-import { TypeIdEnum } from '../../models/type.model'
-import { UserModel } from '../../models/users.model'
 import { ILGNationalRegistryService } from '../national-registry/national-registry.service.interface'
 import { ITypeCategoriesService } from '../type-categories/type-categories.service.interface'
 import { UpdateAdvertDto } from './dto/advert.dto'
 import { AdvertService } from './advert.service'
+
+import { AdvertModel, AdvertTemplateType } from '#lg-api/models/advert.model'
+import { AdvertPublicationModel } from '#lg-api/models/advert-publication.model'
+import { ApplicationModel } from '#lg-api/models/application.model'
+import { CaseModel } from '#lg-api/models/case.model'
+import { StatusIdEnum } from '#lg-api/models/status.model'
+import { TypeIdEnum } from '#lg-api/models/type.model'
+import { UserModel } from '#lg-api/models/users.model'
 interface MockAdvert {
   id: string
   statusId: StatusIdEnum

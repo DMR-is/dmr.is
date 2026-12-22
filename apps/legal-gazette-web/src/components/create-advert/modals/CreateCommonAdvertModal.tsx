@@ -13,11 +13,6 @@ import { Input } from '@dmr.is/ui/components/island-is/Input'
 import { Text } from '@dmr.is/ui/components/island-is/Text'
 import { toast } from '@dmr.is/ui/components/island-is/ToastContainer'
 
-import { createAdvertAndCommonApplicationInput } from '../../../lib/inputs'
-import { useTRPC } from '../../../lib/trpc/client/trpc'
-import { Editor } from '../../editor/HTMLEditor'
-import { CategorySelect } from '../../selects/CategorySelect'
-import { TypeSelect } from '../../selects/TypeSelect'
 import { CreateAdvertApplicant } from '../CreateAdvertApplicant'
 import { CreateAdvertCommunicationChannel } from '../CreateAdvertCommunicationChannel'
 import { CreateAdvertErrors } from '../CreateAdvertErrors'
@@ -26,6 +21,11 @@ import { CreateAdvertSignature } from '../CreateAdvertSignature'
 import { SubmitCreateAdvert } from '../SubmitCreateAdvert'
 
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { Editor } from '#lg-web/components/editor/HTMLEditor'
+import { CategorySelect } from '#lg-web/components/selects/CategorySelect'
+import { TypeSelect } from '#lg-web/components/selects/TypeSelect'
+import { createAdvertAndCommonApplicationInput } from '#lg-web/lib/inputs'
+import { useTRPC } from '#lg-web/lib/trpc/client/trpc'
 
 type CreateAdvertAndCommonApplicationBody = z.infer<
   typeof createAdvertAndCommonApplicationInput

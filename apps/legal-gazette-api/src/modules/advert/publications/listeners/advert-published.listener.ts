@@ -8,18 +8,19 @@ import { type Logger, LOGGER_PROVIDER } from '@dmr.is/logging'
 import { IAWSService } from '@dmr.is/shared-modules'
 import { withRetry } from '@dmr.is/utils-server/withRetry'
 
-import { LegalGazetteEvents } from '../../../../core/constants'
-import { AdvertVersionEnum } from '../../../../core/enums/advert-version.enum'
-import { AdvertModel } from '../../../../models/advert.model'
+import { AdvertPublishedEvent } from '../events/advert-published.event'
+
+import { LegalGazetteEvents } from '#lg-api/core/constants'
+import { AdvertVersionEnum } from '#lg-api/core/enums/advert-version.enum'
+import { AdvertModel } from '#lg-api/models/advert.model'
 import {
   TBRTransactionModel,
   TBRTransactionStatus,
   TBRTransactionType,
-} from '../../../../models/tbr-transactions.model'
-import { ITBRService } from '../../../tbr/tbr.service.interface'
-import { IPriceCalculatorService } from '../../calculator/price-calculator.service.interface'
-import { PdfService } from '../../pdf/pdf.service'
-import { AdvertPublishedEvent } from '../events/advert-published.event'
+} from '#lg-api/models/tbr-transactions.model'
+import { IPriceCalculatorService } from '#lg-api/modules/advert/calculator/price-calculator.service.interface'
+import { PdfService } from '#lg-api/modules/advert/pdf/pdf.service'
+import { ITBRService } from '#lg-api/modules/tbr/tbr.service.interface'
 
 const LOGGING_CONTEXT = 'AdvertPublishedListener'
 

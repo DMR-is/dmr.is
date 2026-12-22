@@ -18,23 +18,6 @@ import { InjectModel } from '@nestjs/sequelize'
 
 import { type Logger, LOGGER_PROVIDER } from '@dmr.is/logging'
 
-import { lockAdvertRows } from '../../core/utils/advert-lock'
-import {
-  feeQuantityForChange,
-  warnOnZeroFeeQuantity,
-} from '../../core/utils/fee-quantity.util'
-import { AdvertModel } from '../../models/advert.model'
-import { CategoryDto, CategoryModel } from '../../models/category.model'
-import {
-  CategoryTypeChangeLogModel,
-  ChangeLogAction,
-  ChangeLogEntity,
-  ChangeLogSnapshot,
-} from '../../models/category-type-change-log.model'
-import { ForeclosureModel } from '../../models/foreclosure.model'
-import { ForeclosurePropertyModel } from '../../models/foreclosure-property.model'
-import { TypeDto, TypeModel } from '../../models/type.model'
-import { TypeCategoriesModel } from '../../models/type-categories.model'
 import {
   CategoryTypeActor,
   CategoryTypeOverviewDto,
@@ -52,6 +35,24 @@ import {
   UpdateTypeBody,
 } from './dto/category-type-admin.dto'
 import { ICategoryTypeAdminService } from './category-type-admin.service.interface'
+
+import { lockAdvertRows } from '#lg-api/core/utils/advert-lock'
+import {
+  feeQuantityForChange,
+  warnOnZeroFeeQuantity,
+} from '#lg-api/core/utils/fee-quantity.util'
+import { AdvertModel } from '#lg-api/models/advert.model'
+import { CategoryDto, CategoryModel } from '#lg-api/models/category.model'
+import {
+  CategoryTypeChangeLogModel,
+  ChangeLogAction,
+  ChangeLogEntity,
+  ChangeLogSnapshot,
+} from '#lg-api/models/category-type-change-log.model'
+import { ForeclosureModel } from '#lg-api/models/foreclosure.model'
+import { ForeclosurePropertyModel } from '#lg-api/models/foreclosure-property.model'
+import { TypeDto, TypeModel } from '#lg-api/models/type.model'
+import { TypeCategoriesModel } from '#lg-api/models/type-categories.model'
 
 const SAMPLE_LIMIT = 20
 

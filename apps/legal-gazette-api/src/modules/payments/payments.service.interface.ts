@@ -1,9 +1,9 @@
+import { TBRGetPaymentResponseDto } from '../tbr/dto/tbr.dto'
 import {
   GetPaymentsDto,
   GetPaymentsQuery,
   SyncPaymentsResponseDto,
-} from '../../modules/payments/dto/payments.dto'
-import { TBRGetPaymentResponseDto } from '../tbr/dto/tbr.dto'
+} from './dto/payments.dto'
 
 export interface IPaymentsService {
   getPayments(query: GetPaymentsQuery): Promise<GetPaymentsDto>

@@ -5,12 +5,13 @@ import { CurrentUser } from '@dmr.is/decorators'
 import { type DMRUser } from '@dmr.is/island-auth-nest/dmrUser'
 import { TokenJwtAuthGuard } from '@dmr.is/shared-modules'
 
-import { LGResponse } from '../../core/decorators/lg-response.decorator'
-import { AuthorizationGuard } from '../../core/guards/authorization.guard'
-import { PublicWebScopes } from '../../core/guards/scope-guards/scopes.decorator'
-import { SubscriberDto } from '../../models/subscriber.model'
-import { MutationResponse } from '../../modules/shared/dto/mutation.dto'
+import { MutationResponse } from '../shared/dto/mutation.dto'
 import { ISubscriberService } from './subscriber.service.interface'
+
+import { LGResponse } from '#lg-api/core/decorators/lg-response.decorator'
+import { AuthorizationGuard } from '#lg-api/core/guards/authorization.guard'
+import { PublicWebScopes } from '#lg-api/core/guards/scope-guards/scopes.decorator'
+import { SubscriberDto } from '#lg-api/models/subscriber.model'
 
 @ApiBearerAuth()
 @UseGuards(TokenJwtAuthGuard, AuthorizationGuard)

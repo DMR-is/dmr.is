@@ -5,11 +5,12 @@ import { GetNationalRegistryEntityDto } from '@dmr.is/clients-national-registry'
 import { NationalIdValidationPipe } from '@dmr.is/pipelines'
 import { TokenJwtAuthGuard } from '@dmr.is/shared-modules'
 
-import { AdminAccess } from '../../core/decorators'
-import { LGResponse } from '../../core/decorators/lg-response.decorator'
-import { AuthorizationGuard } from '../../core/guards/authorization.guard'
-import { ApplicationWebScopes } from '../../core/guards/scope-guards/scopes.decorator'
 import { ILGNationalRegistryService } from './national-registry.service.interface'
+
+import { AdminAccess } from '#lg-api/core/decorators/admin.decorator'
+import { LGResponse } from '#lg-api/core/decorators/lg-response.decorator'
+import { AuthorizationGuard } from '#lg-api/core/guards/authorization.guard'
+import { ApplicationWebScopes } from '#lg-api/core/guards/scope-guards/scopes.decorator'
 
 @Controller({
   path: 'national-registry',

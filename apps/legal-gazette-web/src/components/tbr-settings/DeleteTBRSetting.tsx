@@ -3,10 +3,9 @@
 import { Button } from '@dmr.is/ui/components/island-is/Button'
 import { toast } from '@dmr.is/ui/components/island-is/ToastContainer'
 
-import { useTRPC } from '../../lib/trpc/client/trpc'
-import { TbrSettingsResult } from '../../lib/trpc/types'
-
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useTRPC } from '#lg-web/lib/trpc/client/trpc'
+import { TbrSettingsResult } from '#lg-web/lib/trpc/types'
 
 type Props = {
   settingName: string

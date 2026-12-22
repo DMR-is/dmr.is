@@ -14,20 +14,21 @@ import {
 } from '@dmr.is/legal-gazette-schemas'
 import { LOGGER_PROVIDER } from '@dmr.is/logging'
 
+import { RecallApplicationService } from './recall-application.service'
+
 import {
   RECALL_BANKRUPTCY_ADVERT_TYPE_ID,
   RECALL_DECEASED_ADVERT_TYPE_ID,
-} from '../../../core/constants'
-import { AdvertModel, AdvertTemplateType } from '../../../models/advert.model'
+} from '#lg-api/core/constants'
+import { AdvertModel, AdvertTemplateType } from '#lg-api/models/advert.model'
 import {
   ApplicationModel,
   ApplicationStatusEnum,
-} from '../../../models/application.model'
-import { CategoryDefaultIdEnum } from '../../../models/category.model'
-import { StatusIdEnum } from '../../../models/status.model'
-import { TypeIdEnum } from '../../../models/type.model'
-import { IAdvertService } from '../../advert/advert.service.interface'
-import { RecallApplicationService } from './recall-application.service'
+} from '#lg-api/models/application.model'
+import { CategoryDefaultIdEnum } from '#lg-api/models/category.model'
+import { StatusIdEnum } from '#lg-api/models/status.model'
+import { TypeIdEnum } from '#lg-api/models/type.model'
+import { IAdvertService } from '#lg-api/modules/advert/advert.service.interface'
 
 describe('RecallApplicationService', () => {
   let service: RecallApplicationService

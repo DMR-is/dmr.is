@@ -5,8 +5,8 @@ import { ApiProperty, PickType } from '@nestjs/swagger'
 
 import { ApiDateTime, ApiString } from '@dmr.is/decorators'
 
-import { ForeclosureDto } from '../../../../models/foreclosure.dto'
-import { ObjectIssuer } from '../../dto/external-systems.dto'
+import { ForeclosureDto } from '#lg-api/models/foreclosure.dto'
+import { ObjectIssuer } from '#lg-api/modules/external-systems/dto/external-systems.dto'
 
 export class CreateForeclosurePropertyDto {
   @ApiString()

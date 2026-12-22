@@ -13,7 +13,7 @@ import { ApiProperty, PickType } from '@nestjs/swagger'
 
 import { ApiDateTime } from '@dmr.is/decorators'
 
-import { CreateSignatureDto } from '../../advert/signature/dto/signature.dto'
+import { CreateSignatureDto } from '#lg-api/modules/advert/signature/dto/signature.dto'
 
 export class ResponsiblePartySignature extends CreateSignatureDto {}
 

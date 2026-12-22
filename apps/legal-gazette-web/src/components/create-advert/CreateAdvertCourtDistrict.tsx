@@ -7,7 +7,7 @@ import { Select } from '@dmr.is/ui/components/island-is/Select'
 import { Text } from '@dmr.is/ui/components/island-is/Text'
 import { toCalendarDateIso } from '@dmr.is/utils-shared/date/calendarDate'
 
-import { useTRPC } from '../../lib/trpc/client/trpc'
+import { useTRPC } from '#lg-web/lib/trpc/client/trpc'
 
 type Props = {
   onChange: (data: {

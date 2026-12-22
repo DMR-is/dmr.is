@@ -1,9 +1,10 @@
-import { AdvertVersionEnum } from '../../core/enums/advert-version.enum'
-import type { AdvertModel } from '../../models/advert.model'
-import { AdvertTemplateType } from '../../models/advert.model'
-import { formatCompanyAnnouncement } from '../../modules/external-systems/company/utils'
 import { PENDING_PUBLICATION_NUMBER } from '../constants'
+import { AdvertVersionEnum } from '../enums/advert-version.enum'
 import { getAdvertHtmlMarkup } from './advert-html'
+
+import type { AdvertModel } from '#lg-api/models/advert.model'
+import { AdvertTemplateType } from '#lg-api/models/advert.model'
+import { formatCompanyAnnouncement } from '#lg-api/modules/external-systems/company/utils'
 
 const JUDGEMENT_DATE = new Date('2026-05-06T00:00:00.000Z')
 // "kl. 14:00" as the applicant typed it, anchored at the Reykjavik wall clock

@@ -12,16 +12,17 @@ import { ThrottlerGuard } from '@nestjs/throttler'
 
 import { TokenJwtAuthGuard } from '@dmr.is/shared-modules'
 
-import { LGResponse } from '../../../core/decorators/lg-response.decorator'
-import { MachineClientGuard } from '../../../core/guards/machine-client.guard'
-import { IAdvertService } from '../../advert/advert.service.interface'
-import { GetExternalAdvertsDto } from '../../advert/dto/advert.dto'
 import {
   CreateAdditionalAnnouncementsDto,
   RegisterCompanyFirmaskraDto,
   RegisterCompanyHlutafelagDto,
 } from '../dto/external-systems.dto'
 import { ICompanyService } from './company.service.interface'
+
+import { LGResponse } from '#lg-api/core/decorators/lg-response.decorator'
+import { MachineClientGuard } from '#lg-api/core/guards/machine-client.guard'
+import { IAdvertService } from '#lg-api/modules/advert/advert.service.interface'
+import { GetExternalAdvertsDto } from '#lg-api/modules/advert/dto/advert.dto'
 
 @Controller({
   path: 'companies',

@@ -1,4 +1,4 @@
-import { TBRSettingsContainer } from '../../../../containers/TBRSettingsContainer'
+import { TBRSettingsContainer } from '#lg-web/containers/TBRSettingsContainer'
 
 // No prefetch here on purpose. The container queries `getTbrSettings` with its
 // own paging and filter defaults, which never matched the empty input this page

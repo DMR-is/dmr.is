@@ -21,12 +21,13 @@ import { CurrentUser } from '@dmr.is/decorators'
 import { type DMRUser } from '@dmr.is/island-auth-nest/dmrUser'
 import { TokenJwtAuthGuard } from '@dmr.is/shared-modules'
 
-import { AdminAccess } from '../../../core/decorators/admin.decorator'
-import { AdvertVersionEnum } from '../../../core/enums/advert-version.enum'
-import { AuthorizationGuard } from '../../../core/guards/authorization.guard'
-import { PublicWebScopes } from '../../../core/guards/scope-guards/scopes.decorator'
 import { PdfService } from '../pdf/pdf.service'
 import { IPublicationService } from '../publications/publication.service.interface'
+
+import { AdminAccess } from '#lg-api/core/decorators/admin.decorator'
+import { AdvertVersionEnum } from '#lg-api/core/enums/advert-version.enum'
+import { AuthorizationGuard } from '#lg-api/core/guards/authorization.guard'
+import { PublicWebScopes } from '#lg-api/core/guards/scope-guards/scopes.decorator'
 
 @Controller({ path: 'adverts/pdf', version: '1' })
 @ApiBearerAuth()

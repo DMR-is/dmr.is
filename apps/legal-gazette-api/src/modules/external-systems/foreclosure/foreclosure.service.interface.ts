@@ -1,9 +1,10 @@
-import { ForeclosureDto } from '../../../models/foreclosure.dto'
-import { ForeclosurePropertyDto } from '../../../models/foreclosure-property.model'
 import {
   CreateForeclosurePropertyDto,
   CreateForeclosureSaleDto,
 } from './dto/foreclosure.dto'
+
+import { ForeclosureDto } from '#lg-api/models/foreclosure.dto'
+import { ForeclosurePropertyDto } from '#lg-api/models/foreclosure-property.model'
 
 export interface IForeclosureService {
   getForeclosureById(id: string): Promise<ForeclosureDto>

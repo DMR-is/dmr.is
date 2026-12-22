@@ -3,17 +3,18 @@ import { ApiBearerAuth } from '@nestjs/swagger'
 
 import { TokenJwtAuthGuard } from '@dmr.is/shared-modules'
 
-import { AdminAccess } from '../../../core/decorators/admin.decorator'
-import { LGResponse } from '../../../core/decorators/lg-response.decorator'
-import { AuthorizationGuard } from '../../../core/guards/authorization.guard'
-import { PublicOrApplicationWebScopes } from '../../../core/guards/scope-guards/scopes.decorator'
-import { CategoryDto, CategoryModel } from '../../../models/category.model'
-import { TypeModel } from '../../../models/type.model'
+import { BaseEntityController } from '../base-entity.controller'
 import {
   GetCategoriesDto,
   GetCategoriesQueryDto,
-} from '../../base-entity/dto/base-entity-query.dto'
-import { BaseEntityController } from '../base-entity.controller'
+} from '../dto/base-entity-query.dto'
+
+import { AdminAccess } from '#lg-api/core/decorators/admin.decorator'
+import { LGResponse } from '#lg-api/core/decorators/lg-response.decorator'
+import { AuthorizationGuard } from '#lg-api/core/guards/authorization.guard'
+import { PublicOrApplicationWebScopes } from '#lg-api/core/guards/scope-guards/scopes.decorator'
+import { CategoryDto, CategoryModel } from '#lg-api/models/category.model'
+import { TypeModel } from '#lg-api/models/type.model'
 
 // Access: Admin users OR public-web users OR application-web users
 @Controller({

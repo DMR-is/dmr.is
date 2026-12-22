@@ -1,11 +1,12 @@
 import { forwardRef, Module } from '@nestjs/common'
 import { SequelizeModule } from '@nestjs/sequelize'
 
-import { AdvertModel } from '../../../models/advert.model'
-import { ApplicationModel } from '../../../models/application.model'
-import { AdvertProviderModule } from '../../advert/advert.provider.module'
 import { RecallApplicationService } from './recall-application.service'
 import { IRecallApplicationService } from './recall-application.service.interface'
+
+import { AdvertModel } from '#lg-api/models/advert.model'
+import { ApplicationModel } from '#lg-api/models/application.model'
+import { AdvertProviderModule } from '#lg-api/modules/advert/advert.provider.module'
 
 @Module({
   imports: [

@@ -8,13 +8,14 @@ import { Stack } from '@dmr.is/ui/components/island-is/Stack'
 import { Tag } from '@dmr.is/ui/components/island-is/Tag'
 import { Text } from '@dmr.is/ui/components/island-is/Text'
 
-import { CategoryOverviewDto, TypeOverviewDto } from '../../gen/fetch'
 import * as styles from './CategoryTypeTree.css'
 import {
   advertCountLabel,
   ConnectedCategory,
   TreeSelection,
 } from './categoryTypeTree.utils'
+
+import { CategoryOverviewDto, TypeOverviewDto } from '#lg-web/gen/fetch/index'
 
 type Props = {
   selection: TreeSelection | null

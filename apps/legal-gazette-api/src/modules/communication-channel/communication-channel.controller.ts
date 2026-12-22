@@ -12,15 +12,16 @@ import { ApiBearerAuth } from '@nestjs/swagger'
 
 import { TokenJwtAuthGuard } from '@dmr.is/shared-modules'
 
-import { AdminAccess } from '../../core/decorators/admin.decorator'
-import { LGResponse } from '../../core/decorators/lg-response.decorator'
-import { AuthorizationGuard } from '../../core/guards/authorization.guard'
-import { CommunicationChannelDto } from '../../models/communication-channel.model'
 import {
   CreateCommunicationChannelDto,
   UpdateCommunicationChannelDto,
 } from './dto/communication-channel.dto'
 import { ICommunicationChannelService } from './communication-channel.service.interface'
+
+import { AdminAccess } from '#lg-api/core/decorators/admin.decorator'
+import { LGResponse } from '#lg-api/core/decorators/lg-response.decorator'
+import { AuthorizationGuard } from '#lg-api/core/guards/authorization.guard'
+import { CommunicationChannelDto } from '#lg-api/models/communication-channel.model'
 
 @Controller({
   path: ':advertId/communication-channels',

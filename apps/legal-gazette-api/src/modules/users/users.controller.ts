@@ -17,10 +17,6 @@ import { type DMRUser } from '@dmr.is/island-auth-nest/dmrUser'
 import { PagingQuery } from '@dmr.is/shared-dto'
 import { TokenJwtAuthGuard } from '@dmr.is/shared-modules'
 
-import { AdminAccess } from '../../core/decorators/admin.decorator'
-import { LGResponse } from '../../core/decorators/lg-response.decorator'
-import { AuthorizationGuard } from '../../core/guards/authorization.guard'
-import { UserDto } from '../../models/users.model'
 import {
   CreateUserDto,
   GetUsersResponse,
@@ -28,6 +24,11 @@ import {
   UpdateUserDto,
 } from './dto/users.dto'
 import { IUsersService } from './users.service.interface'
+
+import { AdminAccess } from '#lg-api/core/decorators/admin.decorator'
+import { LGResponse } from '#lg-api/core/decorators/lg-response.decorator'
+import { AuthorizationGuard } from '#lg-api/core/guards/authorization.guard'
+import { UserDto } from '#lg-api/models/users.model'
 
 @ApiBearerAuth()
 @UseGuards(TokenJwtAuthGuard, AuthorizationGuard)

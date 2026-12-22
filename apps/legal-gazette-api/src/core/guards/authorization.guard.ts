@@ -11,8 +11,6 @@ import { Reflector } from '@nestjs/core'
 
 import { getLogger } from '@dmr.is/logging'
 
-import { UserDto } from '../../models/users.model'
-import { IUsersService } from '../../modules/users/users.service.interface'
 import { UserContext } from '../context/user/user.context'
 import { ADMIN_KEY } from '../decorators/admin.decorator'
 import { SCOPES_KEY } from './scope-guards/scopes.decorator'
@@ -21,6 +19,9 @@ import {
   assertStaffToken,
 } from './token-surface/token-surface'
 import { scopeValues } from './claim-values'
+
+import { UserDto } from '#lg-api/models/users.model'
+import { IUsersService } from '#lg-api/modules/users/users.service.interface'
 
 const logger = getLogger('AuthorizationGuard')
 

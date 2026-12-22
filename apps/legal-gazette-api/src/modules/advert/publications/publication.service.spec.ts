@@ -9,11 +9,12 @@ import { Test, TestingModule } from '@nestjs/testing'
 
 import { LOGGER_PROVIDER } from '@dmr.is/logging'
 
-import { UserContext } from '../../../core/context/user/user.context'
-import { AdvertModel } from '../../../models/advert.model'
-import { AdvertPublicationModel } from '../../../models/advert-publication.model'
 import { PublicationService } from './publication.service'
 import { IPublicationService } from './publication.service.interface'
+
+import { UserContext } from '#lg-api/core/context/user/user.context'
+import { AdvertModel } from '#lg-api/models/advert.model'
+import { AdvertPublicationModel } from '#lg-api/models/advert-publication.model'
 // The request's CLS transaction the advert lock is taken on
 const CLS_TRANSACTION = { id: 'request-transaction' }
 jest.mock('cls-hooked', () => {

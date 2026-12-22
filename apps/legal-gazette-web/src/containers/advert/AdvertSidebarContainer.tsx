@@ -1,8 +1,9 @@
-import { ChangeStatusButtons } from '../../components/buttons/ChangeStatusButtons'
-import { EmployeeSelect } from '../../components/employee-select/EmployeeSelect'
-import { AdvertFormStepper } from '../../components/Form/AdvertFormStepper'
-import { AdvertSidebar } from '../../components/Form/FormSidebar'
 import { AdvertPublicationModalContainer } from './AdvertPublicationModalContainer'
+
+import { ChangeStatusButtons } from '#lg-web/components/buttons/ChangeStatusButtons'
+import { EmployeeSelect } from '#lg-web/components/employee-select/EmployeeSelect'
+import { AdvertFormStepper } from '#lg-web/components/Form/AdvertFormStepper'
+import { AdvertSidebar } from '#lg-web/components/Form/FormSidebar'
 
 type AdvertContainerProps = {
   advertId: string

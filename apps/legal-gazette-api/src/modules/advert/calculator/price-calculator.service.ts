@@ -16,21 +16,22 @@ import { ApplicationTypeEnum } from '@dmr.is/legal-gazette-schemas'
 import { Logger, LOGGER_PROVIDER } from '@dmr.is/logging'
 import { getHtmlTextLength } from '@dmr.is/utils-server/serverUtils'
 
+import { IPriceCalculatorService } from './price-calculator.service.interface'
+
 import {
   RECALL_BANKRUPTCY_ADVERT_TYPE_ID,
   RECALL_DECEASED_ADVERT_TYPE_ID,
-} from '../../../core/constants'
-import { AdvertVersionEnum } from '../../../core/enums/advert-version.enum'
-import { StatusIdEnum } from '../../../core/enums/status.enum'
-import { resolveFeeQuantity } from '../../../core/utils/fee-quantity.util'
-import { AdvertModel } from '../../../models/advert.model'
-import { FeeCodeModel } from '../../../models/fee-code.model'
-import { TBRCompanySettingsModel } from '../../../models/tbr-company-settings.model'
-import { TypeModel } from '../../../models/type.model'
-import { IApplicationService } from '../../applications/application.service.interface'
-import { GetApplicationAdvertPriceDto } from '../../applications/dto/application-extra.dto'
-import { GetPaymentDataResponseDto } from '../../tbr/dto/tbr.dto'
-import { IPriceCalculatorService } from './price-calculator.service.interface'
+} from '#lg-api/core/constants'
+import { AdvertVersionEnum } from '#lg-api/core/enums/advert-version.enum'
+import { StatusIdEnum } from '#lg-api/core/enums/status.enum'
+import { resolveFeeQuantity } from '#lg-api/core/utils/fee-quantity.util'
+import { AdvertModel } from '#lg-api/models/advert.model'
+import { FeeCodeModel } from '#lg-api/models/fee-code.model'
+import { TBRCompanySettingsModel } from '#lg-api/models/tbr-company-settings.model'
+import { TypeModel } from '#lg-api/models/type.model'
+import { IApplicationService } from '#lg-api/modules/applications/application.service.interface'
+import { GetApplicationAdvertPriceDto } from '#lg-api/modules/applications/dto/application-extra.dto'
+import { GetPaymentDataResponseDto } from '#lg-api/modules/tbr/dto/tbr.dto'
 
 const LOGGING_CONTEXT = 'PriceCalculatorService'
 

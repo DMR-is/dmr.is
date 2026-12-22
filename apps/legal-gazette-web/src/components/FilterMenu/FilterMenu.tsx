@@ -11,12 +11,13 @@ import { Checkbox } from '@dmr.is/ui/components/island-is/Checkbox'
 import { Inline } from '@dmr.is/ui/components/island-is/Inline'
 import { Stack } from '@dmr.is/ui/components/island-is/Stack'
 
-import { useFilterContext } from '../../hooks/useFilters'
-import { QueryParams } from '../../lib/constants'
-import { messages } from '../../lib/messages/messages'
-import { OptionType } from '../../lib/types'
-import { isArrayOptionSelected, toggleArrayOption } from '../../lib/utils'
 import * as styles from './FilterMenu.css'
+
+import { useFilterContext } from '#lg-web/hooks/useFilters'
+import { QueryParams } from '#lg-web/lib/constants'
+import { messages } from '#lg-web/lib/messages/messages'
+import { OptionType } from '#lg-web/lib/types'
+import { isArrayOptionSelected, toggleArrayOption } from '#lg-web/lib/utils'
 
 export type FilterMenuToggleCallback = ({
   param,

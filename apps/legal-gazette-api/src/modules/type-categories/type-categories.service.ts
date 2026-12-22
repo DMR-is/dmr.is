@@ -3,13 +3,14 @@ import { Op } from 'sequelize'
 import { Injectable } from '@nestjs/common'
 import { InjectModel } from '@nestjs/sequelize'
 
-import { CategoryModel } from '../../models/category.model'
-import { TypeModel } from '../../models/type.model'
 import { TypeWithCategoriesResponseDto } from './dto/type-categories.dto'
 import {
   FindByTypeIdOptions,
   ITypeCategoriesService,
 } from './type-categories.service.interface'
+
+import { CategoryModel } from '#lg-api/models/category.model'
+import { TypeModel } from '#lg-api/models/type.model'
 
 @Injectable()
 export class TypeCategoriesService implements ITypeCategoriesService {

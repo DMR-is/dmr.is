@@ -1,18 +1,19 @@
 import * as z from 'zod'
 
+import { protectedProcedure, router } from '../trpc'
+
 import {
   RecallBankruptcyFieldsDtoRequirementStatementEnum,
   RecallDeceasedFieldsDtoRequirementStatementEnum,
   RecallDeceasedFieldsDtoSettlementTypeEnum,
   SortDirectionEnum,
-} from '../../../../gen/fetch'
-import { StatusIdEnum } from '../../../constants'
+} from '#lg-web/gen/fetch/index'
+import { StatusIdEnum } from '#lg-web/lib/constants'
 import {
   createAdvertAndCommonApplicationInput,
   createAdvertAndDeceasedApplicationInput,
   createAdvertAndRecallBankruptcyApplicationInput,
-} from '../../../inputs'
-import { protectedProcedure, router } from '../trpc'
+} from '#lg-web/lib/inputs'
 
 const getAdvertsRequestSchema = z.object({
   page: z.number().optional(),

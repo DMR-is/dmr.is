@@ -7,27 +7,28 @@ import { Stack } from '@dmr.is/ui/components/island-is/Stack'
 import { Text } from '@dmr.is/ui/components/island-is/Text'
 import { formatDate } from '@dmr.is/utils-shared/format/date'
 
-import { AdvertFormAlert } from '../../components/alert/AdvertFormAlert'
-import { AdvertBaseFields } from '../../components/field-set-items/AdvertBaseFields'
-import { AdvertReadonlyFields } from '../../components/field-set-items/AdvertReadonlyFields'
-import { CommentFields } from '../../components/field-set-items/CommentFields'
-import { CommunicationChannelFields } from '../../components/field-set-items/CommunicationChannelFields'
-import { ContentFields } from '../../components/field-set-items/ContentFields'
-import { CourtAndJudgementFields } from '../../components/field-set-items/CourtAndJudgementFields'
-import { CreateSignatureField } from '../../components/field-set-items/CreateSignatureField'
-import { DivisionMeetingFields } from '../../components/field-set-items/DivisionMeetingFields'
-import { PublicationsFields } from '../../components/field-set-items/PublicationsFields'
-import { SettlementFields } from '../../components/field-set-items/SettlementFields'
-import { SignatureFields } from '../../components/field-set-items/SignatureFields'
-import { AdvertFormAccordion } from '../../components/Form/AdvertFormAccordion'
-import { AdvertTemplateType } from '../../gen/fetch'
+import { RelatedAdvertsContainer } from './AdvertsRelatedContainer'
+
+import { AdvertFormAlert } from '#lg-web/components/alert/AdvertFormAlert'
+import { AdvertBaseFields } from '#lg-web/components/field-set-items/AdvertBaseFields'
+import { AdvertReadonlyFields } from '#lg-web/components/field-set-items/AdvertReadonlyFields'
+import { CommentFields } from '#lg-web/components/field-set-items/CommentFields'
+import { CommunicationChannelFields } from '#lg-web/components/field-set-items/CommunicationChannelFields'
+import { ContentFields } from '#lg-web/components/field-set-items/ContentFields'
+import { CourtAndJudgementFields } from '#lg-web/components/field-set-items/CourtAndJudgementFields'
+import { CreateSignatureField } from '#lg-web/components/field-set-items/CreateSignatureField'
+import { DivisionMeetingFields } from '#lg-web/components/field-set-items/DivisionMeetingFields'
+import { PublicationsFields } from '#lg-web/components/field-set-items/PublicationsFields'
+import { SettlementFields } from '#lg-web/components/field-set-items/SettlementFields'
+import { SignatureFields } from '#lg-web/components/field-set-items/SignatureFields'
+import { AdvertFormAccordion } from '#lg-web/components/Form/AdvertFormAccordion'
+import { AdvertTemplateType } from '#lg-web/gen/fetch/index'
 import {
   DivisionMeetingAdvertTypes,
   RecallAdvertTypes,
   Route,
-} from '../../lib/constants'
-import { useTRPC } from '../../lib/trpc/client/trpc'
-import { RelatedAdvertsContainer } from './AdvertsRelatedContainer'
+} from '#lg-web/lib/constants'
+import { useTRPC } from '#lg-web/lib/trpc/client/trpc'
 
 type AdvertContainerProps = {
   advertId: string

@@ -4,10 +4,10 @@ import dynamic from 'next/dynamic'
 import { Header } from '@dmr.is/ui/components/Header/Header'
 import { Box } from '@dmr.is/ui/components/island-is/Box'
 
-import { Providers } from '../../components/providers/Providers'
+import { Providers } from '#lg-web/components/providers/Providers'
 
 const DynamicMenuButton = dynamic(
-  () => import('../../components/buttons/MenuButton'),
+  () => import('#lg-web/components/buttons/MenuButton'),
   {
     ssr: false,
   },

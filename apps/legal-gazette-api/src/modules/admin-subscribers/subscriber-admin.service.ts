@@ -16,7 +16,6 @@ import {
   getLimitAndOffset,
 } from '@dmr.is/utils-server/serverUtils'
 
-import { SubscriberDto, SubscriberModel } from '../../models/subscriber.model'
 import { LGNationalRegistryService } from '../national-registry/national-registry.service'
 import { ILGNationalRegistryService } from '../national-registry/national-registry.service.interface'
 import {
@@ -25,6 +24,8 @@ import {
   UpdateSubscriberEndDateDto,
 } from '../subscribers/dto/subscriber.dto'
 import { ISubscriberAdminService } from './subscriber-admin.service.interface'
+
+import { SubscriberDto, SubscriberModel } from '#lg-api/models/subscriber.model'
 
 const LOGGING_CONTEXT = 'SubscriberAdminService'
 

@@ -5,10 +5,11 @@ import { Test, TestingModule } from '@nestjs/testing'
 import { type DMRUser } from '@dmr.is/island-auth-nest/dmrUser'
 import { type Logger, LOGGER_PROVIDER } from '@dmr.is/logging'
 
-import { AdvertModel } from '../../models/advert.model'
-import { ApplicationModel } from '../../models/application.model'
-import { CaseModel } from '../../models/case.model'
 import { OwnershipGuard } from './ownership.guard'
+
+import { AdvertModel } from '#lg-api/models/advert.model'
+import { ApplicationModel } from '#lg-api/models/application.model'
+import { CaseModel } from '#lg-api/models/case.model'
 describe('OwnershipGuard', () => {
   let guard: OwnershipGuard
   let applicationModel: typeof ApplicationModel

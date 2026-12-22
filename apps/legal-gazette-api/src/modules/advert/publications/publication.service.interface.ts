@@ -1,4 +1,3 @@
-import { AdvertVersionEnum } from '../../../core/enums/advert-version.enum'
 import {
   AdvertPublicationDetailedDto,
   GetCombinedHTMLDto,
@@ -7,6 +6,8 @@ import {
   GetRelatedPublicationsDto,
   UpdateAdvertPublicationDto,
 } from './dto/publication.dto'
+
+import { AdvertVersionEnum } from '#lg-api/core/enums/advert-version.enum'
 
 export interface IPublicationService {
   createPublication(advertId: string): Promise<void>

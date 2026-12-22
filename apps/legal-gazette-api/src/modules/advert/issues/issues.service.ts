@@ -10,9 +10,10 @@ import {
   getLimitAndOffset,
 } from '@dmr.is/utils-server/serverUtils'
 
-import { IssueModel } from '../../../models/issues.model'
 import { GetIssuesDto, GetIssuesQuery } from './dto/issues.dto'
 import { IIssuesService } from './issues.service.interface'
+
+import { IssueModel } from '#lg-api/models/issues.model'
 
 @Injectable()
 export class IssuesService implements IIssuesService {

@@ -1,6 +1,6 @@
 import { formatNationalId } from '@dmr.is/utils-server/formatting'
 
-import { PENDING_PUBLICATION_NUMBER } from '../../../core/constants'
+import { PENDING_PUBLICATION_NUMBER } from '#lg-api/core/constants'
 
 export enum WeekdayEnum {
   Sunday = 0,

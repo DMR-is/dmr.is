@@ -1,8 +1,8 @@
 import { HydrateClient, prefetch } from '@dmr.is/trpc/client/server'
 
-import { PaymentsContainer } from '../../../containers/PaymentsContainer'
-import { paymentsParamsCache } from '../../../lib/nuqs/payments-params'
-import { trpc } from '../../../lib/trpc/client/server'
+import { PaymentsContainer } from '#lg-web/containers/PaymentsContainer'
+import { paymentsParamsCache } from '#lg-web/lib/nuqs/payments-params'
+import { trpc } from '#lg-web/lib/trpc/client/server'
 
 type Props = {
   searchParams: Promise<Record<string, string>>

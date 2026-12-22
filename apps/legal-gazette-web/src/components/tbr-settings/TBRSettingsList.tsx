@@ -2,14 +2,14 @@
 
 import { DataTable } from '@dmr.is/ui/components/Tables/DataTable'
 
-import { useTRPC } from '../../lib/trpc/client/trpc'
-import { TbrSettingItem } from '../../lib/trpc/types'
 import { CreateTBRSetting } from './CreateTBRSetting'
 import { DeleteTBRSetting } from './DeleteTBRSetting'
 import { TBRSettingInfo } from './TBRSettingInfo'
 import { ToggleTBRSettingsStatus } from './ToggleTBRStatus'
 
 import { useQueryClient } from '@tanstack/react-query'
+import { useTRPC } from '#lg-web/lib/trpc/client/trpc'
+import { TbrSettingItem } from '#lg-web/lib/trpc/types'
 
 type Props = {
   items: TbrSettingItem[]

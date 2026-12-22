@@ -14,12 +14,13 @@ import { ThrottlerGuard } from '@nestjs/throttler'
 import { ApiErrorDto } from '@dmr.is/shared-dto'
 import { TokenJwtAuthGuard } from '@dmr.is/shared-modules'
 
-import { LGResponse } from '../../../core/decorators/lg-response.decorator'
-import { MachineClientGuard } from '../../../core/guards/machine-client.guard'
-import { ForeclosureDto } from '../../../models/foreclosure.dto'
-import { ForeclosurePropertyDto } from '../../../models/foreclosure-property.model'
 import { CreateForeclosureSaleDto } from './dto/foreclosure.dto'
 import { IForeclosureService } from './foreclosure.service.interface'
+
+import { LGResponse } from '#lg-api/core/decorators/lg-response.decorator'
+import { MachineClientGuard } from '#lg-api/core/guards/machine-client.guard'
+import { ForeclosureDto } from '#lg-api/models/foreclosure.dto'
+import { ForeclosurePropertyDto } from '#lg-api/models/foreclosure-property.model'
 
 @Controller({
   path: 'foreclosures',

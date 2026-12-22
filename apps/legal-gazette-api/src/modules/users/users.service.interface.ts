@@ -1,13 +1,14 @@
 import { type DMRUser } from '@dmr.is/island-auth-nest/dmrUser'
 import { PagingQuery } from '@dmr.is/shared-dto'
 
-import { UserDto } from '../../models/users.model'
 import {
   CreateUserDto,
   GetUsersResponse,
   GetUsersWithPagingResponse,
   UpdateUserDto,
 } from './dto/users.dto'
+
+import { UserDto } from '#lg-api/models/users.model'
 
 export interface IUsersService {
   getUserByNationalId(nationalId: string, paranoid?: boolean): Promise<UserDto>

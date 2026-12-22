@@ -6,9 +6,9 @@ import { Section } from '@dmr.is/ui/components/island-is/Section'
 import { Stack } from '@dmr.is/ui/components/island-is/Stack'
 import { Text } from '@dmr.is/ui/components/island-is/Text'
 
-import { StatusEnum } from '../../lib/constants'
-import { useTRPC } from '../../lib/trpc/client/trpc'
-import { commentStepperMapper } from '../../mappers/commentMapper'
+import { StatusEnum } from '#lg-web/lib/constants'
+import { useTRPC } from '#lg-web/lib/trpc/client/trpc'
+import { commentStepperMapper } from '#lg-web/mappers/commentMapper'
 
 type Props = {
   id: string

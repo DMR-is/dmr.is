@@ -10,8 +10,9 @@ import { InjectModel } from '@nestjs/sequelize'
 
 import { type Logger, LOGGER_PROVIDER } from '@dmr.is/logging'
 
-import { AdvertModel } from '../../../models/advert.model'
 import { AdvertGuardUtils } from './advert-guard-utils.module'
+
+import { AdvertModel } from '#lg-api/models/advert.model'
 
 /**
  * Guard that validates if an advert can be published.

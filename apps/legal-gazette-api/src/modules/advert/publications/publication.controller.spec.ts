@@ -6,14 +6,15 @@ import {
 import { Reflector } from '@nestjs/core'
 import { Test, TestingModule } from '@nestjs/testing'
 
-import { UserContext } from '../../../core/context/user/user.context'
-import { ADMIN_KEY } from '../../../core/decorators/admin.decorator'
-import { AuthorizationGuard } from '../../../core/guards/authorization.guard'
-import { SCOPES_KEY } from '../../../core/guards/scope-guards/scopes.decorator'
-import { asStaffToken } from '../../../core/guards/token-surface/staff-token.testing'
-import { UserDto } from '../../../models/users.model'
-import { IUsersService } from '../../users/users.service.interface'
 import { AdvertPublicationController } from './publication.controller'
+
+import { UserContext } from '#lg-api/core/context/user/user.context'
+import { ADMIN_KEY } from '#lg-api/core/decorators/admin.decorator'
+import { AuthorizationGuard } from '#lg-api/core/guards/authorization.guard'
+import { SCOPES_KEY } from '#lg-api/core/guards/scope-guards/scopes.decorator'
+import { asStaffToken } from '#lg-api/core/guards/token-surface/staff-token.testing'
+import { UserDto } from '#lg-api/models/users.model'
+import { IUsersService } from '#lg-api/modules/users/users.service.interface'
 // Test constants
 const ADMIN_NATIONAL_ID = '1234567890'
 const PUBLIC_WEB_NATIONAL_ID = '0987654321'

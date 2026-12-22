@@ -3,16 +3,17 @@ import { Op } from 'sequelize'
 import { Injectable } from '@nestjs/common'
 import { InjectModel } from '@nestjs/sequelize'
 
-import { AdvertModel } from '../../../models/advert.model'
-import { AdvertPublicationModel } from '../../../models/advert-publication.model'
-import { CommentModel, CommentTypeEnum } from '../../../models/comment.model'
-import { StatusIdEnum } from '../../../models/status.model'
 import {
   GetAdvertsInProgressStatsDto,
   GetAdvertsToBePublishedStatsDto,
   GetCountByStatusesDto,
 } from './dto/statistics.dto'
 import { IStatisticsService } from './statistics.service.interface'
+
+import { AdvertModel } from '#lg-api/models/advert.model'
+import { AdvertPublicationModel } from '#lg-api/models/advert-publication.model'
+import { CommentModel, CommentTypeEnum } from '#lg-api/models/comment.model'
+import { StatusIdEnum } from '#lg-api/models/status.model'
 
 @Injectable()
 export class StatisticsService implements IStatisticsService {

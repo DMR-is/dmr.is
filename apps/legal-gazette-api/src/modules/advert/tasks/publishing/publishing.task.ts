@@ -12,15 +12,16 @@ import { InjectModel } from '@nestjs/sequelize'
 import { evictByTopics } from '@dmr.is/decorators'
 import { type Logger, LOGGER_PROVIDER } from '@dmr.is/logging'
 
-import { LegalGazetteEvents, TASK_JOB_IDS } from '../../../../core/constants'
-import { lockAdvertRow } from '../../../../core/utils/advert-lock'
-import { isStillPublishable } from '../../../../core/utils/advert-status.util'
-import { AdvertModel } from '../../../../models/advert.model'
-import { AdvertPublicationModel } from '../../../../models/advert-publication.model'
-import { StatusIdEnum } from '../../../../models/status.model'
-import { AdvertPublishedEvent } from '../../publications/events/advert-published.event'
 import { PgAdvisoryLockService } from '../lock.service'
 import { IPublishingTaskService } from './publishing.task.interface'
+
+import { LegalGazetteEvents, TASK_JOB_IDS } from '#lg-api/core/constants'
+import { lockAdvertRow } from '#lg-api/core/utils/advert-lock'
+import { isStillPublishable } from '#lg-api/core/utils/advert-status.util'
+import { AdvertModel } from '#lg-api/models/advert.model'
+import { AdvertPublicationModel } from '#lg-api/models/advert-publication.model'
+import { StatusIdEnum } from '#lg-api/models/status.model'
+import { AdvertPublishedEvent } from '#lg-api/modules/advert/publications/events/advert-published.event'
 
 const LOGGER_CONTEXT = 'PublishingTaskService'
 

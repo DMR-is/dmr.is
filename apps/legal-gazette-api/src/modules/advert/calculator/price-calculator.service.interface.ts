@@ -1,5 +1,5 @@
-import { GetApplicationAdvertPriceDto } from '../../applications/dto/application-extra.dto'
-import { GetPaymentDataResponseDto } from '../../tbr/dto/tbr.dto'
+import { GetApplicationAdvertPriceDto } from '#lg-api/modules/applications/dto/application-extra.dto'
+import { GetPaymentDataResponseDto } from '#lg-api/modules/tbr/dto/tbr.dto'
 
 export interface IPriceCalculatorService {
   getPaymentData(advertId: string): Promise<GetPaymentDataResponseDto>

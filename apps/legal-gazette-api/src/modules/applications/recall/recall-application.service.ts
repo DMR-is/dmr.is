@@ -23,32 +23,33 @@ import { getNextValidPublishingDate } from '@dmr.is/utils-server/dateUtils'
 import { toCalendarDate } from '@dmr.is/utils-shared/date/calendarDate'
 
 import {
-  RECALL_BANKRUPTCY_ADVERT_TYPE_ID,
-  RECALL_CATEGORY_ID,
-  RECALL_DECEASED_ADVERT_TYPE_ID,
-} from '../../../core/constants'
-import {
-  liveDivisionEndingWhere,
-  notTerminatedWhere,
-} from '../../../core/utils/estate.util'
-import { AdvertModel, AdvertTemplateType } from '../../../models/advert.model'
-import { AdvertPublicationModel } from '../../../models/advert-publication.model'
-import {
-  ApplicationModel,
-  ApplicationStatusEnum,
-} from '../../../models/application.model'
-import { CategoryDefaultIdEnum } from '../../../models/category.model'
-import { SettlementModel } from '../../../models/settlement.model'
-import { TypeIdEnum } from '../../../models/type.model'
-import { IAdvertService } from '../../advert/advert.service.interface'
-import { CreateAdvertInternalDto } from '../../advert/dto/advert.dto'
-import { CreateSettlementDto } from '../../settlement/dto/settlement.dto'
-import {
   CreateDivisionEndingDto,
   CreateDivisionMeetingDto,
   GetMinDateResponseDto,
 } from '../dto/application-extra.dto'
 import { IRecallApplicationService } from './recall-application.service.interface'
+
+import {
+  RECALL_BANKRUPTCY_ADVERT_TYPE_ID,
+  RECALL_CATEGORY_ID,
+  RECALL_DECEASED_ADVERT_TYPE_ID,
+} from '#lg-api/core/constants'
+import {
+  liveDivisionEndingWhere,
+  notTerminatedWhere,
+} from '#lg-api/core/utils/estate.util'
+import { AdvertModel, AdvertTemplateType } from '#lg-api/models/advert.model'
+import { AdvertPublicationModel } from '#lg-api/models/advert-publication.model'
+import {
+  ApplicationModel,
+  ApplicationStatusEnum,
+} from '#lg-api/models/application.model'
+import { CategoryDefaultIdEnum } from '#lg-api/models/category.model'
+import { SettlementModel } from '#lg-api/models/settlement.model'
+import { TypeIdEnum } from '#lg-api/models/type.model'
+import { IAdvertService } from '#lg-api/modules/advert/advert.service.interface'
+import { CreateAdvertInternalDto } from '#lg-api/modules/advert/dto/advert.dto'
+import { CreateSettlementDto } from '#lg-api/modules/settlement/dto/settlement.dto'
 
 const LOGGING_CONTEXT = 'RecallApplicationService'
 

@@ -1,7 +1,8 @@
 import * as z from 'zod'
 
-import { ChangeLogEntity } from '../../../../gen/fetch'
 import { protectedProcedure, router } from '../trpc'
+
+import { ChangeLogEntity } from '#lg-web/gen/fetch/index'
 
 const titleSlug = {
   title: z.string().min(1),

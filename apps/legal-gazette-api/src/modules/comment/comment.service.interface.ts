@@ -1,4 +1,3 @@
-import { CommentDto } from '../../models/comment.dto'
 import {
   CreateAddPublicationCommentDto,
   CreateAssignCommentDto,
@@ -9,6 +8,8 @@ import {
   CreateTextCommentDto,
   GetCommentsDto,
 } from './dto/comment.dto'
+
+import { CommentDto } from '#lg-api/models/comment.dto'
 
 export interface ICommentService {
   getCommentsByAdvertId(advertId: string): Promise<GetCommentsDto>

@@ -2,9 +2,10 @@ import { Test, TestingModule } from '@nestjs/testing'
 
 import { TokenJwtAuthGuard } from '@dmr.is/shared-modules'
 
-import { AuthorizationGuard } from '../../core/guards/authorization.guard'
 import { HtmlAdminController } from './html-admin.controller'
 import { IHtmlAdminService } from './html-admin.service.interface'
+
+import { AuthorizationGuard } from '#lg-api/core/guards/authorization.guard'
 
 const MOCK_USER = {
   adminUserId: 'admin-user-1',

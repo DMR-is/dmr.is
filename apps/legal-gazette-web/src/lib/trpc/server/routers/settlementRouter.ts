@@ -1,10 +1,11 @@
 import * as z from 'zod'
 
+import { protectedProcedure, router } from '../trpc'
+
 import {
   ApplicationRequirementStatementEnum,
   SettlementType,
-} from '../../../../gen/fetch'
-import { protectedProcedure, router } from '../trpc'
+} from '#lg-web/gen/fetch/index'
 
 const updateSettlementSchema = z.object({
   id: z.string(),

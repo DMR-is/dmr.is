@@ -1,8 +1,8 @@
 import { HydrateClient, prefetch } from '@dmr.is/trpc/client/server'
 
-import { UsersContainer } from '../../../../containers/UsersContainer'
-import { pagingParamsCache } from '../../../../lib/nuqs/paging-params'
-import { trpc } from '../../../../lib/trpc/client/server'
+import { UsersContainer } from '#lg-web/containers/UsersContainer'
+import { pagingParamsCache } from '#lg-web/lib/nuqs/paging-params'
+import { trpc } from '#lg-web/lib/trpc/client/server'
 
 type Props = {
   searchParams: Promise<Record<string, string>>

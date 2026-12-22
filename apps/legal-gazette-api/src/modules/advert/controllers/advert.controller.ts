@@ -14,19 +14,20 @@ import { UUIDValidationPipe } from '@dmr.is/pipelines'
 import { PagingQuery } from '@dmr.is/shared-dto'
 import { TokenJwtAuthGuard } from '@dmr.is/shared-modules'
 
-import { AdminAccess } from '../../../core/decorators/admin.decorator'
-import { LGResponse } from '../../../core/decorators/lg-response.decorator'
-import { AuthorizationGuard } from '../../../core/guards/authorization.guard'
-import { OwnershipGuard } from '../../../core/guards/ownership.guard'
-import { ApplicationWebScopes } from '../../../core/guards/scope-guards/scopes.decorator'
-import { AdvertDetailedDto } from '../../../models/advert.dto'
-import { IAdvertService } from '../../../modules/advert/advert.service.interface'
+import { IAdvertService } from '../advert.service.interface'
 import {
   GetAdvertsDto,
   GetAdvertsQueryDto,
   GetAdvertsStatusCounterDto,
   GetMyAdvertsDto,
-} from '../../../modules/advert/dto/advert.dto'
+} from '../dto/advert.dto'
+
+import { AdminAccess } from '#lg-api/core/decorators/admin.decorator'
+import { LGResponse } from '#lg-api/core/decorators/lg-response.decorator'
+import { AuthorizationGuard } from '#lg-api/core/guards/authorization.guard'
+import { OwnershipGuard } from '#lg-api/core/guards/ownership.guard'
+import { ApplicationWebScopes } from '#lg-api/core/guards/scope-guards/scopes.decorator'
+import { AdvertDetailedDto } from '#lg-api/models/advert.dto'
 
 @Controller({
   path: 'adverts',

@@ -10,7 +10,7 @@ import { Inline } from '@dmr.is/ui/components/island-is/Inline'
 import { Input } from '@dmr.is/ui/components/island-is/Input'
 import { Modal } from '@dmr.is/ui/components/Modal/Modal'
 
-import { createUserInput } from '../../lib/inputs'
+import { createUserInput } from '#lg-web/lib/inputs'
 
 type Props = {
   intiallyVisible?: boolean

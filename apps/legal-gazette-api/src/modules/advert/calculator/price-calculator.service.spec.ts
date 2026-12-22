@@ -8,12 +8,13 @@ import { Test, TestingModule } from '@nestjs/testing'
 import { getApplicationPreview } from '@dmr.is/legal-gazette-html'
 import { LOGGER_PROVIDER } from '@dmr.is/logging'
 
-import { StatusIdEnum } from '../../../core/enums/status.enum'
-import { AdvertModel } from '../../../models/advert.model'
-import { TBRCompanySettingsModel } from '../../../models/tbr-company-settings.model'
-import { TypeIdEnum, TypeModel } from '../../../models/type.model'
-import { IApplicationService } from '../../applications/application.service.interface'
 import { PriceCalculatorService } from './price-calculator.service'
+
+import { StatusIdEnum } from '#lg-api/core/enums/status.enum'
+import { AdvertModel } from '#lg-api/models/advert.model'
+import { TBRCompanySettingsModel } from '#lg-api/models/tbr-company-settings.model'
+import { TypeIdEnum, TypeModel } from '#lg-api/models/type.model'
+import { IApplicationService } from '#lg-api/modules/applications/application.service.interface'
 // Mock Kennitala module
 jest.mock('kennitala')
 jest.mock('@dmr.is/legal-gazette-html', () => ({

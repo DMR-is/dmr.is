@@ -27,19 +27,20 @@ import {
 } from '@dmr.is/decorators'
 import { Paging } from '@dmr.is/shared-dto'
 
+import { CreateSignatureDto } from '../signature/dto/signature.dto'
+
 import {
   AdvertDetailedDto,
   AdvertDto,
   ExternalAdvertDto,
-} from '../../../models/advert.dto'
-import { AdvertTemplateType } from '../../../models/advert.model'
-import { CategoryDto } from '../../../models/category.model'
-import { StatusDto } from '../../../models/status.model'
-import { TypeDto } from '../../../models/type.model'
-import { CreateCommunicationChannelDto } from '../../communication-channel/dto/communication-channel.dto'
-import { CreateSettlementDto } from '../../settlement/dto/settlement.dto'
-import { QueryDto } from '../../shared/dto/query.dto'
-import { CreateSignatureDto } from '../signature/dto/signature.dto'
+} from '#lg-api/models/advert.dto'
+import { AdvertTemplateType } from '#lg-api/models/advert.model'
+import { CategoryDto } from '#lg-api/models/category.model'
+import { StatusDto } from '#lg-api/models/status.model'
+import { TypeDto } from '#lg-api/models/type.model'
+import { CreateCommunicationChannelDto } from '#lg-api/modules/communication-channel/dto/communication-channel.dto'
+import { CreateSettlementDto } from '#lg-api/modules/settlement/dto/settlement.dto'
+import { QueryDto } from '#lg-api/modules/shared/dto/query.dto'
 
 export class GetAdvertsDto {
   @ApiProperty({ type: [AdvertDto] })

@@ -11,19 +11,20 @@ import {
   getLimitAndOffset,
 } from '@dmr.is/utils-server/serverUtils'
 
-import {
-  TBRTransactionModel,
-  TBRTransactionStatus,
-} from '../../models/tbr-transactions.model'
+import { TBRGetPaymentResponseDto } from '../tbr/dto/tbr.dto'
+import { TBRService } from '../tbr/tbr.service'
+import { ITBRService } from '../tbr/tbr.service.interface'
 import {
   GetPaymentsDto,
   GetPaymentsQuery,
   SyncPaymentsResponseDto,
-} from '../../modules/payments/dto/payments.dto'
-import { TBRGetPaymentResponseDto } from '../tbr/dto/tbr.dto'
-import { TBRService } from '../tbr/tbr.service'
-import { ITBRService } from '../tbr/tbr.service.interface'
+} from './dto/payments.dto'
 import { IPaymentsService } from './payments.service.interface'
+
+import {
+  TBRTransactionModel,
+  TBRTransactionStatus,
+} from '#lg-api/models/tbr-transactions.model'
 
 export const LOGGING_CONTEXT = 'PaymentsService'
 
