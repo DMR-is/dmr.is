@@ -4,7 +4,41 @@
   "overrides": [
     {
       "files": ["*.ts", "*.tsx", "*.js", "*.jsx"],
-      "rules": {}
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              "lodash",
+              "date-fns",
+              "date-fns/locale",
+              "styled-components",
+              ".",
+              {
+                "name": "@dmr.is/logging",
+                "message": "Use @dmr.is/logging-next in Next.js applications for Edge Runtime compatibility"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/app/**/route.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              "lodash",
+              "date-fns",
+              "date-fns/locale",
+              "styled-components",
+              "."
+            ]
+          }
+        ]
+      }
     },
     {
       "files": ["*.ts", "*.tsx"],
