@@ -1,9 +1,6 @@
 import * as z from 'zod'
 
-import {
-  TBRTransactionStatus,
-  TBRTransactionType,
-} from '#src/gen/fetch/index'
+import { TBRTransactionStatus, TBRTransactionType } from '#src/gen/fetch/index'
 
 import { protectedProcedure, router } from '../trpc'
 

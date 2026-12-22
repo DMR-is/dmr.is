@@ -5,10 +5,7 @@ import {
   parseAsStringEnum,
 } from 'nuqs/server'
 
-import {
-  TBRTransactionStatus,
-  TBRTransactionType,
-} from '#src/gen/fetch/index'
+import { TBRTransactionStatus, TBRTransactionType } from '#src/gen/fetch/index'
 
 export const paymentsParams = {
   page: parseAsInteger.withDefault(1),

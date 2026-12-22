@@ -16,10 +16,7 @@ import {
 
 import { LegalGazetteEvents } from '#src/core/constants'
 import { sanitizeLegalGazetteHtml } from '#src/core/html/sanitizeLegalGazetteHtml'
-import {
-  lockAdvertRow,
-  resolveTransaction,
-} from '#src/core/utils/advert-lock'
+import { lockAdvertRow, resolveTransaction } from '#src/core/utils/advert-lock'
 import { assertAdvertEditable } from '#src/core/utils/advert-status.util'
 import {
   feeQuantityForChange,
