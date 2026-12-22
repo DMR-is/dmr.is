@@ -16,10 +16,12 @@ overrides:
       '@nx/enforce-module-boundaries':
         - error
         - enforceBuildableLibDependency: true # Can be used to enforce module boundaries as needed
-          # Node subpath imports (package.json "imports", '#src/...') only
-          # resolve inside the importing package, so they cannot cross a
-          # project boundary. The rule only accepts relative paths for
-          # same-project imports and would otherwise reject every one.
+          # Node subpath imports (package.json "imports", '#src/...'). The
+          # rule only accepts relative paths for same-project imports and
+          # would otherwise reject every one. Skipping '#' imports is safe
+          # because scripts/check-subpath-imports.js (CI, constraints job)
+          # keeps every "imports" target inside its own package's ./src, so
+          # a '#' import cannot reach another project.
           allow: ['^#']
           # The rule forbids static imports of a lib that is also imported
           # dynamically, assuming one barrel per lib. utils-shared has no
