@@ -986,6 +986,11 @@ export const SendCompanyEmailModal = ({ isOpen, onClose, target }: Props) => {
               label={t.copyToLabel}
               type="email"
               size="xs"
+              // Never autofilled: a password manager once filled a stranger's
+              // address here, which would have sent them a hidden copy of the
+              // message. 1Password ignores `autoComplete="off"` alone.
+              autoComplete="off"
+              data-1p-ignore
               value={copyToEmail}
               onChange={(e) => {
                 copyToTouched.current = true
