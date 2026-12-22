@@ -186,7 +186,6 @@ function createStore() {
       inFlightStep: null,
       oneCaseNumber: null,
       oneCaseItemId: null,
-      oneCaseClosedAt: null,
       oneDocumentItemId: null,
       islandIsDocumentId: null,
       pdfSha256: null,
@@ -960,16 +959,6 @@ describe('MailboxDeliveryService', () => {
       expect(resolveKindConfig(kind).caseType).toBe(caseType)
     })
 
-    it.each(MAILBOX_DELIVERY_KINDS_IN_USE)(
-      '%s closes its case after the send only if it is a new message kind',
-      (kind) => {
-        expect(Boolean(resolveKindConfig(kind).closeCaseAfterSend)).toBe(
-          kind === MailboxDeliveryKindEnum.COMPANY_MESSAGE_SALARY ||
-            kind === MailboxDeliveryKindEnum.COMPANY_MESSAGE_EQUALITY,
-        )
-      },
-    )
-
     it.each([
       MailboxDeliveryKindEnum.OVERDUE_NOTICE,
       MailboxDeliveryKindEnum.FINES_PRECURSOR,
@@ -1237,159 +1226,17 @@ describe('MailboxDeliveryService', () => {
     })
   })
 
-  describe('closing the case after the send', () => {
-    const MESSAGE = MailboxDeliveryKindEnum.COMPANY_MESSAGE_SALARY
-    const closingKinds = {
-      ...KINDS,
-      [MESSAGE]: { ...CONFIG, closeCaseAfterSend: true },
-    } as MailboxDeliveryKindConfigs
-    const messageInput = (batchId = 'batch-2') =>
-      input({ kind: MESSAGE, idempotencyKey: keyFor(batchId, MESSAGE) })
+  describe('company messages', () => {
+    it('never close their case: later messages and replies go in it', async () => {
+      const kind = MailboxDeliveryKindEnum.COMPANY_MESSAGE_SALARY
 
-    beforeEach(() => {
-      service = build(closingKinds)
-    })
-
-    it('closes the case of a kind that asks for it, and records it', async () => {
       await expect(
-        service.deliverToMailbox(messageInput()),
+        service.deliverToMailbox(
+          input({ kind, idempotencyKey: keyFor('batch-1', kind) }),
+        ),
       ).resolves.toMatchObject({ status: 'SENT' })
-
-      expect(one.closeCase).toHaveBeenCalledWith({ caseId: 'case-1' })
-      expect(onlyRow()).toMatchObject({
-        status: MailboxDeliveryStatusEnum.SENT,
-        oneCaseClosedAt: expect.any(Date),
-      })
-    })
-
-    it('leaves the case of any other kind open', async () => {
-      await service.deliverToMailbox(input())
 
       expect(one.closeCase).not.toHaveBeenCalled()
-      expect(onlyRow().oneCaseClosedAt).toBeNull()
-    })
-
-    it('stays SENT when the close fails, with the case left open', async () => {
-      one.closeCase.mockRejectedValue(new Error('One is down'))
-
-      await expect(
-        service.deliverToMailbox(messageInput()),
-      ).resolves.toMatchObject({ status: 'SENT' })
-
-      expect(onlyRow()).toMatchObject({
-        status: MailboxDeliveryStatusEnum.SENT,
-        oneCaseClosedAt: null,
-        leaseToken: null,
-      })
-      expect(logger.error).toHaveBeenCalledWith(
-        expect.stringContaining('could not be closed'),
-        expect.objectContaining({ caseItemId: 'case-1' }),
-      )
-    })
-
-    it('closes a case an earlier message left open before the next CreateCase', async () => {
-      const earlier = store.seed({
-        kind: MESSAGE,
-        idempotencyKey: keyFor('batch-1', MESSAGE),
-        status: MailboxDeliveryStatusEnum.SENT,
-        oneCaseItemId: 'case-0',
-        oneDocumentItemId: 'doc-0',
-        sentAt: new Date(),
-      })
-      // Another company's, and another kind's: neither is this one's to close.
-      store.seed({
-        companyId: OTHER_COMPANY_ID,
-        kind: MESSAGE,
-        idempotencyKey: keyFor('batch-1', MESSAGE, OTHER_COMPANY_ID),
-        status: MailboxDeliveryStatusEnum.SENT,
-        oneCaseItemId: 'case-other',
-        sentAt: new Date(),
-      })
-      store.seed({
-        idempotencyKey: keyFor('SALARY-20260301'),
-        status: MailboxDeliveryStatusEnum.SENT,
-        oneCaseItemId: 'case-report',
-        sentAt: new Date(),
-      })
-
-      await service.deliverToMailbox(messageInput())
-
-      expect(one.closeCase.mock.calls).toEqual([
-        [{ caseId: 'case-0' }],
-        [{ caseId: 'case-1' }],
-      ])
-      expect(one.closeCase.mock.invocationCallOrder[0]).toBeLessThan(
-        one.createCase.mock.invocationCallOrder[0],
-      )
-      expect(store.rows.get(earlier.id)?.oneCaseClosedAt).toEqual(
-        expect.any(Date),
-      )
-    })
-
-    it('still files the message when the earlier case cannot be closed', async () => {
-      const earlier = store.seed({
-        kind: MESSAGE,
-        idempotencyKey: keyFor('batch-1', MESSAGE),
-        status: MailboxDeliveryStatusEnum.SENT,
-        oneCaseItemId: 'case-0',
-        sentAt: new Date(),
-      })
-      one.closeCase.mockRejectedValueOnce(new Error('One is down'))
-
-      await expect(
-        service.deliverToMailbox(messageInput()),
-      ).resolves.toMatchObject({ status: 'SENT' })
-      expect(one.sendDocToIslandIs).toHaveBeenCalledTimes(1)
-      expect(store.rows.get(earlier.id)?.oneCaseClosedAt).toBeNull()
-      expect(logger.error).toHaveBeenCalledWith(
-        expect.stringContaining('could not be closed'),
-        expect.objectContaining({ caseItemId: 'case-0' }),
-      )
-    })
-
-    it('stays SENT and releases the lease when recording the close fails', async () => {
-      const update = store.model.update.getMockImplementation()
-      store.model.update.mockImplementation(async (values, options) => {
-        if ('oneCaseClosedAt' in values) {
-          throw new Error('connection reset')
-        }
-        return update?.(values, options) as never
-      })
-
-      await expect(
-        service.deliverToMailbox(messageInput()),
-      ).resolves.toMatchObject({ status: 'SENT' })
-
-      expect(one.closeCase).toHaveBeenCalledWith({ caseId: 'case-1' })
-      expect(onlyRow()).toMatchObject({
-        status: MailboxDeliveryStatusEnum.SENT,
-        oneCaseClosedAt: null,
-        leaseToken: null,
-      })
-    })
-
-    it('does not look for open cases when the row already has its own', async () => {
-      store.seed({
-        kind: MESSAGE,
-        idempotencyKey: keyFor('batch-1', MESSAGE),
-        status: MailboxDeliveryStatusEnum.SENT,
-        oneCaseItemId: 'case-0',
-        sentAt: new Date(),
-      })
-      // A resumed delivery: its case was created on the run that failed.
-      store.seed({
-        kind: MESSAGE,
-        idempotencyKey: keyFor('batch-2', MESSAGE),
-        status: MailboxDeliveryStatusEnum.FAILED,
-        oneCaseItemId: 'case-2',
-        oneCaseNumber: 'JAF-2026-2',
-        attempts: 1,
-      })
-
-      await service.deliverToMailbox(messageInput())
-
-      expect(one.createCase).not.toHaveBeenCalled()
-      expect(one.closeCase.mock.calls).toEqual([[{ caseId: 'case-2' }]])
     })
   })
 

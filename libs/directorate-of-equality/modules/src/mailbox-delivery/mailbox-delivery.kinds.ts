@@ -69,13 +69,6 @@ export interface MailboxDeliveryKindConfig {
    * OneSystems says what the flag does.
    */
   portal?: boolean
-  /**
-   * Close the case in One (CloseCase) once the document is sent, so every
-   * delivery of this kind gets a case of its own: CreateCase reuses an open
-   * case for the same kennitala and template. Closing does not touch a
-   * document already in the mailbox (OneSystems, 18 Dec 2026).
-   */
-  closeCaseAfterSend?: boolean
 }
 
 export type MailboxDeliveryKindConfigs = Record<
@@ -129,11 +122,13 @@ const NOTICE_CLASSIFICATION = {
 
 /**
  * The case templates for free-text messages from the company register, one
- * per report type. Created in One by Jafnréttisstofa on 17 Dec 2026, because
- * a message is not a report and should not be filed in a report's case. Each
- * message is a case of its own (`closeCaseAfterSend`); One names the case
- * after the template, since CreateCase takes no case title (OneSystems,
- * 18 Dec 2026). The same ⚠️ applies as to the report templates.
+ * per report type. Created in One by Jafnréttisstofa on 17 Dec 2026 and
+ * confirmed 21 Dec, because a message is not a report and should not be filed
+ * in a report's case. One names the case after the template, since CreateCase
+ * takes no case title (OneSystems, 18 Dec 2026). The case is left open, like
+ * the report kinds', so a company's later messages of the same type and its
+ * replies go in it; Jafnréttisstofa asked for that (21 Dec 2026). The same ⚠️
+ * applies as to the report templates.
  */
 const SALARY_MESSAGE_CASE_TYPE: string | undefined = 'EFTIRLIT-SKYRSLA'
 const EQUALITY_MESSAGE_CASE_TYPE: string | undefined = 'EFTIRLIT-J-AAETLUN'
@@ -167,12 +162,10 @@ export const MAILBOX_DELIVERY_KINDS: MailboxDeliveryKindConfigs = {
   [MailboxDeliveryKindEnum.COMPANY_MESSAGE_SALARY]: {
     caseType: SALARY_MESSAGE_CASE_TYPE,
     ...NOTICE_CLASSIFICATION,
-    closeCaseAfterSend: true,
   },
   [MailboxDeliveryKindEnum.COMPANY_MESSAGE_EQUALITY]: {
     caseType: EQUALITY_MESSAGE_CASE_TYPE,
     ...NOTICE_CLASSIFICATION,
-    closeCaseAfterSend: true,
   },
 }
 

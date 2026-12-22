@@ -1054,11 +1054,6 @@ export class MailboxDeliveryService implements IMailboxDeliveryService {
     try {
       let caseItemId = row.oneCaseItemId
       if (!caseItemId) {
-        // A case an earlier delivery left open would be found again by
-        // CreateCase and this message filed into it.
-        if (config.closeCaseAfterSend) {
-          await this.closeLeftOpenCases(row)
-        }
         const created = await this.oneSystems.createCase({
           nationalId: row.nationalId,
           customerName: company.name,
@@ -1167,10 +1162,6 @@ export class MailboxDeliveryService implements IMailboxDeliveryService {
         if (saved === 'ALREADY_SENT') {
           return this.releaseAndAnswerCurrent(row.id, leaseToken)
         }
-      }
-
-      if (config.closeCaseAfterSend) {
-        await this.closeCase(row.id, row.kind, caseItemId)
       }
 
       await this.release(row.id, leaseToken)
@@ -1365,78 +1356,6 @@ export class MailboxDeliveryService implements IMailboxDeliveryService {
       operation,
       ...ids,
     })
-  }
-
-  /**
-   * Closes `caseItemId` in One and records it on every sent delivery of
-   * `kind` filed in it. Best effort, the record included: the letter is
-   * already in the mailbox, so neither a failed close nor a failed write ever
-   * fails the delivery. Either is logged, and the case is then left open or
-   * unrecorded; `closeLeftOpenCases` tries again before the company's next
-   * delivery of the kind (CloseCase is safe to repeat). Until then that
-   * delivery would share the case.
-   */
-  private async closeCase(
-    deliveryId: string,
-    kind: MailboxDeliveryKindEnum,
-    caseItemId: string,
-  ): Promise<void> {
-    try {
-      await this.oneSystems.closeCase({ caseId: caseItemId })
-      await this.deliveryModel.update(
-        { oneCaseClosedAt: NOW },
-        {
-          where: {
-            kind,
-            oneCaseItemId: caseItemId,
-            oneCaseClosedAt: null,
-            sentAt: { [Op.ne]: null },
-          },
-          transaction: null,
-        },
-      )
-    } catch (error) {
-      this.logger.error(
-        `Mailbox delivery ${deliveryId} was sent, but its case in One could not be closed, or the close not recorded`,
-        {
-          context: LOGGING_CONTEXT,
-          deliveryId,
-          kind,
-          caseItemId,
-          errorMessage: error instanceof Error ? error.message : String(error),
-        },
-      )
-    }
-  }
-
-  /**
-   * Closes the cases earlier sent deliveries of the same kind to the same
-   * company left open, because their close failed or the process died
-   * between the send and the close.
-   */
-  private async closeLeftOpenCases(row: MailboxDeliveryModel): Promise<void> {
-    const open = await this.deliveryModel.findAll({
-      where: {
-        companyId: row.companyId,
-        kind: row.kind,
-        id: { [Op.ne]: row.id },
-        sentAt: { [Op.ne]: null },
-        oneCaseItemId: { [Op.ne]: null },
-        oneCaseClosedAt: null,
-      },
-      attributes: ['id', 'oneCaseItemId'],
-      transaction: null,
-    })
-
-    const closed = new Set<string>()
-    for (const delivery of open) {
-      const caseItemId = delivery.oneCaseItemId as string
-      if (closed.has(caseItemId)) {
-        continue
-      }
-      closed.add(caseItemId)
-      await this.closeCase(delivery.id, row.kind, caseItemId)
-    }
   }
 
   /**

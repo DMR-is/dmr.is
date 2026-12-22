@@ -20,7 +20,6 @@ type MailboxDeliveryAttributes = {
   inFlightStep: MailboxDeliveryStepEnum | null
   oneCaseNumber: string | null
   oneCaseItemId: string | null
-  oneCaseClosedAt: Date | null
   oneDocumentItemId: string | null
   islandIsDocumentId: string | null
   pdfSha256: string | null
@@ -126,15 +125,6 @@ export class MailboxDeliveryModel extends MutableModel<
   /** CreateCase's `ItemID`: the case CreateDocument files under. */
   @Column({ type: DataType.TEXT, allowNull: true, field: 'one_case_item_id' })
   oneCaseItemId!: string | null
-
-  /**
-   * When we closed `oneCaseItemId` in One (CloseCase) after the send, so the
-   * company's next CreateCase of the same template opens a new case instead
-   * of finding this one. Only kinds with `closeCaseAfterSend` close; null on
-   * every other row, and on a closing row until the close succeeds.
-   */
-  @Column({ type: DataType.DATE, allowNull: true, field: 'one_case_closed_at' })
-  oneCaseClosedAt!: Date | null
 
   /** CreateDocument's `ItemID`: the document SendDocToIslandIs sends. */
   @Column({

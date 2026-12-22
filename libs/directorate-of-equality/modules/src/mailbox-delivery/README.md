@@ -11,11 +11,10 @@ the deadline-reminder task, and the company-register message send
 batch's `report_type`, keyed on the batch id; `COMPANY_MESSAGE` for a batch from before
 21 Dec 2026).
 
-The two message kinds set `closeCaseAfterSend`: after the send the case is closed in
-One (CloseCase) and `one_case_closed_at` set, so the company's next message gets a new
-case instead of One's find-or-create handing back the open one. A failed close never
-fails the delivery (the letter is in the mailbox); it is logged as "could not be
-closed", and the company's next delivery of the kind closes it before its CreateCase.
+Each message kind has its own case template (`EFTIRLIT-SKYRSLA`, `EFTIRLIT-J-AAETLUN`).
+The case is left open, as for the report kinds: CreateCase finds-or-creates by kennitala
+and template, so a company's later messages of the same type go in the same case, and
+Jafnréttisstofa files the company's replies there (their choice, 21 Dec 2026).
 
 A company-message key is called again only when a batch is resumed: the
 `CompanyEmailResumeTask` (doe-api, every five minutes) finishes a QUEUED or
