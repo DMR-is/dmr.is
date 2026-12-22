@@ -21,11 +21,7 @@
     "cache-manager": "7.2.4",
     "class-validator": "^0.14.1",
     "date-fns": "2.30.0",
-    "dom-serializer": "^2.0.0",
-    "domhandler": "^5.0.3",
-    "domutils": "^3.0.1",
     "fridagar": "^4.2.2",
-    "htmlparser2": "^8.0.0",
     "keyv": "^5.5.3",
     "sanitize-html": "2.18.1"
   },
