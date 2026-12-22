@@ -20,8 +20,8 @@ import { toast } from '@dmr.is/ui/components/island-is/ToastContainer'
 import { DataTable } from '@dmr.is/ui/components/Tables/DataTable'
 import { get } from '@dmr.is/utils-shared/lodash/get'
 
-import { useUpdateApplication } from '../../hooks/useUpdateApplication'
-import { useTRPC } from '../../lib/trpc/client/trpc'
+import { useUpdateApplication } from '#src/hooks/useUpdateApplication'
+import { useTRPC } from '#src/lib/trpc/client/trpc'
 
 import { useMutation } from '@tanstack/react-query'
 

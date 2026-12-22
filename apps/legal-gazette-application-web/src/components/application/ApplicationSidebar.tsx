@@ -8,8 +8,9 @@ import { FormStepper } from '@dmr.is/ui/components/island-is/FormStepper'
 import { Section } from '@dmr.is/ui/components/island-is/Section'
 import { SkeletonLoader } from '@dmr.is/ui/components/island-is/SkeletonLoader'
 
-import { LegalGazetteForm } from '../../lib/forms/types'
-import { useTRPC } from '../../lib/trpc/client/trpc'
+import { LegalGazetteForm } from '#src/lib/forms/types'
+import { useTRPC } from '#src/lib/trpc/client/trpc'
+
 import * as styles from './application.css'
 
 type Props = {

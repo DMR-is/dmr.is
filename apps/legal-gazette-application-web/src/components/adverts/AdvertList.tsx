@@ -3,7 +3,8 @@
 import { Box } from '@dmr.is/ui/components/island-is/Box'
 import { Stack } from '@dmr.is/ui/components/island-is/Stack'
 
-import { ApplicationAdvert } from '../../lib/trpc/types'
+import { ApplicationAdvert } from '#src/lib/trpc/types'
+
 import { AdvertPublications } from './AdvertPublications'
 
 type Props = {

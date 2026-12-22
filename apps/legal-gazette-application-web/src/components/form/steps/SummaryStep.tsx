@@ -15,8 +15,9 @@ import { formatDate } from '@dmr.is/utils-shared/format/date'
 import { numberFormat } from '@dmr.is/utils-shared/format/number'
 import { get } from '@dmr.is/utils-shared/lodash/get'
 
-import { useTRPC } from '../../../lib/trpc/client/trpc'
-import { FormStep } from '../../form-step/FormStep'
+import { FormStep } from '#src/components/form-step/FormStep'
+import { useTRPC } from '#src/lib/trpc/client/trpc'
+
 import { SummaryFields } from '../fields/SummaryFields'
 
 import { useMutation } from '@tanstack/react-query'

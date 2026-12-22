@@ -12,13 +12,14 @@ import { Box } from '@dmr.is/ui/components/island-is/Box'
 import { Button } from '@dmr.is/ui/components/island-is/Button'
 import { Inline } from '@dmr.is/ui/components/island-is/Inline'
 
-import { useLocalFormStorage } from '../../../hooks/useLocalFormStorage'
+import { useLocalFormStorage } from '#src/hooks/useLocalFormStorage'
 import {
   flushPendingLocalWrites,
   useUpdateApplication,
-} from '../../../hooks/useUpdateApplication'
-import { CommonFormSteps } from '../../../lib/forms/common/steps'
-import { RecallFormSteps } from '../../../lib/forms/recall/steps'
+} from '#src/hooks/useUpdateApplication'
+import { CommonFormSteps } from '#src/lib/forms/common/steps'
+import { RecallFormSteps } from '#src/lib/forms/recall/steps'
+
 import * as styles from './application-footer.css'
 
 const setFormErrors = (

@@ -25,7 +25,8 @@ import {
   toCalendarDateIso,
 } from '@dmr.is/utils-shared/date/calendarDate'
 
-import { useUpdateApplication } from '../../../hooks/useUpdateApplication'
+import { useUpdateApplication } from '#src/hooks/useUpdateApplication'
+
 import { DatePickerController } from '../controllers/DatePickerController'
 
 type Props = {

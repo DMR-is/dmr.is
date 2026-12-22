@@ -8,7 +8,7 @@ import { LinkV2 } from '@dmr.is/ui/components/island-is/LinkV2'
 import { Stack } from '@dmr.is/ui/components/island-is/Stack'
 import { Text } from '@dmr.is/ui/components/island-is/Text'
 
-import { OldAdvertsListContainer } from '../../../../../../containers/AdvertsListContainer'
+import { OldAdvertsListContainer } from '#src/containers/AdvertsListContainer'
 
 export default function MyOldAdvertsPage() {
   return (

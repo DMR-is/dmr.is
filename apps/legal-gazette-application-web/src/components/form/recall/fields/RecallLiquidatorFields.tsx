@@ -7,8 +7,8 @@ import {
 import { GridColumn } from '@dmr.is/ui/components/island-is/GridColumn'
 import { GridRow } from '@dmr.is/ui/components/island-is/GridRow'
 
-import { useUpdateApplication } from '../../../../hooks/useUpdateApplication'
-import { InputController } from '../../controllers/InputController'
+import { InputController } from '#src/components/form/controllers/InputController'
+import { useUpdateApplication } from '#src/hooks/useUpdateApplication'
 
 export const RecallLiquidatorFields = () => {
   const { getValues, watch } = useFormContext<RecallApplicationWebSchema>()

@@ -19,7 +19,7 @@ import { Stack } from '@dmr.is/ui/components/island-is/Stack'
 import { Table as T } from '@dmr.is/ui/components/island-is/Table'
 import { Text } from '@dmr.is/ui/components/island-is/Text'
 
-import { useUpdateApplication } from '../../../hooks/useUpdateApplication'
+import { useUpdateApplication } from '#src/hooks/useUpdateApplication'
 
 export const CommunicationChannelFields = () => {
   const { getValues, setValue, watch, formState, trigger } =

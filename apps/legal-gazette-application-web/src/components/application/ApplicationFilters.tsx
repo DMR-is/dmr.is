@@ -12,8 +12,12 @@ import { Select } from '@dmr.is/ui/components/island-is/Select'
 import { Stack } from '@dmr.is/ui/components/island-is/Stack'
 import { Text } from '@dmr.is/ui/components/island-is/Text'
 
-import { ApplicationStatusEnum, ApplicationTypeEnum } from '../../gen/fetch'
-import { useApplicationFilters } from '../../hooks/useApplicationFilters'
+import {
+  ApplicationStatusEnum,
+  ApplicationTypeEnum,
+} from '#src/gen/fetch/index'
+import { useApplicationFilters } from '#src/hooks/useApplicationFilters'
+
 import * as styles from './application.css'
 
 const PAGE_SIZE_OPTIONS = [
