@@ -102,12 +102,12 @@ overrides:
           skipComments: true
           skipTemplates: true
       local-rules/require-reduce-defaults: error
-      local-rules/disallow-kennitalas: warn
+      local-rules/disallow-kennitalas: error
       local-rules/no-async-module-init: error
       no-console:
         - error
         - allow: ['dir']
-      local-rules/disallow-common-typos: warn
+      local-rules/disallow-common-typos: error
   - files:
       - '*.ts'
       - '*.tsx'
