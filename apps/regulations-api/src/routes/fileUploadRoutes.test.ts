@@ -375,6 +375,32 @@ describe('POST /api/v1/file-presigned — guards', () => {
     expect(res.statusCode).toBe(403)
   })
 
+  it.each(['constructor', 'toString', '__proto__', ''])(
+    'accepts only a configured key, not %j',
+    async (apiKey) => {
+      app = build()
+
+      const presigned = await presignedKeyFor(app, apiKey, 'foo')
+      expect(presigned.statusCode).toBe(403)
+
+      const upload = await app.inject({
+        method: 'POST',
+        url: '/api/v1/file-upload?scope=foo',
+        headers: { 'x-apikey': apiKey },
+      })
+      expect(upload.statusCode).toBe(403)
+      // The scope check answers 403 too, so the status alone is not enough.
+      expect(upload.json().message).toBe('Authentication needed')
+    },
+  )
+
+  it('an empty key in the environment disables that upload type', async () => {
+    app = build({ ...BASE_ENV, FILE_UPLOAD_KEY_DRAFT: '' })
+
+    const { statusCode } = await presignedKeyFor(app, '', 'foo')
+    expect(statusCode).toBe(403)
+  })
+
   it('rejects a draft upload whose scope is not a valid file-scope token', async () => {
     app = build()
 

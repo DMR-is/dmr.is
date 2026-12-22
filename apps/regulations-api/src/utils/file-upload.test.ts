@@ -321,19 +321,57 @@ describe('getKey — rootFolder from the X-APIKey upload type', () => {
     ).toBe('files/foo/barchart.png')
   })
 
-  it('does not treat the placeholder "_" as a draft key when the draft env var is unset', () => {
-    // `misc.ts` deletes the EMPTY_KEY entry so missing env vars cannot open a
-    // security hole. Verify the hole stays shut.
+  it.each([
+    ['an unset draft key does not match a missing header', {}, {}],
+    [
+      'an empty draft key does not match an empty header',
+      { FILE_UPLOAD_KEY_DRAFT: '' },
+      { 'x-apikey': '' },
+    ],
+  ])('%s', (_, draftKey, headers) => {
     const getKey = loadGetKey({
       FILE_UPLOAD_KEY_PUBLISH: API_KEYS.FILE_UPLOAD_KEY_PUBLISH,
+      FILE_UPLOAD_KEY_PRESIGNED: API_KEYS.FILE_UPLOAD_KEY_PRESIGNED,
+      ...draftKey,
+    })
+
+    expect(
+      getKey(makeReq({ folder: 'foo' }, headers), makeFile('barchart.png')),
+    ).toBe('files/foo/barchart.png')
+  })
+
+  it("a key shared by 'draft' and 'publish' does not upload to the drafts folder", () => {
+    const getKey = loadGetKey({
+      FILE_UPLOAD_KEY_DRAFT: 'shared-key',
+      FILE_UPLOAD_KEY_PUBLISH: 'shared-key',
     })
 
     expect(
       getKey(
-        makeReq({ folder: 'foo' }, { 'x-apikey': '_' }),
+        makeReq({ folder: 'foo' }, { 'x-apikey': 'shared-key' }),
         makeFile('barchart.png'),
       ),
     ).toBe('files/foo/barchart.png')
+  })
+})
+
+describe('ensureUploadTypeHeader — a key shared by several upload types', () => {
+  it.each([
+    [['DRAFT', 'PUBLISH'], 'publish'],
+    [['DRAFT', 'PRESIGNED'], 'presigned'],
+    [['PUBLISH', 'PRESIGNED'], 'presigned'],
+    [['DRAFT', 'PUBLISH', 'PRESIGNED'], 'presigned'],
+  ])('%j counts as %j', (types, expected) => {
+    jest.resetModules()
+    types.forEach((type) => {
+      process.env[`FILE_UPLOAD_KEY_${type}`] = 'shared-key'
+    })
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const misc: typeof import('./misc') = require('./misc')
+
+    expect(
+      misc.ensureUploadTypeHeader({ headers: { 'x-apikey': 'shared-key' } }),
+    ).toBe(expected)
   })
 })
 
