@@ -2,23 +2,23 @@ import { INestApplication } from '@nestjs/common'
 import { NestFactory } from '@nestjs/core'
 import { OpenAPIObject } from '@nestjs/swagger'
 
-import { API_VERSION, applyApiRouting, GLOBAL_PREFIX } from '../../api-routing'
-import { AppModule } from '../../app/app.module'
-import { PUBLIC_ROUTE_METADATA } from '../../core/decorators/public-route.decorator'
-import { AdminGuard } from '../../core/guards/admin/admin.guard'
-import { RequireAdminRoleGuard } from '../../core/guards/admin-role/require-admin-role.guard'
-import { CompanyResourceGuard } from '../../core/guards/company-resource/company-resource.guard'
-import { declaresAccess } from '../../core/guards/declared-access/declared-access.guard'
-import { PartnerApplicantGuard } from '../../core/guards/partner-applicant/partner-applicant.guard'
-import { PartnerClientResourceGuard } from '../../core/guards/partner-client-resource/partner-client-resource.guard'
-import { ReportResourceGuard } from '../../core/guards/report-resource/report-resource.guard'
+import { API_VERSION, applyApiRouting, GLOBAL_PREFIX } from '#src/api-routing'
+import { AppModule } from '#src/app/app.module'
+import { PUBLIC_ROUTE_METADATA } from '#src/core/decorators/public-route.decorator'
+import { AdminGuard } from '#src/core/guards/admin/admin.guard'
+import { RequireAdminRoleGuard } from '#src/core/guards/admin-role/require-admin-role.guard'
+import { CompanyResourceGuard } from '#src/core/guards/company-resource/company-resource.guard'
+import { declaresAccess } from '#src/core/guards/declared-access/declared-access.guard'
+import { PartnerApplicantGuard } from '#src/core/guards/partner-applicant/partner-applicant.guard'
+import { PartnerClientResourceGuard } from '#src/core/guards/partner-client-resource/partner-client-resource.guard'
+import { ReportResourceGuard } from '#src/core/guards/report-resource/report-resource.guard'
 import {
   companyTokenScopesFor,
   MY_PAGES_SCOPE,
   SELF_SERVICE_TOKEN_SCOPES,
-} from '../../core/guards/token-surface/token-surface'
-import { buildSwaggerDocument } from '../../setupSwaggerDocument'
-import { SWAGGER_CONFIG } from '../../swagger.config'
+} from '#src/core/guards/token-surface/token-surface'
+import { buildSwaggerDocument } from '#src/setupSwaggerDocument'
+import { SWAGGER_CONFIG } from '#src/swagger.config'
 
 /**
  * Guards the published swagger surface against the failure mode that hid the

@@ -16,10 +16,10 @@ import {
 } from '@dmr.is/doe-modules/report-workflow'
 import { TokenJwtAuthGuard } from '@dmr.is/shared-modules'
 
-import { CurrentReportResourceContext } from '../../core/decorators/current-report-resource-context.decorator'
-import { DoeResponse } from '../../core/decorators/doe-response.decorator'
-import { AdminGuard } from '../../core/guards/admin/admin.guard'
-import { ReportResourceGuard } from '../../core/guards/report-resource/report-resource.guard'
+import { CurrentReportResourceContext } from '#src/core/decorators/current-report-resource-context.decorator'
+import { DoeResponse } from '#src/core/decorators/doe-response.decorator'
+import { AdminGuard } from '#src/core/guards/admin/admin.guard'
+import { ReportResourceGuard } from '#src/core/guards/report-resource/report-resource.guard'
 
 @Controller({
   path: 'reports/:reportId',

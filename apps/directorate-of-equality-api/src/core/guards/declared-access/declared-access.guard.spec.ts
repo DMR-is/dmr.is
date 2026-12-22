@@ -8,7 +8,8 @@ import { Reflector } from '@nestjs/core'
 
 import { TokenJwtAuthGuard } from '@dmr.is/shared-modules'
 
-import { PublicRoute } from '../../decorators/public-route.decorator'
+import { PublicRoute } from '#src/core/decorators/public-route.decorator'
+
 import { AdminGuard } from '../admin/admin.guard'
 import { CompanyResourceGuard } from '../company-resource/company-resource.guard'
 import { ReportResourceGuard } from '../report-resource/report-resource.guard'

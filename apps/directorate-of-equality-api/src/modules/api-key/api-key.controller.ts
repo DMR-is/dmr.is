@@ -27,10 +27,10 @@ import {
 } from '@dmr.is/doe-shared'
 import { TokenJwtAuthGuard } from '@dmr.is/shared-modules'
 
-import { CurrentAdminUser } from '../../core/decorators/current-admin-user.decorator'
-import { DoeResponse } from '../../core/decorators/doe-response.decorator'
-import { AdminGuard } from '../../core/guards/admin/admin.guard'
-import { RequireAdminRoleGuard } from '../../core/guards/admin-role/require-admin-role.guard'
+import { CurrentAdminUser } from '#src/core/decorators/current-admin-user.decorator'
+import { DoeResponse } from '#src/core/decorators/doe-response.decorator'
+import { AdminGuard } from '#src/core/guards/admin/admin.guard'
+import { RequireAdminRoleGuard } from '#src/core/guards/admin-role/require-admin-role.guard'
 
 /**
  * Reviewer-facing key administration — the fallback to self-service issuance

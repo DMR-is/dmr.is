@@ -11,7 +11,8 @@ import { CompanyDto, ICompanyService } from '@dmr.is/doe-modules/company'
 import { type DMRUser } from '@dmr.is/island-auth-nest/dmrUser'
 import { type Logger, LOGGER_PROVIDER } from '@dmr.is/logging'
 
-import { AUTO_PROVISION_COMPANY_METADATA } from '../../decorators/auto-provision-company.decorator'
+import { AUTO_PROVISION_COMPANY_METADATA } from '#src/core/decorators/auto-provision-company.decorator'
+
 import {
   assertCompanyToken,
   companyTokenScopesFor,

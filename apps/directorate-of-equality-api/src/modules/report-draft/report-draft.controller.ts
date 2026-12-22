@@ -52,10 +52,10 @@ import { SalaryAnalysisResponseDto } from '@dmr.is/doe-modules/report-statistics
 import { PagingQuery } from '@dmr.is/shared-dto'
 import { TokenJwtAuthGuard } from '@dmr.is/shared-modules'
 
-import { AutoProvisionCompany } from '../../core/decorators/auto-provision-company.decorator'
-import { CurrentCompany } from '../../core/decorators/current-company.decorator'
-import { DoeResponse } from '../../core/decorators/doe-response.decorator'
-import { CompanyResourceGuard } from '../../core/guards/company-resource/company-resource.guard'
+import { AutoProvisionCompany } from '#src/core/decorators/auto-provision-company.decorator'
+import { CurrentCompany } from '#src/core/decorators/current-company.decorator'
+import { DoeResponse } from '#src/core/decorators/doe-response.decorator'
+import { CompanyResourceGuard } from '#src/core/guards/company-resource/company-resource.guard'
 
 /**
  * Applicant-facing draft surface bound to the island.is application portal.

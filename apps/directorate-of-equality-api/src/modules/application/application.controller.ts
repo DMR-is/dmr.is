@@ -64,12 +64,12 @@ import {
 import { PagingQuery } from '@dmr.is/shared-dto'
 import { TokenJwtAuthGuard } from '@dmr.is/shared-modules'
 
-import { AutoProvisionCompany } from '../../core/decorators/auto-provision-company.decorator'
-import { CompanyReadTokenSurface } from '../../core/decorators/company-read-token-surface.decorator'
-import { CurrentCompany } from '../../core/decorators/current-company.decorator'
-import { DoeResponse } from '../../core/decorators/doe-response.decorator'
-import { CompanyResourceGuard } from '../../core/guards/company-resource/company-resource.guard'
-import { contentDisposition } from '../../core/http/content-disposition'
+import { AutoProvisionCompany } from '#src/core/decorators/auto-provision-company.decorator'
+import { CompanyReadTokenSurface } from '#src/core/decorators/company-read-token-surface.decorator'
+import { CurrentCompany } from '#src/core/decorators/current-company.decorator'
+import { DoeResponse } from '#src/core/decorators/doe-response.decorator'
+import { CompanyResourceGuard } from '#src/core/guards/company-resource/company-resource.guard'
+import { contentDisposition } from '#src/core/http/content-disposition'
 
 const XLSX_MIME =
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'

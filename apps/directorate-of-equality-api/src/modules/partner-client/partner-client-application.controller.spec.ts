@@ -1,8 +1,9 @@
 import { TokenJwtAuthGuard } from '@dmr.is/shared-modules'
 
-import { AdminGuard } from '../../core/guards/admin/admin.guard'
-import { RequireAdminRoleGuard } from '../../core/guards/admin-role/require-admin-role.guard'
-import { guardChainOf } from '../../core/guards/token-surface/token-surface.testing'
+import { AdminGuard } from '#src/core/guards/admin/admin.guard'
+import { RequireAdminRoleGuard } from '#src/core/guards/admin-role/require-admin-role.guard'
+import { guardChainOf } from '#src/core/guards/token-surface/token-surface.testing'
+
 import { PartnerClientApplicationController } from './partner-client-application.controller'
 
 const ADMIN = { id: 'admin-1' } as never

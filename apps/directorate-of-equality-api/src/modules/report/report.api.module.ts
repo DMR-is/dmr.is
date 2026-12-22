@@ -4,7 +4,8 @@ import { AuthorizationCoreModule } from '@dmr.is/doe-modules/authorization'
 import { ReportCoreModule } from '@dmr.is/doe-modules/report'
 import { ReportAttachmentCoreModule } from '@dmr.is/doe-modules/report-attachment'
 
-import { AdminGuard } from '../../core/guards/admin/admin.guard'
+import { AdminGuard } from '#src/core/guards/admin/admin.guard'
+
 import { ReportController } from './report.controller'
 
 @Module({

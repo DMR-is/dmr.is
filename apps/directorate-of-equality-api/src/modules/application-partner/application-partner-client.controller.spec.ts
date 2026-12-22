@@ -1,15 +1,16 @@
 import { ApiKeyOriginEnum } from '@dmr.is/doe-shared'
 import { TokenJwtAuthGuard } from '@dmr.is/shared-modules'
 
-import { CompanyResourceGuard } from '../../core/guards/company-resource/company-resource.guard'
-import { PartnerClientResourceGuard } from '../../core/guards/partner-client-resource/partner-client-resource.guard'
+import { CompanyResourceGuard } from '#src/core/guards/company-resource/company-resource.guard'
+import { PartnerClientResourceGuard } from '#src/core/guards/partner-client-resource/partner-client-resource.guard'
 import {
   assertIdentityGuarded,
   assertTokenSurface,
   ISLAND_IS_APPLICATION_SCOPE,
   ISLAND_IS_SALARY_APPLICATION_SCOPE,
   MY_PAGES_SCOPE,
-} from '../../core/guards/token-surface/token-surface.testing'
+} from '#src/core/guards/token-surface/token-surface.testing'
+
 import { ApplicationPartnerController } from './application-partner.controller'
 import { ApplicationPartnerClientController } from './application-partner-client.controller'
 

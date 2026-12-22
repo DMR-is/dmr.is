@@ -27,12 +27,12 @@ import {
 import { type Logger, LOGGER_PROVIDER } from '@dmr.is/logging'
 import { TokenJwtAuthGuard } from '@dmr.is/shared-modules'
 
-import { CurrentPartnerApplicant } from '../../core/decorators/current-partner-applicant.decorator'
-import { DoeResponse } from '../../core/decorators/doe-response.decorator'
+import { CurrentPartnerApplicant } from '#src/core/decorators/current-partner-applicant.decorator'
+import { DoeResponse } from '#src/core/decorators/doe-response.decorator'
 import {
   PartnerApplicantContext,
   PartnerApplicantGuard,
-} from '../../core/guards/partner-applicant/partner-applicant.guard'
+} from '#src/core/guards/partner-applicant/partner-applicant.guard'
 
 const LOGGING_CONTEXT = 'ApplicationPartnerClientApplicationController'
 

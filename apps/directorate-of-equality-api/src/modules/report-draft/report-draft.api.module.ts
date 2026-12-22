@@ -3,7 +3,8 @@ import { Module } from '@nestjs/common'
 import { CompanyCoreModule } from '@dmr.is/doe-modules/company'
 import { ReportDraftCoreModule } from '@dmr.is/doe-modules/report-draft'
 
-import { CompanyResourceGuard } from '../../core/guards/company-resource/company-resource.guard'
+import { CompanyResourceGuard } from '#src/core/guards/company-resource/company-resource.guard'
+
 import { ReportDraftController } from './report-draft.controller'
 
 @Module({
