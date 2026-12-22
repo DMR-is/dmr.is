@@ -1,4 +1,4 @@
-import { addYears } from 'date-fns'
+import addYears from 'date-fns/addYears'
 import { useFormContext } from 'react-hook-form'
 
 import { RecallApplicationWebSchema } from '@dmr.is/legal-gazette-schemas'
