@@ -91,8 +91,8 @@ const uploadKeys: Array<[key: string | undefined, uploadType: UploadType]> = [
 ]
 
 /** Returns the UploadType that the request's X-APIKey header gives access to,
- * or undefined if the header is not a configured key. Callers must reject
- * undefined themselves.
+ * or undefined if the header is not a configured key. Route guards must reject
+ * undefined.
  */
 export const ensureUploadTypeHeader = (
   req: Pick<FastifyRequest, 'headers'>,

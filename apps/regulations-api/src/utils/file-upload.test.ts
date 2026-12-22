@@ -340,7 +340,7 @@ describe('getKey — rootFolder from the X-APIKey upload type', () => {
     ).toBe('files/foo/barchart.png')
   })
 
-  it("a key shared by 'draft' and 'publish' counts as 'publish'", () => {
+  it("a key shared by 'draft' and 'publish' does not upload to the drafts folder", () => {
     const getKey = loadGetKey({
       FILE_UPLOAD_KEY_DRAFT: 'shared-key',
       FILE_UPLOAD_KEY_PUBLISH: 'shared-key',
@@ -352,6 +352,26 @@ describe('getKey — rootFolder from the X-APIKey upload type', () => {
         makeFile('barchart.png'),
       ),
     ).toBe('files/foo/barchart.png')
+  })
+})
+
+describe('ensureUploadTypeHeader — a key shared by several upload types', () => {
+  it.each([
+    [['DRAFT', 'PUBLISH'], 'publish'],
+    [['DRAFT', 'PRESIGNED'], 'presigned'],
+    [['PUBLISH', 'PRESIGNED'], 'presigned'],
+    [['DRAFT', 'PUBLISH', 'PRESIGNED'], 'presigned'],
+  ])('%j counts as %j', (types, expected) => {
+    jest.resetModules()
+    types.forEach((type) => {
+      process.env[`FILE_UPLOAD_KEY_${type}`] = 'shared-key'
+    })
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const misc: typeof import('./misc') = require('./misc')
+
+    expect(
+      misc.ensureUploadTypeHeader({ headers: { 'x-apikey': 'shared-key' } }),
+    ).toBe(expected)
   })
 })
 

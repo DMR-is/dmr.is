@@ -389,6 +389,8 @@ describe('POST /api/v1/file-presigned — guards', () => {
         headers: { 'x-apikey': apiKey },
       })
       expect(upload.statusCode).toBe(403)
+      // The scope check answers 403 too, so the status alone is not enough.
+      expect(upload.json().message).toBe('Authentication needed')
     },
   )
 
