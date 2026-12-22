@@ -83,16 +83,16 @@ const {
 
 export type UploadType = 'draft' | 'publish' | 'presigned'
 
+// The first match wins when two upload types share a key.
 const uploadKeys: Array<[key: string | undefined, uploadType: UploadType]> = [
-  [FILE_UPLOAD_KEY_DRAFT, 'draft'],
-  [FILE_UPLOAD_KEY_PUBLISH, 'publish'],
   [FILE_UPLOAD_KEY_PRESIGNED, 'presigned'],
+  [FILE_UPLOAD_KEY_PUBLISH, 'publish'],
+  [FILE_UPLOAD_KEY_DRAFT, 'draft'],
 ]
 
-/** Asserts that FastifyRequest.headers contain an allowed X-APIKey header value
- * and returns the relevant UploadType string
- *
- * Throws if valid API key is not provided
+/** Returns the UploadType that the request's X-APIKey header gives access to,
+ * or undefined if the header is not a configured key. Callers must reject
+ * undefined themselves.
  */
 export const ensureUploadTypeHeader = (
   req: Pick<FastifyRequest, 'headers'>,
