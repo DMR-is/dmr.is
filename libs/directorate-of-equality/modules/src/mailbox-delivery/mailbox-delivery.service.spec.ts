@@ -1227,17 +1227,24 @@ describe('MailboxDeliveryService', () => {
   })
 
   describe('company messages', () => {
-    it('never close their case: later messages and replies go in it', async () => {
-      const kind = MailboxDeliveryKindEnum.COMPANY_MESSAGE_SALARY
+    it.each([
+      MailboxDeliveryKindEnum.COMPANY_MESSAGE_SALARY,
+      MailboxDeliveryKindEnum.COMPANY_MESSAGE_EQUALITY,
+    ])(
+      '%s never closes its case: later messages and replies go in it',
+      async (kind) => {
+        // The shipped config, not the stub: a close flag would live there.
+        service = build(MAILBOX_DELIVERY_KINDS)
 
-      await expect(
-        service.deliverToMailbox(
-          input({ kind, idempotencyKey: keyFor('batch-1', kind) }),
-        ),
-      ).resolves.toMatchObject({ status: 'SENT' })
+        await expect(
+          service.deliverToMailbox(
+            input({ kind, idempotencyKey: keyFor('batch-1', kind) }),
+          ),
+        ).resolves.toMatchObject({ status: 'SENT' })
 
-      expect(one.closeCase).not.toHaveBeenCalled()
-    })
+        expect(one.closeCase).not.toHaveBeenCalled()
+      },
+    )
   })
 
   describe('resuming', () => {

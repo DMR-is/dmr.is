@@ -21,8 +21,8 @@ export enum MailboxDeliveryKindEnum {
   EQUALITY_REPORT_DEADLINE_REMINDER = 'EQUALITY_REPORT_DEADLINE_REMINDER',
   /**
    * A free-text message an admin sent from the company register before the
-   * message case templates (21 Dec 2026). Nothing writes it any more; kept so
-   * a resumed batch from before then keeps its delivery key.
+   * message case templates (21 Dec 2026). No new batch uses it; a resumed
+   * batch from before then still writes it, so its delivery keys stay the same.
    */
   COMPANY_MESSAGE = 'COMPANY_MESSAGE',
   /** A free-text message from the company register about salary reporting. */

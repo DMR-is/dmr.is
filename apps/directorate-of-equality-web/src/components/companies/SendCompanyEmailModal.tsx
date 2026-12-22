@@ -287,6 +287,9 @@ export const SendCompanyEmailModal = ({ isOpen, onClose, target }: Props) => {
     // and re-seeding would throw away an already-corrected address.
     if (hasDraft) return
 
+    // The report type is a choice about one message: kept with a draft, never
+    // carried into another company's empty one.
+    setReportType(null)
     const seed = seedRecipients(target)
     setRecipientEmails(seed.emails)
     setRecipientDraft(seed.draft)

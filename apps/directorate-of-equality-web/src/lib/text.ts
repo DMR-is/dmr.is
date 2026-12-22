@@ -1264,7 +1264,8 @@ export const companiesText = {
     reportTypeLabel: 'Varðar',
     reportTypeSalary: 'Jafnlaunaskýrslu',
     reportTypeEquality: 'Jafnréttisáætlun',
-    reportTypeHint: 'Ræður undir hvaða málasniðmát skilaboðin vistast í One.',
+    reportTypeHint:
+      'Skilaboð í pósthólf vistast í One undir málasniðmáti þessarar tegundar.',
     footerSummary: (count: number, channel: string) =>
       `${count} ${count % 10 === 1 && count % 100 !== 11 ? 'viðtakandi' : 'viðtakendur'} · ${channel}`,
 

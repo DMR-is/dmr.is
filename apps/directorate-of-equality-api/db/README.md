@@ -575,8 +575,8 @@ admin chose (`company_email.report_type`), keyed on the message's id. Each kind 
 One case template (EFTIRLIT-SKYRSLA, EFTIRLIT-J-AAETLUN). The case is left open: One's
 CreateCase reuses an open case for the same kennitala and template, so a company's
 messages of one type share a case, apart from its reports'. Batches from before 21 Dec 2026
-have no `report_type` and keep kind `COMPANY_MESSAGE` (the equality-plan template). They
-never fall back to email: the send is refused if any selected company that is not
+have no `report_type` and keep kind `COMPANY_MESSAGE` (the equality-plan template). Mailbox
+letters never fall back to email: the send is refused if any selected company that is not
 quarantined has no open mailbox, and a recipient whose mailbox closes after that is
 `FAILED`.
 `company_email_recipient.channel` records the chosen channel. A confirmed send also
