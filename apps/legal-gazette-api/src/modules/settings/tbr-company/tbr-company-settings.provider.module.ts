@@ -1,10 +1,10 @@
 import { Module } from '@nestjs/common'
 import { SequelizeModule } from '@nestjs/sequelize'
 
+import { TBRCompanySettingsModel } from '#lg-api/models/tbr-company-settings.model'
+
 import { TBRCompanySettingsService } from './tbr-company-settings.service'
 import { ITBRCompanySettingsService } from './tbr-company-settings.service.interface'
-
-import { TBRCompanySettingsModel } from '#lg-api/models/tbr-company-settings.model'
 
 @Module({
   imports: [SequelizeModule.forFeature([TBRCompanySettingsModel])],

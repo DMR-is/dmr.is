@@ -2,8 +2,6 @@ import { ExecutionContext, ForbiddenException } from '@nestjs/common'
 import { Reflector } from '@nestjs/core'
 import { Test, TestingModule } from '@nestjs/testing'
 
-import { AdvertController } from './advert.controller'
-
 import { UserContext } from '#lg-api/core/context/user/user.context'
 import { ADMIN_KEY } from '#lg-api/core/decorators/admin.decorator'
 import { AuthorizationGuard } from '#lg-api/core/guards/authorization.guard'
@@ -11,6 +9,8 @@ import { SCOPES_KEY } from '#lg-api/core/guards/scope-guards/scopes.decorator'
 import { asStaffToken } from '#lg-api/core/guards/token-surface/staff-token.testing'
 import { UserDto } from '#lg-api/models/users.model'
 import { IUsersService } from '#lg-api/modules/users/users.service.interface'
+
+import { AdvertController } from './advert.controller'
 // Test constants
 const ADMIN_NATIONAL_ID = '1234567890'
 const PUBLIC_WEB_NATIONAL_ID = '0987654321'

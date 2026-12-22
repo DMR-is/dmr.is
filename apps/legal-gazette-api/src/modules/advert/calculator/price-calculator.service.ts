@@ -16,8 +16,6 @@ import { ApplicationTypeEnum } from '@dmr.is/legal-gazette-schemas'
 import { Logger, LOGGER_PROVIDER } from '@dmr.is/logging'
 import { getHtmlTextLength } from '@dmr.is/utils-server/serverUtils'
 
-import { IPriceCalculatorService } from './price-calculator.service.interface'
-
 import {
   RECALL_BANKRUPTCY_ADVERT_TYPE_ID,
   RECALL_DECEASED_ADVERT_TYPE_ID,
@@ -32,6 +30,8 @@ import { TypeModel } from '#lg-api/models/type.model'
 import { IApplicationService } from '#lg-api/modules/applications/application.service.interface'
 import { GetApplicationAdvertPriceDto } from '#lg-api/modules/applications/dto/application-extra.dto'
 import { GetPaymentDataResponseDto } from '#lg-api/modules/tbr/dto/tbr.dto'
+
+import { IPriceCalculatorService } from './price-calculator.service.interface'
 
 const LOGGING_CONTEXT = 'PriceCalculatorService'
 

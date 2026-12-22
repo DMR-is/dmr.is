@@ -5,6 +5,12 @@ import { formatNationalId } from '@dmr.is/utils-server/formatting'
 import { formatDate } from '@dmr.is/utils-server/serverUtils'
 import { numberFormat } from '@dmr.is/utils-shared/format/number'
 
+import { SYSTEM_ACTOR } from '#lg-api/core/constants'
+import { AdvertTemplateType } from '#lg-api/models/advert.model'
+import { StatusIdEnum } from '#lg-api/models/status.model'
+import { IAdvertService } from '#lg-api/modules/advert/advert.service.interface'
+import { ICommentService } from '#lg-api/modules/comment/comment.service.interface'
+
 import {
   CreateAdditionalAnnouncementsDto,
   RegisterCompanyFirmaskraDto,
@@ -17,12 +23,6 @@ import {
   getNextWeekdayWithLeadTime,
   WeekdayEnum,
 } from './utils'
-
-import { SYSTEM_ACTOR } from '#lg-api/core/constants'
-import { AdvertTemplateType } from '#lg-api/models/advert.model'
-import { StatusIdEnum } from '#lg-api/models/status.model'
-import { IAdvertService } from '#lg-api/modules/advert/advert.service.interface'
-import { ICommentService } from '#lg-api/modules/comment/comment.service.interface'
 
 const LOGGING_CONTEXT = 'CompanyService'
 

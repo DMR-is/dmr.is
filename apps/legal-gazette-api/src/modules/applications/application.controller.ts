@@ -20,6 +20,15 @@ import { ApplicationTypeEnum } from '@dmr.is/legal-gazette-schemas'
 import { EnumValidationPipe } from '@dmr.is/pipelines'
 import { TokenJwtAuthGuard } from '@dmr.is/shared-modules'
 
+import { LGResponse } from '#lg-api/core/decorators/lg-response.decorator'
+import { AuthorizationGuard } from '#lg-api/core/guards/authorization.guard'
+import { OwnershipGuard } from '#lg-api/core/guards/ownership.guard'
+import { ApplicationWebScopes } from '#lg-api/core/guards/scope-guards/scopes.decorator'
+import {
+  ApplicationDetailedDto,
+  ApplicationDto,
+} from '#lg-api/models/application.dto'
+
 import { IPriceCalculatorService } from '../advert/calculator/price-calculator.service.interface'
 import { GetMyApplicationsQueryDto } from './dto/application.dto'
 import {
@@ -29,15 +38,6 @@ import {
   UpdateApplicationDto,
 } from './dto/application-extra.dto'
 import { IApplicationService } from './application.service.interface'
-
-import { LGResponse } from '#lg-api/core/decorators/lg-response.decorator'
-import { AuthorizationGuard } from '#lg-api/core/guards/authorization.guard'
-import { OwnershipGuard } from '#lg-api/core/guards/ownership.guard'
-import { ApplicationWebScopes } from '#lg-api/core/guards/scope-guards/scopes.decorator'
-import {
-  ApplicationDetailedDto,
-  ApplicationDto,
-} from '#lg-api/models/application.dto'
 
 @ApiBearerAuth()
 @ApplicationWebScopes()

@@ -10,9 +10,10 @@ import { Text } from '@dmr.is/ui/components/island-is/Text'
 import { toast } from '@dmr.is/ui/components/island-is/ToastContainer'
 import { Modal } from '@dmr.is/ui/components/Modal/Modal'
 
-import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTRPC } from '#lg-web/lib/trpc/client/trpc'
 import { TbrSettingsResult } from '#lg-web/lib/trpc/types'
+
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 
 type Props = {
   visible?: boolean

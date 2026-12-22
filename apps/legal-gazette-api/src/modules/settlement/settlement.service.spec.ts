@@ -4,12 +4,12 @@ import { Test, TestingModule } from '@nestjs/testing'
 
 import { LOGGER_PROVIDER } from '@dmr.is/logging'
 
-import { UpdateSettlementDto } from './dto/settlement.dto'
-import { SettlementService } from './settlement.service'
-
 import { AdvertModel } from '#lg-api/models/advert.model'
 import { SettlementModel } from '#lg-api/models/settlement.model'
 import { StatusIdEnum } from '#lg-api/models/status.model'
+
+import { UpdateSettlementDto } from './dto/settlement.dto'
+import { SettlementService } from './settlement.service'
 // ==========================================
 // Mock Factories
 // ==========================================

@@ -10,17 +10,17 @@ import {
 } from '@dmr.is/utils-server/serverUtils'
 
 import {
+  TBRCompanySettingsItemDto,
+  TBRCompanySettingsModel,
+} from '#lg-api/models/tbr-company-settings.model'
+
+import {
   CreateTBRCompanySettingsDto,
   GetTBRCompanySettingsQueryDto,
   TBRCompanySettingsListDto,
   UpdateTbrCompanySettingsDto,
 } from './dto/tbr-company-settings.dto'
 import { ITBRCompanySettingsService } from './tbr-company-settings.service.interface'
-
-import {
-  TBRCompanySettingsItemDto,
-  TBRCompanySettingsModel,
-} from '#lg-api/models/tbr-company-settings.model'
 
 const LOGGING_CONTEXT = 'TBRCompanySettingsService'
 

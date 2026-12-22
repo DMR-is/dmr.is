@@ -1,9 +1,9 @@
+import { CommunicationChannelDto } from '#lg-api/models/communication-channel.model'
+
 import {
   CreateCommunicationChannelDto,
   UpdateCommunicationChannelDto,
 } from './dto/communication-channel.dto'
-
-import { CommunicationChannelDto } from '#lg-api/models/communication-channel.model'
 
 export interface ICommunicationChannelService {
   createChannel(

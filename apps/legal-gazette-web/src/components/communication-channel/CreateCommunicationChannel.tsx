@@ -12,11 +12,12 @@ import { Input } from '@dmr.is/ui/components/island-is/Input'
 import { toast } from '@dmr.is/ui/components/island-is/ToastContainer'
 import { Modal } from '@dmr.is/ui/components/Modal/Modal'
 
-import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { CreateCommunicationChannelDto } from '#lg-web/gen/fetch/index'
 import { useToggle } from '#lg-web/hooks/useToggle'
 import { useTRPC } from '#lg-web/lib/trpc/client/trpc'
 import { AdvertDetails } from '#lg-web/lib/trpc/types'
+
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 
 type Props = {
   advertId: string

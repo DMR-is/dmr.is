@@ -7,9 +7,6 @@ import { InjectModel } from '@nestjs/sequelize'
 import { type Logger, LOGGER_PROVIDER } from '@dmr.is/logging'
 import { formatDate, hashPdf } from '@dmr.is/utils-server/serverUtils'
 
-import { PgAdvisoryLockService } from '../lock.service'
-import { IIssuesTask } from './issues.task.interface'
-
 import { TASK_JOB_IDS } from '#lg-api/core/constants'
 import { AdvertModel } from '#lg-api/models/advert.model'
 import { AdvertPublicationModel } from '#lg-api/models/advert-publication.model'
@@ -18,6 +15,9 @@ import { IssueModel } from '#lg-api/models/issues.model'
 import { IssueSettingsModel } from '#lg-api/models/issues-settings.model'
 import { pdfMetaTitle } from '#lg-api/modules/advert/pdf/lib/issue-templates'
 import { PdfService } from '#lg-api/modules/advert/pdf/pdf.service'
+
+import { PgAdvisoryLockService } from '../lock.service'
+import { IIssuesTask } from './issues.task.interface'
 
 const LOGGING_CONTEXT = 'IssuesTask'
 const YEAR_ESTABLISHED = 1907

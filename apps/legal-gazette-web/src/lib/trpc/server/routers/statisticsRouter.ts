@@ -1,7 +1,5 @@
 import { z } from 'zod'
 
-import { protectedProcedure, router } from '../trpc'
-
 import {
   getEmptySearchAnalyticsBreakdowns,
   getEmptySearchAnalyticsOverview,
@@ -16,6 +14,8 @@ import {
   SearchAnalyticsInterval,
   SearchAnalyticsQueryTableType,
 } from '#lg-web/lib/search-analytics/types'
+
+import { protectedProcedure, router } from '../trpc'
 
 const useSearchAnalyticsMocks = process.env.NODE_ENV !== 'production'
 

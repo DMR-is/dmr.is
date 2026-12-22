@@ -1,7 +1,5 @@
 import * as z from 'zod'
 
-import { protectedProcedure, router } from '../trpc'
-
 import {
   RecallBankruptcyFieldsDtoRequirementStatementEnum,
   RecallDeceasedFieldsDtoRequirementStatementEnum,
@@ -14,6 +12,8 @@ import {
   createAdvertAndDeceasedApplicationInput,
   createAdvertAndRecallBankruptcyApplicationInput,
 } from '#lg-web/lib/inputs'
+
+import { protectedProcedure, router } from '../trpc'
 
 const getAdvertsRequestSchema = z.object({
   page: z.number().optional(),

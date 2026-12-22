@@ -3,11 +3,11 @@ import { InjectModel } from '@nestjs/sequelize'
 
 import { type Logger, LOGGER_PROVIDER } from '@dmr.is/logging'
 
-import { UpdateSettlementDto } from './dto/settlement.dto'
-
 import { assertAdvertsEditable } from '#lg-api/core/utils/advert-status.util'
 import { AdvertModel } from '#lg-api/models/advert.model'
 import { SettlementModel } from '#lg-api/models/settlement.model'
+
+import { UpdateSettlementDto } from './dto/settlement.dto'
 
 const LOGGING_CONTEXT = 'SettlementService'
 @Injectable()

@@ -4,8 +4,6 @@ import { InjectModel } from '@nestjs/sequelize'
 
 import { type Logger, LOGGER_PROVIDER } from '@dmr.is/logging'
 
-import { AdvertPublishedEvent } from '../events/advert-published.event'
-
 import { LegalGazetteEvents } from '#lg-api/core/constants'
 import { AdvertModel } from '#lg-api/models/advert.model'
 import {
@@ -13,6 +11,8 @@ import {
   ApplicationStatusEnum,
 } from '#lg-api/models/application.model'
 import { TypeIdEnum } from '#lg-api/models/type.model'
+
+import { AdvertPublishedEvent } from '../events/advert-published.event'
 
 const LOGGING_CONTEXT = 'DivisionEndingPublishedListener'
 

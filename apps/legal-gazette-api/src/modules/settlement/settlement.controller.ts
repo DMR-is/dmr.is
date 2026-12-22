@@ -11,12 +11,12 @@ import { ApiBearerAuth } from '@nestjs/swagger'
 import { UUIDValidationPipe } from '@dmr.is/pipelines'
 import { TokenJwtAuthGuard } from '@dmr.is/shared-modules'
 
-import { UpdateSettlementDto } from './dto/settlement.dto'
-import { ISettlementService } from './settlement.service.interface'
-
 import { AdminAccess } from '#lg-api/core/decorators/admin.decorator'
 import { LGResponse } from '#lg-api/core/decorators/lg-response.decorator'
 import { AuthorizationGuard } from '#lg-api/core/guards/authorization.guard'
+
+import { UpdateSettlementDto } from './dto/settlement.dto'
+import { ISettlementService } from './settlement.service.interface'
 
 @Controller({
   path: 'settlements',

@@ -7,14 +7,14 @@ import { Test, TestingModule } from '@nestjs/testing'
 
 import { LOGGER_PROVIDER } from '@dmr.is/logging'
 
-import { ForeclosureService } from './foreclosure.service'
-
 import { AdvertModel, AdvertTemplateType } from '#lg-api/models/advert.model'
 import { ForeclosureModel } from '#lg-api/models/foreclosure.model'
 import { ForeclosurePropertyModel } from '#lg-api/models/foreclosure-property.model'
 import { StatusIdEnum } from '#lg-api/models/status.model'
 import { TypeIdEnum } from '#lg-api/models/type.model'
 import { IAdvertService } from '#lg-api/modules/advert/advert.service.interface'
+
+import { ForeclosureService } from './foreclosure.service'
 const TRANSACTION = { id: 'tx' }
 
 /** The advert row syncFeeQuantity reads: an uncharged template foreclosure. */

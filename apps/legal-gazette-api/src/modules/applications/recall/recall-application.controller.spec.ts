@@ -4,6 +4,9 @@ import { Test, TestingModule } from '@nestjs/testing'
 import { type DMRUser } from '@dmr.is/island-auth-nest/dmrUser'
 import { TokenJwtAuthGuard } from '@dmr.is/shared-modules'
 
+import { AuthorizationGuard } from '#lg-api/core/guards/authorization.guard'
+import { OwnershipGuard } from '#lg-api/core/guards/ownership.guard'
+
 import {
   CreateDivisionEndingDto,
   CreateDivisionMeetingDto,
@@ -11,9 +14,6 @@ import {
 } from '../dto/application-extra.dto'
 import { RecallApplicationController } from './recall-application.controller'
 import { IRecallApplicationService } from './recall-application.service.interface'
-
-import { AuthorizationGuard } from '#lg-api/core/guards/authorization.guard'
-import { OwnershipGuard } from '#lg-api/core/guards/ownership.guard'
 describe('RecallApplicationController - Ownership Validation (H-2)', () => {
   let controller: RecallApplicationController
   let service: jest.Mocked<IRecallApplicationService>

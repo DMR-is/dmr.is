@@ -1,10 +1,10 @@
 import { Module } from '@nestjs/common'
 import { SequelizeModule } from '@nestjs/sequelize'
 
+import { SettlementModel } from '#lg-api/models/settlement.model'
+
 import { SettlementService } from './settlement.service'
 import { ISettlementService } from './settlement.service.interface'
-
-import { SettlementModel } from '#lg-api/models/settlement.model'
 
 @Module({
   imports: [SequelizeModule.forFeature([SettlementModel])],

@@ -5,13 +5,13 @@ import { Test, TestingModule } from '@nestjs/testing'
 
 import { LOGGER_PROVIDER } from '@dmr.is/logging'
 
-import { ApplicationController } from './application.controller'
-
 import { OwnershipGuard } from '#lg-api/core/guards/ownership.guard'
 import { SCOPES_KEY } from '#lg-api/core/guards/scope-guards/scopes.decorator'
 import { AdvertModel } from '#lg-api/models/advert.model'
 import { ApplicationModel } from '#lg-api/models/application.model'
 import { CaseModel } from '#lg-api/models/case.model'
+
+import { ApplicationController } from './application.controller'
 // Test constants
 const APPLICANT_NATIONAL_ID = '1234567890'
 const ADMIN_NATIONAL_ID = '0987654321'

@@ -5,9 +5,6 @@ import { Test, TestingModule } from '@nestjs/testing'
 
 import { type Logger, LOGGER_PROVIDER } from '@dmr.is/logging'
 
-import { PgAdvisoryLockService } from '../lock.service'
-import { PaymentTaskService } from './payment.task'
-
 import { TASK_JOB_IDS } from '#lg-api/core/constants'
 import { AdvertModel } from '#lg-api/models/advert.model'
 import {
@@ -18,6 +15,9 @@ import {
 import { IPriceCalculatorService } from '#lg-api/modules/advert/calculator/price-calculator.service.interface'
 import { TBRGetPaymentResponseDto } from '#lg-api/modules/tbr/dto/tbr.dto'
 import { ITBRService } from '#lg-api/modules/tbr/tbr.service.interface'
+
+import { PgAdvisoryLockService } from '../lock.service'
+import { PaymentTaskService } from './payment.task'
 // Test constants
 const MOCK_TBR_PERSON_CATEGORY = 'LR1'
 const MOCK_CONTAINER_ID = 'container-1'

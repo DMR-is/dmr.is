@@ -3,15 +3,15 @@ import { Test, TestingModule } from '@nestjs/testing'
 
 import { LOGGER_PROVIDER } from '@dmr.is/logging'
 
-import { AdvertPublishedEvent } from '../events/advert-published.event'
-import { DivisionEndingPublishedListener } from './division-ending-published.listener'
-
 import { AdvertModel } from '#lg-api/models/advert.model'
 import {
   ApplicationModel,
   ApplicationStatusEnum,
 } from '#lg-api/models/application.model'
 import { TypeIdEnum } from '#lg-api/models/type.model'
+
+import { AdvertPublishedEvent } from '../events/advert-published.event'
+import { DivisionEndingPublishedListener } from './division-ending-published.listener'
 
 describe('DivisionEndingPublishedListener', () => {
   let listener: DivisionEndingPublishedListener

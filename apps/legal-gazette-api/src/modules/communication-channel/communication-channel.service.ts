@@ -1,17 +1,17 @@
 import { InjectModel } from '@nestjs/sequelize'
 
-import {
-  CreateCommunicationChannelDto,
-  UpdateCommunicationChannelDto,
-} from './dto/communication-channel.dto'
-import { ICommunicationChannelService } from './communication-channel.service.interface'
-
 import { assertAdvertEditable } from '#lg-api/core/utils/advert-status.util'
 import { AdvertModel } from '#lg-api/models/advert.model'
 import {
   CommunicationChannelDto,
   CommunicationChannelModel,
 } from '#lg-api/models/communication-channel.model'
+
+import {
+  CreateCommunicationChannelDto,
+  UpdateCommunicationChannelDto,
+} from './dto/communication-channel.dto'
+import { ICommunicationChannelService } from './communication-channel.service.interface'
 
 export class CommunicationChannelService
   implements ICommunicationChannelService

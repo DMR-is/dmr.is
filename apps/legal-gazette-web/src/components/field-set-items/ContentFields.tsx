@@ -7,9 +7,9 @@ import { GridRow } from '@dmr.is/ui/components/island-is/GridRow'
 import { Input } from '@dmr.is/ui/components/island-is/Input'
 import { Stack } from '@dmr.is/ui/components/island-is/Stack'
 
-import { Editor } from '../editor/HTMLEditor'
-
 import { useUpdateAdvert } from '#lg-web/hooks/useUpdateAdvert'
+
+import { Editor } from '../editor/HTMLEditor'
 
 type ContentFieldsProps = {
   id: string

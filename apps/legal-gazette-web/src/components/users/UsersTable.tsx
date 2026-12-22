@@ -6,9 +6,9 @@ import { Tag } from '@dmr.is/ui/components/island-is/Tag'
 import { DataTable } from '@dmr.is/ui/components/Tables/DataTable'
 import { DataTableColumnProps } from '@dmr.is/ui/components/Tables/DataTable/types'
 
-import { TRPCErrorAlert } from '../trpc/TRPCErrorAlert'
-
 import { Paging } from '#lg-web/gen/fetch/index'
+
+import { TRPCErrorAlert } from '../trpc/TRPCErrorAlert'
 
 type UserItem = {
   id: string

@@ -1,11 +1,11 @@
 import * as z from 'zod'
 
-import { protectedProcedure, router } from '../trpc'
-
 import {
   createSubscriberInput,
   updateSubscriberEndDateInput,
 } from '#lg-web/lib/inputs'
+
+import { protectedProcedure, router } from '../trpc'
 
 export const pagingInput = z.object({
   page: z.number().min(1).default(1),

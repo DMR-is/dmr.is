@@ -15,17 +15,6 @@ import { ApiBearerAuth, ApiParam } from '@nestjs/swagger'
 import { EnumValidationPipe, UUIDValidationPipe } from '@dmr.is/pipelines'
 import { TokenJwtAuthGuard } from '@dmr.is/shared-modules/guards/auth'
 
-import {
-  AdvertPublicationDetailedDto,
-  GetCombinedHTMLDto,
-  GetPublicationsDto,
-  GetPublicationsQueryDto,
-  GetRelatedPublicationsDto,
-  UpdateAdvertPublicationDto,
-} from './dto/publication.dto'
-import { IPublicationService } from './publication.service.interface'
-import { PublicationSearchTrackingService } from './publication-search-tracking.service'
-
 import { AdminAccess } from '#lg-api/core/decorators/admin.decorator'
 import { LGResponse } from '#lg-api/core/decorators/lg-response.decorator'
 import { AdvertVersionEnum } from '#lg-api/core/enums/advert-version.enum'
@@ -36,6 +25,17 @@ import {
   PublicOrApplicationWebScopes,
   PublicWebScopes,
 } from '#lg-api/core/guards/scope-guards/scopes.decorator'
+
+import {
+  AdvertPublicationDetailedDto,
+  GetCombinedHTMLDto,
+  GetPublicationsDto,
+  GetPublicationsQueryDto,
+  GetRelatedPublicationsDto,
+  UpdateAdvertPublicationDto,
+} from './dto/publication.dto'
+import { IPublicationService } from './publication.service.interface'
+import { PublicationSearchTrackingService } from './publication-search-tracking.service'
 
 @ApiBearerAuth()
 @UseGuards(TokenJwtAuthGuard, AuthorizationGuard)

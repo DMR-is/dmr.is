@@ -11,6 +11,10 @@ import { ApiBearerAuth } from '@nestjs/swagger'
 
 import { TokenJwtAuthGuard } from '@dmr.is/shared-modules'
 
+import { AdminAccess } from '#lg-api/core/decorators/admin.decorator'
+import { LGResponse } from '#lg-api/core/decorators/lg-response.decorator'
+import { AuthorizationGuard } from '#lg-api/core/guards/authorization.guard'
+
 import { TBRGetPaymentResponseDto } from '../tbr/dto/tbr.dto'
 import {
   GetPaymentsDto,
@@ -18,10 +22,6 @@ import {
   SyncPaymentsResponseDto,
 } from './dto/payments.dto'
 import { IPaymentsService } from './payments.service.interface'
-
-import { AdminAccess } from '#lg-api/core/decorators/admin.decorator'
-import { LGResponse } from '#lg-api/core/decorators/lg-response.decorator'
-import { AuthorizationGuard } from '#lg-api/core/guards/authorization.guard'
 
 @Controller({
   path: '/payments',

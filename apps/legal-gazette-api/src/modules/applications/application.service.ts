@@ -24,15 +24,6 @@ import {
   getLimitAndOffset,
 } from '@dmr.is/utils-server/serverUtils'
 
-import { IAdvertService } from '../advert/advert.service.interface'
-import { GetMyApplicationsQueryDto } from './dto/application.dto'
-import {
-  GetApplicationsDto,
-  UpdateApplicationDto,
-} from './dto/application-extra.dto'
-import { IRecallApplicationService } from './recall/recall-application.service.interface'
-import { IApplicationService } from './application.service.interface'
-
 import { AdvertModel } from '#lg-api/models/advert.model'
 import {
   ApplicationDetailedDto,
@@ -46,6 +37,15 @@ import { CaseModel } from '#lg-api/models/case.model'
 import { CategoryModel } from '#lg-api/models/category.model'
 import { DELETABLE_ADVERT_STATUS_IDS } from '#lg-api/models/status.model'
 import { TypeModel } from '#lg-api/models/type.model'
+
+import { IAdvertService } from '../advert/advert.service.interface'
+import { GetMyApplicationsQueryDto } from './dto/application.dto'
+import {
+  GetApplicationsDto,
+  UpdateApplicationDto,
+} from './dto/application-extra.dto'
+import { IRecallApplicationService } from './recall/recall-application.service.interface'
+import { IApplicationService } from './application.service.interface'
 
 const LOGGER_CONTEXT = 'ApplicationService'
 

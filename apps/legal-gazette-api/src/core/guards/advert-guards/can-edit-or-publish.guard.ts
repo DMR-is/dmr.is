@@ -11,9 +11,9 @@ import { InjectModel } from '@nestjs/sequelize'
 import { type DMRUser } from '@dmr.is/island-auth-nest/dmrUser'
 import { type Logger, LOGGER_PROVIDER } from '@dmr.is/logging'
 
-import { AdvertGuardUtils } from './advert-guard-utils.module'
-
 import { AdvertModel } from '#lg-api/models/advert.model'
+
+import { AdvertGuardUtils } from './advert-guard-utils.module'
 
 /**
  * Guard that checks if user can either edit OR publish an advert.

@@ -1,16 +1,16 @@
 import { type DMRUser } from '@dmr.is/island-auth-nest/dmrUser'
 import { ApplicationTypeEnum } from '@dmr.is/legal-gazette-schemas'
 
+import {
+  ApplicationDetailedDto,
+  ApplicationDto,
+} from '#lg-api/models/application.dto'
+
 import { GetMyApplicationsQueryDto } from './dto/application.dto'
 import {
   GetApplicationsDto,
   UpdateApplicationDto,
 } from './dto/application-extra.dto'
-
-import {
-  ApplicationDetailedDto,
-  ApplicationDto,
-} from '#lg-api/models/application.dto'
 
 export interface IApplicationService {
   getMyApplications(

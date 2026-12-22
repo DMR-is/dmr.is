@@ -8,9 +8,9 @@ import { Box } from '@dmr.is/ui/components/island-is/Box'
 import { Inline } from '@dmr.is/ui/components/island-is/Inline'
 import { Stack } from '@dmr.is/ui/components/island-is/Stack'
 
-import { OpenCloseButton } from '../buttons/OpenCloseButton'
-
 import { useToggle } from '#lg-web/hooks/useToggle'
+
+import { OpenCloseButton } from '../buttons/OpenCloseButton'
 
 type AccordionFormItem = {
   title: string

@@ -6,12 +6,6 @@ import { InjectModel } from '@nestjs/sequelize'
 
 import { type Logger, LOGGER_PROVIDER } from '@dmr.is/logging'
 
-import {
-  CreateForeclosurePropertyDto,
-  CreateForeclosureSaleDto,
-} from './dto/foreclosure.dto'
-import { IForeclosureService } from './foreclosure.service.interface'
-
 import { escapeHtml } from '#lg-api/core/html/escapeHtml'
 import { lockAdvertRow } from '#lg-api/core/utils/advert-lock'
 import { assertAdvertEditable } from '#lg-api/core/utils/advert-status.util'
@@ -29,6 +23,12 @@ import {
 } from '#lg-api/models/foreclosure-property.model'
 import { TypeIdEnum } from '#lg-api/models/type.model'
 import { IAdvertService } from '#lg-api/modules/advert/advert.service.interface'
+
+import {
+  CreateForeclosurePropertyDto,
+  CreateForeclosureSaleDto,
+} from './dto/foreclosure.dto'
+import { IForeclosureService } from './foreclosure.service.interface'
 
 const LOGGING_CONTEXT = 'ForeclosureService'
 @Injectable()

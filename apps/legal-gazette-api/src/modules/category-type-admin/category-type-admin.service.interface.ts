@@ -1,3 +1,6 @@
+import { CategoryDto } from '#lg-api/models/category.model'
+import { TypeDto } from '#lg-api/models/type.model'
+
 import {
   CategoryTypeActor,
   CategoryTypeOverviewDto,
@@ -12,9 +15,6 @@ import {
   UpdateCategoryBody,
   UpdateTypeBody,
 } from './dto/category-type-admin.dto'
-
-import { CategoryDto } from '#lg-api/models/category.model'
-import { TypeDto } from '#lg-api/models/type.model'
 
 export interface ICategoryTypeAdminService {
   // Current state (incl. inactive rows + connections)

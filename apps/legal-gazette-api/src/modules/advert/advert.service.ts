@@ -14,25 +14,6 @@ import {
   getLimitAndOffset,
 } from '@dmr.is/utils-server/serverUtils'
 
-import { ILGNationalRegistryService } from '../national-registry/national-registry.service.interface'
-import { ITypeCategoriesService } from '../type-categories/type-categories.service.interface'
-import {
-  CreateAdvertInternalDto,
-  GetAdvertsDto,
-  GetAdvertsQueryDto,
-  GetAdvertsStatusCounterDto,
-  GetExternalAdvertsDto,
-  GetMyAdvertsDto,
-  MyAdvertListItemDto,
-  UpdateAdvertDto,
-} from './dto/advert.dto'
-import {
-  CreateCommonAdvertAndApplicationDto,
-  CreateRecallBankruptcyAdvertAndApplicationDto,
-  CreateRecallDeceasedAdvertAndApplicationDto,
-} from './dto/advert-application.dto'
-import { IAdvertService } from './advert.service.interface'
-
 import { LegalGazetteEvents } from '#lg-api/core/constants'
 import { sanitizeLegalGazetteHtml } from '#lg-api/core/html/sanitizeLegalGazetteHtml'
 import {
@@ -70,6 +51,25 @@ import {
 } from '#lg-api/models/status.model'
 import { TypeIdEnum, TypeModel } from '#lg-api/models/type.model'
 import { UserModel } from '#lg-api/models/users.model'
+
+import { ILGNationalRegistryService } from '../national-registry/national-registry.service.interface'
+import { ITypeCategoriesService } from '../type-categories/type-categories.service.interface'
+import {
+  CreateAdvertInternalDto,
+  GetAdvertsDto,
+  GetAdvertsQueryDto,
+  GetAdvertsStatusCounterDto,
+  GetExternalAdvertsDto,
+  GetMyAdvertsDto,
+  MyAdvertListItemDto,
+  UpdateAdvertDto,
+} from './dto/advert.dto'
+import {
+  CreateCommonAdvertAndApplicationDto,
+  CreateRecallBankruptcyAdvertAndApplicationDto,
+  CreateRecallDeceasedAdvertAndApplicationDto,
+} from './dto/advert-application.dto'
+import { IAdvertService } from './advert.service.interface'
 
 // Search pattern constants
 const NATIONAL_ID_PATTERN = /^\d{6}-?\d{4}$/

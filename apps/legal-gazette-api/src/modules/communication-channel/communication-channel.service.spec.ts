@@ -2,15 +2,15 @@ import { BadRequestException } from '@nestjs/common'
 import { getModelToken } from '@nestjs/sequelize'
 import { Test, TestingModule } from '@nestjs/testing'
 
+import { AdvertModel } from '#lg-api/models/advert.model'
+import { CommunicationChannelModel } from '#lg-api/models/communication-channel.model'
+import { StatusIdEnum } from '#lg-api/models/status.model'
+
 import {
   CreateCommunicationChannelDto,
   UpdateCommunicationChannelDto,
 } from './dto/communication-channel.dto'
 import { CommunicationChannelService } from './communication-channel.service'
-
-import { AdvertModel } from '#lg-api/models/advert.model'
-import { CommunicationChannelModel } from '#lg-api/models/communication-channel.model'
-import { StatusIdEnum } from '#lg-api/models/status.model'
 // ==========================================
 // Mock Factories
 // ==========================================

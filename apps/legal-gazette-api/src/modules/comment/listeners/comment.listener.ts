@@ -3,6 +3,8 @@ import { OnEvent } from '@nestjs/event-emitter'
 
 import { type Logger, LOGGER_PROVIDER } from '@dmr.is/logging'
 
+import { LegalGazetteEvents } from '#lg-api/core/constants'
+
 import { ICommentService } from '../comment.service.interface'
 import {
   CreateAddPublicationEvent,
@@ -11,8 +13,6 @@ import {
   CreateSubmitCommentEvent,
   CreateUserAssignedCommentEvent,
 } from '../events/create-submit-comment.event'
-
-import { LegalGazetteEvents } from '#lg-api/core/constants'
 
 const LOGGING_CONTEXT = 'CommentListener'
 @Injectable()

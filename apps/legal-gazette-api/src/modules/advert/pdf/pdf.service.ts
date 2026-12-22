@@ -4,6 +4,8 @@ import { InjectModel } from '@nestjs/sequelize'
 import { type Logger, LOGGER_PROVIDER } from '@dmr.is/logging'
 import { IAWSService } from '@dmr.is/shared-modules'
 
+import { AdvertPublicationModel } from '#lg-api/models/advert-publication.model'
+
 import { getBrowser } from './lib/browser'
 import {
   firstPageHeader,
@@ -13,8 +15,6 @@ import {
 } from './lib/issue-templates'
 import { mergePdfBuffers, PdfBufferInformation } from './lib/mergeBuffer'
 import { pdfStyles } from './lib/pdf.css'
-
-import { AdvertPublicationModel } from '#lg-api/models/advert-publication.model'
 
 const LOGGING_CONTEXT = 'PdfService'
 const bucket =

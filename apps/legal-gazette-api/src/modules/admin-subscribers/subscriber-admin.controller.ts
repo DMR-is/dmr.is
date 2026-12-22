@@ -16,17 +16,17 @@ import { type DMRUser } from '@dmr.is/island-auth-nest/dmrUser'
 import { PagingQuery } from '@dmr.is/shared-dto'
 import { TokenJwtAuthGuard } from '@dmr.is/shared-modules'
 
+import { AdminAccess } from '#lg-api/core/decorators/admin.decorator'
+import { LGResponse } from '#lg-api/core/decorators/lg-response.decorator'
+import { AuthorizationGuard } from '#lg-api/core/guards/authorization.guard'
+import { SubscriberDto } from '#lg-api/models/subscriber.model'
+
 import {
   CreateSubscriberAdminDto,
   GetSubscribersWithPagingResponse,
   UpdateSubscriberEndDateDto,
 } from '../subscribers/dto/subscriber.dto'
 import { ISubscriberAdminService } from './subscriber-admin.service.interface'
-
-import { AdminAccess } from '#lg-api/core/decorators/admin.decorator'
-import { LGResponse } from '#lg-api/core/decorators/lg-response.decorator'
-import { AuthorizationGuard } from '#lg-api/core/guards/authorization.guard'
-import { SubscriberDto } from '#lg-api/models/subscriber.model'
 
 @ApiBearerAuth()
 @UseGuards(TokenJwtAuthGuard, AuthorizationGuard)

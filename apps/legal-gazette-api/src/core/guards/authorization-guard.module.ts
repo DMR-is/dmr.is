@@ -1,9 +1,9 @@
 import { Global, Module } from '@nestjs/common'
 
+import { UsersProviderModule } from '#lg-api/modules/users/users.provider.module'
+
 import { UserContextModule } from '../context/user/user-context.module'
 import { AuthorizationGuard } from './authorization.guard'
-
-import { UsersProviderModule } from '#lg-api/modules/users/users.provider.module'
 
 /**
  * Module that provides the AuthorizationGuard globally.

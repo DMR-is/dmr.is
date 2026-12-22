@@ -27,8 +27,6 @@ import {
 } from '@dmr.is/decorators'
 import { Paging } from '@dmr.is/shared-dto'
 
-import { CreateSignatureDto } from '../signature/dto/signature.dto'
-
 import {
   AdvertDetailedDto,
   AdvertDto,
@@ -41,6 +39,8 @@ import { TypeDto } from '#lg-api/models/type.model'
 import { CreateCommunicationChannelDto } from '#lg-api/modules/communication-channel/dto/communication-channel.dto'
 import { CreateSettlementDto } from '#lg-api/modules/settlement/dto/settlement.dto'
 import { QueryDto } from '#lg-api/modules/shared/dto/query.dto'
+
+import { CreateSignatureDto } from '../signature/dto/signature.dto'
 
 export class GetAdvertsDto {
   @ApiProperty({ type: [AdvertDto] })

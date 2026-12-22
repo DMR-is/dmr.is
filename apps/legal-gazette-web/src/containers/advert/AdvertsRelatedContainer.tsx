@@ -7,9 +7,10 @@ import { LinkV2 } from '@dmr.is/ui/components/island-is/LinkV2'
 import { Stack } from '@dmr.is/ui/components/island-is/Stack'
 import { Text } from '@dmr.is/ui/components/island-is/Text'
 
-import { useQuery } from '@tanstack/react-query'
 import { Route } from '#lg-web/lib/constants'
 import { useTRPC } from '#lg-web/lib/trpc/client/trpc'
+
+import { useQuery } from '@tanstack/react-query'
 
 type Props = {
   caseId: string

@@ -9,12 +9,12 @@ import { Test, TestingModule } from '@nestjs/testing'
 import { type DMRUser } from '@dmr.is/island-auth-nest/dmrUser'
 import { type Logger, LOGGER_PROVIDER } from '@dmr.is/logging'
 
-import { AdvertGuardUtils } from './advert-guard-utils.module'
-import { CanEditOrPublishGuard } from './can-edit-or-publish.guard'
-
 import { AdvertModel } from '#lg-api/models/advert.model'
 import { AdvertPublicationModel } from '#lg-api/models/advert-publication.model'
 import { StatusIdEnum } from '#lg-api/models/status.model'
+
+import { AdvertGuardUtils } from './advert-guard-utils.module'
+import { CanEditOrPublishGuard } from './can-edit-or-publish.guard'
 describe('CanEditOrPublishGuard', () => {
   let guard: CanEditOrPublishGuard
   let advertModel: typeof AdvertModel

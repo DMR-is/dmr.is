@@ -13,17 +13,17 @@ import { CurrentUser } from '@dmr.is/decorators'
 import { type DMRUser } from '@dmr.is/island-auth-nest/dmrUser'
 import { TokenJwtAuthGuard } from '@dmr.is/shared-modules'
 
+import { LGResponse } from '#lg-api/core/decorators/lg-response.decorator'
+import { AuthorizationGuard } from '#lg-api/core/guards/authorization.guard'
+import { OwnershipGuard } from '#lg-api/core/guards/ownership.guard'
+import { ApplicationWebScopes } from '#lg-api/core/guards/scope-guards/scopes.decorator'
+
 import {
   CreateDivisionEndingDto,
   CreateDivisionMeetingDto,
   GetMinDateResponseDto,
 } from '../dto/application-extra.dto'
 import { IRecallApplicationService } from './recall-application.service.interface'
-
-import { LGResponse } from '#lg-api/core/decorators/lg-response.decorator'
-import { AuthorizationGuard } from '#lg-api/core/guards/authorization.guard'
-import { OwnershipGuard } from '#lg-api/core/guards/ownership.guard'
-import { ApplicationWebScopes } from '#lg-api/core/guards/scope-guards/scopes.decorator'
 
 @ApiBearerAuth()
 @ApplicationWebScopes()

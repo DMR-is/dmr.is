@@ -14,8 +14,6 @@ import {
 } from '@dmr.is/legal-gazette-schemas'
 import { LOGGER_PROVIDER } from '@dmr.is/logging'
 
-import { RecallApplicationService } from './recall-application.service'
-
 import {
   RECALL_BANKRUPTCY_ADVERT_TYPE_ID,
   RECALL_DECEASED_ADVERT_TYPE_ID,
@@ -29,6 +27,8 @@ import { CategoryDefaultIdEnum } from '#lg-api/models/category.model'
 import { StatusIdEnum } from '#lg-api/models/status.model'
 import { TypeIdEnum } from '#lg-api/models/type.model'
 import { IAdvertService } from '#lg-api/modules/advert/advert.service.interface'
+
+import { RecallApplicationService } from './recall-application.service'
 
 describe('RecallApplicationService', () => {
   let service: RecallApplicationService

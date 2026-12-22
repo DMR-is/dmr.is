@@ -1,11 +1,11 @@
 import * as z from 'zod'
 
-import { protectedProcedure, router } from '../trpc'
-
 import {
   TBRTransactionStatus,
   TBRTransactionType,
 } from '#lg-web/gen/fetch/index'
+
+import { protectedProcedure, router } from '../trpc'
 
 const getPaymentsInput = z.object({
   page: z.number().optional().default(1),

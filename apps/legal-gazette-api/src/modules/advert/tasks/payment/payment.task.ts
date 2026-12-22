@@ -6,9 +6,6 @@ import { InjectModel } from '@nestjs/sequelize'
 
 import { type Logger, LOGGER_PROVIDER } from '@dmr.is/logging'
 
-import { PgAdvisoryLockService } from '../lock.service'
-import { IPaymentTaskService } from './payment.task.interface'
-
 import { TASK_JOB_IDS } from '#lg-api/core/constants'
 import { AdvertModel } from '#lg-api/models/advert.model'
 import {
@@ -17,6 +14,9 @@ import {
 } from '#lg-api/models/tbr-transactions.model'
 import { IPriceCalculatorService } from '#lg-api/modules/advert/calculator/price-calculator.service.interface'
 import { ITBRService } from '#lg-api/modules/tbr/tbr.service.interface'
+
+import { PgAdvisoryLockService } from '../lock.service'
+import { IPaymentTaskService } from './payment.task.interface'
 
 const LOGGING_CONTEXT = 'PaymentTaskService'
 

@@ -1,6 +1,6 @@
-import { CreateSignatureDto, UpdateSignatureDto } from './dto/signature.dto'
-
 import { SignatureDto } from '#lg-api/models/signature.model'
+
+import { CreateSignatureDto, UpdateSignatureDto } from './dto/signature.dto'
 
 export interface ISignatureService {
   updateSignature(

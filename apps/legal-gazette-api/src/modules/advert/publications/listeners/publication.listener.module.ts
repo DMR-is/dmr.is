@@ -3,16 +3,16 @@ import { SequelizeModule } from '@nestjs/sequelize'
 
 import { AwsModule } from '@dmr.is/shared-modules'
 
-import { PublicationProviderModule } from '../publication.provider.module'
-import { AdvertPublishedListener } from './advert-published.listener'
-import { DivisionEndingPublishedListener } from './division-ending-published.listener'
-
 import { AdvertModel } from '#lg-api/models/advert.model'
 import { ApplicationModel } from '#lg-api/models/application.model'
 import { TBRTransactionModel } from '#lg-api/models/tbr-transactions.model'
 import { PriceCalculatorProviderModule } from '#lg-api/modules/advert/calculator/price-calculator.provider.module'
 import { PdfProviderModule } from '#lg-api/modules/advert/pdf/pdf.provider.module'
 import { TBRSharedModule } from '#lg-api/modules/tbr/tbr.shared-module'
+
+import { PublicationProviderModule } from '../publication.provider.module'
+import { AdvertPublishedListener } from './advert-published.listener'
+import { DivisionEndingPublishedListener } from './division-ending-published.listener'
 
 @Module({
   imports: [

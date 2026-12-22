@@ -8,14 +8,14 @@ import { Test, TestingModule } from '@nestjs/testing'
 
 import { LOGGER_PROVIDER } from '@dmr.is/logging'
 
-import { PgAdvisoryLockService } from '../lock.service'
-import { PublishingTaskService } from './publishing.task'
-
 import { LegalGazetteEvents } from '#lg-api/core/constants'
 import { AdvertVersionEnum } from '#lg-api/core/enums/advert-version.enum'
 import { AdvertModel } from '#lg-api/models/advert.model'
 import { AdvertPublicationModel } from '#lg-api/models/advert-publication.model'
 import { StatusIdEnum } from '#lg-api/models/status.model'
+
+import { PgAdvisoryLockService } from '../lock.service'
+import { PublishingTaskService } from './publishing.task'
 const TRANSACTION = {
   commit: jest.fn(),
   rollback: jest.fn(),

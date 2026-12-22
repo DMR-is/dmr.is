@@ -23,13 +23,6 @@ import { getNextValidPublishingDate } from '@dmr.is/utils-server/dateUtils'
 import { toCalendarDate } from '@dmr.is/utils-shared/date/calendarDate'
 
 import {
-  CreateDivisionEndingDto,
-  CreateDivisionMeetingDto,
-  GetMinDateResponseDto,
-} from '../dto/application-extra.dto'
-import { IRecallApplicationService } from './recall-application.service.interface'
-
-import {
   RECALL_BANKRUPTCY_ADVERT_TYPE_ID,
   RECALL_CATEGORY_ID,
   RECALL_DECEASED_ADVERT_TYPE_ID,
@@ -50,6 +43,13 @@ import { TypeIdEnum } from '#lg-api/models/type.model'
 import { IAdvertService } from '#lg-api/modules/advert/advert.service.interface'
 import { CreateAdvertInternalDto } from '#lg-api/modules/advert/dto/advert.dto'
 import { CreateSettlementDto } from '#lg-api/modules/settlement/dto/settlement.dto'
+
+import {
+  CreateDivisionEndingDto,
+  CreateDivisionMeetingDto,
+  GetMinDateResponseDto,
+} from '../dto/application-extra.dto'
+import { IRecallApplicationService } from './recall-application.service.interface'
 
 const LOGGING_CONTEXT = 'RecallApplicationService'
 

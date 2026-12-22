@@ -7,9 +7,6 @@ import { Test, TestingModule } from '@nestjs/testing'
 
 import { LOGGER_PROVIDER } from '@dmr.is/logging'
 
-import { CategoryTypeActor } from './dto/category-type-admin.dto'
-import { CategoryTypeAdminService } from './category-type-admin.service'
-
 import { AdvertModel, AdvertTemplateType } from '#lg-api/models/advert.model'
 import { CategoryModel } from '#lg-api/models/category.model'
 import {
@@ -19,6 +16,9 @@ import {
 } from '#lg-api/models/category-type-change-log.model'
 import { TypeIdEnum, TypeModel } from '#lg-api/models/type.model'
 import { TypeCategoriesModel } from '#lg-api/models/type-categories.model'
+
+import { CategoryTypeActor } from './dto/category-type-admin.dto'
+import { CategoryTypeAdminService } from './category-type-admin.service'
 
 const ACTOR: CategoryTypeActor = { id: 'admin-1', name: 'Admin' }
 const TRANSACTION = { id: 'tx' }

@@ -3,9 +3,9 @@ import { Transaction } from 'sequelize'
 
 import { CLS_NAMESPACE } from '@dmr.is/constants'
 
-import { lockAdvertRow, lockAdvertRows } from './advert-lock'
-
 import type { AdvertModel } from '#lg-api/models/advert.model'
+
+import { lockAdvertRow, lockAdvertRows } from './advert-lock'
 
 describe('advert-lock', () => {
   const scoped = { findByPk: jest.fn(), findAll: jest.fn() }

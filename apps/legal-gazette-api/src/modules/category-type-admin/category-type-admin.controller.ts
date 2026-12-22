@@ -19,6 +19,12 @@ import { type DMRUser } from '@dmr.is/island-auth-nest/dmrUser'
 import { UUIDValidationPipe } from '@dmr.is/pipelines'
 import { TokenJwtAuthGuard } from '@dmr.is/shared-modules'
 
+import { AdminAccess } from '#lg-api/core/decorators/admin.decorator'
+import { LGResponse } from '#lg-api/core/decorators/lg-response.decorator'
+import { AuthorizationGuard } from '#lg-api/core/guards/authorization.guard'
+import { CategoryDto } from '#lg-api/models/category.model'
+import { TypeDto } from '#lg-api/models/type.model'
+
 import {
   CategoryTypeActor,
   CategoryTypeOverviewDto,
@@ -34,12 +40,6 @@ import {
   UpdateTypeBody,
 } from './dto/category-type-admin.dto'
 import { ICategoryTypeAdminService } from './category-type-admin.service.interface'
-
-import { AdminAccess } from '#lg-api/core/decorators/admin.decorator'
-import { LGResponse } from '#lg-api/core/decorators/lg-response.decorator'
-import { AuthorizationGuard } from '#lg-api/core/guards/authorization.guard'
-import { CategoryDto } from '#lg-api/models/category.model'
-import { TypeDto } from '#lg-api/models/type.model'
 
 @Controller({ path: 'category-type', version: '1' })
 @ApiBearerAuth()

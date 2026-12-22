@@ -1,6 +1,10 @@
 import { Module } from '@nestjs/common'
 import { SequelizeModule } from '@nestjs/sequelize'
 
+import { AdvertModel } from '#lg-api/models/advert.model'
+import { ApplicationModel } from '#lg-api/models/application.model'
+import { CaseModel } from '#lg-api/models/case.model'
+
 import { AdvertController } from './controllers/advert.controller'
 import { AdvertCreateController } from './controllers/advert-create.controller'
 import { AdvertPdfController } from './controllers/advert-pdf.controller'
@@ -8,10 +12,6 @@ import { AdvertUpdateController } from './controllers/advert-update.controller'
 import { PdfProviderModule } from './pdf/pdf.provider.module'
 import { PublicationProviderModule } from './publications/publication.provider.module'
 import { AdvertProviderModule } from './advert.provider.module'
-
-import { AdvertModel } from '#lg-api/models/advert.model'
-import { ApplicationModel } from '#lg-api/models/application.model'
-import { CaseModel } from '#lg-api/models/case.model'
 
 @Module({
   imports: [

@@ -18,24 +18,6 @@ import { InjectModel } from '@nestjs/sequelize'
 
 import { type Logger, LOGGER_PROVIDER } from '@dmr.is/logging'
 
-import {
-  CategoryTypeActor,
-  CategoryTypeOverviewDto,
-  ChangeLogQuery,
-  ChangeLogTitleDto,
-  ConnectionBody,
-  CreateCategoryBody,
-  CreateTypeBody,
-  GetChangeLogDto,
-  ImpactDto,
-  MoveAdvertsBody,
-  SetActiveBody,
-  TypeOverviewDto,
-  UpdateCategoryBody,
-  UpdateTypeBody,
-} from './dto/category-type-admin.dto'
-import { ICategoryTypeAdminService } from './category-type-admin.service.interface'
-
 import { lockAdvertRows } from '#lg-api/core/utils/advert-lock'
 import {
   feeQuantityForChange,
@@ -53,6 +35,24 @@ import { ForeclosureModel } from '#lg-api/models/foreclosure.model'
 import { ForeclosurePropertyModel } from '#lg-api/models/foreclosure-property.model'
 import { TypeDto, TypeModel } from '#lg-api/models/type.model'
 import { TypeCategoriesModel } from '#lg-api/models/type-categories.model'
+
+import {
+  CategoryTypeActor,
+  CategoryTypeOverviewDto,
+  ChangeLogQuery,
+  ChangeLogTitleDto,
+  ConnectionBody,
+  CreateCategoryBody,
+  CreateTypeBody,
+  GetChangeLogDto,
+  ImpactDto,
+  MoveAdvertsBody,
+  SetActiveBody,
+  TypeOverviewDto,
+  UpdateCategoryBody,
+  UpdateTypeBody,
+} from './dto/category-type-admin.dto'
+import { ICategoryTypeAdminService } from './category-type-admin.service.interface'
 
 const SAMPLE_LIMIT = 20
 

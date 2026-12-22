@@ -7,9 +7,6 @@ import { LOGGER_PROVIDER } from '@dmr.is/logging'
 import { IAWSService } from '@dmr.is/shared-modules'
 import { ResultWrapper } from '@dmr.is/types'
 
-import { AdvertPublishedEvent } from '../events/advert-published.event'
-import { AdvertPublishedListener } from './advert-published.listener'
-
 import { AdvertVersionEnum } from '#lg-api/core/enums/advert-version.enum'
 import { AdvertModel } from '#lg-api/models/advert.model'
 import {
@@ -19,6 +16,9 @@ import {
 import { IPriceCalculatorService } from '#lg-api/modules/advert/calculator/price-calculator.service.interface'
 import { PdfService } from '#lg-api/modules/advert/pdf/pdf.service'
 import { ITBRService } from '#lg-api/modules/tbr/tbr.service.interface'
+
+import { AdvertPublishedEvent } from '../events/advert-published.event'
+import { AdvertPublishedListener } from './advert-published.listener'
 describe('AdvertPublishedListener', () => {
   let listener: AdvertPublishedListener
   let tbrService: jest.Mocked<ITBRService>

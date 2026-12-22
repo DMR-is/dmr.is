@@ -3,11 +3,11 @@ import { Test, TestingModule } from '@nestjs/testing'
 
 import { LOGGER_PROVIDER } from '@dmr.is/logging'
 
+import { PublicationSearchEventModel } from '#lg-api/models/publication-search-event.model'
+
 import { GetPublicationsQueryDto } from './dto/publication.dto'
 import { PublicationSearchQueryKind } from './dto/publication-search-tracking.dto'
 import { PublicationSearchTrackingService } from './publication-search-tracking.service'
-
-import { PublicationSearchEventModel } from '#lg-api/models/publication-search-event.model'
 
 const buildQuery = (
   overrides: Partial<GetPublicationsQueryDto> = {},

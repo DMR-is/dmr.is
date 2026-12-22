@@ -5,6 +5,13 @@ import { InjectModel } from '@nestjs/sequelize'
 
 import { type Logger, LOGGER_PROVIDER } from '@dmr.is/logging'
 
+import { SYSTEM_ACTOR } from '#lg-api/core/constants'
+import { AdvertModel } from '#lg-api/models/advert.model'
+import { CommentDto } from '#lg-api/models/comment.dto'
+import { CommentModel, CommentTypeEnum } from '#lg-api/models/comment.model'
+import { StatusIdEnum, StatusModel } from '#lg-api/models/status.model'
+import { UserModel } from '#lg-api/models/users.model'
+
 import { ILGNationalRegistryService } from '../national-registry/national-registry.service.interface'
 import {
   CreateAddPublicationCommentDto,
@@ -17,13 +24,6 @@ import {
   GetCommentsDto,
 } from './dto/comment.dto'
 import { ICommentService } from './comment.service.interface'
-
-import { SYSTEM_ACTOR } from '#lg-api/core/constants'
-import { AdvertModel } from '#lg-api/models/advert.model'
-import { CommentDto } from '#lg-api/models/comment.dto'
-import { CommentModel, CommentTypeEnum } from '#lg-api/models/comment.model'
-import { StatusIdEnum, StatusModel } from '#lg-api/models/status.model'
-import { UserModel } from '#lg-api/models/users.model'
 
 const LOGGING_CONTEXT = 'CommentService'
 

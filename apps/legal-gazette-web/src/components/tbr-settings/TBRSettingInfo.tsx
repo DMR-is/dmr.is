@@ -10,9 +10,10 @@ import { toast } from '@dmr.is/ui/components/island-is/ToastContainer'
 import { formatDate } from '@dmr.is/utils-shared/format/date'
 import { debounce } from '@dmr.is/utils-shared/lodash/debounce'
 
-import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTRPC } from '#lg-web/lib/trpc/client/trpc'
 import { TbrSettingItem, TbrSettingsResult } from '#lg-web/lib/trpc/types'
+
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 
 type Props = {
   setting: TbrSettingItem

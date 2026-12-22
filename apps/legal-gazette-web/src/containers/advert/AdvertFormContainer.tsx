@@ -7,8 +7,6 @@ import { Stack } from '@dmr.is/ui/components/island-is/Stack'
 import { Text } from '@dmr.is/ui/components/island-is/Text'
 import { formatDate } from '@dmr.is/utils-shared/format/date'
 
-import { RelatedAdvertsContainer } from './AdvertsRelatedContainer'
-
 import { AdvertFormAlert } from '#lg-web/components/alert/AdvertFormAlert'
 import { AdvertBaseFields } from '#lg-web/components/field-set-items/AdvertBaseFields'
 import { AdvertReadonlyFields } from '#lg-web/components/field-set-items/AdvertReadonlyFields'
@@ -29,6 +27,8 @@ import {
   Route,
 } from '#lg-web/lib/constants'
 import { useTRPC } from '#lg-web/lib/trpc/client/trpc'
+
+import { RelatedAdvertsContainer } from './AdvertsRelatedContainer'
 
 type AdvertContainerProps = {
   advertId: string

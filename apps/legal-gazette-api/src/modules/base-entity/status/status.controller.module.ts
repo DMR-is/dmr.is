@@ -1,9 +1,9 @@
 import { Module } from '@nestjs/common'
 import { SequelizeModule } from '@nestjs/sequelize'
 
-import { StatusController } from './status.controller'
-
 import { StatusModel } from '#lg-api/models/status.model'
+
+import { StatusController } from './status.controller'
 
 @Module({
   imports: [SequelizeModule.forFeature([StatusModel])],

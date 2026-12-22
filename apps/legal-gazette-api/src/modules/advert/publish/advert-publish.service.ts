@@ -10,15 +10,15 @@ import { CacheEvictTopics } from '@dmr.is/decorators'
 import { type DMRUser } from '@dmr.is/island-auth-nest/dmrUser'
 import { type Logger, LOGGER_PROVIDER } from '@dmr.is/logging'
 
-import { AdvertPublishedEvent } from '../publications/events/advert-published.event'
-import { IAdvertPublishService } from './advert-publish.service.interface'
-
 import { LegalGazetteEvents, SYSTEM_ACTOR } from '#lg-api/core/constants'
 import { lockAdvertRow } from '#lg-api/core/utils/advert-lock'
 import { isStillPublishable } from '#lg-api/core/utils/advert-status.util'
 import { AdvertModel } from '#lg-api/models/advert.model'
 import { AdvertPublicationModel } from '#lg-api/models/advert-publication.model'
 import { StatusIdEnum } from '#lg-api/models/status.model'
+
+import { AdvertPublishedEvent } from '../publications/events/advert-published.event'
+import { IAdvertPublishService } from './advert-publish.service.interface'
 
 const LOGGING_CONTEXT = 'AdvertPublishService'
 

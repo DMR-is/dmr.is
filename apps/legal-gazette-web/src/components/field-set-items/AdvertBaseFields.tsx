@@ -3,10 +3,10 @@ import { GridRow } from '@dmr.is/ui/components/island-is/GridRow'
 import { Input } from '@dmr.is/ui/components/island-is/Input'
 import { Stack } from '@dmr.is/ui/components/island-is/Stack'
 
+import { useUpdateAdvert } from '#lg-web/hooks/useUpdateAdvert'
+
 import { CategorySelect } from '../selects/CategorySelect'
 import { TypeSelect } from '../selects/TypeSelect'
-
-import { useUpdateAdvert } from '#lg-web/hooks/useUpdateAdvert'
 
 type Props = {
   id: string

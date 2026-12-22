@@ -6,11 +6,6 @@ import { type DMRUser } from '@dmr.is/island-auth-nest/dmrUser'
 import { ApplicationTypeEnum } from '@dmr.is/legal-gazette-schemas'
 import { LOGGER_PROVIDER } from '@dmr.is/logging'
 
-import { IAdvertService } from '../advert/advert.service.interface'
-import { UpdateApplicationDto } from './dto/application-extra.dto'
-import { IRecallApplicationService } from './recall/recall-application.service.interface'
-import { ApplicationService } from './application.service'
-
 import {
   ApplicationModel,
   ApplicationStatusEnum,
@@ -18,6 +13,11 @@ import {
 import { CaseModel } from '#lg-api/models/case.model'
 import { CategoryModel } from '#lg-api/models/category.model'
 import { StatusIdEnum } from '#lg-api/models/status.model'
+
+import { IAdvertService } from '../advert/advert.service.interface'
+import { UpdateApplicationDto } from './dto/application-extra.dto'
+import { IRecallApplicationService } from './recall/recall-application.service.interface'
+import { ApplicationService } from './application.service'
 // Test user factory
 const createTestUser = (nationalId = '1234567890'): DMRUser => ({
   nationalId,

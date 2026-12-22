@@ -5,13 +5,13 @@ import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler'
 
 import { TokenJwtAuthGuard } from '@dmr.is/shared-modules'
 
+import { MachineClientGuard } from '#lg-api/core/guards/machine-client.guard'
+
 import { IAdvertService } from '../advert/advert.service.interface'
 import { CompanyController } from './company/company.controller'
 import { ICompanyService } from './company/company.service.interface'
 import { ForeclosureController } from './foreclosure/foreclosure.controller'
 import { IForeclosureService } from './foreclosure/foreclosure.service.interface'
-
-import { MachineClientGuard } from '#lg-api/core/guards/machine-client.guard'
 /**
  * Unit tests for Rate Limiting Configuration (H-3)
  *

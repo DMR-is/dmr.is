@@ -104,6 +104,8 @@ overrides:
             - ["^@island\\.is/(?!financial-aid)"]
               # // Then financial-aid packages.
             - ["@island\\.is/financial-aid"]
+              # Then the package's own subpath imports (package.json "imports").
+            - ['^#']
               # Then all other imports in this order: "../", "./", "./strings", "./css"
             - [
                 "^\\.\\.(?!/?$)",

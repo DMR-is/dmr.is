@@ -20,10 +20,11 @@ import { Text } from '@dmr.is/ui/components/island-is/Text'
 import { toast } from '@dmr.is/ui/components/island-is/ToastContainer'
 import { toCalendarDateIso } from '@dmr.is/utils-shared/date/calendarDate'
 
+import { useTRPC } from '#lg-web/lib/trpc/client/trpc'
+
 import { CreateDeceasedCompanies } from './CreateDeceasedCompanies'
 
 import { useMutation } from '@tanstack/react-query'
-import { useTRPC } from '#lg-web/lib/trpc/client/trpc'
 
 const schema = settlementSchemaRefined.extend({
   dateOfDeath: z.iso

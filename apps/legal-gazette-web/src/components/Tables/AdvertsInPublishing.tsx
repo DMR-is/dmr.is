@@ -16,12 +16,13 @@ import {
 } from '@dmr.is/utils-client/clientUtils'
 import { formatDate } from '@dmr.is/utils-shared/format/date'
 
-import { useQuery } from '@tanstack/react-query'
 import { useAdvertSelection } from '#lg-web/hooks/useAdvertSelection'
 import { useBulkPublish } from '#lg-web/hooks/useBulkPublish'
 import { useFilterContext } from '#lg-web/hooks/useFilters'
 import { ritstjornTableMessages } from '#lg-web/lib/messages/ritstjorn/tables'
 import { useTRPC } from '#lg-web/lib/trpc/client/trpc'
+
+import { useQuery } from '@tanstack/react-query'
 
 export const AdvertsInPublishing = () => {
   const { formatMessage } = useIntl()

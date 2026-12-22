@@ -8,12 +8,12 @@ import { Test, TestingModule } from '@nestjs/testing'
 
 import { type Logger, LOGGER_PROVIDER } from '@dmr.is/logging'
 
-import { AdvertGuardUtils } from './advert-guard-utils.module'
-import { CanPublishGuard } from './can-publish.guard'
-
 import { AdvertModel } from '#lg-api/models/advert.model'
 import { AdvertPublicationModel } from '#lg-api/models/advert-publication.model'
 import { StatusIdEnum } from '#lg-api/models/status.model'
+
+import { AdvertGuardUtils } from './advert-guard-utils.module'
+import { CanPublishGuard } from './can-publish.guard'
 describe('CanPublishGuard', () => {
   let guard: CanPublishGuard
   let advertModel: typeof AdvertModel
