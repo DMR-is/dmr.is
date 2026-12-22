@@ -81,20 +81,28 @@ overrides:
       # map. Node rejects '.' and '..' segments there; not every resolver does.
       # ESLint 8's no-restricted-imports has no regex option, and its gitignore
       # patterns read a leading '#' as a comment, so this matches the AST.
-      # A lower-level config that sets no-restricted-syntax replaces this list.
+      # A lower-level config that sets no-restricted-syntax replaces this list,
+      # and so does the jest.config override at the end of this file: a new
+      # selector here belongs there too.
       no-restricted-syntax:
         - error
-        - selector: 'ImportDeclaration[source.value=/^#(.*\/)?\.\.?(\/|$)/]'
+        - &subpathDotImport
+          selector: 'ImportDeclaration[source.value=/^#(.*\/)?\.\.?(\/|$)/]'
           message: &subpathDotMessage "'#' imports must not contain '.' or '..' path segments. Write the path from the package's own src/ instead."
-        - selector: 'ExportNamedDeclaration[source.value=/^#(.*\/)?\.\.?(\/|$)/]'
+        - &subpathDotExportNamed
+          selector: 'ExportNamedDeclaration[source.value=/^#(.*\/)?\.\.?(\/|$)/]'
           message: *subpathDotMessage
-        - selector: 'ExportAllDeclaration[source.value=/^#(.*\/)?\.\.?(\/|$)/]'
+        - &subpathDotExportAll
+          selector: 'ExportAllDeclaration[source.value=/^#(.*\/)?\.\.?(\/|$)/]'
           message: *subpathDotMessage
-        - selector: 'ImportExpression[source.value=/^#(.*\/)?\.\.?(\/|$)/]'
+        - &subpathDotDynamicImport
+          selector: 'ImportExpression[source.value=/^#(.*\/)?\.\.?(\/|$)/]'
           message: *subpathDotMessage
-        - selector: 'CallExpression[callee.name="require"][arguments.0.value=/^#(.*\/)?\.\.?(\/|$)/]'
+        - &subpathDotRequire
+          selector: 'CallExpression[callee.name="require"][arguments.0.value=/^#(.*\/)?\.\.?(\/|$)/]'
           message: *subpathDotMessage
-        - selector: 'CallExpression[callee.object.name="jest"][callee.property.name=/^(mock|doMock|unmock|requireActual|requireMock)$/][arguments.0.value=/^#(.*\/)?\.\.?(\/|$)/]'
+        - &subpathDotJestMock
+          selector: 'CallExpression[callee.object.name="jest"][callee.property.name=/^(mock|doMock|unmock|requireActual|requireMock)$/][arguments.0.value=/^#(.*\/)?\.\.?(\/|$)/]'
           message: *subpathDotMessage
       no-irregular-whitespace:
         - error
@@ -102,12 +110,12 @@ overrides:
           skipComments: true
           skipTemplates: true
       local-rules/require-reduce-defaults: error
-      local-rules/disallow-kennitalas: warn
+      local-rules/disallow-kennitalas: error
       local-rules/no-async-module-init: error
       no-console:
         - error
         - allow: ['dir']
-      local-rules/disallow-common-typos: warn
+      local-rules/disallow-common-typos: error
   - files:
       - '*.ts'
       - '*.tsx'
@@ -222,3 +230,21 @@ overrides:
       - schema.d.ts
     rules:
       '@typescript-eslint/no-explicit-any': 'off'
+  # @swc/jest reads .swcrc only when the transform passes no options: an
+  # options object replaces .swcrc instead of merging with it (see .swcrc).
+  # Setting no-restricted-syntax here replaces the list in the first override
+  # for these files, so its selectors are repeated by reference.
+  - files:
+      - jest.config.ts
+      - jest.config.js
+    rules:
+      no-restricted-syntax:
+        - error
+        - *subpathDotImport
+        - *subpathDotExportNamed
+        - *subpathDotExportAll
+        - *subpathDotDynamicImport
+        - *subpathDotRequire
+        - *subpathDotJestMock
+        - selector: 'ArrayExpression[elements.0.value="@swc/jest"][elements.length>1]'
+          message: "Pass no options to @swc/jest: ['@swc/jest'] reads .swcrc, and an options object replaces it. Change .swcrc instead."

@@ -13,6 +13,12 @@
     {
       "files": ["*.js", "*.jsx"],
       "rules": {}
+    },
+    {
+      "files": ["src/lib/trpc/server/routers/**/*.ts"],
+      "rules": {
+        "local-rules/no-nested-trpc-routers": "error"
+      }
     }
   ],
   "reportUnusedDisableDirectives": true,
@@ -21,6 +27,11 @@
       "error",
       {
         "paths": [
+          "lodash",
+          "date-fns",
+          "date-fns/locale",
+          "styled-components",
+          ".",
           {
             "name": "@dmr.is/logging",
             "message": "Use @dmr.is/logging-next in Next.js applications for Edge Runtime compatibility"

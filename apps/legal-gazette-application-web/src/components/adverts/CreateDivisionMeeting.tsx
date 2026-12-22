@@ -1,6 +1,9 @@
 'use client'
 
-import { addDays, addYears, max, min } from 'date-fns'
+import addDays from 'date-fns/addDays'
+import addYears from 'date-fns/addYears'
+import max from 'date-fns/max'
+import min from 'date-fns/min'
 import { useState } from 'react'
 import * as z from 'zod'
 
