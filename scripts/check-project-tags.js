@@ -16,8 +16,8 @@
 // A project's Nx name is its package name without the `@dmr.is/` scope. The
 // package name is what code imports, so a library's Nx name follows it. Apps
 // are not imported and their Nx name is the deploy identifier, so an app keeps
-// its Nx name and its package name follows. NAME_BASELINE lists the projects
-// that broke this rule when the check was added; it may only shrink.
+// its Nx name and its package name follows. NAME_BASELINE lists the apps whose
+// package names are kept for compatibility; it may only shrink.
 
 const fs = require('fs')
 
@@ -38,9 +38,14 @@ const VOCABULARY = {
 
 const PACKAGE_SCOPE = '@dmr.is/'
 
-// Nx name -> package name, for each project whose Nx name did not follow its
-// package name when this check was added. Remove an entry when its project is
-// renamed; never add one.
+// Nx name -> package name. Existing app package names kept for compatibility.
+// An app's Nx name is its deploy identifier, and the DoE APIs take their
+// Datadog APM service name from their package name (libs/apm calls
+// tracer.init() with no service), so renaming these packages would rename the
+// APM services.
+//
+// New projects must follow the convention; never add an entry. Remove one only
+// after checking its operational impact.
 const NAME_BASELINE = {
   'directorate-of-equality-api': '@dmr.is/doe-api',
   'directorate-of-equality-partner-api': 'directorate-of-equality-partner-api',
