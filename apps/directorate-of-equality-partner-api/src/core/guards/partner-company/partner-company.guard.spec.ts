@@ -6,7 +6,8 @@ import {
 
 import { ApiKeyKindEnum, ApiKeyScopeEnum } from '@dmr.is/doe-shared'
 
-import { ApiKeyContext } from '../../../modules/api-key/api-key.types'
+import { ApiKeyContext } from '#src/modules/api-key/api-key.types'
+
 import {
   COMPANY_NATIONAL_ID_HEADER,
   PartnerCompanyGuard,

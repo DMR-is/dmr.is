@@ -1,8 +1,9 @@
 import { ForbiddenException } from '@nestjs/common'
 import { APP_GUARD, Reflector } from '@nestjs/core'
 
-import { AppModule } from '../../../app/app.module'
-import { PUBLIC_ROUTE_METADATA } from '../../decorators/public-route.decorator'
+import { AppModule } from '#src/app/app.module'
+import { PUBLIC_ROUTE_METADATA } from '#src/core/decorators/public-route.decorator'
+
 import { RequireActiveCompanyGuard } from '../active-company/require-active-company.guard'
 import { ApiKeyGuard } from '../api-key/api-key.guard'
 import { RequireApiScopeGuard } from '../api-key-scope/require-api-scope.guard'

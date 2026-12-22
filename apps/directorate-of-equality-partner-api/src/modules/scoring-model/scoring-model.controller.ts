@@ -33,16 +33,16 @@ import {
 } from '@dmr.is/doe-modules/scoring-model'
 import { ApiKeyScopeEnum } from '@dmr.is/doe-shared'
 
-import { ApiCompanyHeader } from '../../core/decorators/company-header.decorator'
-import { CurrentCompany } from '../../core/decorators/current-company.decorator'
-import { PartnerResponse } from '../../core/decorators/partner-response.decorator'
-import { RequireActiveCompany } from '../../core/guards/active-company/require-active-company.decorator'
-import { RequireActiveCompanyGuard } from '../../core/guards/active-company/require-active-company.guard'
-import { ApiKeyGuard } from '../../core/guards/api-key/api-key.guard'
-import { RequireApiScope } from '../../core/guards/api-key-scope/require-api-scope.decorator'
-import { RequireApiScopeGuard } from '../../core/guards/api-key-scope/require-api-scope.guard'
-import { ApiKeyThrottlerGuard } from '../../core/guards/api-key-throttler/api-key-throttler.guard'
-import { PartnerCompanyGuard } from '../../core/guards/partner-company/partner-company.guard'
+import { ApiCompanyHeader } from '#src/core/decorators/company-header.decorator'
+import { CurrentCompany } from '#src/core/decorators/current-company.decorator'
+import { PartnerResponse } from '#src/core/decorators/partner-response.decorator'
+import { RequireActiveCompany } from '#src/core/guards/active-company/require-active-company.decorator'
+import { RequireActiveCompanyGuard } from '#src/core/guards/active-company/require-active-company.guard'
+import { ApiKeyGuard } from '#src/core/guards/api-key/api-key.guard'
+import { RequireApiScope } from '#src/core/guards/api-key-scope/require-api-scope.decorator'
+import { RequireApiScopeGuard } from '#src/core/guards/api-key-scope/require-api-scope.guard'
+import { ApiKeyThrottlerGuard } from '#src/core/guards/api-key-throttler/api-key-throttler.guard'
+import { PartnerCompanyGuard } from '#src/core/guards/partner-company/partner-company.guard'
 
 /**
  * The company's scoring model (starfsmat), authored once and referenced by a

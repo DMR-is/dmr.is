@@ -7,7 +7,7 @@ import {
   ValidationPipe,
 } from '@nestjs/common'
 
-import { PARTNER_VALIDATION_OPTIONS } from '../../validation-options'
+import { PARTNER_VALIDATION_OPTIONS } from '#src/validation-options'
 
 /**
  * Parses and validates the JSON part of a `multipart/form-data` submission.
