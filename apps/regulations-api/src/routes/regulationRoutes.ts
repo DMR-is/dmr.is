@@ -28,8 +28,8 @@ const REGULATION_TTL = 0.1
 const PDF_FILE_TTL = 1
 const REGULATION_REDIS_TTL = REGULATION_TTL * 60 * 60
 
-/** Room for the largest draft island.is can save (400 kB). */
-export const DRAFT_PDF_BODY_LIMIT = 512 * 1024
+/** The same limit as island.is has for saving a draft. */
+export const DRAFT_PDF_BODY_LIMIT = 400 * 1024
 
 // ---------------------------------------------------------------------------
 

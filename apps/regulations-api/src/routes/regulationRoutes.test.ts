@@ -134,12 +134,12 @@ describe('regulationRoutes', () => {
       expect(res.body).toBe('%PDF')
     })
 
-    it('renders a body of 400 kB', async () => {
+    it('renders a body of 350 kB', async () => {
       mockDraftPdf.mockResolvedValue({
         fileName: 'f',
         pdfContents: Buffer.from('%PDF'),
       })
-      const res = await post({ title: 't', text: 'a'.repeat(400 * 1024) })
+      const res = await post({ title: 't', text: 'a'.repeat(350 * 1024) })
       expect(res.statusCode).toBe(200)
     })
 
