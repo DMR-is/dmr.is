@@ -4551,7 +4551,7 @@ __metadata:
     node-fetch: "npm:2.6.7"
     pg: "npm:8.13.3"
     reflect-metadata: "npm:^0.2.2"
-    sanitize-html: "npm:2.18.1"
+    sanitize-html: "npm:2.18.2"
     sequelize: "npm:6.37.8"
     sequelize-typescript: "npm:2.1.6"
     sharp: "npm:0.35.5"
