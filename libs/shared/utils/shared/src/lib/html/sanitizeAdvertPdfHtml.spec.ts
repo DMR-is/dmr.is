@@ -80,9 +80,9 @@ describe('sanitizeAdvertPdfHtml', () => {
   })
 
   it('reads style names in any case', () => {
-    expect(
-      sanitizeAdvertPdfHtml('<p style="TEXT-ALIGN: center">a</p>'),
-    ).toBe('<p style="text-align:center">a</p>')
+    expect(sanitizeAdvertPdfHtml('<p style="TEXT-ALIGN: center">a</p>')).toBe(
+      '<p style="text-align:center">a</p>',
+    )
   })
 
   it('keeps the other styles when one is malformed', () => {
