@@ -16516,7 +16516,6 @@ __metadata:
     jest-environment-jsdom: "npm:30.0.5"
     jest-environment-node: "npm:30.0.5"
     jest-util: "npm:30.0.5"
-    jsdom: "npm:^26.0.0"
     jsonc-eslint-parser: "npm:^2.1.0"
     license-checker: "npm:^25.0.1"
     nx: "npm:22.7.12"
@@ -20932,7 +20931,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"jsdom@npm:^26.0.0, jsdom@npm:^26.1.0":
+"jsdom@npm:^26.1.0":
   version: 26.1.0
   resolution: "jsdom@npm:26.1.0"
   dependencies:
