@@ -24,7 +24,7 @@
     "class-validator": "^0.14.1",
     "express": "^5.2.1",
     "jszip": "^3.10.1",
-    "mammoth": "^1.8.0",
+    "mammoth": "^1.13.1",
     "nest-winston": "^1.9.4",
     "pg": "8.13.3",
     "reflect-metadata": "^0.2.2",

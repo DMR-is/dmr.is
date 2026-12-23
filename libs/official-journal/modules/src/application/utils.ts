@@ -11,6 +11,8 @@ export const wordBufferToHtml = async (buffer: Buffer): Promise<string> => {
           src: 'data:' + element.contentType + ';base64,' + imageBuffer,
         }
       }),
+      // Use our own style mapping, not one carried by the document.
+      includeEmbeddedStyleMap: false,
     },
   )
 
