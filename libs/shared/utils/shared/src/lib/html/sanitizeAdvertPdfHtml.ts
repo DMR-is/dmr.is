@@ -4,7 +4,7 @@ import sanitizeHtml from 'sanitize-html'
 // Each step of the group takes one character or one whole colour function,
 // which keeps the match linear.
 const PLAIN_VALUE =
-  /^(?=[^]{1,200}$)(?:[#\w\s.,%+!'"-]|(?<![\w-])(?:rgba?|hsla?)\([\d\s.,%]*\))+$/i
+  /^(?=[^]{1,200}$)(?:[#\w\s.,/%+!'"-]|(?<![\w-])(?:rgba?|hsla?)\([\d\s.,%]*\))+$/i
 
 const STYLE_PROPERTIES = new Set([
   ...['display', 'grid-template-columns', 'row-gap', 'float', 'clear'],
@@ -12,14 +12,18 @@ const STYLE_PROPERTIES = new Set([
   ...['margin', 'margin-top', 'margin-right', 'margin-bottom', 'margin-left'],
   'padding',
   ...['padding-top', 'padding-right', 'padding-bottom', 'padding-left'],
-  ...['border', 'border-top', 'border-right', 'border-bottom', 'border-left'],
-  ...['border-width', 'border-style', 'border-color'],
+  ...['', '-top', '-right', '-bottom', '-left'].flatMap((side) => [
+    `border${side}`,
+    ...['width', 'style', 'color'].map((part) => `border${side}-${part}`),
+  ]),
   ...['border-collapse', 'border-spacing'],
   ...['background', 'background-color', 'color'],
   ...['font', 'font-family', 'font-size', 'font-style', 'font-weight'],
   ...['font-variant', 'line-height', 'letter-spacing', 'word-spacing'],
   ...['text-align', 'text-decoration', 'text-indent', 'text-transform'],
   ...['vertical-align', 'white-space', 'list-style', 'list-style-type'],
+  ...['page-break-before', 'page-break-after', 'page-break-inside'],
+  ...['break-before', 'break-after', 'break-inside'],
 ])
 
 /**
@@ -71,7 +75,10 @@ const OPTIONS: sanitizeHtml.IOptions = {
     ol: ['type', 'start'],
     ul: ['type'],
     li: ['type', 'value'],
-    table: ['border', 'bordercolor', 'cellpadding', 'cellspacing', 'frame'],
+    table: [
+      ...['border', 'bordercolor', 'cellpadding', 'cellspacing'],
+      ...['frame', 'rules'],
+    ],
     col: ['span'],
     colgroup: ['span'],
     td: ['colspan', 'rowspan', 'nowrap', 'scope'],
@@ -100,15 +107,50 @@ const OPTIONS: sanitizeHtml.IOptions = {
   },
 }
 
-// The PDF page has no doctype, and without one a browser leaves a table inside
-// its paragraph. The parser closes the paragraph at a `<table>`, which would
-// add an empty line, so it gets to see another name.
-const renameTables = (html: string) =>
-  html.replace(/<(\/?)table(?=[\s/>])/gi, '<$1x-table')
+// What the parser closes an open `<p>` at, and what never stays open.
+const CLOSES_PARAGRAPH =
+  /^(p|address|article|aside|blockquote|details|div|dl|fieldset|figcaption|figure|footer|form|h[1-6]|header|hr|main|nav|ol|pre|section|ul)$/
+const NEVER_OPEN = /^(br|col|hr|img|input|link|meta|wbr)$/
+
+/**
+ * The PDF page has no doctype, and without one a browser leaves a table inside
+ * its paragraph. The parser closes the paragraph at a `<table>`, which would
+ * add an empty line, so it gets to see another name.
+ *
+ * With that paragraph open, the parser would match a stray `</p>` in a cell to
+ * it and close the table too. A browser reads the stray tag as an empty
+ * paragraph, so it is written as one.
+ */
+const readTablesAsBrowser = (html: string): string => {
+  const open: Array<string> = []
+
+  return html.replace(/<(\/?)([a-z][\w:-]*)/gi, (tag, slash, tagName) => {
+    const name = tagName.toLowerCase()
+
+    if (!slash) {
+      if (open[open.length - 1] === 'p' && CLOSES_PARAGRAPH.test(name)) {
+        open.pop()
+      }
+      if (!NEVER_OPEN.test(name)) {
+        open.push(name)
+      }
+    } else {
+      const start = open.lastIndexOf(name)
+      if (name === 'p' && start < open.lastIndexOf('table')) {
+        return '<p></p'
+      }
+      if (start !== -1) {
+        open.length = start
+      }
+    }
+
+    return name === 'table' ? `<${slash}x-table` : tag
+  })
+}
 
 /**
  * Keeps the markup that adverts use in a PDF. Any other element is unwrapped
  * and its text kept. Unlike `simpleSanitize` it keeps the layout of signatures.
  */
 export const sanitizeAdvertPdfHtml = (html?: string | null): string =>
-  sanitizeHtml(renameTables(html ?? ''), OPTIONS)
+  sanitizeHtml(readTablesAsBrowser(html ?? ''), OPTIONS)

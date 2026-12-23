@@ -35,6 +35,31 @@ describe('sanitizeAdvertPdfHtml', () => {
     )
   })
 
+  it('keeps the cells of a table together when one has a stray end tag', () => {
+    const cells = (first: string) =>
+      `<p>a<table><tbody><tr><td>${first}</td><td>2</td></tr></tbody></table></p>`
+
+    expect(sanitizeAdvertPdfHtml(cells('1</p>'))).toBe(cells('1<p></p>'))
+    expect(sanitizeAdvertPdfHtml(cells('<p>1<div>b</div></p>'))).toBe(
+      cells('<p>1</p><div>b</div><p></p>'),
+    )
+    expectKept(cells('<p>1</p><p>b</p>'))
+  })
+
+  it('leaves a paragraph around cells as it is', () => {
+    expectKept(
+      '<table><tbody><p style="text-align:center"><td>1</td></p></tbody></table>',
+    )
+  })
+
+  it('keeps page breaks, border sides and table rules', () => {
+    expectKept('<br style="page-break-before:always" />')
+    expectKept(
+      '<table rules="all"><tbody><tr><td style="border-bottom-width:1pt;border-left-style:solid">1</td></tr></tbody></table>',
+    )
+    expectKept('<p style="font:12pt/14pt serif">a</p>')
+  })
+
   it('keeps text styles', () => {
     expectKept(
       '<p style="text-indent:-14.2pt;margin-left:63.8pt;font-style:italic">a <span style="font-variant:small-caps;color:#1a171c;text-decoration:underline">b</span></p>',
