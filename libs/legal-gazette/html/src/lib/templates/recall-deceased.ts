@@ -2,6 +2,7 @@ import { isEmpty, isNotEmpty } from 'class-validator'
 
 import { RecallDeceasedSettlement, RecallDeceasedTemplateProps } from './types'
 import {
+  escapeHtml,
   formatNationalId,
   getElement,
   getStatementDestination,
@@ -78,7 +79,7 @@ const getOutro = ({
   })
 
   const secondParagraph = getElement({
-    text: `Kröfulýsingar skulu sendar skiptastjóra ${statementPrefix}${getStatementDestination(settlement)}`,
+    html: `Kröfulýsingar skulu sendar skiptastjóra ${statementPrefix}${getStatementDestination(settlement)}`,
   })
 
   return `${firstParagraph}${secondParagraph}`
@@ -120,17 +121,17 @@ export function getRecallDeceasedTemplate({
   const outro = getOutro({ settlement })
 
   const nameArr = [
-    settlement.name,
+    escapeHtml(settlement.name),
     settlement.nationalId
-      ? `kt. ${formatNationalId(settlement.nationalId)}`
+      ? `kt. ${escapeHtml(formatNationalId(settlement.nationalId))}`
       : '',
     settlement.address
-      ? `síðasta heimilisfang:<br />${settlement.address}`
+      ? `síðasta heimilisfang:<br />${escapeHtml(settlement.address)}`
       : '',
   ].filter(isNotEmpty)
 
   const nameCell = nameArr.length
-    ? getTableCell({ text: nameArr.join(',<br />') })
+    ? getTableCell({ html: nameArr.join(',<br />') })
     : ''
 
   const [formattedDateOfDeath] = parseAndFormatDate(settlement.dateOfDeath)

@@ -1,3 +1,5 @@
+import { escapeHtml } from '@dmr.is/legal-gazette-html'
+
 import { coatOfArmsSvg } from './coat-of-arms'
 
 export const firstPageHeader = (
@@ -148,7 +150,7 @@ export const lastPageFooter = (
 `
 
 export const pdfMetaTitle = (title: string) =>
-  `<head><title>${title}</title></head>`
+  `<head><title>${escapeHtml(title)}</title></head>`
 
 export const issueOverwriteCss = `
   @page:first { margin-top: 0.3cm; }

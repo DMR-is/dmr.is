@@ -4,6 +4,7 @@ import { Inject, Injectable } from '@nestjs/common'
 import { OnEvent } from '@nestjs/event-emitter'
 import { InjectModel } from '@nestjs/sequelize'
 
+import { escapeHtml } from '@dmr.is/legal-gazette-html'
 import { type Logger, LOGGER_PROVIDER } from '@dmr.is/logging'
 import { IAWSService } from '@dmr.is/shared-modules'
 import { withRetry } from '@dmr.is/utils-server/withRetry'
@@ -203,7 +204,7 @@ export class AdvertPublishedListener {
       replyTo: sendFromEmailAddress,
       subject: `Auglýsing ${advert.publicationNumber} - ${advert.type.title} ${advert.title} hefur verið útgefin`,
       text: `Auglýsing ${advert.publicationNumber} hefur verið útgefin`,
-      html: `<h2>Auglýsing hefur verið útgefin:</h2><h3>${advert.publicationNumber} - ${advert.type.title} ${advert.title}</h3><p><a href="https://logbirtingablad.is/auglysingar/${advert.publicationNumber}/${publication.version}" target="_blank">Skoða auglýsingu</a></p>`,
+      html: `<h2>Auglýsing hefur verið útgefin:</h2><h3>${advert.publicationNumber} - ${escapeHtml(`${advert.type.title} ${advert.title}`)}</h3><p><a href="https://logbirtingablad.is/auglysingar/${advert.publicationNumber}/${publication.version}" target="_blank">Skoða auglýsingu</a></p>`,
     }
 
     // `sendMail` is `@LogAndHandle()`-decorated, so a failed send resolves an

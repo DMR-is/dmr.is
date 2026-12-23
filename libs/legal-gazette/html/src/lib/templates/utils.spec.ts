@@ -1,7 +1,7 @@
 import { LegalGazetteHTMLTemplates } from '../constants'
 import { getDivisionEndingBankruptcyTemplate } from './division-ending-bankruptcy'
 import { getRecallBankruptcyTemplate } from './recall-bankruptcy'
-import { formatDate, parseAndFormatDate } from './utils'
+import { escapeHtml, formatDate, parseAndFormatDate } from './utils'
 
 /**
  * The uskurdardagur is a calendar day. It used to be formatted in the timezone
@@ -60,5 +60,26 @@ describe('advert templates', () => {
     expect(recall).toContain('uppkveðnum 6. maí 2026')
     expect(divisionEnding).toContain('uppkveðnum 6. maí 2026')
     expect(divisionEnding).toContain('Skiptum var lokið þann 30. júlí 2026')
+  })
+})
+
+describe('escapeHtml', () => {
+  it.each([
+    ['Jón & synir ehf.', 'Jón &amp; synir ehf.'],
+    ['a < b > c', 'a &lt; b &gt; c'],
+    [`"Vör" og Jón's`, '&quot;Vör&quot; og Jón&#39;s'],
+    ['&copy; &nbsp; &amp', '&amp;copy; &amp;nbsp; &amp;amp'],
+    ['Þórður Ægisson', 'Þórður Ægisson'],
+    ['', ''],
+    [null, ''],
+    [undefined, ''],
+  ])('writes %p as %p', (value, expected) => {
+    expect(escapeHtml(value)).toBe(expected)
+  })
+
+  it('leaves a value that is already escaped unchanged', () => {
+    const escaped = '&amp; &lt; &gt; &quot; &#39;'
+
+    expect(escapeHtml(escaped)).toBe(escaped)
   })
 })

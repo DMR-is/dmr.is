@@ -2,6 +2,7 @@ import { isNotEmpty } from 'class-validator'
 
 import { RecallBankruptcySettlement } from './types'
 import {
+  escapeHtml,
   formatNationalId,
   getElement,
   getStatementDestination,
@@ -50,7 +51,7 @@ const getOutro = ({
   })
 
   const secondParagraph = getElement({
-    text: `
+    html: `
     Kröfulýsingar skulu sendar skiptastjóra ${statementPrefix}${getStatementDestination(settlement)}`,
   })
 
@@ -118,7 +119,7 @@ export const getRecallBankruptcyTemplate = ({
 
   const nameCell = nameArr.length
     ? getTableCell({
-        text: nameArr.join(',<br />'),
+        html: nameArr.map(escapeHtml).join(',<br />'),
       })
     : ''
 
@@ -131,7 +132,7 @@ export const getRecallBankruptcyTemplate = ({
 
   const divisionMeetingCell = parsedMeetingDate
     ? getTableCell({
-        text: [formattedWeekday, parsedMeetingDate, formattedMeetingTime].join(
+        html: [formattedWeekday, parsedMeetingDate, formattedMeetingTime].join(
           '<br />',
         ),
       })
