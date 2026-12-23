@@ -2,6 +2,7 @@ import {
   buildPartnerClientApplicationDecisionHtml,
   buildPartnerClientApplicationDecisionSubject,
   buildPartnerClientApplicationDecisionText,
+  PARTNER_CLIENT_INSTRUCTIONS_URL,
 } from './partner-client-application-decision.template'
 
 describe('partner client application decision mail', () => {
@@ -49,6 +50,21 @@ describe('partner client application decision mail', () => {
     expect(
       buildPartnerClientApplicationDecisionText(rejected(null)),
     ).not.toContain('Ástæða')
+  })
+
+  it('points an approved applicant to the instructions page', () => {
+    const url = PARTNER_CLIENT_INSTRUCTIONS_URL
+
+    expect(buildPartnerClientApplicationDecisionHtml(approved)).toContain(
+      `<a href="${url}">${url}</a>`,
+    )
+    expect(buildPartnerClientApplicationDecisionText(approved)).toContain(url)
+    expect(
+      buildPartnerClientApplicationDecisionHtml(rejected('Vantar gögn')),
+    ).not.toContain(url)
+    expect(
+      buildPartnerClientApplicationDecisionText(rejected(null)),
+    ).not.toContain(url)
   })
 
   it('points a rejected applicant to apply again', () => {
