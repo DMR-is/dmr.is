@@ -241,6 +241,21 @@ describe('company-import parser', () => {
     expect(result.rows.map((r) => r.nationalId)).toEqual([kt2])
   })
 
+  it('rejects an ISAT cell too long to read whole, though its digits fit', async () => {
+    const result = await parseCompanyImport(
+      await buildBook([row({ isat: `4939${'x'.repeat(5000)}0` })]),
+    )
+
+    expect(result.rows).toEqual([])
+    expect(result.errors).toEqual([
+      {
+        row: 2,
+        nationalId: kt1,
+        reason: 'ISAT is longer than 256 characters',
+      },
+    ])
+  })
+
   it('applies no row of a duplicated kennitala when one of them is too long', async () => {
     const result = await parseCompanyImport(
       await buildBook([row({ name: 'N'.repeat(257) }), row()]),

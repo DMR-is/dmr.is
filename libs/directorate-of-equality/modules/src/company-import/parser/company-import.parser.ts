@@ -22,6 +22,7 @@ import {
   ArchiveTooLargeError,
   assertArchiveWithinBudget,
   loadWorkbook,
+  MAX_CELL_TEXT_LENGTH,
   MAX_INFLATED_ARCHIVE_BYTES,
   WorkbookLimitEnum,
   WorkbookLimitError,
@@ -238,13 +239,17 @@ export const parseCompanyImport = async (
 
     const address = cellStr(rowNo, HEADERS.address)
     const postcodeCode = cellStr(rowNo, HEADERS.postcode)
-    const isatCategoryCode = normalizeIsatCode(cellStr(rowNo, HEADERS.isat))
+    const rawIsat = cellStr(rowNo, HEADERS.isat)
+    const isatCategoryCode = normalizeIsatCode(rawIsat)
     const tooLong = [
       { header: HEADERS.name, text: name },
       { header: HEADERS.address, text: address },
       { header: HEADERS.postcode, text: postcodeCode },
       { header: HEADERS.isat, text: isatCategoryCode },
-    ].find(({ text }) => text && text.length > MAX_FIELD_LENGTH)
+      // The load cut this cell, and the code keeps only its digits: the part
+      // that was cut off may have held some of them.
+      { header: HEADERS.isat, text: rawIsat, max: MAX_CELL_TEXT_LENGTH },
+    ].find(({ text, max = MAX_FIELD_LENGTH }) => text && text.length > max)
     if (tooLong) {
       errors.push({
         row: rowNo,

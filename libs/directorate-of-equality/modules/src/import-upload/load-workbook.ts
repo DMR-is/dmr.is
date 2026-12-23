@@ -42,10 +42,17 @@ const MAX_NAMED_CELLS = 1_000_000
  * Longest text an importer accepts from one cell. The longest text in the salary
  * report template is 733 characters.
  *
- * Longer text is cut to one character more than this, which is enough for an
- * importer to see that it is too long.
+ * Longer text is cut to this length and {@link CUT_TEXT_MARKER} is added, so an
+ * importer sees one character more than it accepts and refuses the text.
  */
 export const MAX_CELL_TEXT_LENGTH = 5_000
+
+/**
+ * Ends every text that was cut. Not whitespace, so trimming the text cannot
+ * bring it back within the limit, and not a digit, so the text is no number or
+ * code either.
+ */
+const CUT_TEXT_MARKER = '…'
 
 /**
  * What ExcelJS is told to leave out: the parts of a sheet that no importer reads,
@@ -215,8 +222,12 @@ const keepReadableNames = (
   }
 }
 
-const shortenText = (text: string): string =>
-  text.trim().slice(0, MAX_CELL_TEXT_LENGTH + 1)
+const shortenText = (text: string): string => {
+  const trimmed = text.trim()
+  return trimmed.length > MAX_CELL_TEXT_LENGTH
+    ? trimmed.slice(0, MAX_CELL_TEXT_LENGTH) + CUT_TEXT_MARKER
+    : trimmed
+}
 
 /**
  * Trim and cut a text value. Rich text becomes one run and stays rich text,

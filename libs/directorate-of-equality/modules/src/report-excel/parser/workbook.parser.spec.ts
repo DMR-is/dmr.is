@@ -2082,6 +2082,28 @@ describe('parseWorkbook', () => {
       )
     })
 
+    it('refuses a description that is cut where it has a space or line break', async () => {
+      const wb = await freshTemplate()
+      writeEmployeeRow(wb, 1, EMPLOYEE)
+      fillCriteriaAndSubCriteria(wb)
+      wb.getWorksheet('Viðmið')!.getCell('D6').value =
+        `${'l'.repeat(5000)} meiri texti`
+      wb.getWorksheet('Undirviðmið')!.getCell('K7').value =
+        `${'þ'.repeat(5000)}\nmeiri texti`
+
+      // BYTE PATH: the load does the cutting.
+      const { message } = await expectBadRequest(
+        parseWorkbook(await serialize(wb)),
+      )
+
+      expect(message).toEqual(
+        expect.arrayContaining([
+          'Blað: Viðmið (röð 6, dálkur D) – Textinn í „Lýsing“ er of langur; hann má vera að hámarki 5000 stafir',
+          'Blað: Undirviðmið (röð 7, dálkur K) – Textinn í „Þrep 2“ er of langur; hann má vera að hámarki 5000 stafir',
+        ]),
+      )
+    })
+
     it('accepts text of exactly the longest length', async () => {
       const wb = await freshTemplate()
       const role = 's'.repeat(256)

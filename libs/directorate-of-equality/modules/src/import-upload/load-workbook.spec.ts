@@ -1,5 +1,6 @@
 import ExcelJS from 'exceljs'
 
+import { readNumber } from '../report-excel/parser/cell'
 import { TEMPLATE_BASE64 } from '../report-excel/template-data'
 import {
   loadWorkbook,
@@ -131,6 +132,31 @@ describe('loadWorkbook', () => {
     })
 
     expect(workbook.worksheets[0].getCell('C1').value).toBe('Fyrirsögn')
+  })
+
+  it('cuts long text so that it stays too long once trimmed', async () => {
+    const kept = 'a'.repeat(5_000)
+    const source = new ExcelJS.Workbook()
+    const sheet = source.addWorksheet('Gögn')
+    sheet.getCell('A1').value = `${kept} meiri texti`
+    sheet.getCell('A2').value = `${kept}\nmeiri texti`
+    sheet.getCell('A3').value = { richText: [{ text: `${kept} meiri` }] }
+    sheet.getCell('A4').value = `12${' '.repeat(5_000)}x`
+    sheet.getCell('A5').value = ` ${kept} `
+
+    const workbook = await loadWorkbook(await write(source), {
+      definedNames: [],
+    })
+
+    const [loaded] = workbook.worksheets
+    expect(loaded.getCell('A1').value).toBe(`${kept}…`)
+    expect(loaded.getCell('A2').value).toBe(`${kept}…`)
+    expect(loaded.getCell('A3').value).toEqual({
+      richText: [{ text: `${kept}…` }],
+    })
+    // Cut on a space, a number would otherwise read as 12.
+    expect(readNumber(loaded.getCell('A4'))).toBeNull()
+    expect(loaded.getCell('A5').value).toBe(kept)
   })
 
   it('refuses a workbook with more than 100 sheets', async () => {
