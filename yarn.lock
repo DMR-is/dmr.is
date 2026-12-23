@@ -3983,6 +3983,7 @@ __metadata:
     "@dmr.is/constants": "npm:*"
     "@dmr.is/island-auth-nest": "npm:*"
     "@dmr.is/logging": "npm:*"
+    "@dmr.is/shared-middleware": "npm:*"
     "@dmr.is/types": "npm:*"
     "@dmr.is/utils-server": "npm:*"
     "@dmr.is/utils-shared": "npm:*"
@@ -4849,6 +4850,7 @@ __metadata:
     uuid: "npm:^11.1.1"
   peerDependencies:
     "@nestjs/common": ^11.1.29
+    sequelize: 6.37.8
     sequelize-typescript: 2.1.6
   languageName: unknown
   linkType: soft
