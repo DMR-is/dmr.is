@@ -7,28 +7,55 @@ import { atReykjavik } from '@dmr.is/utils-shared/date/calendarDate'
 import { ICELANDIC_WEEKDAYS_POSSESIVE_MAP } from '../constants'
 import { BaseSettlement } from './types'
 
+/**
+ * Plain text as HTML that shows the text exactly as it was typed.
+ *
+ * The five entities this function writes are kept when they are already in the
+ * value: older foreclosures are stored escaped, and escaping them again would
+ * show "&amp;" to the reader and add characters to the text the fee is counted
+ * from.
+ */
+export const escapeHtml = (value?: string | null): string =>
+  (value ?? '')
+    .replace(/&(?!(?:amp|lt|gt|quot|#39);)/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+
+/**
+ * What goes inside an element: `text` is plain text and is escaped, `html` is
+ * finished HTML and is inserted unchanged. Escape each value yourself, with
+ * `escapeHtml`, before you join it into `html`.
+ */
+type ElementContent =
+  | { text?: string | null; html?: never }
+  | { html: string; text?: never }
+
 type GetElementOptions = {
   as?: keyof HTMLElementTagNameMap
   className?: string
 }
 
-type GetElementProps = {
-  text?: string | null
+type GetElementProps = ElementContent & {
   options?: GetElementOptions
 }
 
+const getContentHtml = ({ text, html }: ElementContent): string =>
+  html ?? escapeHtml(text)
+
 export const getElement = ({
-  text = '',
   options = { as: 'p', className: '' },
+  ...content
 }: GetElementProps): string => {
   // must use this fallback, if options are passed wihout as, it should default to 'p'
   const tag = options.as || 'p'
-  return `<${tag}${isString(options.className) ? ` class="${options.className}"` : ''}>${text}</${tag}>`
+  return `<${tag}${isString(options.className) ? ` class="${options.className}"` : ''}>${getContentHtml(content)}</${tag}>`
 }
 
 export function getTableHeaderCell(text: string): string {
   const strongElement = getElement({ text, options: { as: 'strong' } })
-  const tableHeader = getElement({ text: strongElement, options: { as: 'td' } })
+  const tableHeader = getElement({ html: strongElement, options: { as: 'td' } })
 
   return tableHeader
 }
@@ -39,22 +66,24 @@ type GetTableCellOptions = {
   bold?: boolean
 }
 
-type GetTableCellProps = {
-  text?: string
+type GetTableCellProps = ElementContent & {
   options?: GetTableCellOptions
 }
 
 export function getTableCell({
-  text = '',
   options = { heading: '', italic: false, bold: false },
+  ...content
 }: GetTableCellProps): string {
-  let headingText = options.heading
+  let headingHtml = escapeHtml(options.heading)
   if (options.italic)
-    headingText = getElement({ text: headingText, options: { as: 'i' } })
+    headingHtml = getElement({ html: headingHtml, options: { as: 'i' } })
   if (options.bold)
-    headingText = getElement({ text: headingText, options: { as: 'strong' } })
-  const inner = isNotEmpty(headingText) ? `${headingText} ${text}` : text
-  return getElement({ text: inner, options: { as: 'td' } })
+    headingHtml = getElement({ html: headingHtml, options: { as: 'strong' } })
+  const contentHtml = getContentHtml(content)
+  const inner = isNotEmpty(headingHtml)
+    ? `${headingHtml} ${contentHtml}`
+    : contentHtml
+  return getElement({ html: inner, options: { as: 'td' } })
 }
 
 /**
@@ -76,14 +105,6 @@ export const getStatementLocation = (settlement?: BaseSettlement) => {
       return settlement?.liquidatorLocation || ''
   }
 }
-
-export const escapeHtml = (value?: string | null): string =>
-  (value ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;')
 
 /**
  * The href for a liquidator-supplied web address, or null when it cannot be

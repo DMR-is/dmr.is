@@ -1,5 +1,6 @@
 import { BadRequestException, Inject, Injectable } from '@nestjs/common'
 
+import { escapeHtml } from '@dmr.is/legal-gazette-html'
 import { type Logger, LOGGER_PROVIDER } from '@dmr.is/logging'
 import { formatNationalId } from '@dmr.is/utils-server/formatting'
 import { formatDate } from '@dmr.is/utils-server/serverUtils'
@@ -252,13 +253,13 @@ export class CompanyService implements ICompanyService {
           <tr>
             <td>
               <i>Nafn</i>
-              ${body.name}
+              ${escapeHtml(body.name)}
             </td>
           </tr>
           <tr>
             <td>
               <i>Kt.: </i>
-              ${body.nationalId}
+              ${escapeHtml(body.nationalId)}
             </td>
           </tr>
           <tr>
@@ -270,37 +271,37 @@ export class CompanyService implements ICompanyService {
           <tr>
             <td>
               <i>Heimilisfang: </i>
-              ${body.registeredAddress}
+              ${escapeHtml(body.registeredAddress)}
             </td>
           </tr>
           <tr>
             <td>
               <i>Eigendur: </i>
-              ${creators}
+              ${escapeHtml(creators)}
             </td>
           </tr>
           <tr>
             <td>
               <i>Tilgangur</i>
-              ${body.purpose}
+              ${escapeHtml(body.purpose)}
             </td>
           </tr>
           <tr>
             <td>
               <i>Skattaðlid: </i>
-              ${body.taxMembership}
+              ${escapeHtml(body.taxMembership)}
             </td>
           </tr>
           <tr>
             <td>
               <i>Firmaritun: </i>
-              ${body.firmWriting}
+              ${escapeHtml(body.firmWriting)}
             </td>
           </tr>
           <tr>
             <td>
               <i>Prókúruumboð: </i>
-              ${procurators}
+              ${escapeHtml(procurators)}
             </td>
           </tr>
           ${additionalProperties
@@ -308,8 +309,8 @@ export class CompanyService implements ICompanyService {
               ({ key, value }) => `
               <tr>
                 <td>
-                  <i>${key}: </i>
-                  ${value}
+                  <i>${escapeHtml(key)}: </i>
+                  ${escapeHtml(value)}
                 </td>
               </tr>
             `,
@@ -373,19 +374,19 @@ export class CompanyService implements ICompanyService {
           <tr>
             <td>
               <i>Félagið heitir: </i>
-              ${body.name}
+              ${escapeHtml(body.name)}
             </td>
           </tr>
           <tr>
             <td>
               <i>Kt.: </i>
-              ${formatNationalId(body.nationalId)}
+              ${escapeHtml(formatNationalId(body.nationalId))}
             </td>
           </tr>
           <tr>
             <td>
               <i>Heimili og varnarþing: </i>
-              ${body.registeredAddress}
+              ${escapeHtml(body.registeredAddress)}
             </td>
           </tr>
           <tr>
@@ -397,7 +398,7 @@ export class CompanyService implements ICompanyService {
           <tr>
             <td>
               <i>Stofnendur: </i>
-              ${creators}
+              ${escapeHtml(creators)}
             </td>
           </tr>
           <tr>
@@ -408,13 +409,13 @@ export class CompanyService implements ICompanyService {
           </tr>
           <tr>
             <td>
-              ${boardMembers}
+              ${escapeHtml(boardMembers)}
             </td>
           </tr>
           <tr>
             <td>
               <i>Firmað ritar: </i>
-              ${body.signature}
+              ${escapeHtml(body.signature)}
             </td>
           </tr>
           ${
@@ -422,7 +423,7 @@ export class CompanyService implements ICompanyService {
               ? `<tr>
               <td>
                 <i>Framkvæmdarstjórn</i>
-                ${executiveBoardMembers}
+                ${escapeHtml(executiveBoardMembers)}
               </td>
             </tr>`
               : ''
@@ -430,13 +431,13 @@ export class CompanyService implements ICompanyService {
           <tr>
             <td>
               <i>Prókúruumboð: </i>
-              ${body.procurationHolders?.map((ph) => formatParty(ph)).join(', ') || ''}
+              ${escapeHtml(body.procurationHolders?.map((ph) => formatParty(ph)).join(', '))}
             </td>
           </tr>
           <tr>
             <td>
               <i>Skoðunarmaður/endurskoðandi: </i>
-              ${body.auditors.map((a) => formatParty(a)).join(', ')}
+              ${escapeHtml(body.auditors.map((a) => formatParty(a)).join(', '))}
             </td>
           </tr>
           <tr>
@@ -448,7 +449,7 @@ export class CompanyService implements ICompanyService {
           <tr>
             <td>
               <i>Tilgangur: </i>
-              ${body.purpose}
+              ${escapeHtml(body.purpose)}
             </td>
           </tr>
           <tr>

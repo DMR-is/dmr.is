@@ -380,6 +380,30 @@ describe('AdvertPublishedListener', () => {
         )
         expect(logger.error).not.toHaveBeenCalled()
       })
+      it('should show the type and title as typed in the email', async () => {
+        const event = createMockEvent({
+          advert: {
+            title: 'Jón & "Vör" < 5',
+            type: { title: 'Skipti & sala' },
+          } as unknown as AdvertPublishedEvent['advert'],
+        })
+        // createMockEvent spreads the overrides last, so fill in the rest
+        event.advert = createMockAdvert(
+          event.advert,
+        ) as unknown as AdvertPublishedEvent['advert']
+
+        await listener.sendEmailNotification(event)
+
+        expect(sesService.sendMail).toHaveBeenCalledWith(
+          expect.objectContaining({
+            html: expect.stringContaining(
+              '<h3>LB-001/2024 - Skipti &amp; sala Jón &amp; &quot;Vör&quot; &lt; 5</h3>',
+            ),
+            subject:
+              'Auglýsing LB-001/2024 - Skipti & sala Jón & "Vör" < 5 hefur verið útgefin',
+          }),
+        )
+      })
       it('should skip email sending when no communication channels exist', async () => {
         const event = createMockEvent()
         ;(event.advert as any).communicationChannels = []

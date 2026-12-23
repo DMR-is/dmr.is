@@ -2,6 +2,7 @@ import { isNotEmpty } from 'class-validator'
 
 import { DivisionMeetingDeceasedTemplateProps } from './types'
 import {
+  escapeHtml,
   formatNationalId,
   getElement,
   getTableCell,
@@ -29,7 +30,7 @@ export function getDivisionMeetingDeceasedTemplate({
   ].filter(isNotEmpty)
 
   const nameCell = nameArr.length
-    ? getTableCell({ text: nameArr.join('<br />') })
+    ? getTableCell({ html: nameArr.map(escapeHtml).join('<br />') })
     : ''
 
   const [parsedMeetingDate, _eeee, parsedMeetingTime] =
@@ -37,7 +38,7 @@ export function getDivisionMeetingDeceasedTemplate({
 
   const meetingCell = parsedMeetingDate
     ? getTableCell({
-        text: [parsedMeetingDate, parsedMeetingTime].join('<br />'),
+        html: [parsedMeetingDate, parsedMeetingTime].join('<br />'),
       })
     : ''
 

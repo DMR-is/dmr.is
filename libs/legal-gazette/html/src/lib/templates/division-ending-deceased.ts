@@ -4,6 +4,7 @@ import { amountFormat } from '@dmr.is/utils-shared/format/number'
 
 import { DivisionEndingTemplateProps } from './types'
 import {
+  escapeHtml,
   formatNationalId,
   getElement,
   getTableCell,
@@ -37,9 +38,10 @@ export function getDivisionEndingDeceasedTemplate({
     settlementNationalId ? `kt. ${formatNationalId(settlementNationalId)}` : '',
   ]
     .filter(isNotEmpty)
+    .map(escapeHtml)
     .join(', <br />')
 
-  const settlementCell = getTableCell({ text: settlementMarkup })
+  const settlementCell = getTableCell({ html: settlementMarkup })
 
   const declaredClaimsCell = getTableCell({
     text: settlementDeclaredClaims
