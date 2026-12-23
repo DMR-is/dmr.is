@@ -60,7 +60,7 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@dmr.is/regulations-tools": "1.0.0-next.14",
+    "@dmr.is/regulations-tools": "1.0.0-next.15",
     "@nestjs/testing": "^11.1.29",
     "@types/express": "^5.0.0",
     "@types/lodash": "^4.14.160",
