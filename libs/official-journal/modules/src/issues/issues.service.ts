@@ -11,6 +11,7 @@ import {
   handlePdfAdditions,
 } from '@dmr.is/utils-server/serverUtils'
 import { cleanLegacyHtml } from '@dmr.is/utils-shared/html/cleanLegacyHtml'
+import { escapeHtml } from '@dmr.is/utils-shared/html/escapeHtml'
 
 import { caseAdditionMigrate } from '../case/migrations/case-addition.migrate'
 import { AdvertModel } from '../journal/models'
@@ -169,7 +170,7 @@ export class IssusesService implements IIssuesService {
                     return `
                       <tr>
                         <td align="center">${advert.serialNumber}</td>
-                        <td>${title}</td>
+                        <td>${escapeHtml(title)}</td>
                       </tr>
                     `
                   })

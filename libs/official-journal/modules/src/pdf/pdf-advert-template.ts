@@ -1,3 +1,6 @@
+import { escapeHtml } from '@dmr.is/utils-shared/html/escapeHtml'
+import { sanitizeAdvertPdfHtml } from '@dmr.is/utils-shared/html/sanitizeAdvertPdfHtml'
+
 type AdvertTemplateProps = {
   type?: string
   title?: string
@@ -9,6 +12,10 @@ type AdvertTemplateProps = {
   correction?: string
 }
 
+/**
+ * `title` and `type` are plain text. The other parts are HTML and are cleaned
+ * here, so the stored HTML can go in as it is.
+ */
 export const advertPdfTemplate = ({
   type = '',
   title = '',
@@ -19,25 +26,26 @@ export const advertPdfTemplate = ({
   subSignature = '',
   correction = '',
 }: AdvertTemplateProps) => {
-  const publishSignature = subSignature ?? ''
+  const titleText = escapeHtml(title)
+  const publishedMarkup = sanitizeAdvertPdfHtml(subSignature + correction)
   return `
-    <title>${title}</title>
-    <div class="regulation__prefix">${type?.toUpperCase()}</div>
-    <h1 class="regulation__title">${title}</h1>
+    <title>${titleText}</title>
+    <div class="regulation__prefix">${escapeHtml(type?.toUpperCase())}</div>
+    <h1 class="regulation__title">${titleText}</h1>
     <div class="regulation__text">
-      ${content}
+      ${sanitizeAdvertPdfHtml(content)}
       <section class="regulation__signature${hiddenSignature ? ' hidden' : ''}">
-        ${signature}
-        ${!additions ? publishSignature + correction : ''}
+        ${sanitizeAdvertPdfHtml(signature)}
+        ${!additions ? publishedMarkup : ''}
       </section>
     </div>
     ${
       additions
         ? `
     <div class="appendixes">
-      ${additions}
+      ${sanitizeAdvertPdfHtml(additions)}
       <section class="regulation__signature${hiddenSignature ? ' hidden' : ''}">
-        ${publishSignature + correction}
+        ${publishedMarkup}
       </section>
     </div>`
         : ''
