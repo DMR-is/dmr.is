@@ -2,6 +2,7 @@ import { execute as htmldiff } from '@dmr.is/regulations-tools/htmldiff-js'
 import getStructuredDiff from '@dmr.is/regulations-tools/structuredDiff-server'
 
 import { HTMLText, PlainText } from '../routes/types'
+import { escapeHtml } from './escapeHtml'
 
 /**
  * Diffs two versions of regulation HTML (text, comments or an appendix).
@@ -14,9 +15,6 @@ import { HTMLText, PlainText } from '../routes/types'
  */
 export const getHtmlDiff = (older: HTMLText, newer: HTMLText): HTMLText =>
   older === newer ? newer : getStructuredDiff(older, newer).diff
-
-const toHTML = (textContent: PlainText) =>
-  textContent.replace(/>/g, '&gt;') as HTMLText
 
 /**
  * Word diff of two plain-text values, such as titles. They have no structure
@@ -31,7 +29,7 @@ export const getTextContentDiff = (
   newer: PlainText,
 ): HTMLText =>
   older === newer
-    ? toHTML(newer)
-    : (htmldiff(toHTML(older), toHTML(newer))
+    ? escapeHtml(newer)
+    : (htmldiff(escapeHtml(older), escapeHtml(newer))
         .replace(/<del [^>]+>\n*<\/del>/g, '')
         .replace(/<ins [^>]+>\n*<\/ins>/g, '') as HTMLText)

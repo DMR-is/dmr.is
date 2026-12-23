@@ -28,7 +28,6 @@ import {
   Appendix,
   HTMLText,
   ISODateTime,
-  PlainText,
   RegName,
   RegQueryName,
   Regulation,
@@ -36,7 +35,9 @@ import {
   RegulationMaybeDiff,
   RegulationRedirect,
 } from '../routes/types'
+import { escapeHtml } from '../utils/escapeHtml'
 import { formatDate as fmt } from '../utils/misc'
+import { sanitizeRegulationHtml } from '../utils/sanitizeRegulationHtml'
 import { fetchModifiedDate, getRegulation } from './Regulation'
 
 import {
@@ -66,9 +67,6 @@ export type InputRegulation = Pick<
 }
 
 // ---------------------------------------------------------------------------
-
-const sanitizeTextContent = (text: PlainText): HTMLText =>
-  text.replace(/&/, '&amp;').replace(/</g, '&lt;') as HTMLText
 
 const fylgiskjalClass = (txt: string) => {
   const hasFylgiskjal = /^Fylgiskjal(\s|$)/i.test(txt)
@@ -190,22 +188,33 @@ if (!cssPath) {
 }
 const CSS = fs.readFileSync(cssPath, 'utf8')
 
+/**
+ * What the page may load. Scripts stay allowed, because pagedjs-cli lays the
+ * pages out with its own.
+ */
+const CONTENT_SECURITY_POLICY = [
+  "frame-src 'none'",
+  "connect-src 'none'",
+  "object-src 'none'",
+  "base-uri 'none'",
+  "form-action 'none'",
+  'img-src https: data:',
+].join('; ')
+
 const pdfTmplate = (
   regulation: RegulationMaybeDiff | InputRegulation,
   draft?: boolean,
 ) => {
-  const {
-    name,
-    text,
-    appendixes,
-    comments = '',
-    publishedDate,
-    pdfVersion,
-  } = regulation
+  const { name, appendixes, comments = '', publishedDate } = regulation
 
-  const title = regulation.showingDiff
-    ? regulation.title
-    : sanitizeTextContent(regulation.title)
+  // The titles in a diff are HTML, with the changes marked. Others are text.
+  const titleToHtml = (title: string) =>
+    regulation.showingDiff
+      ? sanitizeRegulationHtml(title as HTMLText)
+      : escapeHtml(title)
+
+  const title = titleToHtml(regulation.title)
+  const pdfVersion = escapeHtml(regulation.pdfVersion ?? '')
   const nameStr = name && prettyName(name)
 
   let statusText: string | undefined
@@ -222,11 +231,11 @@ const pdfTmplate = (
     ? `<a class="pdfurl" href="${pdfVersion}">${pdfVersion}</a>`
     : ''
 
-  const ministrySignature = `${
-    regulation.ministry
-      ? `<section class="signature"><p>${regulation.ministry},<pre>                          </pre></p></section>`
+  // Only drafts are signed, and their ministry is a name.
+  const ministrySignature =
+    draft && typeof regulation.ministry === 'string' && regulation.ministry
+      ? `<section class="signature"><p>${escapeHtml(regulation.ministry)},<pre>                          </pre></p></section>`
       : ''
-  }`
 
   const titleSub = title.replace(/^Reglugerð /, '')
 
@@ -234,6 +243,7 @@ const pdfTmplate = (
 <html>
   <head>
     <meta charset="utf-8">
+    <meta http-equiv="Content-Security-Policy" content="${CONTENT_SECURITY_POLICY}">
     <title>${title}</title>
     <style>${CSS}</style>
   </head>
@@ -251,20 +261,18 @@ const pdfTmplate = (
     <h1 class="regulation__title">${titleSub}</h1>
 
     <div class="regulation__text">
-      ${text}
-      ${draft ? ministrySignature : ''}
+      ${sanitizeRegulationHtml(regulation.text)}
+      ${ministrySignature}
     </div>
 
     ${appendixes.length ? '<div class="appendixes">' : ''}
     ${appendixes
       .map(
-        ({ title, text: aptext }) => `
+        ({ title, text }) => `
     <section class="appendix">
-      <h2 class="appendix__title${fylgiskjalClass(title)}">${
-        regulation.showingDiff ? title : sanitizeTextContent(title as PlainText)
-      }</h2>
+      <h2 class="appendix__title${fylgiskjalClass(title)}">${titleToHtml(title)}</h2>
       <div class="appendix__text">
-        ${aptext}
+        ${sanitizeRegulationHtml(text)}
       </div>
     </section>
     `,
@@ -278,7 +286,7 @@ const pdfTmplate = (
       `
     <section class="comments">
       <h2 class="comments__title">Athugasemdir ritstjóra</h2>
-      ${comments}
+      ${sanitizeRegulationHtml(comments)}
     </section>
     `
     }
