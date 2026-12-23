@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify'
 import { fastify as fast } from 'fastify'
+import { gunzipSync } from 'zlib'
 
 import { getRegulation } from '../db/Regulation'
 import { makeDraftPdf, makePublishedPdf } from '../db/RegulationPdf'
@@ -58,6 +59,22 @@ describe('regulationRoutes', () => {
     expect(res.json()).toEqual({ title: 'T' })
   })
 
+  // Compression finishes after the handler does, so this fails if a handler
+  // stops returning the reply that Fastify has to wait for.
+  it.each(DATA_URLS)('GET %s answers with a compressed body', async (url) => {
+    const regulation = { title: 'T'.repeat(5000) }
+    mockGetRegulation.mockResolvedValue({ regulation })
+    const res = await app.inject({
+      url,
+      headers: { 'accept-encoding': 'gzip' },
+    })
+    expect(res.statusCode).toBe(200)
+    expect(res.headers['content-encoding']).toBe('gzip')
+    expect(JSON.parse(gunzipSync(res.rawPayload).toString())).toEqual(
+      regulation,
+    )
+  })
+
   it.each(DATA_URLS)(
     'GET %s answers 500 when the lookup throws',
     async (url) => {
@@ -113,6 +130,8 @@ describe('regulationRoutes', () => {
         appendixes: [{ title: 'a', text: 'b' }],
       })
       expect(res.statusCode).toBe(200)
+      expect(res.headers['content-type']).toBe('application/pdf')
+      expect(res.body).toBe('%PDF')
     })
 
     it('answers 500 when the render throws', async () => {
