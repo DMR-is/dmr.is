@@ -3,8 +3,9 @@ import { GUARDS_METADATA } from '@nestjs/common/constants'
 
 import { ApiKeyKindEnum } from '@dmr.is/doe-shared'
 
-import { PartnerClientGuard } from '../../core/guards/partner-client/partner-client.guard'
-import { COMPANY_NATIONAL_ID_HEADER } from '../../core/guards/partner-company/partner-company.guard'
+import { PartnerClientGuard } from '#src/core/guards/partner-client/partner-client.guard'
+import { COMPANY_NATIONAL_ID_HEADER } from '#src/core/guards/partner-company/partner-company.guard'
+
 import { DelegationController } from './delegation.controller'
 
 const logger = {

@@ -2,19 +2,20 @@
 
 import { Box } from '@dmr.is/ui/components/island-is/Box'
 
+import { CompanyTimeline } from '#src/components/company/company-timeline/CompanyTimeline'
+import { InfoItems } from '#src/components/report/report-tabs/company-tab/InfoItems'
 import {
   CompanyDto,
   CompanySizeEnum,
   ReportTypeEnum,
-} from '../../../../gen/fetch'
-import { companiesText, reportText, sharedText } from '../../../../lib/text'
+} from '#src/gen/fetch/index'
+import { companiesText, reportText, sharedText } from '#src/lib/text'
 import {
   COMPANY_SIZE_LABEL,
   formatIsatCategory,
   formatNationalId,
-} from '../../../../lib/utils'
-import { InfoItems } from '../../../report/report-tabs/company-tab/InfoItems'
-import { CompanyTimeline } from '../../company-timeline/CompanyTimeline'
+} from '#src/lib/utils'
+
 import { CompanyDueDateField } from './CompanyDueDateField'
 import { CompanyEmailField } from './CompanyEmailField'
 import { CompanyRegisterStatusField } from './CompanyRegisterStatusField'

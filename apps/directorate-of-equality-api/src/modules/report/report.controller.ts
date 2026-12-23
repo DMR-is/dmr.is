@@ -33,9 +33,9 @@ import { type DMRUser } from '@dmr.is/island-auth-nest/dmrUser'
 import { PagingQuery } from '@dmr.is/shared-dto'
 import { TokenJwtAuthGuard } from '@dmr.is/shared-modules'
 
-import { DoeResponse } from '../../core/decorators/doe-response.decorator'
-import { AdminGuard } from '../../core/guards/admin/admin.guard'
-import { contentDisposition } from '../../core/http/content-disposition'
+import { DoeResponse } from '#src/core/decorators/doe-response.decorator'
+import { AdminGuard } from '#src/core/guards/admin/admin.guard'
+import { contentDisposition } from '#src/core/http/content-disposition'
 
 @Controller({ path: 'reports', version: '1' })
 @ApiTags('Reports')

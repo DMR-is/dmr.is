@@ -7,8 +7,8 @@ import { GridColumn } from '@dmr.is/ui/components/island-is/GridColumn'
 import { GridContainer } from '@dmr.is/ui/components/island-is/GridContainer'
 import { GridRow } from '@dmr.is/ui/components/island-is/GridRow'
 
-import { ReportContainer } from '../../../../containers/report/ReportContainer'
-import { trpc } from '../../../../lib/trpc/client/server'
+import { ReportContainer } from '#src/containers/report/ReportContainer'
+import { trpc } from '#src/lib/trpc/client/server'
 
 export default async function CasePage({
   params,

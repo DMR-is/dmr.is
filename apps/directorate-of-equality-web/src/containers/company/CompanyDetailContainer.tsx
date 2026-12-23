@@ -5,8 +5,9 @@ import { AlertMessage } from '@dmr.is/ui/components/island-is/AlertMessage'
 import { Box } from '@dmr.is/ui/components/island-is/Box'
 import { SkeletonLoader } from '@dmr.is/ui/components/island-is/SkeletonLoader'
 
-import { companiesText, serverErrorText } from '../../lib/text'
-import { useTRPC } from '../../lib/trpc/client/trpc'
+import { companiesText, serverErrorText } from '#src/lib/text'
+import { useTRPC } from '#src/lib/trpc/client/trpc'
+
 import { CompanyContainer } from './CompanyContainer'
 
 type CompanyDetailContainerProps = {

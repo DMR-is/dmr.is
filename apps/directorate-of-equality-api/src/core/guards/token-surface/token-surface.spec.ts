@@ -8,8 +8,9 @@ import { type DMRUser } from '@dmr.is/island-auth-nest/dmrUser'
 import {
   COMPANY_READ_TOKEN_SURFACE_METADATA,
   CompanyReadTokenSurface,
-} from '../../decorators/company-read-token-surface.decorator'
-import { SelfServiceTokenSurface } from '../../decorators/self-service-token-surface.decorator'
+} from '#src/core/decorators/company-read-token-surface.decorator'
+import { SelfServiceTokenSurface } from '#src/core/decorators/self-service-token-surface.decorator'
+
 import {
   assertCompanyToken,
   assertStaffToken,

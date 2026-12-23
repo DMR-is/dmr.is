@@ -7,8 +7,9 @@ import { Button } from '@dmr.is/ui/components/island-is/Button'
 
 import { Divider } from '@island.is/island-ui/core'
 
-import { ReportTypeEnum } from '../../../../../gen/fetch'
-import { reportText } from '../../../../../lib/text'
+import { ReportTypeEnum } from '#src/gen/fetch/index'
+import { reportText } from '#src/lib/text'
+
 import { TimelineEntry } from './TimelineEntry'
 import { TimelineItem } from './timelineHelpers'
 

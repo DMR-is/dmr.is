@@ -8,10 +8,10 @@ import { Stack } from '@dmr.is/ui/components/island-is/Stack'
 import { Text } from '@dmr.is/ui/components/island-is/Text'
 import { Table } from '@dmr.is/ui/components/Tables/Table'
 
-import { type RecentDeliveryDto } from '../../gen/fetch/types.gen'
-import { formatDateIS, formatTimeIS } from '../../lib/constants'
-import { noticeIssuesText } from '../../lib/text'
-import { useTRPC } from '../../lib/trpc/client/trpc'
+import { type RecentDeliveryDto } from '#src/gen/fetch/types.gen'
+import { formatDateIS, formatTimeIS } from '#src/lib/constants'
+import { noticeIssuesText } from '#src/lib/text'
+import { useTRPC } from '#src/lib/trpc/client/trpc'
 
 import { type ColumnDef } from '@tanstack/react-table'
 

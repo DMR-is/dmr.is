@@ -6,8 +6,8 @@ import {
 import { type DMRUser } from '@dmr.is/island-auth-nest/dmrUser'
 import { type Logger } from '@dmr.is/logging'
 
-import { COMPANY_READ_TOKEN_SURFACE_METADATA } from '../../decorators/company-read-token-surface.decorator'
-import { SELF_SERVICE_TOKEN_SURFACE_METADATA } from '../../decorators/self-service-token-surface.decorator'
+import { COMPANY_READ_TOKEN_SURFACE_METADATA } from '#src/core/decorators/company-read-token-surface.decorator'
+import { SELF_SERVICE_TOKEN_SURFACE_METADATA } from '#src/core/decorators/self-service-token-surface.decorator'
 
 /**
  * Which IDS tokens each caller surface accepts.

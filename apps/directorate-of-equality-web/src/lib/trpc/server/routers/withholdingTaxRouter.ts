@@ -1,4 +1,5 @@
-import { zGetWithholdingTaxJobCountsPath } from '../../../../gen/fetch/zod.gen'
+import { zGetWithholdingTaxJobCountsPath } from '#src/gen/fetch/zod.gen'
+
 import { protectedProcedure, router } from '../trpc'
 
 /**

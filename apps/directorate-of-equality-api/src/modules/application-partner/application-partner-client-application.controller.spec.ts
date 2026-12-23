@@ -4,14 +4,15 @@ import {
   NotFoundException,
 } from '@nestjs/common'
 
-import { PartnerApplicantGuard } from '../../core/guards/partner-applicant/partner-applicant.guard'
+import { PartnerApplicantGuard } from '#src/core/guards/partner-applicant/partner-applicant.guard'
 import {
   assertIdentityGuarded,
   assertTokenSurface,
   ISLAND_IS_APPLICATION_SCOPE,
   ISLAND_IS_SALARY_APPLICATION_SCOPE,
   MY_PAGES_SCOPE,
-} from '../../core/guards/token-surface/token-surface.testing'
+} from '#src/core/guards/token-surface/token-surface.testing'
+
 import { ApplicationPartnerClientApplicationController } from './application-partner-client-application.controller'
 
 /**

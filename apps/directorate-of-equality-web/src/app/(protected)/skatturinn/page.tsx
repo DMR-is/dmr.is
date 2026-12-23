@@ -1,10 +1,10 @@
 import { Hero } from '@dmr.is/ui/components/Hero/Hero'
 import { Box } from '@dmr.is/ui/components/island-is/Box'
 
-import { WithholdingTaxContainer } from '../../../containers/withholding-tax/WithholdingTaxContainer'
-import { requireNavAccess } from '../../../lib/auth/requireNavAccess'
-import { NAV_PATHS } from '../../../lib/constants'
-import { headerText, withholdingTaxText } from '../../../lib/text'
+import { WithholdingTaxContainer } from '#src/containers/withholding-tax/WithholdingTaxContainer'
+import { requireNavAccess } from '#src/lib/auth/requireNavAccess'
+import { NAV_PATHS } from '#src/lib/constants'
+import { headerText, withholdingTaxText } from '#src/lib/text'
 
 export default async function SkatturinnPage() {
   await requireNavAccess(NAV_PATHS.skatturinn)

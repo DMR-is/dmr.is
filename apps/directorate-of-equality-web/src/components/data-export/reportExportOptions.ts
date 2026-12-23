@@ -1,4 +1,4 @@
-import { sharedText } from '../../lib/text'
+import { sharedText } from '#src/lib/text'
 
 export type ReportFilterOption = { value: string; label: string }
 

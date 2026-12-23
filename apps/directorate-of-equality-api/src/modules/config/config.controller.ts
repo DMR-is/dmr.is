@@ -20,9 +20,9 @@ import { isMailboxDeliveryEnabled } from '@dmr.is/doe-modules/mailbox-delivery'
 import { type UserModel } from '@dmr.is/doe-modules/user'
 import { TokenJwtAuthGuard } from '@dmr.is/shared-modules'
 
-import { DoeResponse } from '../../core/decorators/doe-response.decorator'
-import { AdminGuard } from '../../core/guards/admin/admin.guard'
-import { RequireAdminRoleGuard } from '../../core/guards/admin-role/require-admin-role.guard'
+import { DoeResponse } from '#src/core/decorators/doe-response.decorator'
+import { AdminGuard } from '#src/core/guards/admin/admin.guard'
+import { RequireAdminRoleGuard } from '#src/core/guards/admin-role/require-admin-role.guard'
 
 @Controller({
   path: 'config',

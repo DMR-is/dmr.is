@@ -14,10 +14,11 @@ import { Text } from '@dmr.is/ui/components/island-is/Text'
 import { toast } from '@dmr.is/ui/components/island-is/ToastContainer'
 import { Modal } from '@dmr.is/ui/components/Modal/Modal'
 
-import { ApiKeyDto } from '../../../../gen/fetch'
-import { formatDateIS } from '../../../../lib/constants'
-import { companiesText, serverErrorText } from '../../../../lib/text'
-import { useTRPC } from '../../../../lib/trpc/client/trpc'
+import { ApiKeyDto } from '#src/gen/fetch/index'
+import { formatDateIS } from '#src/lib/constants'
+import { companiesText, serverErrorText } from '#src/lib/text'
+import { useTRPC } from '#src/lib/trpc/client/trpc'
+
 import { IssueApiKeyModal } from './IssueApiKeyModal'
 
 import { useMutation, useQueryClient } from '@tanstack/react-query'

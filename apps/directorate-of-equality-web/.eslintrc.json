@@ -18,6 +18,12 @@
                 "name": "@dmr.is/logging",
                 "message": "Use @dmr.is/logging-next in Next.js applications for Edge Runtime compatibility"
               }
+            ],
+            "patterns": [
+              {
+                "group": ["../../**", "../.."],
+                "message": "Use the package's own subpath import, #src/... (package.json \"imports\"), instead of a relative path that climbs two or more folders."
+              }
             ]
           }
         ]
@@ -35,6 +41,12 @@
               "date-fns/locale",
               "styled-components",
               "."
+            ],
+            "patterns": [
+              {
+                "group": ["../../**", "../.."],
+                "message": "Use the package's own subpath import, #src/... (package.json \"imports\"), instead of a relative path that climbs two or more folders."
+              }
             ]
           }
         ]

@@ -7,7 +7,8 @@ import { decodeJwt } from 'jose'
 import { appAuthCookies } from '@dmr.is/auth/sessionCookies'
 import { getLogger } from '@dmr.is/logging-next'
 
-import { getMyUser } from '../../gen/fetch/sdk.gen'
+import { getMyUser } from '#src/gen/fetch/sdk.gen'
+
 import { getDoEClient } from '../api/createClient'
 import {
   AUTH_COOKIE_PREFIX,

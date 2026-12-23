@@ -6,8 +6,8 @@ import {
   UnauthorizedException,
 } from '@nestjs/common'
 
-import { ApiKeyContext } from '../../../modules/api-key/api-key.types'
-import { IApiKeyVerifyService } from '../../../modules/api-key/api-key-verify.service.interface'
+import { ApiKeyContext } from '#src/modules/api-key/api-key.types'
+import { IApiKeyVerifyService } from '#src/modules/api-key/api-key-verify.service.interface'
 
 export type ApiKeyRequest = {
   headers: Record<string, string | string[] | undefined>

@@ -11,7 +11,7 @@ import { Button } from '@dmr.is/ui/components/island-is/Button'
 import { GridContainer } from '@dmr.is/ui/components/island-is/GridContainer'
 import { ProblemTemplate } from '@dmr.is/ui/components/island-is/ProblemTemplate'
 
-import { serverErrorText } from '../../lib/text'
+import { serverErrorText } from '#src/lib/text'
 
 export default function ProtectedError({
   error: _error,

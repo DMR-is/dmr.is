@@ -3,7 +3,8 @@ import {
   zGetConfigHistoryByKeyPath,
   zUpdateConfigByKeyBody,
   zUpdateConfigByKeyPath,
-} from '../../../../gen/fetch/zod.gen'
+} from '#src/gen/fetch/zod.gen'
+
 import { protectedProcedure, router } from '../trpc'
 
 export const configRouter = router({

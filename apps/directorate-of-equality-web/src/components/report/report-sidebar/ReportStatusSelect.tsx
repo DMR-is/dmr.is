@@ -9,10 +9,11 @@ import { Stack } from '@dmr.is/ui/components/island-is/Stack'
 import { Text } from '@dmr.is/ui/components/island-is/Text'
 import { toast } from '@dmr.is/ui/components/island-is/ToastContainer'
 
-import { ReportStatusEnum } from '../../../gen/fetch'
-import { ReportStatusTranslatedEnum } from '../../../lib/constants'
-import { reportText, sharedText } from '../../../lib/text'
-import { useTRPC } from '../../../lib/trpc/client/trpc'
+import { ReportStatusEnum } from '#src/gen/fetch/index'
+import { ReportStatusTranslatedEnum } from '#src/lib/constants'
+import { reportText, sharedText } from '#src/lib/text'
+import { useTRPC } from '#src/lib/trpc/client/trpc'
+
 import { ReportDenialModal } from './ReportDenialModal'
 
 import { useMutation, useQueryClient } from '@tanstack/react-query'

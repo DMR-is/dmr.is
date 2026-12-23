@@ -1,5 +1,5 @@
-import type { Client } from '../../gen/fetch/client'
-import { createClient, createConfig } from '../../gen/fetch/client'
+import type { Client } from '#src/gen/fetch/client/index'
+import { createClient, createConfig } from '#src/gen/fetch/client/index'
 
 export const getBaseUrl = () => process.env.DOE_API_BASE_PATH as string
 

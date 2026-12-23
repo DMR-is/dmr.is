@@ -8,7 +8,8 @@ import { Input } from '@dmr.is/ui/components/island-is/Input'
 import { Text } from '@dmr.is/ui/components/island-is/Text'
 import { Modal } from '@dmr.is/ui/components/Modal/Modal'
 
-import { reportText } from '../../../lib/text'
+import { reportText } from '#src/lib/text'
+
 import * as styles from './ReportDenialModal.css'
 
 const t = reportText.denialModal

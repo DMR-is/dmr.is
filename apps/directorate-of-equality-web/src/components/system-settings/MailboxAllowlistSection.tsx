@@ -10,10 +10,11 @@ import { Table } from '@dmr.is/ui/components/Tables/Table'
 import {
   type ConfigDto,
   type OneSystemsCheckDto,
-} from '../../gen/fetch/types.gen'
-import { formatDateIS, formatTimeIS, NAV_PATHS } from '../../lib/constants'
-import { systemSettingsText } from '../../lib/text'
-import { formatNationalId } from '../../lib/utils'
+} from '#src/gen/fetch/types.gen'
+import { formatDateIS, formatTimeIS, NAV_PATHS } from '#src/lib/constants'
+import { systemSettingsText } from '#src/lib/text'
+import { formatNationalId } from '#src/lib/utils'
+
 import { parseMailboxAllowlist } from './mailboxAllowlist'
 import { MailboxCompanyList } from './MailboxCompanyList'
 import { useMailboxAllowlist } from './useMailboxAllowlist'

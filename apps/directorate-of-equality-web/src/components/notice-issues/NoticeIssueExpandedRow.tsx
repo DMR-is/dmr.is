@@ -7,9 +7,10 @@ import { LinkV2 } from '@dmr.is/ui/components/island-is/LinkV2'
 import {
   MailboxDeliveryStatusEnum,
   type NoticeIssueRowDto,
-} from '../../gen/fetch/types.gen'
-import { formatDateIS } from '../../lib/constants'
-import { noticeIssuesText } from '../../lib/text'
+} from '#src/gen/fetch/types.gen'
+import { formatDateIS } from '#src/lib/constants'
+import { noticeIssuesText } from '#src/lib/text'
+
 import { type DetailField, DetailGrid } from '../detail-grid/DetailGrid'
 import { noticeReasonLabel } from './noticeIssueLabels'
 

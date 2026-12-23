@@ -13,7 +13,7 @@ import { ApiExcludeController } from '@nestjs/swagger'
 
 import { IImportUploadService } from '@dmr.is/doe-modules/import-upload'
 
-import { PublicRoute } from '../../core/decorators/public-route.decorator'
+import { PublicRoute } from '#src/core/decorators/public-route.decorator'
 
 /**
  * Local-development S3 bypass. {@link ImportUploadService.createUpload} points

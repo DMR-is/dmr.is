@@ -3,11 +3,11 @@ import { NextRequest, NextResponse } from 'next/server'
 import { endSessionUrl } from '@dmr.is/auth/logoutHandler'
 import { expireAppAuthCookies } from '@dmr.is/auth/sessionCookies'
 
-import { AUTH_COOKIE_PREFIX } from '../../../../lib/auth/identityServerConfig'
+import { AUTH_COOKIE_PREFIX } from '#src/lib/auth/identityServerConfig'
 import {
   LOGOUT_HINT_COOKIE,
   LOGOUT_HINT_COOKIE_PATH,
-} from '../../../../lib/auth/logoutHint'
+} from '#src/lib/auth/logoutHint'
 
 export const dynamic = 'force-dynamic'
 

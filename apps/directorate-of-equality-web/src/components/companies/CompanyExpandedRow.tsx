@@ -10,15 +10,16 @@ import { Stack } from '@dmr.is/ui/components/island-is/Stack'
 import { Tag } from '@dmr.is/ui/components/island-is/Tag'
 import { Text } from '@dmr.is/ui/components/island-is/Text'
 
-import { type CompanyDto, ReportStatusEnum } from '../../gen/fetch/types.gen'
-import { companiesText, sharedText } from '../../lib/text'
-import { useTRPC } from '../../lib/trpc/client/trpc'
+import { type CompanyDto, ReportStatusEnum } from '#src/gen/fetch/types.gen'
+import { companiesText, sharedText } from '#src/lib/text'
+import { useTRPC } from '#src/lib/trpc/client/trpc'
 import {
   COMPANY_SIZE_LABEL,
   formatIsatCategory,
   formatNationalId,
   formatTimestampDate,
-} from '../../lib/utils'
+} from '#src/lib/utils'
+
 import * as styles from './CompanyExpandedRow.css'
 
 type Props = {

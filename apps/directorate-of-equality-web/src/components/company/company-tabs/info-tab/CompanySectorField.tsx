@@ -8,13 +8,13 @@ import { Select } from '@dmr.is/ui/components/island-is/Select'
 import { Text } from '@dmr.is/ui/components/island-is/Text'
 import { toast } from '@dmr.is/ui/components/island-is/ToastContainer'
 
-import { CompanyDto, CompanySectorEnum } from '../../../../gen/fetch'
-import { companiesText } from '../../../../lib/text'
-import { useTRPC } from '../../../../lib/trpc/client/trpc'
 import {
   SECTOR_FILTER_OPTIONS,
   SECTOR_LABEL,
-} from '../../../companies/companyStatus'
+} from '#src/components/companies/companyStatus'
+import { CompanyDto, CompanySectorEnum } from '#src/gen/fetch/index'
+import { companiesText } from '#src/lib/text'
+import { useTRPC } from '#src/lib/trpc/client/trpc'
 
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 

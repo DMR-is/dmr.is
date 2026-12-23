@@ -16,10 +16,11 @@ import {
   type CompanyObligationStatusEnum,
   CompanyStatusEnum,
   type Paging,
-} from '../../gen/fetch/types.gen'
-import { NAV_PATHS } from '../../lib/constants'
-import { companiesText, overviewText, sharedText } from '../../lib/text'
-import { COMPANY_SIZE_LABEL, formatNationalId } from '../../lib/utils'
+} from '#src/gen/fetch/types.gen'
+import { NAV_PATHS } from '#src/lib/constants'
+import { companiesText, overviewText, sharedText } from '#src/lib/text'
+import { COMPANY_SIZE_LABEL, formatNationalId } from '#src/lib/utils'
+
 import { CompanyExpandedRow } from './CompanyExpandedRow'
 import {
   OBLIGATION_STATUS_LABEL,

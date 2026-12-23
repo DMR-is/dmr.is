@@ -3,7 +3,7 @@ import { validateSync } from 'class-validator'
 
 import { SubmitPartnerSalaryReportDto } from '@dmr.is/doe-modules/application'
 
-import { PARTNER_VALIDATION_OPTIONS } from '../../validation-options'
+import { PARTNER_VALIDATION_OPTIONS } from '#src/validation-options'
 
 /**
  * `outliersPostponed` is gone from this channel's contract, and this is what

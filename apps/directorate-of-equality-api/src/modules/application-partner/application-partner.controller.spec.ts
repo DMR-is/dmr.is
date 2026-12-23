@@ -1,13 +1,14 @@
 import { ApiKeyScopeEnum } from '@dmr.is/doe-shared'
 
-import { CompanyResourceGuard } from '../../core/guards/company-resource/company-resource.guard'
+import { CompanyResourceGuard } from '#src/core/guards/company-resource/company-resource.guard'
 import {
   assertIdentityGuarded,
   assertTokenSurface,
   ISLAND_IS_APPLICATION_SCOPE,
   ISLAND_IS_SALARY_APPLICATION_SCOPE,
   MY_PAGES_SCOPE,
-} from '../../core/guards/token-surface/token-surface.testing'
+} from '#src/core/guards/token-surface/token-surface.testing'
+
 import { ApplicationPartnerController } from './application-partner.controller'
 
 /** Placeholder kennitölur — shape only, never checksum-valid. */

@@ -5,13 +5,13 @@ import { useEffect, useState } from 'react'
 import { useQuery } from '@dmr.is/trpc/client/trpc'
 import { toast } from '@dmr.is/ui/components/island-is/ToastContainer'
 
-import { CommentsForm } from '../../components/report/report-tabs/comments/CommentsForm'
+import { CommentsForm } from '#src/components/report/report-tabs/comments/CommentsForm'
 import {
   CommentVisibilityEnum,
   ReportStatusEnum,
-} from '../../gen/fetch/types.gen'
-import { reportText } from '../../lib/text'
-import { useTRPC } from '../../lib/trpc/client/trpc'
+} from '#src/gen/fetch/types.gen'
+import { reportText } from '#src/lib/text'
+import { useTRPC } from '#src/lib/trpc/client/trpc'
 
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 

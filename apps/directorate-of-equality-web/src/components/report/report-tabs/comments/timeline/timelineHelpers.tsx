@@ -1,5 +1,6 @@
 'use client'
 
+import { SECTOR_LABEL } from '#src/components/companies/companyStatus'
 import {
   AutoReviewDecisionEnum,
   CommentVisibilityEnum,
@@ -11,14 +12,10 @@ import {
   ReportTimelineItemDto,
   ReportTimelineItemKindEnum,
   ReportTypeEnum,
-} from '../../../../../gen/fetch'
-import {
-  formatDateIS,
-  ReportStatusTranslatedEnum,
-} from '../../../../../lib/constants'
-import { noticeIssuesText, reportText } from '../../../../../lib/text'
-import { formatTimestampDate } from '../../../../../lib/utils'
-import { SECTOR_LABEL } from '../../../../companies/companyStatus'
+} from '#src/gen/fetch/index'
+import { formatDateIS, ReportStatusTranslatedEnum } from '#src/lib/constants'
+import { noticeIssuesText, reportText } from '#src/lib/text'
+import { formatTimestampDate } from '#src/lib/utils'
 
 export function formatRelativeDate(dateStr: string): string {
   const d = new Date(dateStr)

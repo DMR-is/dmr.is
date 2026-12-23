@@ -8,9 +8,10 @@ import { MultiSelectFilter } from '@dmr.is/ui/components/island-is/MultiSelectFi
 import { Stack } from '@dmr.is/ui/components/island-is/Stack'
 import { Text } from '@dmr.is/ui/components/island-is/Text'
 
-import { useIsMobile } from '../../hooks/useIsMobile'
-import { useIsTablet } from '../../hooks/useIsTablet'
-import { sharedText, withholdingTaxText } from '../../lib/text'
+import { useIsMobile } from '#src/hooks/useIsMobile'
+import { useIsTablet } from '#src/hooks/useIsTablet'
+import { sharedText, withholdingTaxText } from '#src/lib/text'
+
 import * as styles from './WithholdingTaxFilter.css'
 
 const t = withholdingTaxText.filter

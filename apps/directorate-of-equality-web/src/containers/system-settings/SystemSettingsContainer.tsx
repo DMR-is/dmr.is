@@ -15,21 +15,21 @@ import { Text } from '@dmr.is/ui/components/island-is/Text'
 import { toast } from '@dmr.is/ui/components/island-is/ToastContainer'
 import { Table } from '@dmr.is/ui/components/Tables/Table'
 
-import { LowerSalaryThresholdModal } from '../../components/system-settings/LowerSalaryThresholdModal'
-import { MailboxAllowlistModal } from '../../components/system-settings/MailboxAllowlistModal'
-import { MailboxAllowlistSection } from '../../components/system-settings/MailboxAllowlistSection'
-import { useMailboxAllowlist } from '../../components/system-settings/useMailboxAllowlist'
+import { LowerSalaryThresholdModal } from '#src/components/system-settings/LowerSalaryThresholdModal'
+import { MailboxAllowlistModal } from '#src/components/system-settings/MailboxAllowlistModal'
+import { MailboxAllowlistSection } from '#src/components/system-settings/MailboxAllowlistSection'
+import { useMailboxAllowlist } from '#src/components/system-settings/useMailboxAllowlist'
 import {
   type ConfigDto,
   type OneSystemsCheckDto,
-} from '../../gen/fetch/types.gen'
+} from '#src/gen/fetch/types.gen'
 import {
   formatDateIS,
   SALARY_DIFFERENCE_THRESHOLD_CONFIG_KEY,
-} from '../../lib/constants'
-import { systemSettingsText } from '../../lib/text'
-import { useTRPC } from '../../lib/trpc/client/trpc'
-import { formatPercentValue } from '../../lib/utils'
+} from '#src/lib/constants'
+import { systemSettingsText } from '#src/lib/text'
+import { useTRPC } from '#src/lib/trpc/client/trpc'
+import { formatPercentValue } from '#src/lib/utils'
 
 import { useMutation, useSuspenseQueries } from '@tanstack/react-query'
 import { type ColumnDef } from '@tanstack/react-table'

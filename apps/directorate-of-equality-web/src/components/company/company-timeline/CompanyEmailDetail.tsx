@@ -9,8 +9,8 @@ import { Button } from '@dmr.is/ui/components/island-is/Button'
 import { SkeletonLoader } from '@dmr.is/ui/components/island-is/SkeletonLoader'
 import { Text } from '@dmr.is/ui/components/island-is/Text'
 
-import { reportText } from '../../../lib/text'
-import { useTRPC } from '../../../lib/trpc/client/trpc'
+import { reportText } from '#src/lib/text'
+import { useTRPC } from '#src/lib/trpc/client/trpc'
 
 const t = reportText.timeline
 

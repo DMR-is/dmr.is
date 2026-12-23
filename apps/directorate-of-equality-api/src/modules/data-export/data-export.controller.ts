@@ -17,10 +17,10 @@ import {
 import { UserModel } from '@dmr.is/doe-modules/user'
 import { TokenJwtAuthGuard } from '@dmr.is/shared-modules'
 
-import { CurrentAdminUser } from '../../core/decorators/current-admin-user.decorator'
-import { DoeResponse } from '../../core/decorators/doe-response.decorator'
-import { AdminGuard } from '../../core/guards/admin/admin.guard'
-import { contentDisposition } from '../../core/http/content-disposition'
+import { CurrentAdminUser } from '#src/core/decorators/current-admin-user.decorator'
+import { DoeResponse } from '#src/core/decorators/doe-response.decorator'
+import { AdminGuard } from '#src/core/guards/admin/admin.guard'
+import { contentDisposition } from '#src/core/http/content-disposition'
 
 /**
  * "Gagnaútdráttur" — the admin data export.

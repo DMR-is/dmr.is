@@ -6,10 +6,10 @@ import { NestFactory } from '@nestjs/core'
 
 import { describeOpenApiDrift } from '@dmr.is/utils-shared/openapi/drift'
 
-import { applyApiRouting } from '../../api-routing'
-import { AppModule } from '../../app/app.module'
-import { buildSwaggerDocument } from '../../setupSwaggerDocument'
-import { SWAGGER_CONFIG } from '../../swagger.config'
+import { applyApiRouting } from '#src/api-routing'
+import { AppModule } from '#src/app/app.module'
+import { buildSwaggerDocument } from '#src/setupSwaggerDocument'
+import { SWAGGER_CONFIG } from '#src/swagger.config'
 
 /**
  * Fails when directorate-of-equality-web's committed `clientConfig.json` no longer matches the

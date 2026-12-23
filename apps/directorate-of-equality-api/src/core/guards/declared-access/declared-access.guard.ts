@@ -10,7 +10,8 @@ import { Reflector } from '@nestjs/core'
 import { type Logger, LOGGER_PROVIDER } from '@dmr.is/logging'
 import { TokenJwtAuthGuard } from '@dmr.is/shared-modules'
 
-import { PUBLIC_ROUTE_METADATA } from '../../decorators/public-route.decorator'
+import { PUBLIC_ROUTE_METADATA } from '#src/core/decorators/public-route.decorator'
+
 import { AdminGuard } from '../admin/admin.guard'
 import { CompanyResourceGuard } from '../company-resource/company-resource.guard'
 import { PartnerApplicantGuard } from '../partner-applicant/partner-applicant.guard'

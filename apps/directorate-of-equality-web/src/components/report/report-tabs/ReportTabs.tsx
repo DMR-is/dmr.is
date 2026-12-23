@@ -6,19 +6,17 @@ import { useQuery } from '@dmr.is/trpc/client/trpc'
 
 import { Tabs } from '@island.is/island-ui/core'
 
-import { CommentsContainer } from '../../../containers/report/CommentsContainer'
+import { CommentsContainer } from '#src/containers/report/CommentsContainer'
 import {
   EmployeeCountHistoryEntryDto,
   ReportDetailDto,
   ReportTypeEnum,
   SalaryByGenderAndScoreDto,
-} from '../../../gen/fetch'
-import {
-  EMPLOYEE_COUNT_HISTORY_ANCHOR,
-  NAV_PATHS,
-} from '../../../lib/constants'
-import { reportText } from '../../../lib/text'
-import { useTRPC } from '../../../lib/trpc/client/trpc'
+} from '#src/gen/fetch/index'
+import { EMPLOYEE_COUNT_HISTORY_ANCHOR, NAV_PATHS } from '#src/lib/constants'
+import { reportText } from '#src/lib/text'
+import { useTRPC } from '#src/lib/trpc/client/trpc'
+
 import { CompanyInfoTab } from './company-tab/CompanyInfoTab'
 import { EqualityReportTab } from './equality-tab/EqualityReportTab'
 import { SalaryReportTab } from './salary-tab/SalaryReportTab'

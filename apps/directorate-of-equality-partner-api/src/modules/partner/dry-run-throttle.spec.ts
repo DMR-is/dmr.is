@@ -5,12 +5,13 @@ import { ThrottlerException, ThrottlerStorage } from '@nestjs/throttler'
 import {
   ApiKeyThrottlerGuard,
   DryRunThrottlerGuard,
-} from '../../core/guards/api-key-throttler/api-key-throttler.guard'
+} from '#src/core/guards/api-key-throttler/api-key-throttler.guard'
 import {
   PER_IP_THROTTLER,
   PER_KEY_DRY_RUN_THROTTLER,
   PER_KEY_THROTTLER,
-} from '../../core/guards/throttlers'
+} from '#src/core/guards/throttlers'
+
 import { PartnerController } from './partner.controller'
 
 const OPTIONS = [

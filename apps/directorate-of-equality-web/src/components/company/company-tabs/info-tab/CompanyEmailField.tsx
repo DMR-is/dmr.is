@@ -8,9 +8,9 @@ import { Input } from '@dmr.is/ui/components/island-is/Input'
 import { Text } from '@dmr.is/ui/components/island-is/Text'
 import { toast } from '@dmr.is/ui/components/island-is/ToastContainer'
 
-import { CompanyDto } from '../../../../gen/fetch'
-import { companiesText } from '../../../../lib/text'
-import { useTRPC } from '../../../../lib/trpc/client/trpc'
+import { CompanyDto } from '#src/gen/fetch/index'
+import { companiesText } from '#src/lib/text'
+import { useTRPC } from '#src/lib/trpc/client/trpc'
 
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 

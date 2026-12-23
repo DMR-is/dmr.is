@@ -1,9 +1,9 @@
 import { Box } from '@dmr.is/ui/components/island-is/Box'
 import { Text } from '@dmr.is/ui/components/island-is/Text'
 
-import { SalaryDataBasisEnum } from '../../../../gen/fetch'
-import { formatMonthYearIS } from '../../../../lib/constants'
-import { reportText } from '../../../../lib/text'
+import { SalaryDataBasisEnum } from '#src/gen/fetch/index'
+import { formatMonthYearIS } from '#src/lib/constants'
+import { reportText } from '#src/lib/text'
 
 const t = reportText.salaryTab
 

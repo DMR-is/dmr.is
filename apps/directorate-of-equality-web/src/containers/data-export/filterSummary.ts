@@ -1,27 +1,27 @@
-import type { CompanyFilters } from '../../components/companies/CompanyFilter'
+import type { CompanyFilters } from '#src/components/companies/CompanyFilter'
 import {
   EXPIRES_FILTER_OPTIONS,
   FLAG_FILTER_OPTIONS,
   OBLIGATION_FILTER_OPTIONS,
   SECTOR_LABEL,
   STATUS_FILTER_OPTIONS,
-} from '../../components/companies/companyStatus'
+} from '#src/components/companies/companyStatus'
 import type {
   ReportCriteria,
   ReportDateKey,
   ReportDateRanges,
   ReportGapBounds,
   ReportGapKey,
-} from '../../components/data-export/ReportCriteriaCards'
+} from '#src/components/data-export/ReportCriteriaCards'
 import {
   ADMIN_GENDER_OPTIONS,
   IMPROVEMENT_PLAN_OPTIONS,
   REPORT_TYPE_OPTIONS,
   type ReportFilterOption,
-} from '../../components/data-export/reportExportOptions'
-import type { CompanySectorEnum } from '../../gen/fetch'
-import { dataExportText } from '../../lib/text'
-import { EMPLOYEE_RANGES } from '../../lib/utils'
+} from '#src/components/data-export/reportExportOptions'
+import type { CompanySectorEnum } from '#src/gen/fetch/index'
+import { dataExportText } from '#src/lib/text'
+import { EMPLOYEE_RANGES } from '#src/lib/utils'
 
 /** Everything the panel sets, as it was when "Sækja lista" was pressed. */
 export type Submission = {

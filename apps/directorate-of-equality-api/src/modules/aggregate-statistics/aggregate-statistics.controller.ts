@@ -8,8 +8,8 @@ import {
   IAggregateStatisticsService,
 } from '@dmr.is/doe-modules/aggregate-statistics'
 
-import { DoeResponse } from '../../core/decorators/doe-response.decorator'
-import { PublicRoute } from '../../core/decorators/public-route.decorator'
+import { DoeResponse } from '#src/core/decorators/doe-response.decorator'
+import { PublicRoute } from '#src/core/decorators/public-route.decorator'
 
 /**
  * Aggregate register figures for the Jafnlaunakerfi dashboard on island.is.

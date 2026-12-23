@@ -13,9 +13,10 @@ import { Text } from '@dmr.is/ui/components/island-is/Text'
 import { toast } from '@dmr.is/ui/components/island-is/ToastContainer'
 import { Modal } from '@dmr.is/ui/components/Modal/Modal'
 
-import { CompanySectorEnum } from '../../gen/fetch'
-import { companiesText, sharedText } from '../../lib/text'
-import { useTRPC } from '../../lib/trpc/client/trpc'
+import { CompanySectorEnum } from '#src/gen/fetch/index'
+import { companiesText, sharedText } from '#src/lib/text'
+import { useTRPC } from '#src/lib/trpc/client/trpc'
+
 import { employeeCountCategoryFromCount, SECTOR_LABEL } from './companyStatus'
 
 import { useMutation, useQueryClient } from '@tanstack/react-query'

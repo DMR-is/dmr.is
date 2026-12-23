@@ -18,15 +18,15 @@ import { Section } from '@dmr.is/ui/components/Section/Section'
 import { TrackerTable } from '@dmr.is/ui/components/Tables/TrackerTable'
 import { Wrapper } from '@dmr.is/ui/components/Wrapper/Wrapper'
 
-import { ReportStatusEnum } from '../../gen/fetch/types.gen'
-import { NAV_PATHS } from '../../lib/constants'
+import { ReportStatusEnum } from '#src/gen/fetch/types.gen'
+import { NAV_PATHS } from '#src/lib/constants'
 import {
   frontPageText,
   overviewText,
   serverErrorText,
   sharedText,
-} from '../../lib/text'
-import { useTRPC } from '../../lib/trpc/client/trpc'
+} from '#src/lib/text'
+import { useTRPC } from '#src/lib/trpc/client/trpc'
 
 import { useQuery } from '@tanstack/react-query'
 

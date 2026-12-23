@@ -14,7 +14,7 @@ import { GridRow } from '@dmr.is/ui/components/island-is/GridRow'
 import { Stack } from '@dmr.is/ui/components/island-is/Stack'
 import { Text } from '@dmr.is/ui/components/island-is/Text'
 
-import { loginText } from '../../lib/text'
+import { loginText } from '#src/lib/text'
 
 const SIGNIN_ERROR_COOKIE = 'doe.signin_error'
 
