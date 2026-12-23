@@ -34,7 +34,7 @@ import {
   RegulationMaybeDiff,
   RegulationRedirect,
 } from '../routes/types'
-import { cleanupInWorker } from '../utils/cleanup-worker'
+import { cleanupInProcess } from '../utils/cleanup-process'
 import { escapeHtml } from '../utils/escapeHtml'
 import { formatDate as fmt } from '../utils/misc'
 import { sanitizeRegulationHtml } from '../utils/sanitizeRegulationHtml'
@@ -521,7 +521,7 @@ const cleanUpRegulationBodyInput = async (
     .filter(isNonNull)
 
   const title = cleanTitle(dirtyTitle)
-  const { text, appendixes, comments } = (await cleanupInWorker({
+  const { text, appendixes, comments } = (await cleanupInProcess({
     text: dirtyText,
     appendixes: dirtyAppendixes,
     comments: dirtyCommments,
