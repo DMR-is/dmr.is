@@ -7,6 +7,7 @@ import { AdminGuard } from '#src/core/guards/admin/admin.guard'
 
 import { ImportUploadController } from './import-upload.controller'
 import { ImportUploadLocalController } from './import-upload-local.controller'
+import { isLocalUploadEnabled } from './local-upload'
 
 /**
  * The local upload controller is an unauthenticated 25MB raw-body PUT. It stands
@@ -16,14 +17,13 @@ import { ImportUploadLocalController } from './import-upload-local.controller'
  * real one. Registering it conditionally means production returns 404 because
  * the route is absent, not because something declined to use it.
  */
-const isLocalUploadEnabled = !process.env.AWS_SALARY_ANALYSIS_FILES_BUCKET
+const localUploadControllers = isLocalUploadEnabled()
+  ? [ImportUploadLocalController]
+  : []
 
 @Module({
   imports: [ImportUploadCoreModule, AuthorizationCoreModule],
-  controllers: [
-    ImportUploadController,
-    ...(isLocalUploadEnabled ? [ImportUploadLocalController] : []),
-  ],
+  controllers: [ImportUploadController, ...localUploadControllers],
   providers: [AdminGuard],
 })
 export class ImportUploadApiModule {}

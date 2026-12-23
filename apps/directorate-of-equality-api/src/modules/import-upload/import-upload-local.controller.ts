@@ -46,8 +46,8 @@ export class ImportUploadLocalController {
       throw new BadRequestException('Missing upload key')
     }
 
-    // Raw bytes are parsed by the express.raw() middleware registered for this
-    // route in main.ts, so the body is a Buffer rather than a parsed object.
+    // Raw bytes are parsed by the express.raw() middleware that applyBodyLimits
+    // mounts for this route, so the body is a Buffer rather than a parsed object.
     const body = req.body
     if (!Buffer.isBuffer(body)) {
       throw new BadRequestException('Expected a binary workbook body')
