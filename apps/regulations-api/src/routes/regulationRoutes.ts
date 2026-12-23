@@ -28,9 +28,6 @@ const REGULATION_TTL = 0.1
 const PDF_FILE_TTL = 1
 const REGULATION_REDIS_TTL = REGULATION_TTL * 60 * 60
 
-/** The same limit as island.is has for saving a draft. */
-export const DRAFT_PDF_BODY_LIMIT = 400 * 1024
-
 // ---------------------------------------------------------------------------
 
 type EarlierDate = ISODate | 'original'
@@ -491,7 +488,7 @@ export const regulationRoutes: FastifyPluginCallback = (
    */
   fastify.post<QStr<'responseType'>>(
     '/regulation/generate-pdf',
-    { bodyLimit: DRAFT_PDF_BODY_LIMIT },
+    opts,
     (req, res) => {
       if (!isDraftPdfBody(req.body)) {
         return res.code(400).send({ error: 'Invalid regulation body' })

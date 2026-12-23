@@ -4,7 +4,7 @@ import { gunzipSync } from 'zlib'
 
 import { getRegulation } from '../db/Regulation'
 import { makeDraftPdf, makePublishedPdf } from '../db/RegulationPdf'
-import { DRAFT_PDF_BODY_LIMIT, regulationRoutes } from './regulationRoutes'
+import { regulationRoutes } from './regulationRoutes'
 
 import fastifyCompress from '@fastify/compress'
 
@@ -132,24 +132,6 @@ describe('regulationRoutes', () => {
       expect(res.statusCode).toBe(200)
       expect(res.headers['content-type']).toBe('application/pdf')
       expect(res.body).toBe('%PDF')
-    })
-
-    it('renders a body of 350 kB', async () => {
-      mockDraftPdf.mockResolvedValue({
-        fileName: 'f',
-        pdfContents: Buffer.from('%PDF'),
-      })
-      const res = await post({ title: 't', text: 'a'.repeat(350 * 1024) })
-      expect(res.statusCode).toBe(200)
-    })
-
-    it('answers 413 when the body is over the limit', async () => {
-      const res = await post({
-        title: 't',
-        text: 'a'.repeat(DRAFT_PDF_BODY_LIMIT),
-      })
-      expect(res.statusCode).toBe(413)
-      expect(mockDraftPdf).not.toHaveBeenCalled()
     })
 
     it('answers 500 when the render throws', async () => {
