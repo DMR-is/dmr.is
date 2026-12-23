@@ -3,9 +3,9 @@ import { getServerSession } from 'next-auth'
 import { Header } from '@dmr.is/ui/components/Header/Header'
 import { HeaderLogin } from '@dmr.is/ui/components/Header/HeaderLogin'
 
-import { SubscriptionFeeProvider } from '../../components/client-components/registration/subscriptionFeeContext'
-import { authOptions } from '../../lib/authOptions'
-import { getSubscriptionFee } from '../../lib/subscription-fee'
+import { SubscriptionFeeProvider } from '#src/components/client-components/registration/subscriptionFeeContext'
+import { authOptions } from '#src/lib/authOptions'
+import { getSubscriptionFee } from '#src/lib/subscription-fee'
 
 export default async function RootLayout({
   register,

@@ -1259,6 +1259,13 @@ export const companiesText = {
     channelMailboxHint: 'Á island.is eftir kennitölu',
     channelEmailHint: 'Á skráð netfang fyrirtækis',
     channelSingleEmailHint: 'Á valin netföng',
+
+    // Report type — decides the case template the message is filed under in One.
+    reportTypeLabel: 'Varðar',
+    reportTypeSalary: 'Jafnlaunaskýrslu',
+    reportTypeEquality: 'Jafnréttisáætlun',
+    reportTypeHint:
+      'Skilaboð í pósthólf vistast í One undir málasniðmáti þessarar tegundar.',
     footerSummary: (count: number, channel: string) =>
       `${count} ${count % 10 === 1 && count % 100 !== 11 ? 'viðtakandi' : 'viðtakendur'} · ${channel}`,
 
@@ -1939,6 +1946,11 @@ export const partnerClientsText = {
     colDecidedBy: 'Afgreitt af',
     unknownReviewer: 'Óþekktur starfsmaður',
     colReason: 'Ástæða',
+    colContactEmail: 'Netfang',
+    decisionEmailTo: (email: string) =>
+      `Umsækjandi fær ákvörðunina senda í tölvupósti á ${email}.`,
+    decisionEmailNone:
+      'Ekkert netfang fylgdi umsókninni, svo enginn tölvupóstur verður sendur.',
     statusPending: 'Í bið',
     statusApproved: 'Samþykkt',
     statusRejected: 'Hafnað',
@@ -2007,6 +2019,8 @@ export const noticeIssuesText = {
       SALARY_REPORT_DEADLINE_REMINDER: 'Áminning, jafnlaunaskýrsla',
       EQUALITY_REPORT_DEADLINE_REMINDER: 'Áminning, jafnréttisáætlun',
       COMPANY_MESSAGE: 'Skilaboð úr fyrirtækjaskrá',
+      COMPANY_MESSAGE_SALARY: 'Skilaboð úr fyrirtækjaskrá, jafnlaunaskýrsla',
+      COMPANY_MESSAGE_EQUALITY: 'Skilaboð úr fyrirtækjaskrá, jafnréttisáætlun',
       // Typed by the enum, so a new kind without a label fails tsc instead of
       // showing its raw name.
     } satisfies Record<MailboxDeliveryKindEnum, string> as Record<

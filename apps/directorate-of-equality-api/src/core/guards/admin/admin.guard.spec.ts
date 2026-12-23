@@ -55,9 +55,9 @@ describe('AdminGuard', () => {
   })
 
   it('allows an active reviewer and attaches adminUser to the request', async () => {
-    const reviewer = { id: 'reviewer-1', nationalId: '1201743399' }
+    const reviewer = { id: 'reviewer-1', nationalId: '0101302049' }
     const request: Record<string, unknown> = {
-      user: createUser('1201743399'),
+      user: createUser('0101302049'),
     }
 
     authorizationService.resolveAdminUser.mockResolvedValue(reviewer)
@@ -67,7 +67,7 @@ describe('AdminGuard', () => {
     expect(allowed).toBe(true)
     expect(request.adminUser).toBe(reviewer)
     expect(authorizationService.resolveAdminUser).toHaveBeenCalledWith(
-      '1201743399',
+      '0101302049',
     )
   })
 
@@ -89,7 +89,7 @@ describe('AdminGuard', () => {
 
   it('throws ForbiddenException when user is inactive', async () => {
     const request: Record<string, unknown> = {
-      user: createUser('1201743399'),
+      user: createUser('0101302049'),
     }
 
     authorizationService.resolveAdminUser.mockRejectedValue(

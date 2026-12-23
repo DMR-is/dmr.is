@@ -9,10 +9,11 @@ import { LOGGER_PROVIDER } from '@dmr.is/logging'
 import {
   ApplicationModel,
   ApplicationStatusEnum,
-} from '../../models/application.model'
-import { CaseModel } from '../../models/case.model'
-import { CategoryModel } from '../../models/category.model'
-import { StatusIdEnum } from '../../models/status.model'
+} from '#src/models/application.model'
+import { CaseModel } from '#src/models/case.model'
+import { CategoryModel } from '#src/models/category.model'
+import { StatusIdEnum } from '#src/models/status.model'
+
 import { IAdvertService } from '../advert/advert.service.interface'
 import { UpdateApplicationDto } from './dto/application-extra.dto'
 import { IRecallApplicationService } from './recall/recall-application.service.interface'

@@ -544,6 +544,13 @@ is stamped once, conditionally on the row still being `PENDING`, and never rewri
 Applying again after a rejection inserts a new row. One `PENDING` row per kennitala, by
 partial unique index; a kennitala that is already a live client is refused.
 
+**Decision email.** The firm may also give a `contact_email` when it applies. Once a
+decision commits, the decision is emailed there, with the rejection reason if there is
+one. The email is best effort: it is sent after the commit, only if the stored decision is
+the one that request made, and a failed send is logged with the application id, never
+retried and never undoes the decision. The firm also sees the decision on My Pages.
+Without an address nothing is sent. `company.quarantined` does not apply: see "Quarantine".
+
 **Provenance.** `report.partner_client_id` names the firm whose credential filed a report.
 `(provider_type, provider_id)` records the channel and the caller's id but not the firm,
 and "who actually submitted this" is the audit question. Null for every report not filed
@@ -563,7 +570,15 @@ runbook live in `libs/directorate-of-equality/modules/src/mailbox-delivery/` (it
 
 **Company-register messages.** An admin-authored message from the company view
 (`company_email`) uses the editor's chosen channel for all recipients. Mailbox letters
-use kind `COMPANY_MESSAGE` keyed on the message's id. They never fall back to email.
+use kind `COMPANY_MESSAGE_SALARY` or `COMPANY_MESSAGE_EQUALITY`, by the report type the
+admin chose (`company_email.report_type`), keyed on the message's id. Each kind has its own
+One case template (EFTIRLIT-SKYRSLA, EFTIRLIT-J-AAETLUN). The case is left open: One's
+CreateCase reuses an open case for the same kennitala and template, so a company's
+messages of one type share a case, apart from its reports'. Batches from before 21 Dec 2026
+have no `report_type` and keep kind `COMPANY_MESSAGE` (the equality-plan template). Mailbox
+letters never fall back to email: the send is refused if any selected company that is not
+quarantined has no open mailbox, and a recipient whose mailbox closes after that is
+`FAILED`.
 `company_email_recipient.channel` records the chosen channel. A confirmed send also
 records it on `company_event.channel` for the individual company's timeline.
 `MAILBOX_UNCONFIRMED` is the recipient status for a letter One
@@ -633,29 +648,29 @@ deleting the company must not quietly erase it.
 companies, also unprefixed); `doe_` is for service-level tables such as `doe_api_key` and
 `doe_partner_*`.
 
-| Column                  | Type                                                                                                                                                                                                            |
-| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`                    | `uuid` PK                                                                                                                                                                                                       |
-| `company_id`            | `fk → company`                                                                                                                                                                                                  |
-| `national_id`           | `text` (the recipient's kennitala as sent; pinned to `company_id` by the composite FK)                                                                                                                          |
-| `kind`                  | `mailbox_delivery_kind_enum` (`OVERDUE_NOTICE`/`FINES_PRECURSOR`, and `SALARY_`/`EQUALITY_REPORT_` + `SUBMITTED`/`APPROVED`/`DENIED`/`DEADLINE_REMINDER`, and `COMPANY_MESSAGE` for a company-register message) |
-| `idempotency_key`       | `text` (unique — the caller's key; a repeat call resumes this row)                                                                                                                                              |
-| `subject`               | `text` (the document's title in One and in the mailbox)                                                                                                                                                         |
-| `status`                | `mailbox_delivery_status_enum` (`PENDING`/`CASE_CREATED`/`DOCUMENT_CREATED`/`SENT`/`FAILED`/`UNCERTAIN`)                                                                                                        |
-| `in_flight_step`        | `mailbox_delivery_step_enum` (nullable — `CREATE_DOCUMENT`/`SEND_DOC_TO_ISLAND_IS` while in a call)                                                                                                             |
-| `one_case_number`       | `text` (nullable — One's human-facing case number)                                                                                                                                                              |
-| `one_case_item_id`      | `text` (nullable — the case CreateDocument files under)                                                                                                                                                         |
-| `one_document_item_id`  | `text` (nullable — the filed document)                                                                                                                                                                          |
-| `island_is_document_id` | `text` (nullable — SendDocToIslandIs's `DocumentId`, which is One's document `ItemId`, not an island.is id; may stay NULL on a SENT row)                                                                        |
-| `pdf_sha256`            | `text` (nullable — lowercase hex; both or neither with `pdf_size_bytes`)                                                                                                                                        |
-| `pdf_size_bytes`        | `integer` (nullable)                                                                                                                                                                                            |
-| `attempts`              | `integer` (default `0`; claims so far, capped by the service)                                                                                                                                                   |
-| `last_attempt_at`       | `timestamptz` (nullable)                                                                                                                                                                                        |
-| `last_error`            | `text` (nullable — may echo recipient details; never surface unfiltered)                                                                                                                                        |
-| `last_error_number`     | `text` (nullable — loggable form only)                                                                                                                                                                          |
-| `lease_token`           | `uuid` (nullable — both or neither with `lease_expires_at`)                                                                                                                                                     |
-| `lease_expires_at`      | `timestamptz` (nullable)                                                                                                                                                                                        |
-| `sent_at`               | `timestamptz` (nullable — set means One confirmed the send; the row is then SENT or UNCERTAIN)                                                                                                                  |
+| Column                  | Type                                                                                                                                                                                                                                                                                                    |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                    | `uuid` PK                                                                                                                                                                                                                                                                                               |
+| `company_id`            | `fk → company`                                                                                                                                                                                                                                                                                          |
+| `national_id`           | `text` (the recipient's kennitala as sent; pinned to `company_id` by the composite FK)                                                                                                                                                                                                                  |
+| `kind`                  | `mailbox_delivery_kind_enum` (`OVERDUE_NOTICE`/`FINES_PRECURSOR`, and `SALARY_`/`EQUALITY_REPORT_` + `SUBMITTED`/`APPROVED`/`DENIED`/`DEADLINE_REMINDER`, and `COMPANY_MESSAGE_SALARY`/`COMPANY_MESSAGE_EQUALITY` for a company-register message; `COMPANY_MESSAGE` on batches from before 21 Dec 2026) |
+| `idempotency_key`       | `text` (unique — the caller's key; a repeat call resumes this row)                                                                                                                                                                                                                                      |
+| `subject`               | `text` (the document's title in One and in the mailbox)                                                                                                                                                                                                                                                 |
+| `status`                | `mailbox_delivery_status_enum` (`PENDING`/`CASE_CREATED`/`DOCUMENT_CREATED`/`SENT`/`FAILED`/`UNCERTAIN`)                                                                                                                                                                                                |
+| `in_flight_step`        | `mailbox_delivery_step_enum` (nullable — `CREATE_DOCUMENT`/`SEND_DOC_TO_ISLAND_IS` while in a call)                                                                                                                                                                                                     |
+| `one_case_number`       | `text` (nullable — One's human-facing case number)                                                                                                                                                                                                                                                      |
+| `one_case_item_id`      | `text` (nullable — the case CreateDocument files under)                                                                                                                                                                                                                                                 |
+| `one_document_item_id`  | `text` (nullable — the filed document)                                                                                                                                                                                                                                                                  |
+| `island_is_document_id` | `text` (nullable — SendDocToIslandIs's `DocumentId`, which is One's document `ItemId`, not an island.is id; may stay NULL on a SENT row)                                                                                                                                                                |
+| `pdf_sha256`            | `text` (nullable — lowercase hex; both or neither with `pdf_size_bytes`)                                                                                                                                                                                                                                |
+| `pdf_size_bytes`        | `integer` (nullable)                                                                                                                                                                                                                                                                                    |
+| `attempts`              | `integer` (default `0`; claims so far, capped by the service)                                                                                                                                                                                                                                           |
+| `last_attempt_at`       | `timestamptz` (nullable)                                                                                                                                                                                                                                                                                |
+| `last_error`            | `text` (nullable — may echo recipient details; never surface unfiltered)                                                                                                                                                                                                                                |
+| `last_error_number`     | `text` (nullable — loggable form only)                                                                                                                                                                                                                                                                  |
+| `lease_token`           | `uuid` (nullable — both or neither with `lease_expires_at`)                                                                                                                                                                                                                                             |
+| `lease_expires_at`      | `timestamptz` (nullable)                                                                                                                                                                                                                                                                                |
+| `sent_at`               | `timestamptz` (nullable — set means One confirmed the send; the row is then SENT or UNCERTAIN)                                                                                                                                                                                                          |
 
 CHECK constraints keep a forward status from outrunning its ids (`CASE_CREATED` needs the
 case, `DOCUMENT_CREATED` the case and document, `SENT` those and `sent_at`), forbid a
@@ -909,14 +924,19 @@ So admins know **when** to consider starting the fines process, the company list
 
 ## Quarantine
 
-`company.quarantined` is an **admin-only halt switch**. While a company is quarantined, the system performs **no outbound activity** for it: scheduled jobs (eventual crons), emails / notifications, and any other automated touchpoint must skip a quarantined company. It is a hard "leave this company alone" signal, distinct from `fines_started` (which says the company is being handled elsewhere) and from `status` (its lifecycle state) — a company can be any status and still be quarantined.
+`company.quarantined` is an **admin-only halt switch**. While a company is quarantined, the system performs **no outbound report activity** for it: scheduled jobs (eventual crons), emails / notifications, and any other automated touchpoint must skip a quarantined company. It is a hard "leave this company alone" signal, distinct from `fines_started` (which says the company is being handled elsewhere) and from `status` (its lifecycle state) — a company can be any status and still be quarantined.
 
 - **Purely manual.** There is no computed signal that decides quarantine. An admin sets it for a specific, agreed-upon case — typically after direct discussion with the company.
 - **Boolean flag**, `quarantined`, defaulting to `false`. An admin toggles it **both ways** (`PATCH /api/v1/companies/:id/quarantine`); `true` halts, `false` lifts.
 - The "when" + an optional reason are captured on the emitted `company_event` (`QUARANTINED` / `UNQUARANTINED`) so the company timeline carries the full audit. The flag itself stores no timestamp.
 - The list endpoint exposes a `quarantined` filter.
 
-**Enforcement is the caller's responsibility.** This database/flag only records the decision; every outbound code path (mail service, scheduled jobs, notification hooks) must check `company.quarantined` and skip quarantined companies. The gates so far: the deadline-reminder task leaves quarantined companies out of its query; the notice dispatcher does not pick a `notice_outbox` row whose filing company is quarantined, so the receipt, approval or denial waits until it is lifted; and `deliverToMailbox` refuses a quarantined company before it writes anything.
+**Enforcement is the caller's responsibility.** This database/flag only records the decision; every outbound code path (mail service, scheduled jobs, notification hooks) must check `company.quarantined` and skip quarantined companies, partner-client applications excepted (below). The gates so far: the deadline-reminder task leaves quarantined companies out of its query; the notice dispatcher does not pick a `notice_outbox` row whose filing company is quarantined, so the receipt, approval or denial waits until it is lifted; and `deliverToMailbox` refuses a quarantined company before it writes anything.
+
+**Not covered: partner-client applications.** Quarantine concerns a company's own
+obligations here, such as its reports. Whether a firm may act as a partner client is a
+separate question, so a quarantined company can still apply to become one, and the
+decision email on its application (see "Decision email") is sent as usual.
 
 ## Application-facing reads and writes
 
@@ -1184,6 +1204,7 @@ An organisation's request to become a partner client, sent from island.is My Pag
 | `payroll_system_name`      | `text` (never blank)                                                 |
 | `submitted_by_national_id` | `text` (the actor under procuration, else the organisation)          |
 | `submitted_by_name`        | `text` (nullable; snapshotted from the token)                        |
+| `contact_email`            | `text` (nullable; where the decision is emailed, if given)           |
 | `status`                   | `PartnerClientApplicationStatusEnum` (default `PENDING`)             |
 | `decided_at`               | `timestamptz` (nullable)                                             |
 | `decided_by_user_id`       | `fk → doe_user` (nullable; the admin who approved or rejected)       |
@@ -1824,10 +1845,10 @@ Updates are **supersede-and-insert**: the old row gets `superseded_at` stamped a
 
 Current entries:
 
-| key                                   | value  | description                                                                                                                                                                                                                                                        |
-| ------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `salary_difference_threshold_percent` | `3.9`  | Annual gender salary difference threshold (%). Updated each February.                                                                                                                                                                                              |
-| `onesystems_mailbox_allowlist`        | `none` | Companies that may receive island.is mailbox notices through One: `none`, `*` (all) or comma-separated kennitölur. Others get email, as with `ONESYSTEMS_ENABLED` off. Validated and normalised on update. Migration `m-20261111-onesystems-mailbox-allowlist.js`. |
+| key                                   | value  | description                                                                                                                                                                                                                                                                                                                                                     |
+| ------------------------------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `salary_difference_threshold_percent` | `3.9`  | Annual gender salary difference threshold (%). Updated each February.                                                                                                                                                                                                                                                                                           |
+| `onesystems_mailbox_allowlist`        | `none` | Companies that may receive island.is mailbox letters through One: `none`, `*` (all) or comma-separated kennitölur. Others are treated as with `ONESYSTEMS_ENABLED` off, except for [company-register messages](#mailbox-delivery-islandis-pósthólf-via-onesystems). Validated and normalised on update. Migration `m-20261111-onesystems-mailbox-allowlist.js`. |
 
 No FKs, no relationships. Standalone lookup table.
 

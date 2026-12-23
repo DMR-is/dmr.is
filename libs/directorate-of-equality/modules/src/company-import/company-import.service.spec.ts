@@ -57,7 +57,7 @@ const tick = () => new Promise((r) => setImmediate(r))
 
 const makeRow = (o: Partial<ParsedCompanyRow> = {}): ParsedCompanyRow => ({
   row: 2,
-  nationalId: '4101660389',
+  nationalId: '4101660399',
   name: 'Acme ehf.',
   address: 'Vesturvör 34',
   postcodeCode: '200',
@@ -69,7 +69,7 @@ const makeRow = (o: Partial<ParsedCompanyRow> = {}): ParsedCompanyRow => ({
 const makeCompany = (o: Partial<CompanyModel> = {}) =>
   ({
     id: 'c1',
-    nationalId: '4101660389',
+    nationalId: '4101660399',
     name: 'Acme ehf.',
     address: 'Vesturvör 34',
     postcodeId: 'pc-200',
@@ -201,7 +201,7 @@ describe('CompanyImportService', () => {
   it('marks a DB company absent from the file as DEACTIVATED', async () => {
     mockParse.mockResolvedValue({ rows: [], errors: [], year: 2025 })
     companyFindAll.mockResolvedValue([
-      makeCompany({ nationalId: '4101680229' }),
+      makeCompany({ nationalId: '4101680239' }),
     ])
 
     const result = await service.preview(KEY)
@@ -221,7 +221,7 @@ describe('CompanyImportService', () => {
     mockParse.mockResolvedValue({ rows: [], errors: [], year: 2025 })
     companyFindAll.mockResolvedValue([
       makeCompany({
-        nationalId: '4101680229',
+        nationalId: '4101680239',
         status: CompanyStatusEnum.INACTIVE,
       }),
     ])
@@ -267,7 +267,7 @@ describe('CompanyImportService', () => {
     mockParse.mockResolvedValue({
       rows: [],
       errors: [
-        { row: 2, nationalId: '4101660389', reason: 'Unknown ÍSAT code "x"' },
+        { row: 2, nationalId: '4101660399', reason: 'Unknown ÍSAT code "x"' },
       ],
       year: 2025,
     })
@@ -322,7 +322,7 @@ describe('CompanyImportService', () => {
     })
 
     it('deactivates absent companies and emits the transition', async () => {
-      const company = makeCompany({ nationalId: '4101680229' })
+      const company = makeCompany({ nationalId: '4101680239' })
       mockParse.mockResolvedValue({ rows: [], errors: [], year: 2025 })
       companyFindAll.mockResolvedValue([company])
 

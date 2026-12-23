@@ -15,6 +15,7 @@ import { Logger, LOGGER_PROVIDER } from '@dmr.is/logging'
 
 import { ConfigDto, UpdateConfigDto } from './dto/config.dto'
 import { normalizeMailboxAllowlistValue } from './lib/mailbox-allowlist'
+import { parseNumericConfig } from './lib/numeric-config'
 import { ConfigModel } from './models/config.model'
 import {
   MAILBOX_ALLOWLIST_CONFIG_KEY,
@@ -70,6 +71,14 @@ export class ConfigService implements IConfigService {
     }
 
     return config.fromModel()
+  }
+
+  async getSalaryDifferenceThresholdPercent(): Promise<number> {
+    const config = await this.getByKey(SALARY_DIFFERENCE_THRESHOLD_CONFIG_KEY)
+    return parseNumericConfig(
+      config.value,
+      SALARY_DIFFERENCE_THRESHOLD_CONFIG_KEY,
+    )
   }
 
   async getHistoryByKey(key: string): Promise<ConfigDto[]> {

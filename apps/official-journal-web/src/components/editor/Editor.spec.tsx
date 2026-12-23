@@ -43,8 +43,8 @@ jest.mock('@dmr.is/ui/components/island-is/AlertMessage', () => ({
 
 // The real sanitiser, unless a test makes it fail
 let mockSanitizeFails = false
-jest.mock('@dmr.is/utils-server/cleanLegacyHtml', () => {
-  const actual = jest.requireActual('@dmr.is/utils-server/cleanLegacyHtml')
+jest.mock('@dmr.is/utils-shared/html/cleanLegacyHtml', () => {
+  const actual = jest.requireActual('@dmr.is/utils-shared/html/cleanLegacyHtml')
   return {
     ...actual,
     sanitizeAdvertForDisplay: (html: string) => {
@@ -260,7 +260,7 @@ describe('HTMLEditor', () => {
       ),
     )
     await act(async () => {
-      await import('@dmr.is/utils-server/cleanLegacyHtml')
+      await import('@dmr.is/utils-shared/html/cleanLegacyHtml')
     })
 
     expect(get('text')).toBeNull()
@@ -283,7 +283,7 @@ describe('HTMLEditor', () => {
       ),
     )
     await act(async () => {
-      await import('@dmr.is/utils-server/cleanLegacyHtml')
+      await import('@dmr.is/utils-shared/html/cleanLegacyHtml')
     })
 
     expect(get('alert')).not.toBeNull()
@@ -299,7 +299,7 @@ describe('HTMLEditor', () => {
       ),
     )
     await act(async () => {
-      await import('@dmr.is/utils-server/cleanLegacyHtml')
+      await import('@dmr.is/utils-shared/html/cleanLegacyHtml')
     })
 
     expect(onChange).toHaveBeenCalledWith('abc')

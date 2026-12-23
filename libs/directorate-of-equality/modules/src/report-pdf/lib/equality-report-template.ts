@@ -1,4 +1,4 @@
-import { simpleSanitize } from '@dmr.is/utils-server/cleanLegacyHtml'
+import { simpleSanitize } from '@dmr.is/utils-shared/html/cleanLegacyHtml'
 
 import { ReportDetailDto } from '../../report/dto/report-detail.dto'
 import { escapeHtml, formatDate, orDash } from './format'

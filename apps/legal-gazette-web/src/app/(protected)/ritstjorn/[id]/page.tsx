@@ -3,8 +3,8 @@ import {
   HydrateClient,
 } from '@dmr.is/trpc/client/server'
 
-import { AdvertContainer } from '../../../../containers/advert/AdvertContainer'
-import { trpc } from '../../../../lib/trpc/client/server'
+import { AdvertContainer } from '#src/containers/advert/AdvertContainer'
+import { trpc } from '#src/lib/trpc/client/server'
 
 type Props = {
   params: Promise<{

@@ -1,6 +1,9 @@
 'use client'
 
-import { addDays, addYears, max, min } from 'date-fns'
+import addDays from 'date-fns/addDays'
+import addYears from 'date-fns/addYears'
+import max from 'date-fns/max'
+import min from 'date-fns/min'
 import { useState } from 'react'
 import * as z from 'zod'
 
@@ -36,8 +39,9 @@ import {
 } from '@dmr.is/utils-shared/date/calendarDate'
 import { get } from '@dmr.is/utils-shared/lodash/get'
 
-import { ApplicationTypeEnum } from '../../gen/fetch'
-import { useTRPC } from '../../lib/trpc/client/trpc'
+import { ApplicationTypeEnum } from '#src/gen/fetch/index'
+import { useTRPC } from '#src/lib/trpc/client/trpc'
+
 import { FormElement } from '../form-element/FormElement'
 import { FormGroup } from '../form-group/FormGroup'
 

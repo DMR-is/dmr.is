@@ -5,13 +5,14 @@ import {
   RecallDeceasedFieldsDtoRequirementStatementEnum,
   RecallDeceasedFieldsDtoSettlementTypeEnum,
   SortDirectionEnum,
-} from '../../../../gen/fetch'
-import { StatusIdEnum } from '../../../constants'
+} from '#src/gen/fetch/index'
+import { StatusIdEnum } from '#src/lib/constants'
 import {
   createAdvertAndCommonApplicationInput,
   createAdvertAndDeceasedApplicationInput,
   createAdvertAndRecallBankruptcyApplicationInput,
-} from '../../../inputs'
+} from '#src/lib/inputs'
+
 import { protectedProcedure, router } from '../trpc'
 
 const getAdvertsRequestSchema = z.object({

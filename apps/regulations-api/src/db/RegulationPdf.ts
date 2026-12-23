@@ -444,6 +444,42 @@ const makeRegulationPdf = (
 
 // ---------------------------------------------------------------------------
 
+const DRAFT_TEXT_FIELDS = [
+  'name',
+  'publishedDate',
+  'title',
+  'ministry',
+  'text',
+  'comments',
+]
+
+const hasOnlyPrimitives = (obj: object, fields: Array<string>) =>
+  fields.every((field) => {
+    const value = (obj as Record<string, unknown>)[field]
+    return value == null || typeof value !== 'object'
+  })
+
+/**
+ * Whether the text fields of a draft can be read as strings. A missing or empty
+ * body passes, and is answered with a 404 further down.
+ */
+export const isDraftPdfBody = (body: unknown): boolean => {
+  if (typeof body !== 'object' || body == null) {
+    return true
+  }
+  const { appendixes } = body as Record<string, unknown>
+  return (
+    hasOnlyPrimitives(body, DRAFT_TEXT_FIELDS) &&
+    (!Array.isArray(appendixes) ||
+      appendixes.every(
+        (appendix: unknown) =>
+          typeof appendix !== 'object' ||
+          appendix == null ||
+          hasOnlyPrimitives(appendix, ['title', 'text']),
+      ))
+  )
+}
+
 const cleanUpRegulationBodyInput = (
   reqBody: unknown,
 ): InputRegulation | undefined => {
@@ -716,9 +752,10 @@ export const makePublishedPdf = (routePath: string, opts: RegOpts) => {
   if (!job) {
     job = _makePublishedPdf(routePath, opts)
     pdfJobs[routePath] = job
-    job.then(() => {
+    const clearJob = () => {
       delete pdfJobs[routePath]
-    })
+    }
+    job.then(clearJob, clearJob)
   }
   return job
 }

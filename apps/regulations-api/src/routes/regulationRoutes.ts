@@ -7,7 +7,11 @@ import {
 } from '@dmr.is/regulations-tools/utils'
 
 import { getRegulation } from '../db/Regulation'
-import { makeDraftPdf, makePublishedPdf } from '../db/RegulationPdf'
+import {
+  isDraftPdfBody,
+  makeDraftPdf,
+  makePublishedPdf,
+} from '../db/RegulationPdf'
 import { get, set } from '../utils/cache'
 import { cacheControl, Pms, QStr } from '../utils/misc'
 import {
@@ -110,6 +114,9 @@ const handleRequest = async <N extends string = RegQueryName>(
         .code(error ? 500 : 404)
         .send({ error: error || 'Regulation not found!' })
     }
+    // The handler has already called `send`. Returning the reply tells Fastify
+    // to wait for it instead of sending a second, empty response.
+    return res
   } else {
     return res
       .code(400)
@@ -156,7 +163,7 @@ const handleDataRequest = (
       )
 
       if (error === 'ARGH') {
-        return res.status(500).send()
+        return { success: false, error: 'Internal server error' }
       }
       result = error || regulation
 
@@ -264,7 +271,7 @@ export const regulationRoutes: FastifyPluginCallback = (
    * @returns {Regulation | RegulationRedirect}
    */
   fastify.get<Pms<'name'>>('/regulation/:name/original', opts, (req, res) => {
-    handleDataRequest(req, res, fastify.redis, {
+    return handleDataRequest(req, res, fastify.redis, {
       name: ensureNameSlug(req.params.name),
     })
   })
@@ -277,7 +284,7 @@ export const regulationRoutes: FastifyPluginCallback = (
     '/regulation/:name/original/pdf',
     opts,
     (req, res) => {
-      handlePdfRequest(req, res, {
+      return handlePdfRequest(req, res, {
         name: ensureNameSlug(req.params.name),
       })
     },
@@ -289,7 +296,7 @@ export const regulationRoutes: FastifyPluginCallback = (
    * @returns {Regulation | RegulationRedirect}
    */
   fastify.get<Pms<'name'>>('/regulation/:name/current', opts, (req, res) => {
-    handleDataRequest(req, res, fastify.redis, {
+    return handleDataRequest(req, res, fastify.redis, {
       name: ensureNameSlug(req.params.name),
       date: 'current',
       current: true,
@@ -304,7 +311,7 @@ export const regulationRoutes: FastifyPluginCallback = (
     '/regulation/:name/current/pdf',
     opts,
     (req, res) => {
-      handlePdfRequest(req, res, {
+      return handlePdfRequest(req, res, {
         name: ensureNameSlug(req.params.name),
         date: 'current',
         current: true,
@@ -319,7 +326,7 @@ export const regulationRoutes: FastifyPluginCallback = (
    * @returns {RegulationDiff | RegulationRedirect}
    */
   fastify.get<Pms<'name'>>('/regulation/:name/diff', opts, (req, res) => {
-    handleDataRequest(req, res, fastify.redis, {
+    return handleDataRequest(req, res, fastify.redis, {
       name: ensureNameSlug(req.params.name),
       date: 'current',
       diff: true,
@@ -333,7 +340,7 @@ export const regulationRoutes: FastifyPluginCallback = (
    * @returns pdf file
    */
   fastify.get<Pms<'name'>>('/regulation/:name/diff/pdf', opts, (req, res) => {
-    handlePdfRequest(req, res, {
+    return handlePdfRequest(req, res, {
       name: ensureNameSlug(req.params.name),
       date: 'current',
       diff: true,
@@ -351,7 +358,7 @@ export const regulationRoutes: FastifyPluginCallback = (
     '/regulation/:name/d/:date',
     opts,
     (req, res) => {
-      handleDataRequest(req, res, fastify.redis, {
+      return handleDataRequest(req, res, fastify.redis, {
         name: ensureNameSlug(req.params.name),
         date: ensureISODate(req.params.date),
       })
@@ -368,7 +375,7 @@ export const regulationRoutes: FastifyPluginCallback = (
     '/regulation/:name/on/:date',
     opts,
     (req, res) => {
-      handleDataRequest(req, res, fastify.redis, {
+      return handleDataRequest(req, res, fastify.redis, {
         name: ensureNameSlug(req.params.name),
         date: ensureISODate(req.params.date),
         onDate: true,
@@ -386,7 +393,7 @@ export const regulationRoutes: FastifyPluginCallback = (
     '/regulation/:name/d/:date/pdf',
     opts,
     (req, res) => {
-      handlePdfRequest(req, res, {
+      return handlePdfRequest(req, res, {
         name: ensureNameSlug(req.params.name),
         date: ensureISODate(req.params.date),
       })
@@ -404,7 +411,7 @@ export const regulationRoutes: FastifyPluginCallback = (
     '/regulation/:name/d/:date/diff',
     opts,
     (req, res) => {
-      handleDataRequest(req, res, fastify.redis, {
+      return handleDataRequest(req, res, fastify.redis, {
         name: ensureNameSlug(req.params.name),
         date: ensureISODate(req.params.date),
         diff: true,
@@ -422,7 +429,7 @@ export const regulationRoutes: FastifyPluginCallback = (
     '/regulation/:name/d/:date/diff/pdf',
     opts,
     (req, res) => {
-      handlePdfRequest(req, res, {
+      return handlePdfRequest(req, res, {
         name: ensureNameSlug(req.params.name),
         date: ensureISODate(req.params.date),
         diff: true,
@@ -442,7 +449,7 @@ export const regulationRoutes: FastifyPluginCallback = (
     '/regulation/:name/d/:date/diff/:earlierDate',
     opts,
     (req, res) => {
-      handleDataRequest(req, res, fastify.redis, {
+      return handleDataRequest(req, res, fastify.redis, {
         name: ensureNameSlug(req.params.name),
         date: ensureISODate(req.params.date),
         diff: true,
@@ -462,7 +469,7 @@ export const regulationRoutes: FastifyPluginCallback = (
     '/regulation/:name/d/:date/diff/:earlierDate/pdf',
     opts,
     (req, res) => {
-      handlePdfRequest(req, res, {
+      return handlePdfRequest(req, res, {
         name: ensureNameSlug(req.params.name),
         date: ensureISODate(req.params.date),
         diff: true,
@@ -483,10 +490,13 @@ export const regulationRoutes: FastifyPluginCallback = (
     '/regulation/generate-pdf',
     opts,
     (req, res) => {
+      if (!isDraftPdfBody(req.body)) {
+        return res.code(400).send({ error: 'Invalid regulation body' })
+      }
       const responseType =
         parsePdfResponseType(req.query.responseType) ?? 'binary'
 
-      handlePdfRequest(req, res, { name: 'new' }, req.body, responseType)
+      return handlePdfRequest(req, res, { name: 'new' }, req.body, responseType)
     },
   )
 

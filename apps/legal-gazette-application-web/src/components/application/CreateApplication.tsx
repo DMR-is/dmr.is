@@ -11,9 +11,9 @@ import { toast } from '@dmr.is/ui/components/island-is/ToastContainer'
 import {
   ApplicationTypeEnum,
   CreateApplicationApplicationTypeEnum,
-} from '../../gen/fetch'
-import { PageRoutes } from '../../lib/constants'
-import { useTRPC } from '../../lib/trpc/client/trpc'
+} from '#src/gen/fetch/index'
+import { PageRoutes } from '#src/lib/constants'
+import { useTRPC } from '#src/lib/trpc/client/trpc'
 
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 export const CreateApplication = () => {

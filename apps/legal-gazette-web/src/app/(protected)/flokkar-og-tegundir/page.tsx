@@ -1,7 +1,7 @@
 import { HydrateClient, prefetch } from '@dmr.is/trpc/client/server'
 
-import { CategoryTypeContainer } from '../../../containers/CategoryTypeContainer'
-import { trpc } from '../../../lib/trpc/client/server'
+import { CategoryTypeContainer } from '#src/containers/CategoryTypeContainer'
+import { trpc } from '#src/lib/trpc/client/server'
 
 export default async function CategoryTypePage() {
   // Awaited on purpose: the container reads this through `useQuery` and renders

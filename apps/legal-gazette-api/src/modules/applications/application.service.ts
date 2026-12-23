@@ -24,25 +24,26 @@ import {
   getLimitAndOffset,
 } from '@dmr.is/utils-server/serverUtils'
 
-import { AdvertModel } from '../../models/advert.model'
+import { AdvertModel } from '#src/models/advert.model'
 import {
   ApplicationDetailedDto,
   ApplicationDto,
-} from '../../models/application.dto'
+} from '#src/models/application.dto'
 import {
   ApplicationModel,
   ApplicationStatusEnum,
-} from '../../models/application.model'
-import { CaseModel } from '../../models/case.model'
-import { CategoryModel } from '../../models/category.model'
-import { DELETABLE_ADVERT_STATUS_IDS } from '../../models/status.model'
-import { TypeModel } from '../../models/type.model'
-import { GetMyApplicationsQueryDto } from '../../modules/applications/dto/application.dto'
+} from '#src/models/application.model'
+import { CaseModel } from '#src/models/case.model'
+import { CategoryModel } from '#src/models/category.model'
+import { DELETABLE_ADVERT_STATUS_IDS } from '#src/models/status.model'
+import { TypeModel } from '#src/models/type.model'
+
+import { IAdvertService } from '../advert/advert.service.interface'
+import { GetMyApplicationsQueryDto } from './dto/application.dto'
 import {
   GetApplicationsDto,
   UpdateApplicationDto,
-} from '../../modules/applications/dto/application-extra.dto'
-import { IAdvertService } from '../advert/advert.service.interface'
+} from './dto/application-extra.dto'
 import { IRecallApplicationService } from './recall/recall-application.service.interface'
 import { IApplicationService } from './application.service.interface'
 

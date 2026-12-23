@@ -30,9 +30,8 @@ type RecallAnswersWithMeeting = {
 }
 
 /**
- * A skiptafundur set in the recall may not be held before two months and a
- * week after the recall's first publication. Checked at the answers level,
- * the only place that sees both dates.
+ * Checked at the answers level: the only place that sees both the meeting date
+ * and the recall's first publishing date.
  */
 export const refineDivisionMeetingMinDate = (
   answers: RecallAnswersWithMeeting,

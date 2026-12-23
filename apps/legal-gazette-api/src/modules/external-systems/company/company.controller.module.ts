@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common'
 
-import { AdvertProviderModule } from '../../advert/advert.provider.module'
+import { AdvertProviderModule } from '#src/modules/advert/advert.provider.module'
+
 import { CompanyController } from './company.controller'
 import { CompanyProviderModule } from './company.provider.module'
 

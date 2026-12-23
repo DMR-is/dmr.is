@@ -1,5 +1,6 @@
 import { ReportModel } from '../report/models/report.model'
 import { ReportCommentModel } from '../report-comment/models/report-comment.model'
+import { PartnerClientApplicationDecisionMailInput } from './templates/partner-client-application-decision.template'
 import { ReportApprovedMailOptions } from './templates/report-approved.template'
 import { ReportDeadlineReminderInput } from './templates/report-deadline-reminder.template'
 
@@ -102,7 +103,21 @@ export interface IDoeMailService {
     bodyHtml: string,
     attachments?: ReportMailAttachment[],
   ): Promise<CustomEmailSendResult>
+
+  /**
+   * Tells an organisation the decision on its application to become a partner
+   * client, at the contact address it gave.
+   *
+   * Never throws: the decision has already committed, so a failed send is
+   * logged and returned, and the decision stands.
+   */
+  sendPartnerClientApplicationDecision(
+    to: string,
+    input: PartnerClientApplicationDecisionMailInput,
+  ): Promise<CustomEmailSendResult>
 }
+
+export type { PartnerClientApplicationDecisionMailInput }
 
 /** Outcome of one custom-email send. `error` is for the recipient row, not the reader. */
 export type CustomEmailSendResult = { ok: true } | { ok: false; error: string }

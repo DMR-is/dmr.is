@@ -13,14 +13,15 @@ import {
   getLimitAndOffset,
 } from '@dmr.is/utils-server/serverUtils'
 
-import { LegalGazetteEvents } from '../../../core/constants'
-import { UserContext } from '../../../core/context/user/user.context'
-import { AdvertVersionEnum } from '../../../core/enums/advert-version.enum'
-import { StatusIdEnum } from '../../../core/enums/status.enum'
-import { mapVersionToIndex } from '../../../core/utils'
-import { lockAdvertRow } from '../../../core/utils/advert-lock'
-import { AdvertModel } from '../../../models/advert.model'
-import { AdvertPublicationModel } from '../../../models/advert-publication.model'
+import { LegalGazetteEvents } from '#src/core/constants'
+import { UserContext } from '#src/core/context/user/user.context'
+import { AdvertVersionEnum } from '#src/core/enums/advert-version.enum'
+import { StatusIdEnum } from '#src/core/enums/status.enum'
+import { mapVersionToIndex } from '#src/core/utils'
+import { lockAdvertRow } from '#src/core/utils/advert-lock'
+import { AdvertModel } from '#src/models/advert.model'
+import { AdvertPublicationModel } from '#src/models/advert-publication.model'
+
 import {
   AdvertPublicationDetailedDto,
   GetCombinedHTMLDto,

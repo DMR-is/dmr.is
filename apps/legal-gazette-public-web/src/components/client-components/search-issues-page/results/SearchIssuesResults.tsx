@@ -9,8 +9,8 @@ import { Text } from '@dmr.is/ui/components/island-is/Text'
 import { DataTable } from '@dmr.is/ui/components/Tables/DataTable'
 import { formatDate } from '@dmr.is/utils-shared/format/date'
 
-import { useFilters } from '../../../../hooks/useFilters'
-import { useIssues } from '../../../../hooks/useIssues'
+import { useFilters } from '#src/hooks/useFilters'
+import { useIssues } from '#src/hooks/useIssues'
 
 export const SearchIssuesResults = () => {
   const { setFilters } = useFilters()

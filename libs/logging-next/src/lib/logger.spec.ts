@@ -153,6 +153,116 @@ describe('NextLogger', () => {
       )
       expect(parsed.error.stack).not.toContain('0101302399')
     })
+    it('should mask national ids anywhere in the metadata', () => {
+      process.env['NODE_ENV'] = 'production'
+      process.env['LOG_LEVEL'] = 'info'
+      const logger = getLogger('test')
+      logger.error('Lookup failed', {
+        error: 'upstream rejected 010130-2399',
+        request: { nationalIds: ['0101302399'] },
+      })
+      const output = consoleErrorSpy.mock.calls[0][0]
+      expect(output).not.toContain('0101302399')
+      expect(output).not.toContain('010130-2399')
+      const parsed = JSON.parse(output)
+      expect(parsed.error).toBe('upstream rejected --MASKED--')
+      expect(parsed.request.nationalIds).toEqual(['--MASKED--'])
+    })
+    it('should mask national ids used as object keys', () => {
+      process.env['NODE_ENV'] = 'production'
+      process.env['LOG_LEVEL'] = 'info'
+      const logger = getLogger('test')
+      logger.info('Lookups', { results: { '0101302399': 'found' } })
+      const parsed = JSON.parse(consoleInfoSpy.mock.calls[0][0])
+      expect(parsed.results).toEqual({ '--MASKED--': 'found' })
+    })
+    it('should mask national ids used as keys of a class instance', () => {
+      process.env['NODE_ENV'] = 'production'
+      process.env['LOG_LEVEL'] = 'info'
+      class Lookups {
+        '0101302399' = 'found'
+      }
+      const logger = getLogger('test')
+      logger.info('Lookups', { results: new Lookups() })
+      const output = consoleInfoSpy.mock.calls[0][0]
+      expect(output).not.toContain('0101302399')
+      expect(JSON.parse(output).results).toEqual({ '--MASKED--': 'found' })
+    })
+    it('should still log the message when an object with a masked key is cyclic', () => {
+      process.env['NODE_ENV'] = 'production'
+      process.env['LOG_LEVEL'] = 'info'
+      const logger = getLogger('test')
+      const cyclic: Record<string, unknown> = {}
+      cyclic['0101302399'] = cyclic
+
+      expect(() => logger.error('Failure', { cyclic })).not.toThrow()
+      const output = consoleErrorSpy.mock.calls[0][0]
+      expect(output).not.toContain('0101302399')
+      expect(JSON.parse(output).logError).toBe(
+        'Log metadata could not be serialised',
+      )
+    })
+    it('should leave numbers alone so the line stays valid JSON', () => {
+      process.env['NODE_ENV'] = 'production'
+      process.env['LOG_LEVEL'] = 'info'
+      const logger = getLogger('test')
+      // Shaped like a national id (day 18, month 01): a Unix time in 2027
+      logger.info('Token', { exp: 1801234567 })
+      const parsed = JSON.parse(consoleInfoSpy.mock.calls[0][0])
+      expect(parsed.exp).toBe(1801234567)
+    })
+    it('should mask an id-shaped number under a national id field', () => {
+      process.env['NODE_ENV'] = 'production'
+      process.env['LOG_LEVEL'] = 'info'
+      const logger = getLogger('test')
+      logger.info('Lookup', { nationalId: 1012901234, exp: 1012901234 })
+      const parsed = JSON.parse(consoleInfoSpy.mock.calls[0][0])
+      expect(parsed.nationalId).toBe('--MASKED--')
+      expect(parsed.exp).toBe(1012901234)
+    })
+    it('should mark each national id once in development output', () => {
+      process.env['NODE_ENV'] = 'development'
+      process.env['LOG_LEVEL'] = 'info'
+      const logger = getLogger('test')
+      logger.info('Looked up 0101302399', { nationalId: '0101302399' })
+      const output = consoleInfoSpy.mock.calls[0][0]
+      expect(output.match(/\*\*REMOVE_PII: 0101302399\*\*/g)).toHaveLength(2)
+      expect(output).not.toContain('REMOVE_PII: **REMOVE_PII')
+    })
+    it('should mask email addresses anywhere in the metadata', () => {
+      process.env['NODE_ENV'] = 'production'
+      process.env['LOG_LEVEL'] = 'info'
+      const logger = getLogger('test')
+      logger.info('Contact:\njon@example.is', {
+        body: { contactEmail: 'jon@example.is' },
+        to: ['anna@example.com'],
+        replies: { 'jon@example.is': 1 },
+      })
+      const output = consoleInfoSpy.mock.calls[0][0]
+      expect(output).not.toContain('@example.')
+      const parsed = JSON.parse(output)
+      expect(parsed.message).toBe('Contact:\n--MASKED--')
+      expect(parsed.body.contactEmail).toBe('--MASKED--')
+      expect(parsed.to).toEqual(['--MASKED--'])
+      expect(parsed.replies).toEqual({ '--MASKED--': 1 })
+    })
+    it('should mark each email address once in development output', () => {
+      process.env['NODE_ENV'] = 'development'
+      process.env['LOG_LEVEL'] = 'info'
+      const logger = getLogger('test')
+      logger.info('Mailed jon@example.is', { to: 'jon@example.is' })
+      const output = consoleInfoSpy.mock.calls[0][0]
+      expect(output.match(/\*\*REMOVE_PII: jon@example\.is\*\*/g)).toHaveLength(
+        2,
+      )
+    })
+    it('should mask an address whose local part is a national id as a whole', () => {
+      process.env['NODE_ENV'] = 'production'
+      process.env['LOG_LEVEL'] = 'info'
+      const logger = getLogger('test')
+      logger.info('Mailed', { to: '0101302399@example.is' })
+      expect(JSON.parse(consoleInfoSpy.mock.calls[0][0]).to).toBe('--MASKED--')
+    })
     it('should include metadata in log output', () => {
       process.env['NODE_ENV'] = 'development'
       process.env['LOG_LEVEL'] = 'info'

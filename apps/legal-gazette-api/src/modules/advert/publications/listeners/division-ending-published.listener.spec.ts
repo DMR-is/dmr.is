@@ -3,12 +3,13 @@ import { Test, TestingModule } from '@nestjs/testing'
 
 import { LOGGER_PROVIDER } from '@dmr.is/logging'
 
-import { AdvertModel } from '../../../../models/advert.model'
+import { AdvertModel } from '#src/models/advert.model'
 import {
   ApplicationModel,
   ApplicationStatusEnum,
-} from '../../../../models/application.model'
-import { TypeIdEnum } from '../../../../models/type.model'
+} from '#src/models/application.model'
+import { TypeIdEnum } from '#src/models/type.model'
+
 import { AdvertPublishedEvent } from '../events/advert-published.event'
 import { DivisionEndingPublishedListener } from './division-ending-published.listener'
 

@@ -39,7 +39,7 @@ import { MAX_PARTNER_JSON_BYTES } from '../../request-limits'
 import { PartnerSubmissionService } from '../submission/partner-submission.service'
 import { PartnerController } from './partner.controller'
 
-const COMPANY = { id: 'company-1', nationalId: '5005101370' }
+const COMPANY = { id: 'company-1', nationalId: '5005101380' }
 
 /** Stands in for ApiKeyGuard + PartnerCompanyGuard: the tenant is resolved. */
 const resolvedTenant: CanActivate = {

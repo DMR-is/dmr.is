@@ -1,7 +1,8 @@
 import { Module } from '@nestjs/common'
 import { SequelizeModule } from '@nestjs/sequelize'
 
-import { TBRTransactionModel } from '../../models/tbr-transactions.model'
+import { TBRTransactionModel } from '#src/models/tbr-transactions.model'
+
 import { TBRSharedModule } from '../tbr/tbr.shared-module'
 import { PaymentsService } from './payments.service'
 import { IPaymentsService } from './payments.service.interface'

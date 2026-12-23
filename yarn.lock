@@ -3936,6 +3936,7 @@ __metadata:
   resolution: "@dmr.is/clients-rsk-client@workspace:libs/clients/rsk-client"
   dependencies:
     "@dmr.is/logging": "npm:*"
+    "@dmr.is/utils-server": "npm:*"
     zod: "npm:4.6.7"
   peerDependencies:
     "@nestjs/common": ^11.1.29
@@ -4069,6 +4070,7 @@ __metadata:
     "@dmr.is/constants": "npm:*"
     "@dmr.is/decorators": "npm:*"
     "@dmr.is/doe-shared": "npm:*"
+    "@dmr.is/island-auth-nest": "npm:*"
     "@dmr.is/logging": "npm:*"
     "@dmr.is/pipelines": "npm:*"
     "@dmr.is/shared-dto": "npm:*"
@@ -4132,6 +4134,7 @@ __metadata:
     "@dmr.is/logging-next": "npm:*"
     "@dmr.is/trpc": "npm:*"
     "@dmr.is/ui": "npm:*"
+    "@dmr.is/ui-lazy": "npm:*"
     "@dmr.is/utils-client": "npm:*"
     "@dmr.is/utils-shared": "npm:*"
     "@tanstack/react-query": "npm:5.90.2"
@@ -4199,9 +4202,11 @@ __metadata:
     "@dmr.is/db": "npm:*"
     "@dmr.is/decorators": "npm:*"
     "@dmr.is/island-auth-nest": "npm:*"
+    "@dmr.is/legal-gazette-html": "npm:*"
     "@dmr.is/legal-gazette-schemas": "npm:*"
     "@dmr.is/logging": "npm:*"
     "@dmr.is/pipelines": "npm:*"
+    "@dmr.is/regulations-tools": "npm:1.0.0-next.14"
     "@dmr.is/shared-dto": "npm:*"
     "@dmr.is/shared-filters": "npm:*"
     "@dmr.is/shared-interceptors": "npm:*"
@@ -4223,13 +4228,18 @@ __metadata:
     "@nestjs/throttler": "npm:6.5.0"
     "@types/express": "npm:^5.0.0"
     "@types/lodash": "npm:^4.14.160"
+    "@types/sanitize-html": "npm:^2"
     "@types/validator": "npm:^13.7.0"
     cache-manager: "npm:7.2.4"
     class-transformer: "npm:^0.5.1"
     class-validator: "npm:^0.14.1"
     date-fns: "npm:2.30.0"
     deepmerge: "npm:4.3.1"
+    dom-serializer: "npm:^2.0.0"
+    domhandler: "npm:^5.0.3"
+    domutils: "npm:^3.0.1"
     express: "npm:^5.2.1"
+    htmlparser2: "npm:^8.0.0"
     kennitala: "npm:^2.0.6"
     lodash: "npm:4.18.1"
     nest-winston: "npm:^1.9.4"
@@ -4238,6 +4248,7 @@ __metadata:
     puppeteer: "npm:^22.8.1"
     reflect-metadata: "npm:^0.2.2"
     rxjs: "npm:^7.8.0"
+    sanitize-html: "npm:2.18.1"
     sequelize: "npm:6.37.8"
     sequelize-cli: "npm:^6.6.2"
     sequelize-typescript: "npm:2.1.6"
@@ -4304,6 +4315,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@dmr.is/legal-gazette-html@workspace:libs/legal-gazette/html"
   dependencies:
+    "@dmr.is/legal-gazette-schemas": "npm:*"
     "@dmr.is/utils-shared": "npm:*"
     class-validator: "npm:^0.14.1"
     date-fns: "npm:2.30.0"
@@ -4318,6 +4330,7 @@ __metadata:
     "@dmr.is/api-client": "npm:*"
     "@dmr.is/auth": "npm:*"
     "@dmr.is/island-ui-theme": "npm:*"
+    "@dmr.is/legal-gazette-schemas": "npm:*"
     "@dmr.is/logging-next": "npm:*"
     "@dmr.is/trpc": "npm:*"
     "@dmr.is/ui": "npm:*"
@@ -4377,6 +4390,7 @@ __metadata:
     "@dmr.is/logging-next": "npm:*"
     "@dmr.is/trpc": "npm:*"
     "@dmr.is/ui": "npm:*"
+    "@dmr.is/ui-lazy": "npm:*"
     "@dmr.is/utils-client": "npm:*"
     "@dmr.is/utils-shared": "npm:*"
     "@tanstack/react-query": "npm:5.90.2"
@@ -4419,6 +4433,8 @@ __metadata:
 "@dmr.is/logging-next@npm:*, @dmr.is/logging-next@workspace:libs/logging-next":
   version: 0.0.0-use.local
   resolution: "@dmr.is/logging-next@workspace:libs/logging-next"
+  dependencies:
+    "@dmr.is/utils-shared": "npm:*"
   languageName: unknown
   linkType: soft
 
@@ -4426,6 +4442,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@dmr.is/logging@workspace:libs/logging"
   dependencies:
+    "@dmr.is/utils-shared": "npm:*"
     logform: "npm:^2.6.0"
     triple-beam: "npm:^1.3.0"
   peerDependencies:
@@ -4598,12 +4615,13 @@ __metadata:
     "@dmr.is/auth": "npm:*"
     "@dmr.is/island-regulations": "npm:*"
     "@dmr.is/island-ui-theme": "npm:*"
+    "@dmr.is/logging": "npm:*"
     "@dmr.is/logging-next": "npm:*"
     "@dmr.is/regulations-tools": "npm:1.0.0-next.14"
     "@dmr.is/shared-dto": "npm:*"
     "@dmr.is/trpc": "npm:*"
     "@dmr.is/ui": "npm:*"
-    "@dmr.is/utils-server": "npm:*"
+    "@dmr.is/ui-lazy": "npm:*"
     "@dmr.is/utils-shared": "npm:*"
     "@rehooks/component-size": "npm:^1.0.3"
     "@tanstack/react-query": "npm:5.90.2"
@@ -4660,9 +4678,11 @@ __metadata:
     "@dmr.is/pipelines": "npm:*"
     "@dmr.is/regulations-tools": "npm:1.0.0-next.14"
     "@dmr.is/shared-dto": "npm:*"
+    "@dmr.is/shared-models-base": "npm:*"
     "@dmr.is/shared-modules": "npm:*"
     "@dmr.is/types": "npm:*"
     "@dmr.is/utils-server": "npm:*"
+    "@dmr.is/utils-shared": "npm:*"
     "@opensearch-project/opensearch": "npm:2.13.0"
     "@types/multer": "npm:^1.4.11"
     cache-manager: "npm:7.2.4"
@@ -4897,7 +4917,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@dmr.is/ui-lazy@workspace:libs/shared/dmr-ui-lazy":
+"@dmr.is/ui-lazy@npm:*, @dmr.is/ui-lazy@workspace:libs/shared/dmr-ui-lazy":
   version: 0.0.0-use.local
   resolution: "@dmr.is/ui-lazy@workspace:libs/shared/dmr-ui-lazy"
   dependencies:
@@ -4919,7 +4939,6 @@ __metadata:
     "@dmr.is/island-ui-theme": "npm:*"
     "@dmr.is/regulations-tools": "npm:1.0.0-next.14"
     "@dmr.is/shared-dto": "npm:*"
-    "@dmr.is/utils-server": "npm:*"
     "@dmr.is/utils-shared": "npm:*"
     "@tanstack/react-table": "npm:8.21.3"
     "@tanstack/react-virtual": "npm:3.14.5"
@@ -4961,16 +4980,13 @@ __metadata:
     "@dmr.is/regulations-tools": "npm:1.0.0-next.14"
     "@dmr.is/shared-dto": "npm:*"
     "@dmr.is/types": "npm:*"
+    "@dmr.is/utils-shared": "npm:*"
     "@keyv/redis": "npm:5.1.3"
     "@types/sanitize-html": "npm:^2"
     cache-manager: "npm:7.2.4"
     class-validator: "npm:^0.14.1"
     date-fns: "npm:2.30.0"
-    dom-serializer: "npm:^2.0.0"
-    domhandler: "npm:^5.0.3"
-    domutils: "npm:^3.0.1"
     fridagar: "npm:^4.2.2"
-    htmlparser2: "npm:^8.0.0"
     keyv: "npm:^5.5.3"
     sanitize-html: "npm:2.18.1"
   peerDependencies:
@@ -4985,8 +5001,14 @@ __metadata:
   resolution: "@dmr.is/utils-shared@workspace:libs/shared/utils/shared"
   dependencies:
     "@types/lodash": "npm:^4.14.160"
+    "@types/sanitize-html": "npm:^2"
     date-fns: "npm:2.30.0"
+    dom-serializer: "npm:^2.0.0"
+    domhandler: "npm:^5.0.3"
+    domutils: "npm:^3.0.1"
+    htmlparser2: "npm:^8.0.0"
     lodash: "npm:4.18.1"
+    sanitize-html: "npm:2.18.1"
   languageName: unknown
   linkType: soft
 

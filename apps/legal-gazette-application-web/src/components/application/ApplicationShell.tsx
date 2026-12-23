@@ -9,8 +9,9 @@ import { Inline } from '@dmr.is/ui/components/island-is/Inline'
 import { LinkV2 } from '@dmr.is/ui/components/island-is/LinkV2'
 import { Text } from '@dmr.is/ui/components/island-is/Text'
 
-import { PageRoutes } from '../../lib/constants'
-import { LegalGazetteForm } from '../../lib/forms/types'
+import { PageRoutes } from '#src/lib/constants'
+import { LegalGazetteForm } from '#src/lib/forms/types'
+
 import { ApplicationFooter } from './footer/ApplicationFooter'
 import * as styles from './application.css'
 import { ApplicationSidebar } from './ApplicationSidebar'

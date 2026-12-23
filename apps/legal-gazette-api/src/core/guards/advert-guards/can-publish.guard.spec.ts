@@ -8,9 +8,10 @@ import { Test, TestingModule } from '@nestjs/testing'
 
 import { type Logger, LOGGER_PROVIDER } from '@dmr.is/logging'
 
-import { AdvertModel } from '../../../models/advert.model'
-import { AdvertPublicationModel } from '../../../models/advert-publication.model'
-import { StatusIdEnum } from '../../../models/status.model'
+import { AdvertModel } from '#src/models/advert.model'
+import { AdvertPublicationModel } from '#src/models/advert-publication.model'
+import { StatusIdEnum } from '#src/models/status.model'
+
 import { AdvertGuardUtils } from './advert-guard-utils.module'
 import { CanPublishGuard } from './can-publish.guard'
 describe('CanPublishGuard', () => {

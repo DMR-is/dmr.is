@@ -3,24 +3,21 @@
   "$schema": "../../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "libs/shared/middleware/src",
   "projectType": "library",
-  "tags": [],
+  "tags": ["scope:shared", "runtime:server", "type:platform"],
+  "metadata": {
+    "description": "NestJS request logging and CLS transaction middleware, used by the NestJS APIs."
+  },
   "targets": {
     "lint": {
       "executor": "@nx/eslint:lint"
     },
     "test": {
-      "executor": "@nx/jest:jest",
-      "outputs": ["{workspaceRoot}/coverage/{projectRoot}"],
-      "options": {
-        "jestConfig": "libs/shared/middleware/jest.config.ts"
-      }
+      "executor": "@nx/jest:jest"
     },
     "tsc": {
       "executor": "nx:run-commands",
       "options": {
-        "commands": ["tsc -p tsconfig.lib.json --noEmit"],
-        "cwd": "libs/shared/middleware",
-        "forwardAllArgs": false
+        "commands": ["tsc -p tsconfig.lib.json --noEmit"]
       }
     }
   }

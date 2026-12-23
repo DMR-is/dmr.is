@@ -1,3 +1,5 @@
+import { getSubscriptionEligibility } from '@dmr.is/legal-gazette-schemas'
+
 export type SubscriptionState =
   | 'active'
   | 'deactivated'
@@ -30,14 +32,19 @@ export const getSubscriptionState = (
   },
   now: Date = new Date(),
 ): SubscriptionState => {
+  if (user.subscriptionUnknown) {
+    return user.isActive ? 'active' : 'unknown'
+  }
+  const eligibility = getSubscriptionEligibility(
+    { isActive: !!user.isActive, subscribedTo: user.subscribedTo ?? null },
+    now,
+  )
+  if (eligibility !== 'eligible') {
+    return eligibility
+  }
+  // Only a session refresh should move an active user to the renewal screen.
   if (user.isActive) {
     return 'active'
-  }
-  if (user.subscriptionUnknown) {
-    return 'unknown'
-  }
-  if (user.subscribedTo && new Date(user.subscribedTo) > now) {
-    return 'deactivated'
   }
   return user.subscribedFrom ? 'expired' : 'new'
 }

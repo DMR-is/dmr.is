@@ -210,7 +210,7 @@ export class ReportDeadlineReminderService
   ): Promise<void> {
     // Active, non-quarantined companies that OWE this report and whose deadline
     // currently sits in this tier's band. `quarantined` is an admin halt switch
-    // — no outbound activity for those companies (see PR #1321) — so they are
+    // — no outbound report activity for those companies (see PR #1321) — so they are
     // excluded at the query level. Per-tier dedup happens per-company below.
     //
     // ⚠️ `kind.obligation` is raw SQL qualified with the `CompanyModel` alias,

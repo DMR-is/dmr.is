@@ -48,7 +48,7 @@ const ReadOnlyHTML = ({ html }: { html: string }) => {
     let current = true
     setFailed(false)
     // Loaded on demand, as in the compare views: the sanitizer is large
-    import('@dmr.is/utils-server/cleanLegacyHtml')
+    import('@dmr.is/utils-shared/html/cleanLegacyHtml')
       .then(({ sanitizeAdvertForDisplay }) => {
         if (current) setSanitized(sanitizeAdvertForDisplay(html))
       })

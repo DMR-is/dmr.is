@@ -4,14 +4,15 @@ import {
 } from '@dmr.is/legal-gazette-schemas'
 import { Text } from '@dmr.is/ui/components/island-is/Text'
 
-import { AdvertContentField } from '../../../components/form/common/fields/AdvertContentFields'
-import { CommonAdvertFields } from '../../../components/form/common/fields/CommonAdvertFields'
-import { CommunicationChannelFields } from '../../../components/form/fields/CommunicationChannelFields'
-import { PublishingFields } from '../../../components/form/fields/PublishingFields'
-import { SignatureFields } from '../../../components/form/fields/SignatureFields'
-import { PrerequisitesSteps } from '../../../components/form/steps/PrequesitesSteps'
-import { PreviewStep } from '../../../components/form/steps/PreviewStep'
-import { SummaryStep } from '../../../components/form/steps/SummaryStep'
+import { AdvertContentField } from '#src/components/form/common/fields/AdvertContentFields'
+import { CommonAdvertFields } from '#src/components/form/common/fields/CommonAdvertFields'
+import { CommunicationChannelFields } from '#src/components/form/fields/CommunicationChannelFields'
+import { PublishingFields } from '#src/components/form/fields/PublishingFields'
+import { SignatureFields } from '#src/components/form/fields/SignatureFields'
+import { PrerequisitesSteps } from '#src/components/form/steps/PrequesitesSteps'
+import { PreviewStep } from '#src/components/form/steps/PreviewStep'
+import { SummaryStep } from '#src/components/form/steps/SummaryStep'
+
 import { LegalGazetteForm } from '../types'
 
 export const CommonFormSteps: LegalGazetteForm = {

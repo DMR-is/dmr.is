@@ -1,4 +1,4 @@
-import { addYears } from 'date-fns'
+import addYears from 'date-fns/addYears'
 import { useFormContext } from 'react-hook-form'
 
 import { RecallApplicationWebSchema } from '@dmr.is/legal-gazette-schemas'
@@ -10,10 +10,10 @@ import {
   getNextValidPublishingDate,
 } from '@dmr.is/utils-client/dateUtils'
 
-import { useUpdateApplication } from '../../../../hooks/useUpdateApplication'
-import { getRecallDivisionMeetingMinDate } from '../../../../lib/divisionMeetingMinDate'
-import { DatePickerController } from '../../controllers/DatePickerController'
-import { InputController } from '../../controllers/InputController'
+import { DatePickerController } from '#src/components/form/controllers/DatePickerController'
+import { InputController } from '#src/components/form/controllers/InputController'
+import { useUpdateApplication } from '#src/hooks/useUpdateApplication'
+import { getRecallDivisionMeetingMinDate } from '#src/lib/divisionMeetingMinDate'
 
 type Props = {
   isBankruptcy: boolean

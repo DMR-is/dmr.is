@@ -2,8 +2,8 @@ import { notFound, redirect } from 'next/navigation'
 
 import { fetchQueryWithHandler } from '@dmr.is/trpc/client/server'
 
-import { trpc } from '../../../../lib/trpc/client/server'
-import { isUUID } from '../../../../lib/utils/url-helpers'
+import { trpc } from '#src/lib/trpc/client/server'
+import { isUUID } from '#src/lib/utils/url-helpers'
 
 export const dynamic = 'force-dynamic'
 

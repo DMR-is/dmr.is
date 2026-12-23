@@ -1,4 +1,4 @@
-import { CategoryOverviewDto, TypeOverviewDto } from '../../gen/fetch'
+import { CategoryOverviewDto, TypeOverviewDto } from '#src/gen/fetch/index'
 
 export type TreeSelection =
   | { kind: 'category'; id: string }

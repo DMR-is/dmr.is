@@ -16,7 +16,57 @@ overrides:
       '@nx/enforce-module-boundaries':
         - error
         - enforceBuildableLibDependency: true # Can be used to enforce module boundaries as needed
-          allow: []
+          # Node subpath imports (package.json "imports", '#src/...'). The
+          # rule only accepts relative paths for same-project imports and
+          # would otherwise reject every one. Skipping '#' imports is safe
+          # because two checks together keep them inside their own package:
+          # scripts/check-subpath-imports.js (CI, constraints job) keeps
+          # every "imports" target in the package's ./src, and
+          # no-restricted-syntax below rejects '.' and '..' segments in '#'
+          # specifiers, so a wildcard cannot be filled with a path that
+          # climbs out.
+          allow: ['^#']
+          # The rule forbids static imports of a lib that is also imported
+          # dynamically, assuming one barrel per lib. utils-shared has no
+          # barrel, only per-file subpath exports, so a static import of one
+          # subpath does not pull a lazily imported one into the same chunk.
+          # Listed per subpath (official-journal-web lazy-loads html/), so a
+          # new static import of a lazily loaded subpath is still reported.
+          # Entries without a wildcard are regexes: keep them anchored.
+          checkDynamicDependenciesExceptions:
+            - '^@dmr\.is/utils-shared/format/date$'
+            - '^@dmr\.is/utils-shared/format/number$'
+            - '^@dmr\.is/utils-shared/lodash/debounce$'
+          # Tags live in each project.json; scripts/check-project-tags.js keeps
+          # them complete. scope: the product a project belongs to, and a
+          # product may only use itself and shared. runtime: where the code
+          # runs. universal runs anywhere, so it may only use universal code.
+          # mixed is a lib with both client and server entry points, so
+          # importers must pick the entry point that fits their runtime. mixed
+          # and tooling may use any runtime.
+          depConstraints:
+            - sourceTag: scope:lg
+              onlyDependOnLibsWithTags: [scope:lg, scope:shared]
+            - sourceTag: scope:ojoi
+              onlyDependOnLibsWithTags: [scope:ojoi, scope:shared]
+            - sourceTag: scope:doe
+              onlyDependOnLibsWithTags: [scope:doe, scope:shared]
+            - sourceTag: scope:regulations
+              onlyDependOnLibsWithTags: [scope:regulations, scope:shared]
+            - sourceTag: scope:shared
+              onlyDependOnLibsWithTags: [scope:shared]
+            - sourceTag: runtime:browser
+              onlyDependOnLibsWithTags:
+                [runtime:browser, runtime:universal, runtime:mixed]
+            - sourceTag: runtime:server
+              onlyDependOnLibsWithTags:
+                [runtime:server, runtime:universal, runtime:mixed]
+            - sourceTag: runtime:universal
+              onlyDependOnLibsWithTags: [runtime:universal]
+            - sourceTag: runtime:mixed
+              onlyDependOnLibsWithTags: ['runtime:*']
+            - sourceTag: runtime:tooling
+              onlyDependOnLibsWithTags: ['runtime:*']
       no-restricted-imports:
         - error
         - paths:
@@ -26,18 +76,46 @@ overrides:
             - styled-components
             - .
               # Add more paths here as needed
+      # A '#' specifier fills a package.json "imports" wildcard, so
+      # '#src/lib/../../other/x' would climb out of the package under a valid
+      # map. Node rejects '.' and '..' segments there; not every resolver does.
+      # ESLint 8's no-restricted-imports has no regex option, and its gitignore
+      # patterns read a leading '#' as a comment, so this matches the AST.
+      # A lower-level config that sets no-restricted-syntax replaces this list,
+      # and so does the jest.config override at the end of this file: a new
+      # selector here belongs there too.
+      no-restricted-syntax:
+        - error
+        - &subpathDotImport
+          selector: 'ImportDeclaration[source.value=/^#(.*\/)?\.\.?(\/|$)/]'
+          message: &subpathDotMessage "'#' imports must not contain '.' or '..' path segments. Write the path from the package's own src/ instead."
+        - &subpathDotExportNamed
+          selector: 'ExportNamedDeclaration[source.value=/^#(.*\/)?\.\.?(\/|$)/]'
+          message: *subpathDotMessage
+        - &subpathDotExportAll
+          selector: 'ExportAllDeclaration[source.value=/^#(.*\/)?\.\.?(\/|$)/]'
+          message: *subpathDotMessage
+        - &subpathDotDynamicImport
+          selector: 'ImportExpression[source.value=/^#(.*\/)?\.\.?(\/|$)/]'
+          message: *subpathDotMessage
+        - &subpathDotRequire
+          selector: 'CallExpression[callee.name="require"][arguments.0.value=/^#(.*\/)?\.\.?(\/|$)/]'
+          message: *subpathDotMessage
+        - &subpathDotJestMock
+          selector: 'CallExpression[callee.object.name="jest"][callee.property.name=/^(mock|doMock|unmock|requireActual|requireMock)$/][arguments.0.value=/^#(.*\/)?\.\.?(\/|$)/]'
+          message: *subpathDotMessage
       no-irregular-whitespace:
         - error
         - skipStrings: true
           skipComments: true
           skipTemplates: true
       local-rules/require-reduce-defaults: error
-      local-rules/disallow-kennitalas: warn
+      local-rules/disallow-kennitalas: error
       local-rules/no-async-module-init: error
       no-console:
         - error
         - allow: ['dir']
-      local-rules/disallow-common-typos: warn
+      local-rules/disallow-common-typos: error
   - files:
       - '*.ts'
       - '*.tsx'
@@ -59,6 +137,8 @@ overrides:
             - ["^@island\\.is/(?!financial-aid)"]
               # // Then financial-aid packages.
             - ["@island\\.is/financial-aid"]
+              # Then the package's own subpath imports (package.json "imports").
+            - ['^#']
               # Then all other imports in this order: "../", "./", "./strings", "./css"
             - [
                 "^\\.\\.(?!/?$)",
@@ -150,3 +230,21 @@ overrides:
       - schema.d.ts
     rules:
       '@typescript-eslint/no-explicit-any': 'off'
+  # @swc/jest reads .swcrc only when the transform passes no options: an
+  # options object replaces .swcrc instead of merging with it (see .swcrc).
+  # Setting no-restricted-syntax here replaces the list in the first override
+  # for these files, so its selectors are repeated by reference.
+  - files:
+      - jest.config.ts
+      - jest.config.js
+    rules:
+      no-restricted-syntax:
+        - error
+        - *subpathDotImport
+        - *subpathDotExportNamed
+        - *subpathDotExportAll
+        - *subpathDotDynamicImport
+        - *subpathDotRequire
+        - *subpathDotJestMock
+        - selector: 'ArrayExpression[elements.0.value="@swc/jest"][elements.length>1]'
+          message: "Pass no options to @swc/jest: ['@swc/jest'] reads .swcrc, and an options object replaces it. Change .swcrc instead."

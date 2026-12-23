@@ -69,7 +69,7 @@ export class CompanyDto {
 
   @ApiBoolean({
     description:
-      'Admin halt switch. `true` means all outbound activity (scheduled jobs, emails, notifications) for the company is suspended.',
+      'Admin halt switch. `true` means all outbound report activity (scheduled jobs, emails, notifications) for the company is suspended. Partner-client applications are not affected.',
   })
   quarantined!: boolean
 

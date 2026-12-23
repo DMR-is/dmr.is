@@ -1,6 +1,6 @@
 import { config } from '@dmr.is/api-client/createClient'
 
-import { Configuration, LegalGazettePublicAPIApi } from '../../gen/fetch'
+import { Configuration, LegalGazettePublicAPIApi } from '#src/gen/fetch/index'
 
 let client: LegalGazettePublicAPIApi | undefined
 let publicClient: LegalGazettePublicAPIApi | undefined

@@ -3,20 +3,21 @@ import { Op, Transaction } from 'sequelize'
 import { Sequelize } from 'sequelize-typescript'
 
 import { CACHE_MANAGER } from '@nestjs/cache-manager'
-import { BadRequestException } from '@nestjs/common'
+import { BadRequestException, NotFoundException } from '@nestjs/common'
 import { EventEmitter2 } from '@nestjs/event-emitter'
 import { getModelToken } from '@nestjs/sequelize'
 import { Test, TestingModule } from '@nestjs/testing'
 
 import { type Logger, LOGGER_PROVIDER } from '@dmr.is/logging'
 
-import { AdvertModel, AdvertTemplateType } from '../../models/advert.model'
-import { AdvertPublicationModel } from '../../models/advert-publication.model'
-import { ApplicationModel } from '../../models/application.model'
-import { CaseModel } from '../../models/case.model'
-import { StatusIdEnum } from '../../models/status.model'
-import { TypeIdEnum } from '../../models/type.model'
-import { UserModel } from '../../models/users.model'
+import { AdvertModel, AdvertTemplateType } from '#src/models/advert.model'
+import { AdvertPublicationModel } from '#src/models/advert-publication.model'
+import { ApplicationModel } from '#src/models/application.model'
+import { CaseModel } from '#src/models/case.model'
+import { StatusIdEnum } from '#src/models/status.model'
+import { TypeIdEnum } from '#src/models/type.model'
+import { UserModel } from '#src/models/users.model'
+
 import { ILGNationalRegistryService } from '../national-registry/national-registry.service.interface'
 import { ITypeCategoriesService } from '../type-categories/type-categories.service.interface'
 import { UpdateAdvertDto } from './dto/advert.dto'
@@ -73,14 +74,6 @@ const createMockLogger = () => ({
   warn: jest.fn(),
   error: jest.fn(),
   debug: jest.fn(),
-})
-interface MockUser {
-  id: string
-  nationalId: string
-}
-const createMockUser = (overrides: Partial<MockUser> = {}): MockUser => ({
-  id: overrides.id || 'user-123',
-  nationalId: overrides.nationalId || '1234567890',
 })
 // eslint-disable-next-line @typescript-eslint/no-inferrable-types
 const createMockDMRUser = (nationalId: string = '1234567890') => ({
@@ -789,9 +782,7 @@ describe('updateAdvert', () => {
     })
   })
 })
-// ==========================================
-// reactivateAdvert - Reactivate rejected adverts
-// ==========================================
+
 describe('createAdvert', () => {
   let service: AdvertService
   let create: jest.Mock
@@ -899,285 +890,6 @@ describe('createAdvert', () => {
   })
 })
 
-describe('reactivateAdvert', () => {
-  let service: AdvertService
-  let advertModel: any
-  let userModel: {
-    unscoped: jest.Mock
-    findOneOrThrow: jest.Mock
-  }
-  let eventEmitter: {
-    emit: jest.Mock
-  }
-  beforeEach(async () => {
-    // Get mocks from module
-    const module = await Test.createTestingModule({
-      providers: [
-        AdvertService,
-        {
-          provide: LOGGER_PROVIDER,
-          useValue: createMockLogger(),
-        },
-        {
-          provide: ILGNationalRegistryService,
-          useValue: {
-            getEntityNameByNationalId: jest
-              .fn()
-              .mockResolvedValue('Test Entity'),
-          },
-        },
-        {
-          provide: getModelToken(AdvertModel),
-          useValue: {
-            withScope: jest.fn().mockReturnThis(),
-            unscoped: jest.fn().mockReturnThis(),
-            findByPkOrThrow: jest.fn(),
-          },
-        },
-        {
-          provide: getModelToken(UserModel),
-          useValue: {
-            unscoped: jest.fn().mockReturnThis(),
-            findOneOrThrow: jest.fn(),
-          },
-        },
-        {
-          provide: getModelToken(AdvertPublicationModel),
-          useValue: {},
-        },
-        {
-          provide: ITypeCategoriesService,
-          useValue: {
-            findByTypeId: jest.fn(),
-          },
-        },
-        {
-          provide: getModelToken(CaseModel),
-          useValue: {
-            create: jest.fn(),
-          },
-        },
-        {
-          provide: getModelToken(ApplicationModel),
-          useValue: {
-            create: jest.fn(),
-          },
-        },
-        {
-          provide: EventEmitter2,
-          useValue: {
-            emit: jest.fn(),
-          },
-        },
-        {
-          provide: Sequelize,
-          useValue: {
-            transaction: jest.fn().mockImplementation(async (callback) => {
-              const mockTransaction = {
-                commit: jest.fn(),
-                rollback: jest.fn(),
-                afterCommit: jest.fn((cb) => cb()),
-              }
-              return callback(mockTransaction)
-            }),
-          },
-        },
-      ],
-    }).compile()
-    service = module.get<AdvertService>(AdvertService)
-    advertModel = module.get(getModelToken(AdvertModel))
-    userModel = module.get(getModelToken(UserModel))
-    eventEmitter = module.get(EventEmitter2)
-  })
-  describe('when advert is REJECTED and user is assigned', () => {
-    it('should successfully reactivate the advert to IN_PROGRESS status', async () => {
-      // Arrange
-      const mockUser = createMockUser({
-        id: 'user-123',
-        nationalId: '1234567890',
-      })
-      const rejectedAdvert = createMockAdvert({
-        id: 'advert-123',
-        statusId: StatusIdEnum.REJECTED,
-        assignedUserId: 'user-123',
-      })
-      userModel.unscoped.mockReturnThis()
-      userModel.findOneOrThrow = jest.fn().mockResolvedValue(mockUser)
-      advertModel.unscoped.mockReturnThis()
-      advertModel.findByPkOrThrow = jest.fn().mockResolvedValue(rejectedAdvert)
-      const currentUser = createMockDMRUser('1234567890')
-      // Act
-      await service.reactivateAdvert('advert-123', currentUser as any)
-      // Assert
-      expect(rejectedAdvert.update).toHaveBeenCalledWith({
-        statusId: StatusIdEnum.IN_PROGRESS,
-      })
-    })
-    it('should emit STATUS_CHANGED event after successful reactivation', async () => {
-      // Arrange
-      const mockUser = createMockUser({
-        id: 'user-123',
-        nationalId: '1234567890',
-      })
-      const rejectedAdvert = createMockAdvert({
-        id: 'advert-123',
-        statusId: StatusIdEnum.REJECTED,
-        assignedUserId: 'user-123',
-      })
-      userModel.unscoped.mockReturnThis()
-      userModel.findOneOrThrow = jest.fn().mockResolvedValue(mockUser)
-      advertModel.unscoped.mockReturnThis()
-      advertModel.findByPkOrThrow = jest.fn().mockResolvedValue(rejectedAdvert)
-      const currentUser = createMockDMRUser('1234567890')
-      // Act
-      await service.reactivateAdvert('advert-123', currentUser as any)
-      // Assert
-      expect(eventEmitter.emit).toHaveBeenCalledWith(
-        'advert.status.changed',
-        expect.objectContaining({
-          advertId: 'advert-123',
-          actorId: '1234567890',
-          statusId: StatusIdEnum.IN_PROGRESS,
-        }),
-      )
-    })
-  })
-  describe('when advert is not REJECTED', () => {
-    it.each([
-      { status: StatusIdEnum.SUBMITTED, name: 'SUBMITTED' },
-      { status: StatusIdEnum.IN_PROGRESS, name: 'IN_PROGRESS' },
-      {
-        status: StatusIdEnum.READY_FOR_PUBLICATION,
-        name: 'READY_FOR_PUBLICATION',
-      },
-      { status: StatusIdEnum.PUBLISHED, name: 'PUBLISHED' },
-      { status: StatusIdEnum.WITHDRAWN, name: 'WITHDRAWN' },
-    ])(
-      'should throw BadRequestException when status is $name',
-      async ({ status }) => {
-        // Arrange
-        const mockUser = createMockUser({
-          id: 'user-123',
-          nationalId: '1234567890',
-        })
-        const advert = createMockAdvert({
-          id: 'advert-123',
-          statusId: status,
-          assignedUserId: 'user-123',
-        })
-        userModel.unscoped.mockReturnThis()
-        userModel.findOneOrThrow = jest.fn().mockResolvedValue(mockUser)
-        advertModel.unscoped.mockReturnThis()
-        advertModel.findByPkOrThrow = jest.fn().mockResolvedValue(advert)
-        const currentUser = createMockDMRUser('1234567890')
-        // Act & Assert
-        await expect(
-          service.reactivateAdvert('advert-123', currentUser as any),
-        ).rejects.toThrow('Only rejected adverts can be reactivated')
-        // Verify update was NOT called
-        expect(advert.update).not.toHaveBeenCalled()
-      },
-    )
-  })
-  describe('when user is not assigned to the advert', () => {
-    it('should throw BadRequestException when user is not assigned', async () => {
-      // Arrange
-      const mockUser = createMockUser({
-        id: 'user-123',
-        nationalId: '1234567890',
-      })
-      const rejectedAdvert = createMockAdvert({
-        id: 'advert-123',
-        statusId: StatusIdEnum.REJECTED,
-        assignedUserId: 'different-user-456', // Different user is assigned
-      })
-      userModel.unscoped.mockReturnThis()
-      userModel.findOneOrThrow = jest.fn().mockResolvedValue(mockUser)
-      advertModel.unscoped.mockReturnThis()
-      advertModel.findByPkOrThrow = jest.fn().mockResolvedValue(rejectedAdvert)
-      const currentUser = createMockDMRUser('1234567890')
-      // Act & Assert
-      await expect(
-        service.reactivateAdvert('advert-123', currentUser as any),
-      ).rejects.toThrow('User is not assigned to this advert')
-      // Verify update was NOT called
-      expect(rejectedAdvert.update).not.toHaveBeenCalled()
-    })
-    it('should throw BadRequestException when no user is assigned', async () => {
-      // Arrange
-      const mockUser = createMockUser({
-        id: 'user-123',
-        nationalId: '1234567890',
-      })
-      const rejectedAdvert = createMockAdvert({
-        id: 'advert-123',
-        statusId: StatusIdEnum.REJECTED,
-        assignedUserId: null, // No user assigned
-      })
-      userModel.unscoped.mockReturnThis()
-      userModel.findOneOrThrow = jest.fn().mockResolvedValue(mockUser)
-      advertModel.unscoped.mockReturnThis()
-      advertModel.findByPkOrThrow = jest.fn().mockResolvedValue(rejectedAdvert)
-      const currentUser = createMockDMRUser('1234567890')
-      // Act & Assert
-      await expect(
-        service.reactivateAdvert('advert-123', currentUser as any),
-      ).rejects.toThrow('User is not assigned to this advert')
-      // Verify update was NOT called
-      expect(rejectedAdvert.update).not.toHaveBeenCalled()
-    })
-  })
-  describe('error handling', () => {
-    it('should include BadRequestException type in status validation error', async () => {
-      // Arrange
-      const mockUser = createMockUser({
-        id: 'user-123',
-        nationalId: '1234567890',
-      })
-      const submittedAdvert = createMockAdvert({
-        statusId: StatusIdEnum.SUBMITTED,
-        assignedUserId: 'user-123',
-      })
-      userModel.unscoped.mockReturnThis()
-      userModel.findOneOrThrow = jest.fn().mockResolvedValue(mockUser)
-      advertModel.unscoped.mockReturnThis()
-      advertModel.findByPkOrThrow = jest.fn().mockResolvedValue(submittedAdvert)
-      const currentUser = createMockDMRUser('1234567890')
-      // Act & Assert
-      try {
-        await service.reactivateAdvert('advert-123', currentUser as any)
-        fail('Expected BadRequestException to be thrown')
-      } catch (error) {
-        expect(error).toBeInstanceOf(Error)
-        expect((error as Error).name).toBe('BadRequestException')
-      }
-    })
-    it('should include BadRequestException type in authorization error', async () => {
-      // Arrange
-      const mockUser = createMockUser({
-        id: 'user-123',
-        nationalId: '1234567890',
-      })
-      const rejectedAdvert = createMockAdvert({
-        statusId: StatusIdEnum.REJECTED,
-        assignedUserId: 'different-user',
-      })
-      userModel.unscoped.mockReturnThis()
-      userModel.findOneOrThrow = jest.fn().mockResolvedValue(mockUser)
-      advertModel.unscoped.mockReturnThis()
-      advertModel.findByPkOrThrow = jest.fn().mockResolvedValue(rejectedAdvert)
-      const currentUser = createMockDMRUser('1234567890')
-      // Act & Assert
-      try {
-        await service.reactivateAdvert('advert-123', currentUser as any)
-        fail('Expected BadRequestException to be thrown')
-      } catch (error) {
-        expect(error).toBeInstanceOf(Error)
-        expect((error as Error).name).toBe('BadRequestException')
-      }
-    })
-  })
-})
 describe('getAdverts', () => {
   let service: AdvertService
   let advertModel: any
@@ -2155,6 +1867,7 @@ describe('getAdvertsCount', () => {
 
 describe('status transitions', () => {
   let service: AdvertService
+  let userModel: { findOneOrThrow: jest.Mock }
   let advertModel: any
   let eventEmitter: { emit: jest.Mock }
   let sequelize: { transaction: jest.Mock }
@@ -2193,6 +1906,7 @@ describe('status transitions', () => {
     }).compile()
     service = module.get(AdvertService)
     advertModel = module.get(getModelToken(AdvertModel))
+    userModel = module.get(getModelToken(UserModel))
     eventEmitter = module.get(EventEmitter2)
     sequelize = module.get(Sequelize)
     CLS_TRANSACTION.afterCommit.mockReset()
@@ -2206,17 +1920,12 @@ describe('status transitions', () => {
 
   const user = createMockDMRUser('1234567890') as any
 
-  const givenAdvert = (statusId: StatusIdEnum) => {
-    const advert: any = createMockAdvert({
-      statusId,
-      assignedUserId: 'user-123',
-    })
-    advert.canEdit = () =>
-      [
-        StatusIdEnum.SUBMITTED,
-        StatusIdEnum.IN_PROGRESS,
-        StatusIdEnum.READY_FOR_PUBLICATION,
-      ].includes(advert.statusId)
+  const givenAdvert = (
+    statusId: StatusIdEnum,
+    assignedUserId: string | null = 'user-123',
+  ) => {
+    const advert = createMockAdvert({ statusId, assignedUserId })
+    Object.assign(advert, { canEdit: AdvertModel.prototype.canEdit })
     advertModel.findByPkOrThrow.mockResolvedValue(advert)
     return advert
   }
@@ -2233,119 +1942,225 @@ describe('status transitions', () => {
     expect(sequelize.transaction).not.toHaveBeenCalled()
   }
 
+  it('refuses reactivation after withdrawal commits while waiting for the lock', async () => {
+    const advert = givenAdvert(StatusIdEnum.REJECTED)
+    sequelize.transaction.mockImplementation((run) =>
+      run({ afterCommit: jest.fn() }),
+    )
+    let releaseLock!: () => void
+    const lock = new Promise<void>((resolve) => {
+      releaseLock = resolve
+    })
+    advertModel.findByPk.mockReturnValueOnce(
+      lock.then(() => ({ id: advert.id })),
+    )
+
+    const pending = service.reactivateAdvert(advert.id, user)
+    await new Promise<void>((resolve) => setImmediate(resolve))
+    expect(advertModel.findByPk).toHaveBeenCalled()
+    expect(userModel.findOneOrThrow).not.toHaveBeenCalled()
+    expect(advertModel.findByPkOrThrow).not.toHaveBeenCalled()
+
+    advert.statusId = StatusIdEnum.WITHDRAWN
+    releaseLock()
+    await expect(pending).rejects.toThrow(
+      'Only rejected adverts can be reactivated',
+    )
+    expectLockedFirst()
+    expect(advert.update).not.toHaveBeenCalled()
+    expect(CLS_TRANSACTION.afterCommit).not.toHaveBeenCalled()
+    expect(eventEmitter.emit).not.toHaveBeenCalled()
+  })
+
+  const {
+    SUBMITTED,
+    IN_PROGRESS,
+    READY_FOR_PUBLICATION,
+    IN_PUBLISHING,
+    REJECTED,
+    WITHDRAWN,
+  } = StatusIdEnum
   const transitions: Array<{
     name: string
-    status: StatusIdEnum
     run: () => Promise<void>
-    refuses: StatusIdEnum
-    writes: (advert: any) => void
-    emits?: StatusIdEnum
+    allowed: [StatusIdEnum, StatusIdEnum][]
+    error: string
+    requiresAssignment?: boolean
+    bulk?: boolean
+    silent?: boolean
   }> = [
     {
       name: 'rejectAdvert',
-      status: StatusIdEnum.SUBMITTED,
-      refuses: StatusIdEnum.PUBLISHED,
-      emits: StatusIdEnum.REJECTED,
       run: () => service.rejectAdvert('advert-123', user),
-      writes: (advert) =>
-        expect(advert.update).toHaveBeenCalledWith({
-          statusId: StatusIdEnum.REJECTED,
-        }),
+      allowed: [
+        [SUBMITTED, REJECTED],
+        [IN_PROGRESS, REJECTED],
+        [READY_FOR_PUBLICATION, REJECTED],
+      ],
+      requiresAssignment: true,
+      error: 'User is not allowed to reject this advert',
+    },
+    {
+      name: 'reactivateAdvert',
+      run: () => service.reactivateAdvert('advert-123', user),
+      allowed: [[REJECTED, IN_PROGRESS]],
+      requiresAssignment: true,
+      error: 'Only rejected adverts can be reactivated',
     },
     {
       name: 'moveAdvertToNextStatus',
-      status: StatusIdEnum.SUBMITTED,
-      refuses: StatusIdEnum.PUBLISHED,
-      emits: StatusIdEnum.IN_PROGRESS,
       run: () => service.moveAdvertToNextStatus('advert-123', user),
-      writes: () =>
-        expect(advertModel.update).toHaveBeenCalledWith(
-          { statusId: StatusIdEnum.IN_PROGRESS },
-          { where: { id: 'advert-123' } },
-        ),
+      allowed: [
+        [SUBMITTED, IN_PROGRESS],
+        [IN_PROGRESS, READY_FOR_PUBLICATION],
+      ],
+      bulk: true,
+      error: 'Advert cannot be moved to next status',
     },
     {
       name: 'moveAdvertToPreviousStatus',
-      status: StatusIdEnum.IN_PROGRESS,
-      refuses: StatusIdEnum.PUBLISHED,
-      emits: StatusIdEnum.SUBMITTED,
       run: () => service.moveAdvertToPreviousStatus('advert-123', user),
-      writes: () =>
-        expect(advertModel.update).toHaveBeenCalledWith(
-          { statusId: StatusIdEnum.SUBMITTED },
-          { where: { id: 'advert-123' } },
-        ),
+      allowed: [
+        [READY_FOR_PUBLICATION, IN_PROGRESS],
+        [IN_PROGRESS, SUBMITTED],
+      ],
+      bulk: true,
+      error: 'Advert cannot be moved to previous status',
     },
     {
       name: 'markAdvertAsWithdrawn',
-      status: StatusIdEnum.SUBMITTED,
-      refuses: StatusIdEnum.PUBLISHED,
       run: () => service.markAdvertAsWithdrawn('advert-123'),
-      writes: (advert) =>
-        expect(advert.update).toHaveBeenCalledWith({
-          statusId: StatusIdEnum.WITHDRAWN,
-        }),
+      allowed: [
+        [SUBMITTED, WITHDRAWN],
+        [IN_PROGRESS, WITHDRAWN],
+        [READY_FOR_PUBLICATION, WITHDRAWN],
+        [IN_PUBLISHING, WITHDRAWN],
+        [REJECTED, WITHDRAWN],
+        [WITHDRAWN, WITHDRAWN],
+      ],
+      silent: true,
+      error:
+        'Advert is already published and published adverts are final: it cannot be withdrawn',
     },
   ]
 
+  const expectSilent = () => {
+    expect(CLS_TRANSACTION.afterCommit).not.toHaveBeenCalled()
+    expect(eventEmitter.emit).not.toHaveBeenCalled()
+  }
+
   describe.each(transitions)(
     '$name',
-    ({ status, run, refuses, writes, emits }) => {
-      it('locks the advert row on the request transaction before reading', async () => {
-        const advert = givenAdvert(status)
+    ({ run, allowed, error, requiresAssignment, bulk, silent }) => {
+      const [initial] = allowed[0]
+      it.each(allowed)(
+        'moves %s to %s on the request transaction',
+        async (from, statusId) => {
+          const advert = givenAdvert(
+            from,
+            requiresAssignment ? 'user-123' : null,
+          )
+          await run()
+          expectLockedFirst()
+          expect(advertModel.findByPkOrThrow).toHaveBeenCalledWith(
+            advert.id,
+            expect.objectContaining({ transaction: CLS_TRANSACTION }),
+          )
+          if (requiresAssignment) {
+            expect(userModel.findOneOrThrow).toHaveBeenCalledWith(
+              expect.objectContaining({
+                where: { nationalId: user.nationalId },
+                transaction: CLS_TRANSACTION,
+              }),
+            )
+            expect(
+              advertModel.findByPk.mock.invocationCallOrder[0],
+            ).toBeLessThan(userModel.findOneOrThrow.mock.invocationCallOrder[0])
+          } else {
+            expect(userModel.findOneOrThrow).not.toHaveBeenCalled()
+          }
+          const write = bulk ? advertModel.update : advert.update
+          expect(write).toHaveBeenCalledTimes(1)
+          expect(write).toHaveBeenCalledWith(
+            { statusId },
+            bulk
+              ? { where: { id: advert.id }, transaction: CLS_TRANSACTION }
+              : { transaction: CLS_TRANSACTION },
+          )
+          if (silent) return expectSilent()
+          expect(eventEmitter.emit).not.toHaveBeenCalled()
+          expect(CLS_TRANSACTION.afterCommit).toHaveBeenCalledTimes(1)
+          CLS_TRANSACTION.afterCommit.mock.calls[0][0]()
+          expect(eventEmitter.emit).toHaveBeenCalledTimes(1)
+          expect(eventEmitter.emit).toHaveBeenCalledWith(
+            'advert.status.changed',
+            { advertId: advert.id, actorId: user.nationalId, statusId },
+          )
+        },
+      )
 
-        await run()
-
-        expectLockedFirst()
-        writes(advert)
-      })
-
-      it('is refused when the locked re-read shows PUBLISHED', async () => {
-        const advert = givenAdvert(refuses)
-
-        await expect(run()).rejects.toThrow(BadRequestException)
-
+      const invalid = Object.entries(StatusIdEnum).filter(
+        ([, status]) => !allowed.some(([from]) => from === status),
+      )
+      it.each(invalid)('refuses a locked %s advert', async (_, status) => {
+        // Reactivation must report an invalid status before a wrong assignee.
+        const advert = givenAdvert(
+          status,
+          initial === REJECTED ? null : 'user-123',
+        )
+        await expect(run()).rejects.toMatchObject({
+          message: error,
+          status: 400,
+        })
         expectLockedFirst()
         expect(advert.update).not.toHaveBeenCalled()
         expect(advertModel.update).not.toHaveBeenCalled()
-        expect(eventEmitter.emit).not.toHaveBeenCalled()
+        expectSilent()
       })
 
-      it('refuses before any read when there is no transaction', async () => {
+      if (requiresAssignment) {
+        it.each(['other', null])(
+          'refuses assignment to %s',
+          async (assigned) => {
+            const advert = givenAdvert(initial, assigned)
+            await expect(run()).rejects.toMatchObject({
+              status: 400,
+              message:
+                initial === REJECTED
+                  ? 'User is not assigned to this advert'
+                  : error,
+            })
+            expect(advert.update).not.toHaveBeenCalled()
+            expectSilent()
+          },
+        )
+      }
+
+      it('requires a request transaction before reading', async () => {
         mockCls.hasTransaction = false
-        givenAdvert(status)
-
         await expect(run()).rejects.toThrow(/needs a transaction/)
-
+        expect(userModel.findOneOrThrow).not.toHaveBeenCalled()
         expect(advertModel.findByPk).not.toHaveBeenCalled()
         expect(advertModel.findByPkOrThrow).not.toHaveBeenCalled()
-        expect(advertModel.update).not.toHaveBeenCalled()
+        expectSilent()
       })
 
-      if (emits) {
-        it('emits the status change only after the transaction commits', async () => {
-          givenAdvert(status)
-          const callbacks: Array<() => void> = []
-          CLS_TRANSACTION.afterCommit.mockImplementation((cb: () => void) => {
-            callbacks.push(cb)
-          })
+      it('preserves the throwing lookup for a missing advert', async () => {
+        advertModel.findByPk.mockResolvedValue(null)
+        const missing = new NotFoundException('Entity not found')
+        advertModel.findByPkOrThrow.mockRejectedValue(missing)
+        await expect(run()).rejects.toBe(missing)
+        expectLockedFirst()
+        expectSilent()
+      })
 
-          await run()
-
-          expect(callbacks).toHaveLength(1)
-          expect(eventEmitter.emit).not.toHaveBeenCalled()
-
-          callbacks[0]()
-
-          expect(eventEmitter.emit).toHaveBeenCalledWith(
-            'advert.status.changed',
-            expect.objectContaining({
-              advertId: 'advert-123',
-              statusId: emits,
-            }),
-          )
-        })
-      }
+      it('does not register an event if the write fails', async () => {
+        const advert = givenAdvert(initial)
+        const write = bulk ? advertModel.update : advert.update
+        write.mockRejectedValueOnce(new Error('write failed'))
+        await expect(run()).rejects.toThrow('write failed')
+        expectSilent()
+      })
     },
   )
 })

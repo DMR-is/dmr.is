@@ -1,6 +1,6 @@
 import { Header } from '@dmr.is/ui/components/Header/Header'
 
-import { FormTypes } from '../../../../../../lib/constants'
+import { FormTypes } from '#src/lib/constants'
 
 export default async function ApplicationHeader({
   params,

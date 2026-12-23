@@ -3,7 +3,7 @@ import { config } from '@dmr.is/api-client/createClient'
 import {
   Configuration,
   LegalGazetteApplicationWebAPIApi,
-} from '../../gen/fetch'
+} from '#src/gen/fetch/index'
 
 let client: LegalGazetteApplicationWebAPIApi | undefined
 

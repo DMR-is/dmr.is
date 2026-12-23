@@ -38,7 +38,9 @@ const buildBook = async (rows: Cell[][], header = HEADER): Promise<Buffer> => {
 }
 
 // Valid company kennitalas (verified with the kennitala package).
+// eslint-disable-next-line local-rules/disallow-kennitalas -- the parser rejects a kennitala that fails the checksum
 const kt1 = '4101660389'
+// eslint-disable-next-line local-rules/disallow-kennitalas -- the parser rejects a kennitala that fails the checksum
 const kt2 = '4101680229'
 
 const row = (overrides: Partial<Record<string, Cell>> = {}): Cell[] => [

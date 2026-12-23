@@ -1,5 +1,5 @@
-import { getBaseUrlFromServerSide } from '../../../lib/utils'
-import { LandingPageContent } from '../../client-components/landing-page/LandingPage'
+import { LandingPageContent } from '#src/components/client-components/landing-page/LandingPage'
+import { getBaseUrlFromServerSide } from '#src/lib/utils'
 
 export const LandingPage = async () => {
   const baseUrl = getBaseUrlFromServerSide()

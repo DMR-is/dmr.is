@@ -3,7 +3,8 @@ import { SequelizeModule } from '@nestjs/sequelize'
 
 import { AwsModule } from '@dmr.is/shared-modules'
 
-import { AdvertPublicationModel } from '../../../models/advert-publication.model'
+import { AdvertPublicationModel } from '#src/models/advert-publication.model'
+
 import { PdfService } from './pdf.service'
 
 @Module({

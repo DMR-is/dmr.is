@@ -1,9 +1,10 @@
 import { Module } from '@nestjs/common'
 import { SequelizeModule } from '@nestjs/sequelize'
 
-import { AdvertModel } from '../../models/advert.model'
-import { ApplicationModel } from '../../models/application.model'
-import { CaseModel } from '../../models/case.model'
+import { AdvertModel } from '#src/models/advert.model'
+import { ApplicationModel } from '#src/models/application.model'
+import { CaseModel } from '#src/models/case.model'
+
 import { AdvertProviderModule } from '../advert/advert.provider.module'
 import { PriceCalculatorProviderModule } from '../advert/calculator/price-calculator.provider.module'
 import { RecallApplicationController } from './recall/recall-application.controller'

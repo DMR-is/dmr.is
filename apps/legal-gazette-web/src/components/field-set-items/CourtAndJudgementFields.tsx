@@ -10,8 +10,8 @@ import {
   toCalendarDateIso,
 } from '@dmr.is/utils-shared/date/calendarDate'
 
-import { CourtDistrictDto } from '../../gen/fetch'
-import { useUpdateAdvert } from '../../hooks/useUpdateAdvert'
+import { CourtDistrictDto } from '#src/gen/fetch/index'
+import { useUpdateAdvert } from '#src/hooks/useUpdateAdvert'
 
 type CourtAndJudgementFieldsProps = {
   id: string

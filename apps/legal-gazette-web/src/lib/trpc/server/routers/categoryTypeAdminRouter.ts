@@ -1,6 +1,7 @@
 import * as z from 'zod'
 
-import { ChangeLogEntity } from '../../../../gen/fetch'
+import { ChangeLogEntity } from '#src/gen/fetch/index'
+
 import { protectedProcedure, router } from '../trpc'
 
 const titleSlug = {

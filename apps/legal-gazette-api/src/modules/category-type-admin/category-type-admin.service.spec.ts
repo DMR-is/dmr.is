@@ -7,15 +7,16 @@ import { Test, TestingModule } from '@nestjs/testing'
 
 import { LOGGER_PROVIDER } from '@dmr.is/logging'
 
-import { AdvertModel, AdvertTemplateType } from '../../models/advert.model'
-import { CategoryModel } from '../../models/category.model'
+import { AdvertModel, AdvertTemplateType } from '#src/models/advert.model'
+import { CategoryModel } from '#src/models/category.model'
 import {
   CategoryTypeChangeLogModel,
   ChangeLogAction,
   ChangeLogEntity,
-} from '../../models/category-type-change-log.model'
-import { TypeIdEnum, TypeModel } from '../../models/type.model'
-import { TypeCategoriesModel } from '../../models/type-categories.model'
+} from '#src/models/category-type-change-log.model'
+import { TypeIdEnum, TypeModel } from '#src/models/type.model'
+import { TypeCategoriesModel } from '#src/models/type-categories.model'
+
 import { CategoryTypeActor } from './dto/category-type-admin.dto'
 import { CategoryTypeAdminService } from './category-type-admin.service'
 

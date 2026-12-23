@@ -109,6 +109,11 @@ export const partnerClientMessages = {
     translatedMessage: 'Þessi aðili er þegar samþykktur þjónustuaðili',
   }),
 
+  invalidContactEmail: (): ErrorMessage => ({
+    message: 'contactEmail must be a single email address',
+    translatedMessage: 'Netfang verður að vera eitt gilt netfang',
+  }),
+
   applicationPending: (): ErrorMessage => ({
     message: 'This organisation already has an application waiting for review',
     translatedMessage: 'Umsókn frá þessum aðila bíður þegar afgreiðslu',

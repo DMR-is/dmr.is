@@ -7,10 +7,10 @@ import {
   ApiOptionalUUID,
 } from '@dmr.is/decorators'
 
-import { CategoryDto } from '../../../models/category.model'
-import { CourtDistrictDto } from '../../../models/court-district.model'
-import { StatusDto } from '../../../models/status.model'
-import { TypeDto } from '../../../models/type.model'
+import { CategoryDto } from '#src/models/category.model'
+import { CourtDistrictDto } from '#src/models/court-district.model'
+import { StatusDto } from '#src/models/status.model'
+import { TypeDto } from '#src/models/type.model'
 
 export class GetCategoriesQueryDto {
   @ApiOptionalUUID()

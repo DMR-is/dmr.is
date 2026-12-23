@@ -1,9 +1,10 @@
 import { Module } from '@nestjs/common'
 import { SequelizeModule } from '@nestjs/sequelize'
 
-import { AdvertModel } from '../../../../models/advert.model'
-import { AdvertPublicationModel } from '../../../../models/advert-publication.model'
-import { AdvertPublicationsCacheModule } from '../../advert-publications-cache'
+import { AdvertModel } from '#src/models/advert.model'
+import { AdvertPublicationModel } from '#src/models/advert-publication.model'
+import { AdvertPublicationsCacheModule } from '#src/modules/advert/advert-publications-cache'
+
 import { PgAdvisoryLockModule } from '../lock.module'
 import { PublishingTaskService } from './publishing.task'
 import { IPublishingTaskService } from './publishing.task.interface'

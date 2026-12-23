@@ -9,45 +9,48 @@ import { type DMRUser } from '@dmr.is/island-auth-nest/dmrUser'
 import { ApplicationTypeEnum } from '@dmr.is/legal-gazette-schemas'
 import { type Logger, LOGGER_PROVIDER } from '@dmr.is/logging'
 import { PagingQuery } from '@dmr.is/shared-dto'
-import { sanitizeLegalGazetteHtml } from '@dmr.is/utils-server/sanitizeLegalGazetteHtml'
 import {
   generatePaging,
   getLimitAndOffset,
 } from '@dmr.is/utils-server/serverUtils'
 
-import { LegalGazetteEvents } from '../../core/constants'
-import { lockAdvertRow, resolveTransaction } from '../../core/utils/advert-lock'
-import { assertAdvertEditable } from '../../core/utils/advert-status.util'
+import { LegalGazetteEvents } from '#src/core/constants'
+import { sanitizeLegalGazetteHtml } from '#src/core/html/sanitizeLegalGazetteHtml'
+import { lockAdvertRow, resolveTransaction } from '#src/core/utils/advert-lock'
+import { assertAdvertEditable } from '#src/core/utils/advert-status.util'
 import {
   feeQuantityForChange,
   isFeeQuantityFrozen,
   resolveFeeQuantity,
   warnOnZeroFeeQuantity,
-} from '../../core/utils/fee-quantity.util'
-import { idEquals } from '../../core/utils/id.util'
-import { AdvertDetailedDto } from '../../models/advert.dto'
-import { AdvertModel, AdvertTemplateType } from '../../models/advert.model'
-import { AdvertPublicationModel } from '../../models/advert-publication.model'
+} from '#src/core/utils/fee-quantity.util'
+import { idEquals } from '#src/core/utils/id.util'
+import { AdvertDetailedDto } from '#src/models/advert.dto'
+import { AdvertModel, AdvertTemplateType } from '#src/models/advert.model'
+import { AdvertPublicationModel } from '#src/models/advert-publication.model'
 import {
   type ApplicationAnswers,
   ApplicationModel,
   ApplicationStatusEnum,
-} from '../../models/application.model'
-import { CaseModel } from '../../models/case.model'
+} from '#src/models/application.model'
+import { CaseModel } from '#src/models/case.model'
 import {
   CategoryDefaultIdEnum,
   CategoryModel,
-} from '../../models/category.model'
-import { CommunicationChannelModel } from '../../models/communication-channel.model'
-import { SettlementModel } from '../../models/settlement.model'
-import { SignatureModel } from '../../models/signature.model'
+} from '#src/models/category.model'
+import { CommunicationChannelModel } from '#src/models/communication-channel.model'
+import { SettlementModel } from '#src/models/settlement.model'
+import { SignatureModel } from '#src/models/signature.model'
 import {
   DELETABLE_ADVERT_STATUS_IDS,
   StatusIdEnum,
   StatusModel,
-} from '../../models/status.model'
-import { TypeIdEnum, TypeModel } from '../../models/type.model'
-import { UserModel } from '../../models/users.model'
+} from '#src/models/status.model'
+import { TypeIdEnum, TypeModel } from '#src/models/type.model'
+import { UserModel } from '#src/models/users.model'
+
+import { ILGNationalRegistryService } from '../national-registry/national-registry.service.interface'
+import { ITypeCategoriesService } from '../type-categories/type-categories.service.interface'
 import {
   CreateAdvertInternalDto,
   GetAdvertsDto,
@@ -57,19 +60,24 @@ import {
   GetMyAdvertsDto,
   MyAdvertListItemDto,
   UpdateAdvertDto,
-} from '../../modules/advert/dto/advert.dto'
+} from './dto/advert.dto'
 import {
   CreateCommonAdvertAndApplicationDto,
   CreateRecallBankruptcyAdvertAndApplicationDto,
   CreateRecallDeceasedAdvertAndApplicationDto,
-} from '../../modules/advert/dto/advert-application.dto'
-import { ILGNationalRegistryService } from '../national-registry/national-registry.service.interface'
-import { ITypeCategoriesService } from '../type-categories/type-categories.service.interface'
+} from './dto/advert-application.dto'
 import { IAdvertService } from './advert.service.interface'
 
 // Search pattern constants
 const NATIONAL_ID_PATTERN = /^\d{6}-?\d{4}$/
 const PUBLICATION_NUMBER_PATTERN = /^\d+\/\d{4}$/
+
+type AdvertTransition =
+  | {
+      action: 'reject' | 'reactivate' | 'forward' | 'back'
+      currentUser: DMRUser
+    }
+  | { action: 'withdraw' }
 
 const LOGGING_CONTEXT = 'AdvertService'
 @Injectable()
@@ -412,203 +420,127 @@ export class AdvertService implements IAdvertService {
     await this.advertModel.destroy({ where: { id: advertId } })
   }
 
-  async rejectAdvert(advertId: string, currentUser: DMRUser): Promise<void> {
-    // Lock first, then read the status and write, all on the request's own
-    // (CLS) transaction: a publish in flight has finished before the status is
-    // read, so a transition cannot overwrite PUBLISHED. No transaction of our
-    // own: it would be a second connection that waits on the lock held here.
-    await lockAdvertRow(this.advertModel, advertId)
+  rejectAdvert(advertId: string, currentUser: DMRUser): Promise<void> {
+    return this.transitionAdvert(advertId, { action: 'reject', currentUser })
+  }
 
-    const user = await this.userModel.unscoped().findOneOrThrow({
-      attributes: ['id', 'nationalId'],
-      where: { nationalId: currentUser.nationalId },
+  reactivateAdvert(advertId: string, currentUser: DMRUser): Promise<void> {
+    return this.transitionAdvert(advertId, {
+      action: 'reactivate',
+      currentUser,
     })
+  }
+
+  moveAdvertToNextStatus(
+    advertId: string,
+    currentUser: DMRUser,
+  ): Promise<void> {
+    return this.transitionAdvert(advertId, { action: 'forward', currentUser })
+  }
+
+  moveAdvertToPreviousStatus(
+    advertId: string,
+    currentUser: DMRUser,
+  ): Promise<void> {
+    return this.transitionAdvert(advertId, { action: 'back', currentUser })
+  }
+
+  markAdvertAsWithdrawn(advertId: string): Promise<void> {
+    return this.transitionAdvert(advertId, { action: 'withdraw' })
+  }
+
+  private async transitionAdvert(
+    advertId: string,
+    transition: AdvertTransition,
+  ): Promise<void> {
+    const transaction = resolveTransaction()
+    await lockAdvertRow(this.advertModel, advertId, { transaction })
+
+    const { action } = transition
+    const user =
+      action === 'reject' || action === 'reactivate'
+        ? await this.userModel.unscoped().findOneOrThrow({
+            attributes: ['id', 'nationalId'],
+            where: { nationalId: transition.currentUser.nationalId },
+            transaction,
+          })
+        : undefined
     const advert = await this.advertModel.unscoped().findByPkOrThrow(advertId, {
-      attributes: ['id', 'statusId', 'assignedUserId'],
+      attributes: user
+        ? ['id', 'statusId', 'assignedUserId']
+        : ['id', 'statusId'],
+      transaction,
     })
+    const statusId = this.nextAdvertStatus(advert, action, user?.id)
 
-    const isEditable = advert.canEdit(user.id)
-
-    if (!isEditable) {
-      this.logger.warn(
-        `User with id ${user.id} is not allowed to reject advert with id ${advertId}`,
+    // Keep movement on the model update path and its existing bulk hooks.
+    if (action === 'forward' || action === 'back') {
+      await this.advertModel.update(
+        { statusId },
+        { where: { id: advertId }, transaction },
       )
-
-      throw new BadRequestException('User is not allowed to reject this advert')
+    } else {
+      await advert.update({ statusId }, { transaction })
     }
 
-    await advert.update({ statusId: StatusIdEnum.REJECTED })
+    if (action === 'withdraw') return
 
-    resolveTransaction().afterCommit(() => {
+    const actorId = transition.currentUser.nationalId
+    transaction.afterCommit(() => {
       this.eventEmitter.emit(LegalGazetteEvents.STATUS_CHANGED, {
         advertId,
-        actorId: currentUser.nationalId,
-        statusId: StatusIdEnum.REJECTED,
+        actorId,
+        statusId,
       })
     })
   }
 
-  async reactivateAdvert(
-    advertId: string,
-    currentUser: DMRUser,
-  ): Promise<void> {
-    await this.sequelize.transaction(async (t) => {
-      const user = await this.userModel.unscoped().findOneOrThrow({
-        attributes: ['id', 'nationalId'],
-        where: { nationalId: currentUser.nationalId },
-      })
-      const advert = await this.advertModel
-        .unscoped()
-        .findByPkOrThrow(advertId, {
-          attributes: ['id', 'statusId', 'assignedUserId'],
-        })
-
-      // Only REJECTED adverts can be reactivated
-      if (advert.statusId !== StatusIdEnum.REJECTED) {
-        this.logger.warn(
-          `Cannot reactivate advert ${advertId} - status is ${advert.statusId}`,
-          {
-            context: LOGGING_CONTEXT,
-          },
-        )
-        throw new BadRequestException(
-          'Only rejected adverts can be reactivated',
-        )
-      }
-
-      // Check if user is assigned to the advert
-      if (advert.assignedUserId !== user.id) {
-        this.logger.warn(
-          `User with id ${user.id} is not assigned to advert ${advertId}`,
-          {
-            context: LOGGING_CONTEXT,
-          },
-        )
-        throw new BadRequestException('User is not assigned to this advert')
-      }
-
-      await advert.update({ statusId: StatusIdEnum.IN_PROGRESS })
-
-      t.afterCommit(() => {
-        this.eventEmitter.emit(LegalGazetteEvents.STATUS_CHANGED, {
-          advertId,
-          actorId: currentUser.nationalId,
-          statusId: StatusIdEnum.IN_PROGRESS,
-        })
-      })
-    })
-  }
-
-  async moveAdvertToNextStatus(
-    advertId: string,
-    currentUser: DMRUser,
-  ): Promise<void> {
-    // Lock first, then read the status and write, all on the request's own
-    // (CLS) transaction; see rejectAdvert.
-    await lockAdvertRow(this.advertModel, advertId)
-
-    const moveableStatuses = [StatusIdEnum.SUBMITTED, StatusIdEnum.IN_PROGRESS]
-
-    const currentStatusId = await this.advertModel
-      .unscoped()
-      .findByPkOrThrow(advertId, {
-        attributes: ['id', 'statusId'],
-      })
-
-    if (!moveableStatuses.includes(currentStatusId.statusId)) {
+  private nextAdvertStatus(
+    advert: AdvertModel,
+    action: AdvertTransition['action'],
+    userId?: string,
+  ): StatusIdEnum {
+    const { statusId } = advert
+    const refuse = (message: string): never => {
       this.logger.warn(
-        `Advert with id ${advertId} is in status ${currentStatusId.statusId} and cannot be moved to next status`,
-        {
-          context: LOGGING_CONTEXT,
-        },
+        `Cannot ${action} advert ${advert.id} in status ${statusId}: ${message}`,
+        { context: LOGGING_CONTEXT },
       )
-
-      throw new BadRequestException('Advert cannot be moved to next status')
+      throw new BadRequestException(message)
     }
 
-    let nextStatusId: StatusIdEnum
-
-    switch (currentStatusId.statusId) {
-      case StatusIdEnum.SUBMITTED:
-        nextStatusId = StatusIdEnum.IN_PROGRESS
-        break
-      case StatusIdEnum.IN_PROGRESS:
-        nextStatusId = StatusIdEnum.READY_FOR_PUBLICATION
-        break
-      default:
-        throw new BadRequestException(`Advert cannot be moved to next status`)
+    switch (action) {
+      case 'reject':
+        if (!userId || !advert.canEdit(userId)) {
+          return refuse('User is not allowed to reject this advert')
+        }
+        return StatusIdEnum.REJECTED
+      case 'reactivate':
+        if (statusId !== StatusIdEnum.REJECTED) {
+          return refuse('Only rejected adverts can be reactivated')
+        }
+        if (!userId || advert.assignedUserId !== userId) {
+          return refuse('User is not assigned to this advert')
+        }
+        return StatusIdEnum.IN_PROGRESS
+      case 'forward':
+        if (statusId === StatusIdEnum.SUBMITTED) return StatusIdEnum.IN_PROGRESS
+        if (statusId === StatusIdEnum.IN_PROGRESS)
+          return StatusIdEnum.READY_FOR_PUBLICATION
+        return refuse('Advert cannot be moved to next status')
+      case 'back':
+        if (statusId === StatusIdEnum.READY_FOR_PUBLICATION)
+          return StatusIdEnum.IN_PROGRESS
+        if (statusId === StatusIdEnum.IN_PROGRESS) return StatusIdEnum.SUBMITTED
+        return refuse('Advert cannot be moved to previous status')
+      case 'withdraw':
+        if (statusId === StatusIdEnum.PUBLISHED) {
+          return refuse(
+            'Advert is already published and published adverts are final: it cannot be withdrawn',
+          )
+        }
+        return StatusIdEnum.WITHDRAWN
     }
-
-    await this.advertModel.update(
-      { statusId: nextStatusId },
-      { where: { id: advertId } },
-    )
-
-    resolveTransaction().afterCommit(() => {
-      this.eventEmitter.emit(LegalGazetteEvents.STATUS_CHANGED, {
-        advertId,
-        actorId: currentUser.nationalId,
-        statusId: nextStatusId,
-      })
-    })
-  }
-  async moveAdvertToPreviousStatus(
-    advertId: string,
-    currentUser: DMRUser,
-  ): Promise<void> {
-    // Lock first, then read the status and write, all on the request's own
-    // (CLS) transaction; see rejectAdvert.
-    await lockAdvertRow(this.advertModel, advertId)
-
-    const moveableStatuses = [
-      StatusIdEnum.IN_PROGRESS,
-      StatusIdEnum.READY_FOR_PUBLICATION,
-    ]
-
-    const currentStatusId = await this.advertModel
-      .unscoped()
-      .findByPkOrThrow(advertId, {
-        attributes: ['id', 'statusId'],
-      })
-
-    if (!moveableStatuses.includes(currentStatusId.statusId)) {
-      this.logger.warn(
-        `Advert with id ${advertId} is in status ${currentStatusId.statusId} and cannot be moved to previous status`,
-        {
-          context: LOGGING_CONTEXT,
-        },
-      )
-
-      throw new BadRequestException('Advert cannot be moved to previous status')
-    }
-
-    let previousStatusId: StatusIdEnum
-
-    switch (currentStatusId.statusId) {
-      case StatusIdEnum.IN_PROGRESS:
-        previousStatusId = StatusIdEnum.SUBMITTED
-        break
-      case StatusIdEnum.READY_FOR_PUBLICATION:
-        previousStatusId = StatusIdEnum.IN_PROGRESS
-        break
-      default:
-        throw new BadRequestException(
-          `Advert cannot be moved to previous status`,
-        )
-    }
-
-    await this.advertModel.update(
-      { statusId: previousStatusId },
-      { where: { id: advertId } },
-    )
-
-    resolveTransaction().afterCommit(() => {
-      this.eventEmitter.emit(LegalGazetteEvents.STATUS_CHANGED, {
-        advertId,
-        actorId: currentUser.nationalId,
-        statusId: previousStatusId,
-      })
-    })
   }
 
   async createAdvert(
@@ -776,29 +708,6 @@ export class AdvertService implements IAdvertService {
         })
       })
     })
-  }
-
-  async markAdvertAsWithdrawn(advertId: string): Promise<void> {
-    // Lock first, on the request's own (CLS) transaction; see rejectAdvert.
-    await lockAdvertRow(this.advertModel, advertId)
-
-    const advert = await this.advertModel.findByPkOrThrow(advertId, {
-      attributes: ['id', 'statusId'],
-    })
-
-    // A publish that committed meanwhile is final; never overwrite it.
-    if (advert.statusId === StatusIdEnum.PUBLISHED) {
-      this.logger.warn(
-        `Advert with id ${advertId} is published and cannot be withdrawn`,
-        { context: LOGGING_CONTEXT },
-      )
-
-      throw new BadRequestException(
-        'Advert is already published and published adverts are final: it cannot be withdrawn',
-      )
-    }
-
-    await advert.update({ statusId: StatusIdEnum.WITHDRAWN })
   }
 
   async getAdvertsByCaseId(caseId: string): Promise<GetAdvertsDto> {

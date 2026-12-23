@@ -14,19 +14,20 @@ import { UUIDValidationPipe } from '@dmr.is/pipelines'
 import { PagingQuery } from '@dmr.is/shared-dto'
 import { TokenJwtAuthGuard } from '@dmr.is/shared-modules'
 
-import { AdminAccess } from '../../../core/decorators/admin.decorator'
-import { LGResponse } from '../../../core/decorators/lg-response.decorator'
-import { AuthorizationGuard } from '../../../core/guards/authorization.guard'
-import { OwnershipGuard } from '../../../core/guards/ownership.guard'
-import { ApplicationWebScopes } from '../../../core/guards/scope-guards/scopes.decorator'
-import { AdvertDetailedDto } from '../../../models/advert.dto'
-import { IAdvertService } from '../../../modules/advert/advert.service.interface'
+import { AdminAccess } from '#src/core/decorators/admin.decorator'
+import { LGResponse } from '#src/core/decorators/lg-response.decorator'
+import { AuthorizationGuard } from '#src/core/guards/authorization.guard'
+import { OwnershipGuard } from '#src/core/guards/ownership.guard'
+import { ApplicationWebScopes } from '#src/core/guards/scope-guards/scopes.decorator'
+import { AdvertDetailedDto } from '#src/models/advert.dto'
+
+import { IAdvertService } from '../advert.service.interface'
 import {
   GetAdvertsDto,
   GetAdvertsQueryDto,
   GetAdvertsStatusCounterDto,
   GetMyAdvertsDto,
-} from '../../../modules/advert/dto/advert.dto'
+} from '../dto/advert.dto'
 
 @Controller({
   path: 'adverts',

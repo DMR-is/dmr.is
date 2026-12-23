@@ -3,7 +3,7 @@ import { type FindOptions, Transaction, type WhereOptions } from 'sequelize'
 
 import { CLS_NAMESPACE } from '@dmr.is/constants'
 
-import type { AdvertModel } from '../../models/advert.model'
+import type { AdvertModel } from '#src/models/advert.model'
 
 /**
  * The one way to lock an advert row. The writers that take it are the editor
@@ -11,7 +11,7 @@ import type { AdvertModel } from '../../models/advert.model'
  * publishing task), the publication reschedule (`updatePublication`),
  * foreclosure property add and delete, the bulk move and its undo, and the
  * status transitions in `advert.service.ts` (`rejectAdvert`,
- * `moveAdvertToNextStatus`, `moveAdvertToPreviousStatus`,
+ * `reactivateAdvert`, `moveAdvertToNextStatus`, `moveAdvertToPreviousStatus`,
  * `markAdvertAsWithdrawn`). Each takes it before it reads what its decision
  * depends on, so these run one at a time per advert.
  *

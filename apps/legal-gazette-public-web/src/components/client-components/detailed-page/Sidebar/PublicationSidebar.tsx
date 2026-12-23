@@ -7,7 +7,7 @@ import { Stack } from '@dmr.is/ui/components/island-is/Stack'
 import { Text } from '@dmr.is/ui/components/island-is/Text'
 import { formatDate } from '@dmr.is/utils-shared/format/date'
 
-import { PublicationDetails } from '../../../../lib/trpc/types'
+import { PublicationDetails } from '#src/lib/trpc/types'
 
 type Props = {
   publication: PublicationDetails

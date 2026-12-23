@@ -11,9 +11,9 @@ import { Stack } from '@dmr.is/ui/components/island-is/Stack'
 import { Text } from '@dmr.is/ui/components/island-is/Text'
 import { PagingTotalItemsText } from '@dmr.is/ui/components/PagingTotaItemsText/PagingTotalItemsText'
 
-import { useFilters } from '../../../../hooks/useFilters'
-import { useIssues } from '../../../../hooks/useIssues'
-import { isDate } from '../../../../lib/utils'
+import { useFilters } from '#src/hooks/useFilters'
+import { useIssues } from '#src/hooks/useIssues'
+import { isDate } from '#src/lib/utils'
 
 export const SearchIssuesSidebar = () => {
   const { filters, setFilters, reset } = useFilters()

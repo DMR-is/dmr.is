@@ -3,7 +3,10 @@
   "$schema": "../../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "libs/official-journal/modules/src",
   "projectType": "library",
-  "tags": [],
+  "tags": ["scope:ojoi", "runtime:server", "type:domain"],
+  "metadata": {
+    "description": "NestJS domain modules, Sequelize models and services for the Official Journal, used by the three Official Journal APIs."
+  },
   "targets": {
     "tsc": {
       "executor": "nx:run-commands",
@@ -11,9 +14,7 @@
         "commands": [
           "tsc -p tsconfig.lib.json --noEmit",
           "tsc -p tsconfig.spec.json --noEmit"
-        ],
-        "cwd": "libs/official-journal/modules",
-        "forwardAllArgs": false
+        ]
       }
     },
     "lint": {
@@ -21,11 +22,7 @@
       "outputs": ["{options.outputFile}"]
     },
     "test": {
-      "executor": "@nx/jest:jest",
-      "outputs": ["{workspaceRoot}/coverage/{projectRoot}"],
-      "options": {
-        "jestConfig": "libs/official-journal/modules/jest.config.ts"
-      }
+      "executor": "@nx/jest:jest"
     }
   }
 }

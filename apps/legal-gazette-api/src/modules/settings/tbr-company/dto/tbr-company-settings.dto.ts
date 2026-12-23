@@ -6,7 +6,7 @@ import { ApiProperty, PartialType, PickType } from '@nestjs/swagger'
 import { ApiOptionalString } from '@dmr.is/decorators'
 import { Paging, PagingQuery } from '@dmr.is/shared-dto'
 
-import { TBRCompanySettingsItemDto } from '../../../../models/tbr-company-settings.model'
+import { TBRCompanySettingsItemDto } from '#src/models/tbr-company-settings.model'
 
 export class GetTBRCompanySettingsQueryDto extends PagingQuery {
   @ApiOptionalString()

@@ -938,15 +938,22 @@ describe('MailboxDeliveryService', () => {
     )
 
     /*
-     * ⚠️ Pins the confirmed case templates (Jafnréttisstofa, 30 Sep 2026). A
-     * wrong one files real mail under the wrong case, which find-or-create
-     * then reuses, so a change here must be on purpose.
+     * ⚠️ Pins the confirmed case templates (Jafnréttisstofa, 30 Sep 2026 for
+     * the reports, 17 Dec 2026 for messages). A wrong one files real mail
+     * under the wrong case, which find-or-create then reuses, so a change
+     * here must be on purpose.
      */
+    const caseTypeOf = (kind: MailboxDeliveryKindEnum): string => {
+      if (kind === MailboxDeliveryKindEnum.COMPANY_MESSAGE_SALARY) {
+        return 'EFTIRLIT-SKYRSLA'
+      }
+      if (kind === MailboxDeliveryKindEnum.COMPANY_MESSAGE_EQUALITY) {
+        return 'EFTIRLIT-J-AAETLUN'
+      }
+      return kind.startsWith('SALARY_') ? 'SKYRSLA' : 'J-AAETLUN'
+    }
     it.each(
-      MAILBOX_DELIVERY_KINDS_IN_USE.map((kind) => [
-        kind,
-        kind.startsWith('SALARY_') ? 'SKYRSLA' : 'J-AAETLUN',
-      ]),
+      MAILBOX_DELIVERY_KINDS_IN_USE.map((kind) => [kind, caseTypeOf(kind)]),
     )('%s is filed under case template %s', (kind, caseType) => {
       expect(isKindConfigured(kind)).toBe(true)
       expect(resolveKindConfig(kind).caseType).toBe(caseType)
@@ -1217,6 +1224,27 @@ describe('MailboxDeliveryService', () => {
       })
       expect(store.model).not.toHaveProperty('findOrCreate')
     })
+  })
+
+  describe('company messages', () => {
+    it.each([
+      MailboxDeliveryKindEnum.COMPANY_MESSAGE_SALARY,
+      MailboxDeliveryKindEnum.COMPANY_MESSAGE_EQUALITY,
+    ])(
+      '%s never closes its case: later messages and replies go in it',
+      async (kind) => {
+        // The shipped config, not the stub: a close flag would live there.
+        service = build(MAILBOX_DELIVERY_KINDS)
+
+        await expect(
+          service.deliverToMailbox(
+            input({ kind, idempotencyKey: keyFor('batch-1', kind) }),
+          ),
+        ).resolves.toMatchObject({ status: 'SENT' })
+
+        expect(one.closeCase).not.toHaveBeenCalled()
+      },
+    )
   })
 
   describe('resuming', () => {

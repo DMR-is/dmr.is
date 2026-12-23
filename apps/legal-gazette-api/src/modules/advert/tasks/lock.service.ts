@@ -6,7 +6,7 @@ import { Inject, Injectable } from '@nestjs/common'
 
 import { type Logger, LOGGER_PROVIDER } from '@dmr.is/logging'
 
-import { TASK_NAMESPACE } from '../../../core/constants'
+import { TASK_NAMESPACE } from '#src/core/constants'
 
 /**
  * Service for distributed task locking using PostgreSQL advisory locks.

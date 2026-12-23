@@ -3,15 +3,16 @@
   "$schema": "../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "apps/legal-gazette-public-web",
   "projectType": "application",
-  "tags": [],
+  "tags": ["scope:lg", "runtime:mixed", "type:app"],
+  "metadata": {
+    "description": "Next.js App Router public website for reading published Legal Gazette adverts, using tRPC over a client generated from legal-gazette-api."
+  },
   "targets": {
     "tsc": {
       "executor": "nx:run-commands",
       "dependsOn": ["codegen"],
       "options": {
-        "commands": ["tsc -p tsconfig.json --noEmit"],
-        "cwd": "apps/legal-gazette-public-web",
-        "forwardAllArgs": false
+        "commands": ["tsc -p tsconfig.json --noEmit"]
       }
     },
     "build": {
@@ -97,26 +98,14 @@
     },
     "container": {
       "executor": "@nx-tools/nx-container:build",
-      "dependsOn": ["flatten-env"],
-      "options": {
-        "engine": "docker",
-        "metadata": {
-          "load": true
-        },
-        "file": "apps/legal-gazette-public-web/Dockerfile"
-      }
+      "dependsOn": ["flatten-env"]
     },
     "lint": {
       "executor": "@nx/eslint:lint"
     },
     "test": {
       "executor": "@nx/jest:jest",
-      "dependsOn": ["codegen"],
-      "outputs": ["{workspaceRoot}/coverage/{projectRoot}"],
-      "options": {
-        "jestConfig": "apps/legal-gazette-public-web/jest.config.ts",
-        "passWithNoTests": true
-      }
+      "dependsOn": ["codegen"]
     },
     "flatten-env": {
       "executor": "nx:run-commands",

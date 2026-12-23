@@ -3,7 +3,8 @@ import { InjectModel } from '@nestjs/sequelize'
 
 import { type Logger, LOGGER_PROVIDER } from '@dmr.is/logging'
 
-import { PublicationSearchEventModel } from '../../../models/publication-search-event.model'
+import { PublicationSearchEventModel } from '#src/models/publication-search-event.model'
+
 import { GetPublicationsQueryDto } from './dto/publication.dto'
 import {
   PublicationSearchTrackingEventDto,

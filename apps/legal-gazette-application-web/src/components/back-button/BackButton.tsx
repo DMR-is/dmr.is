@@ -1,7 +1,7 @@
 import { Button } from '@dmr.is/ui/components/island-is/Button'
 import { LinkV2 } from '@dmr.is/ui/components/island-is/LinkV2'
 
-import { PageRoutes } from '../../lib/constants'
+import { PageRoutes } from '#src/lib/constants'
 
 type PageRouteStrings = `${PageRoutes}`
 

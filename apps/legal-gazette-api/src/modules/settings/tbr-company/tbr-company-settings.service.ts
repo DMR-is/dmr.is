@@ -12,7 +12,8 @@ import {
 import {
   TBRCompanySettingsItemDto,
   TBRCompanySettingsModel,
-} from '../../../models/tbr-company-settings.model'
+} from '#src/models/tbr-company-settings.model'
+
 import {
   CreateTBRCompanySettingsDto,
   GetTBRCompanySettingsQueryDto,

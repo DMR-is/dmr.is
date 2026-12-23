@@ -2,7 +2,7 @@ import { NextRequest } from 'next/server'
 
 import { endSessionHandler } from '@dmr.is/auth/logoutHandler'
 
-import { identityServerConfig } from '../../../../lib/authOptions'
+import { identityServerConfig } from '#src/lib/authOptions'
 
 export const dynamic = 'force-dynamic'
 

@@ -1,4 +1,3 @@
-import { Cache } from 'cache-manager'
 import endOfDay from 'date-fns/endOfDay'
 import startOfDay from 'date-fns/startOfDay'
 import { Op, Transaction, WhereOptions } from 'sequelize'
@@ -6,7 +5,7 @@ import { Sequelize } from 'sequelize-typescript'
 import slugify from 'slugify'
 import { v4 as uuid } from 'uuid'
 
-import { CACHE_MANAGER } from '@nestjs/cache-manager'
+import { Cache, CACHE_MANAGER } from '@nestjs/cache-manager'
 import {
   BadRequestException,
   Inject,
@@ -52,8 +51,8 @@ import {
 } from '@dmr.is/shared-dto'
 import { IAWSService } from '@dmr.is/shared-modules'
 import { ResultWrapper } from '@dmr.is/types'
-import { cleanLegacyHtml } from '@dmr.is/utils-server/cleanLegacyHtml'
 import { generatePaging, toUtf8 } from '@dmr.is/utils-server/serverUtils'
+import { cleanLegacyHtml } from '@dmr.is/utils-shared/html/cleanLegacyHtml'
 
 import { AdditionalPartiesModel } from '../additional-parties/models'
 import { AdvertMainTypeModel, AdvertTypeModel } from '../advert-type/models'

@@ -1,4 +1,5 @@
-import { SignatureDto } from '../../../models/signature.model'
+import { SignatureDto } from '#src/models/signature.model'
+
 import { CreateSignatureDto, UpdateSignatureDto } from './dto/signature.dto'
 
 export interface ISignatureService {

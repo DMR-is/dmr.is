@@ -1,5 +1,5 @@
 export default {
-  displayName: 'shared-decorators',
+  displayName: 'decorators',
   preset: '../../../jest.preset.js',
   testEnvironment: 'node',
   // Bare on purpose: inline options REPLACE the root `.swcrc` instead of

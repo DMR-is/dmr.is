@@ -16,6 +16,12 @@ import {
   buildExternalCommentText,
 } from './templates/external-comment.template'
 import {
+  buildPartnerClientApplicationDecisionHtml,
+  buildPartnerClientApplicationDecisionSubject,
+  buildPartnerClientApplicationDecisionText,
+  PartnerClientApplicationDecisionMailInput,
+} from './templates/partner-client-application-decision.template'
+import {
   buildReportApprovedHtml,
   buildReportApprovedSubject,
   buildReportApprovedText,
@@ -216,6 +222,45 @@ export class DoeMailService implements IDoeMailService {
       context: LOGGING_CONTEXT,
       subject,
       attachmentCount: attachments.length,
+    })
+    return { ok: true }
+  }
+
+  async sendPartnerClientApplicationDecision(
+    to: string,
+    input: PartnerClientApplicationDecisionMailInput,
+  ): Promise<CustomEmailSendResult> {
+    // The address is the applicant's own input: the DTO checks @IsEmail, and
+    // this is the last check that it is one address before nodemailer splits it.
+    if (!looksLikeOneAddress(to.trim())) {
+      this.logger.warn(
+        'Refusing partner client application decision email — recipient is not one address',
+        { context: LOGGING_CONTEXT, decision: input.decision },
+      )
+      return { ok: false, error: 'Recipient is not a single valid address' }
+    }
+
+    const sent = await this.sendMailResult({
+      ...this.envelope(),
+      to: to.trim(),
+      subject: buildPartnerClientApplicationDecisionSubject(input),
+      text: buildPartnerClientApplicationDecisionText(input),
+      html: buildPartnerClientApplicationDecisionHtml(input),
+    })
+
+    if (sent.result.ok === false) {
+      this.logger.error('Failed to send partner client application decision', {
+        context: LOGGING_CONTEXT,
+        decision: input.decision,
+        errorCode: sent.result.error.code,
+        errorMessage: sent.result.error.message,
+      })
+      return { ok: false, error: sent.result.error.message }
+    }
+
+    this.logger.info('Sent partner client application decision', {
+      context: LOGGING_CONTEXT,
+      decision: input.decision,
     })
     return { ok: true }
   }

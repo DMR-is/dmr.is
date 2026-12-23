@@ -3,7 +3,7 @@ import { InjectModel } from '@nestjs/sequelize'
 
 import { type Logger, LOGGER_PROVIDER } from '@dmr.is/logging'
 
-import { AdvertPublicationModel } from '../../../models/advert-publication.model'
+import { AdvertPublicationModel } from '#src/models/advert-publication.model'
 
 /**
  * Utility service for advert guard operations.

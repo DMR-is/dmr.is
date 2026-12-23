@@ -4,7 +4,31 @@
   "overrides": [
     {
       "files": ["*.ts", "*.tsx", "*.js", "*.jsx"],
-      "rules": {}
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              "lodash",
+              "date-fns",
+              "date-fns/locale",
+              "styled-components",
+              "."
+            ],
+            "patterns": [
+              {
+                "group": ["../../**", "../.."],
+                "message": "Use the package's own subpath import, #src/... (package.json \"imports\"), instead of a relative path that climbs two or more folders."
+              },
+              {
+                "group": ["\\#src/**", "./**", "../**", "@dmr.is/**"],
+                "importNames": ["AdminGuard"],
+                "message": "Use AuthorizationGuard with @AdminAccess() instead. It replaced AdminGuard in legal-gazette-api."
+              }
+            ]
+          }
+        ]
+      }
     },
     {
       "files": ["*.ts", "*.tsx"],

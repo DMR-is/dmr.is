@@ -7,12 +7,13 @@ import { Test, TestingModule } from '@nestjs/testing'
 
 import { LOGGER_PROVIDER } from '@dmr.is/logging'
 
-import { AdvertModel, AdvertTemplateType } from '../../../models/advert.model'
-import { ForeclosureModel } from '../../../models/foreclosure.model'
-import { ForeclosurePropertyModel } from '../../../models/foreclosure-property.model'
-import { StatusIdEnum } from '../../../models/status.model'
-import { TypeIdEnum } from '../../../models/type.model'
-import { IAdvertService } from '../../advert/advert.service.interface'
+import { AdvertModel, AdvertTemplateType } from '#src/models/advert.model'
+import { ForeclosureModel } from '#src/models/foreclosure.model'
+import { ForeclosurePropertyModel } from '#src/models/foreclosure-property.model'
+import { StatusIdEnum } from '#src/models/status.model'
+import { TypeIdEnum } from '#src/models/type.model'
+import { IAdvertService } from '#src/modules/advert/advert.service.interface'
+
 import { ForeclosureService } from './foreclosure.service'
 const TRANSACTION = { id: 'tx' }
 

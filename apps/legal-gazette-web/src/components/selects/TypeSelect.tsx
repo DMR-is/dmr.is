@@ -3,8 +3,8 @@
 import { useQuery } from '@dmr.is/trpc/client/trpc'
 import { Select } from '@dmr.is/ui/components/island-is/Select'
 
-import { TypeDto } from '../../gen/fetch'
-import { useTRPC } from '../../lib/trpc/client/trpc'
+import { TypeDto } from '#src/gen/fetch/index'
+import { useTRPC } from '#src/lib/trpc/client/trpc'
 
 type Props = {
   onSelect?: (type?: TypeDto) => void

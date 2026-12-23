@@ -2,6 +2,18 @@
   "name": "@dmr.is/legal-gazette-web",
   "version": "0.0.1",
   "private": true,
+  "imports": {
+    "#src/components/*": "./src/components/*.tsx",
+    "#src/containers/*": "./src/containers/*.tsx",
+    "#src/containers/search-dashboard.utils": "./src/containers/search-dashboard.utils.ts",
+    "#src/context/*": "./src/context/*.tsx",
+    "#src/gen/*": "./src/gen/*.ts",
+    "#src/hooks/*": "./src/hooks/*.ts",
+    "#src/lib/*": "./src/lib/*.ts",
+    "#src/lib/trpc/client/Provider": "./src/lib/trpc/client/Provider.tsx",
+    "#src/lib/trpc/client/server": "./src/lib/trpc/client/server.tsx",
+    "#src/mappers/*": "./src/mappers/*.ts"
+  },
   "dependencies": {
     "@ariakit/react": "0.4.17",
     "@dmr.is/api-client": "*",
@@ -11,6 +23,7 @@
     "@dmr.is/logging-next": "*",
     "@dmr.is/trpc": "*",
     "@dmr.is/ui": "*",
+    "@dmr.is/ui-lazy": "*",
     "@dmr.is/utils-client": "*",
     "@dmr.is/utils-shared": "*",
     "@tanstack/react-query": "5.90.2",

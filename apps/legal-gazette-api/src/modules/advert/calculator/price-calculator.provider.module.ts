@@ -2,10 +2,11 @@
 import { forwardRef, Module } from '@nestjs/common'
 import { SequelizeModule } from '@nestjs/sequelize'
 
-import { AdvertModel } from '../../../models/advert.model'
-import { TBRCompanySettingsModel } from '../../../models/tbr-company-settings.model'
-import { TypeModel } from '../../../models/type.model'
-import { ApplicationProviderModule } from '../../applications/application.provider.module'
+import { AdvertModel } from '#src/models/advert.model'
+import { TBRCompanySettingsModel } from '#src/models/tbr-company-settings.model'
+import { TypeModel } from '#src/models/type.model'
+import { ApplicationProviderModule } from '#src/modules/applications/application.provider.module'
+
 import { PriceCalculatorService } from './price-calculator.service'
 import { IPriceCalculatorService } from './price-calculator.service.interface'
 

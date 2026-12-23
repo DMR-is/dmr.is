@@ -98,6 +98,7 @@ describe('ApplicationPartnerClientApplicationController', () => {
     payrollSystemName: 'Kjarni',
     submittedByNationalId: '0000000000',
     submittedByName: 'Jóna Jónsdóttir',
+    contactEmail: 'laun@example.is',
     status: 'REJECTED',
     createdAt: new Date('2026-12-14T10:00:00.000Z'),
     decidedAt: new Date('2026-12-15T10:00:00.000Z'),
@@ -112,6 +113,7 @@ describe('ApplicationPartnerClientApplicationController', () => {
     id: 'application-1',
     name: 'Prófunarfélag ehf.',
     payrollSystemName: 'Kjarni',
+    contactEmail: 'laun@example.is',
     status: 'REJECTED',
     createdAt: RECORD.createdAt,
     submittedByName: 'Jóna Jónsdóttir',
@@ -137,7 +139,10 @@ describe('ApplicationPartnerClientApplicationController', () => {
   })
 
   it('submits for the signed-in organisation, attributed to the person', async () => {
-    await controller.submit(APPLICANT, { payrollSystemName: 'Kjarni' })
+    await controller.submit(APPLICANT, {
+      payrollSystemName: 'Kjarni',
+      contactEmail: 'laun@example.is',
+    })
 
     expect(service.submit).toHaveBeenCalledWith({
       nationalId: '9999999999',
@@ -145,6 +150,7 @@ describe('ApplicationPartnerClientApplicationController', () => {
       payrollSystemName: 'Kjarni',
       submittedByNationalId: '0000000000',
       submittedByName: 'Jóna Jónsdóttir',
+      contactEmail: 'laun@example.is',
     })
     expect(rsk.getLegalEntityByNationalId).not.toHaveBeenCalled()
   })

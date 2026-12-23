@@ -1,10 +1,11 @@
 import { Module } from '@nestjs/common'
 import { SequelizeModule } from '@nestjs/sequelize'
 
-import { FeeCodeModel } from '../../models/fee-code.model'
-import { SubscriberModel } from '../../models/subscriber.model'
-import { SubscriberTransactionModel } from '../../models/subscriber-transaction.model'
-import { TBRTransactionModel } from '../../models/tbr-transactions.model'
+import { FeeCodeModel } from '#src/models/fee-code.model'
+import { SubscriberModel } from '#src/models/subscriber.model'
+import { SubscriberTransactionModel } from '#src/models/subscriber-transaction.model'
+import { TBRTransactionModel } from '#src/models/tbr-transactions.model'
+
 import { PriceCalculatorProviderModule } from '../advert/calculator/price-calculator.provider.module'
 import { PgAdvisoryLockModule } from '../advert/tasks/lock.module'
 import { TBRSharedModule } from '../tbr/tbr.shared-module'

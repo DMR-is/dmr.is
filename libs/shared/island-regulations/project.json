@@ -1,16 +1,17 @@
 {
-  "name": "shared-island-regulations",
+  "name": "island-regulations",
   "$schema": "../../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "libs/shared/island-regulations/src",
   "projectType": "library",
-  "tags": [],
+  "tags": ["scope:shared", "runtime:browser", "type:ui"],
+  "metadata": {
+    "description": "Re-export of island.is vanilla-extract styling for regulation content, used by official-journal-web and ui."
+  },
   "targets": {
     "tsc": {
       "executor": "nx:run-commands",
       "options": {
-        "commands": ["tsc -p tsconfig.lib.json --noEmit"],
-        "cwd": "libs/shared/island-regulations",
-        "forwardAllArgs": false
+        "commands": ["tsc -p tsconfig.lib.json --noEmit"]
       }
     },
     "lint": {

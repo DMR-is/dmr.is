@@ -14,15 +14,16 @@ import {
 import {
   TBRTransactionModel,
   TBRTransactionStatus,
-} from '../../models/tbr-transactions.model'
+} from '#src/models/tbr-transactions.model'
+
+import { TBRGetPaymentResponseDto } from '../tbr/dto/tbr.dto'
+import { TBRService } from '../tbr/tbr.service'
+import { ITBRService } from '../tbr/tbr.service.interface'
 import {
   GetPaymentsDto,
   GetPaymentsQuery,
   SyncPaymentsResponseDto,
-} from '../../modules/payments/dto/payments.dto'
-import { TBRGetPaymentResponseDto } from '../tbr/dto/tbr.dto'
-import { TBRService } from '../tbr/tbr.service'
-import { ITBRService } from '../tbr/tbr.service.interface'
+} from './dto/payments.dto'
 import { IPaymentsService } from './payments.service.interface'
 
 export const LOGGING_CONTEXT = 'PaymentsService'

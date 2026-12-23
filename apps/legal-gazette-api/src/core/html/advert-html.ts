@@ -9,7 +9,8 @@ import {
   SettlementType,
 } from '@dmr.is/legal-gazette-schemas'
 
-import type { AdvertModel } from '../../models/advert.model'
+import type { AdvertModel } from '#src/models/advert.model'
+
 import { PENDING_PUBLICATION_NUMBER } from '../constants'
 import { AdvertTemplateType } from '../enums/advert-template-type.enum'
 import { AdvertVersionEnum } from '../enums/advert-version.enum'

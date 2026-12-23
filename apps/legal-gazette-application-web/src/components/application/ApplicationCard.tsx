@@ -12,9 +12,13 @@ import { Tag } from '@dmr.is/ui/components/island-is/Tag'
 import { Text } from '@dmr.is/ui/components/island-is/Text'
 import { formatDate } from '@dmr.is/utils-shared/format/date'
 
-import { ApplicationStatusEnum, ApplicationTypeEnum } from '../../gen/fetch'
-import { PageRoutes } from '../../lib/constants'
-import { ApplicationListItem } from '../../lib/trpc/types'
+import {
+  ApplicationStatusEnum,
+  ApplicationTypeEnum,
+} from '#src/gen/fetch/index'
+import { PageRoutes } from '#src/lib/constants'
+import { ApplicationListItem } from '#src/lib/trpc/types'
+
 import { AddAdvertsToApplicationMenu } from '../adverts/AddAdvertsToApplicationMenu'
 import { cardExtraButtonStyle, cardTagButtonStyle } from './application.css'
 import { RemoveApplicationAdvert } from './RemoveApplicationAdvert'

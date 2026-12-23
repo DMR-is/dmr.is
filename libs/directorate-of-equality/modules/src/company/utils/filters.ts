@@ -448,7 +448,7 @@ export function buildCompanyListQuery(
     conditions.push({ status: CompanyStatusEnum.ACTIVE })
   }
 
-  // ⚠️ `quarantined` is an admin halt on all outbound activity, not a
+  // ⚠️ `quarantined` is an admin halt on all outbound report activity, not a
   // compliance state, so a company under one is noise on a working list and is
   // hidden by default like the other two. The escape is `includeQuarantined`
   // (the reveal the list offers) or an explicit `quarantined`, which is still

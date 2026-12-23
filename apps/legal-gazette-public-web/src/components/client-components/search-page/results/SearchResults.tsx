@@ -9,10 +9,10 @@ import { SkeletonLoader } from '@dmr.is/ui/components/island-is/SkeletonLoader'
 import { Stack } from '@dmr.is/ui/components/island-is/Stack'
 import { Text } from '@dmr.is/ui/components/island-is/Text'
 
-import { CombinedHTMLModalContainer } from '../../../../containers/CombinedHTMLModalContainer'
-import { useFilters } from '../../../../hooks/useFilters'
-import { usePublications } from '../../../../hooks/usePublications'
-import { PublicationCard } from '../../cards/PublicationCard'
+import { PublicationCard } from '#src/components/client-components/cards/PublicationCard'
+import { CombinedHTMLModalContainer } from '#src/containers/CombinedHTMLModalContainer'
+import { useFilters } from '#src/hooks/useFilters'
+import { usePublications } from '#src/hooks/usePublications'
 
 export const SearchResults = () => {
   const { filters, setFilters } = useFilters()

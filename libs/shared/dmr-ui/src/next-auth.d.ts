@@ -1,4 +1,5 @@
-import { UserDto, UserRoleDto } from '@dmr.is/shared-dto'
+// eslint-disable-next-line @nx/enforce-module-boundaries -- type-only: shared-dto is a server lib, only its types are used here
+import type { UserDto, UserRoleDto } from '@dmr.is/shared-dto'
 
 declare module 'next-auth' {
   interface User extends DefaultUser, UserDto {

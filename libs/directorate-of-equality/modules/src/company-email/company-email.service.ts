@@ -1,5 +1,4 @@
-import { getNamespace } from 'cls-hooked'
-import { Op, Transaction } from 'sequelize'
+import { Op } from 'sequelize'
 
 import {
   BadRequestException,
@@ -10,10 +9,9 @@ import {
 } from '@nestjs/common'
 import { InjectModel } from '@nestjs/sequelize'
 
-import { CLS_NAMESPACE } from '@dmr.is/constants'
 import { Logger, LOGGER_PROVIDER } from '@dmr.is/logging'
 import { IAWSService } from '@dmr.is/shared-modules'
-import { simpleSanitize } from '@dmr.is/utils-server/cleanLegacyHtml'
+import { simpleSanitize } from '@dmr.is/utils-shared/html/cleanLegacyHtml'
 
 import {
   CompanyMailRecipient,
@@ -52,7 +50,12 @@ import {
 } from '../notice-letter/notice-letter.template'
 import { NoticeOutboxChannelEnum } from '../notice-outbox/models/notice-outbox.enums'
 import { IPdfRenderService } from '../pdf-render/pdf-render.service.interface'
+import { ReportTypeEnum } from '../report/models/report.enums'
 import { mergePdfs } from '../report-pdf/lib/merge'
+import {
+  type AfterCommitRunner,
+  createAfterCommitRunner,
+} from '../run-after-commit'
 import { UserModel } from '../user/models/user.model'
 import {
   CompanyEmailAttachmentDto,
@@ -219,8 +222,28 @@ type ResolvedRecipient = {
   channel: CompanyEmailChannelEnum
 }
 
+/**
+ * The mailbox delivery kind of a message about `reportType`, which files it
+ * under that report type's message case template in One. A batch from before
+ * the templates has no report type and keeps the kind its deliveries were
+ * keyed by, so a resume finds them.
+ */
+function companyMessageKind(
+  reportType: ReportTypeEnum | null,
+): MailboxDeliveryKindEnum {
+  if (reportType === ReportTypeEnum.SALARY) {
+    return MailboxDeliveryKindEnum.COMPANY_MESSAGE_SALARY
+  }
+  if (reportType === ReportTypeEnum.EQUALITY) {
+    return MailboxDeliveryKindEnum.COMPANY_MESSAGE_EQUALITY
+  }
+  return MailboxDeliveryKindEnum.COMPANY_MESSAGE
+}
+
 @Injectable()
 export class CompanyEmailService implements ICompanyEmailService {
+  private readonly runAfterCommit: AfterCommitRunner
+
   constructor(
     @Inject(LOGGER_PROVIDER) private readonly logger: Logger,
     @Inject(ICompanyService) private readonly companyService: ICompanyService,
@@ -240,7 +263,9 @@ export class CompanyEmailService implements ICompanyEmailService {
     private readonly recipientModel: typeof CompanyEmailRecipientModel,
     @InjectModel(CompanyEmailAttachmentModel)
     private readonly attachmentModel: typeof CompanyEmailAttachmentModel,
-  ) {}
+  ) {
+    this.runAfterCommit = createAfterCommitRunner(logger, LOGGING_CONTEXT)
+  }
 
   async presignAttachment(
     dto: PresignCompanyEmailAttachmentDto,
@@ -393,6 +418,7 @@ export class CompanyEmailService implements ICompanyEmailService {
       // Stored on the batch rather than passed to `deliver`, so a resume knows who
       // the copy is for. `copySentAt` records whether it has already gone.
       copyToEmail,
+      reportType: dto.reportType,
     })
 
     await this.recipientModel.bulkCreate(
@@ -431,6 +457,7 @@ export class CompanyEmailService implements ICompanyEmailService {
     await this.runAfterCommit(`company email ${batch.id}`, () =>
       this.deliver(
         batch.id,
+        companyMessageKind(dto.reportType),
         dto.subject,
         bodyHtml,
         mailAttachments,
@@ -671,6 +698,7 @@ export class CompanyEmailService implements ICompanyEmailService {
 
     await this.deliver(
       companyEmailId,
+      companyMessageKind(batch.reportType),
       batch.subject,
       batch.bodyHtml,
       toMailAttachments(files),
@@ -866,6 +894,7 @@ export class CompanyEmailService implements ICompanyEmailService {
    */
   private async deliver(
     companyEmailId: string,
+    mailboxKind: MailboxDeliveryKindEnum,
     subject: string,
     bodyHtml: string,
     mailAttachments: MailAttachment[],
@@ -978,6 +1007,7 @@ export class CompanyEmailService implements ICompanyEmailService {
         await this.deliverOne(
           row,
           companyEmailId,
+          mailboxKind,
           subject,
           bodyHtml,
           mailAttachments,
@@ -1087,6 +1117,7 @@ export class CompanyEmailService implements ICompanyEmailService {
   private async deliverOne(
     row: CompanyEmailRecipientModel,
     companyEmailId: string,
+    mailboxKind: MailboxDeliveryKindEnum,
     subject: string,
     bodyHtml: string,
     mailAttachments: MailAttachment[],
@@ -1097,6 +1128,7 @@ export class CompanyEmailService implements ICompanyEmailService {
         ? await this.deliverToMailbox(
             row,
             companyEmailId,
+            mailboxKind,
             subject,
             bodyHtml,
             mailAttachments,
@@ -1170,11 +1202,11 @@ export class CompanyEmailService implements ICompanyEmailService {
   private async deliverToMailbox(
     row: CompanyEmailRecipientModel,
     companyEmailId: string,
+    kind: MailboxDeliveryKindEnum,
     subject: string,
     bodyHtml: string,
     mailAttachments: MailAttachment[],
   ): Promise<DeliveryOutcome> {
-    const kind = MailboxDeliveryKindEnum.COMPANY_MESSAGE
     const outcome = (
       status: CompanyEmailRecipientStatusEnum,
       error: string | null = null,
@@ -1450,35 +1482,6 @@ export class CompanyEmailService implements ICompanyEmailService {
     }
 
     return counts
-  }
-
-  /**
-   * Run `work` once the ambient transaction commits, or immediately when there
-   * is none — tests and callers outside the HTTP pipeline.
-   */
-  private async runAfterCommit(
-    label: string,
-    work: () => Promise<void>,
-  ): Promise<void> {
-    const transaction = getNamespace(CLS_NAMESPACE)?.get('transaction') as
-      | Transaction
-      | undefined
-
-    if (!transaction) {
-      await work()
-      return
-    }
-
-    transaction.afterCommit(async () => {
-      try {
-        await work()
-      } catch (error) {
-        this.logger.error(`Post-commit ${label} failed`, {
-          context: LOGGING_CONTEXT,
-          message: error instanceof Error ? error.message : String(error),
-        })
-      }
-    })
   }
 }
 
