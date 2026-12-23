@@ -1,4 +1,5 @@
 import ExcelJS from 'exceljs'
+import JSZip from 'jszip'
 
 import { readNumber } from '../report-excel/parser/cell'
 import { TEMPLATE_BASE64 } from '../report-excel/template-data'
@@ -16,6 +17,20 @@ const template = (): Buffer => Buffer.from(TEMPLATE_BASE64, 'base64')
 
 const write = async (workbook: ExcelJS.Workbook): Promise<Buffer> =>
   Buffer.from((await workbook.xlsx.writeBuffer()) as unknown as ArrayBuffer)
+
+/** Write `workbook`, then replace `from` with `to` in one part of the archive. */
+const writePatched = async (
+  workbook: ExcelJS.Workbook,
+  part: string,
+  from: string,
+  to: string,
+): Promise<Buffer> => {
+  const zip = await JSZip.loadAsync(await write(workbook))
+  const xml = await zip.file(part)?.async('string')
+  if (!xml?.includes(from)) throw new Error(`${part} has no ${from}`)
+  zip.file(part, xml.replace(from, to))
+  return zip.generateAsync({ type: 'nodebuffer' })
+}
 
 /** Every cell value in the workbook, by sheet and address. */
 const cellValues = (workbook: ExcelJS.Workbook): Record<string, unknown> => {
@@ -169,5 +184,62 @@ describe('loadWorkbook', () => {
       new WorkbookLimitError(WorkbookLimitEnum.SHEETS),
     )
     await expect(load).rejects.toHaveProperty('limit', 'SHEETS')
+  })
+
+  it('refuses a workbook with more than 5 000 merged areas', async () => {
+    const source = new ExcelJS.Workbook()
+    const sheet = source.addWorksheet('Gögn')
+    for (let row = 1; row <= 5_001; row++) sheet.mergeCells(`A${row}:B${row}`)
+
+    const load = loadWorkbook(await write(source), { definedNames: [] })
+
+    await expect(load).rejects.toHaveProperty('limit', 'MERGED_CELLS')
+  })
+
+  it('refuses merged areas that cover more than 200 000 cells', async () => {
+    const source = new ExcelJS.Workbook()
+    source.addWorksheet('Gögn').mergeCells('A1:B1')
+    const buffer = await writePatched(
+      source,
+      'xl/worksheets/sheet1.xml',
+      '<mergeCell ref="A1:B1"/>',
+      '<mergeCell ref="A1:Z10000"/>',
+    )
+
+    const load = loadWorkbook(buffer, { definedNames: [] })
+
+    await expect(load).rejects.toHaveProperty('limit', 'MERGED_CELLS')
+  })
+
+  it('refuses named ranges that cover more than 1 000 000 cells', async () => {
+    const source = new ExcelJS.Workbook()
+    source.addWorksheet('Gögn').getCell('A1').value = 1
+    source.definedNames.add("'Gögn'!$A$1", 'STORT')
+    const buffer = await writePatched(
+      source,
+      'xl/workbook.xml',
+      '&apos;Gögn&apos;!$A$1<',
+      '&apos;Gögn&apos;!$A$1:$Z$40000<',
+    )
+
+    const load = loadWorkbook(buffer, { definedNames: ['STORT'] })
+
+    await expect(load).rejects.toHaveProperty('limit', 'NAMED_RANGES')
+  })
+
+  it('ignores a large range under a name no importer reads', async () => {
+    const source = new ExcelJS.Workbook()
+    source.addWorksheet('Gögn').getCell('A1').value = 1
+    source.definedNames.add("'Gögn'!$A$1", 'Prentsvæði')
+    const buffer = await writePatched(
+      source,
+      'xl/workbook.xml',
+      '&apos;Gögn&apos;!$A$1<',
+      '&apos;Gögn&apos;!$A$1:$Z$40000<',
+    )
+
+    const workbook = await loadWorkbook(buffer, { definedNames: ['STORT'] })
+
+    expect(workbook.definedNames.model).toEqual([])
   })
 })
