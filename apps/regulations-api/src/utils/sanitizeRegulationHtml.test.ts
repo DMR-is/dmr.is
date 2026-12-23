@@ -53,6 +53,12 @@ describe('sanitizeRegulationHtml', () => {
     expect(clean(html)).toBe(html)
   })
 
+  it('loads an image over https', () => {
+    expect(clean('<img src="http://example.is/a.png" />')).toBe(
+      '<img src="https://example.is/a.png" />',
+    )
+  })
+
   it('keeps an image without its address when the address is relative', () => {
     expect(clean('<img src="../upload/a.png" alt="Mynd" />')).toBe(
       '<img alt="Mynd" />',

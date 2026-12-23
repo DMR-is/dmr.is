@@ -57,14 +57,17 @@ const OPTIONS: sanitizeHtml.IOptions = {
   allowedSchemesByTag: { img: ['https', 'data'] },
   allowedSchemesAppliedToAttributes: ['href', 'src'],
   transformTags: {
-    // Only an absolute address can be loaded when the PDF is rendered.
-    img: (tagName, { src = '', ...attribs }) => ({
-      tagName,
-      attribs:
-        /^https:\/\//i.test(src) || PASTED_IMAGE.test(src)
-          ? { src, ...attribs }
-          : attribs,
-    }),
+    // Only an absolute address can be loaded when the PDF is rendered, and the
+    // page loads images over https only.
+    img: (tagName, { src = '', ...attribs }) => {
+      const secureSrc = src.replace(/^http:/i, 'https:')
+      const canLoad =
+        /^https:\/\//i.test(secureSrc) || PASTED_IMAGE.test(secureSrc)
+      return {
+        tagName,
+        attribs: canLoad ? { src: secureSrc, ...attribs } : attribs,
+      }
+    },
   },
 }
 
