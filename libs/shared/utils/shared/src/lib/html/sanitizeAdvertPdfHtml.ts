@@ -1,3 +1,4 @@
+import { type DefaultTreeAdapterMap, parse, serialize } from 'parse5'
 import sanitizeHtml from 'sanitize-html'
 
 // Words, numbers, units, quoted font names, `#hex` and the colour functions.
@@ -107,45 +108,43 @@ const OPTIONS: sanitizeHtml.IOptions = {
   },
 }
 
-// What the parser closes an open `<p>` at, and what never stays open.
-const CLOSES_PARAGRAPH =
-  /^(p|address|article|aside|blockquote|details|div|dl|fieldset|figcaption|figure|footer|form|h[1-6]|header|hr|main|nav|ol|pre|section|ul)$/
-const NEVER_OPEN = /^(br|col|hr|img|input|link|meta|wbr)$/
+type ParentNode = DefaultTreeAdapterMap['parentNode']
+
+// Chrome nests elements no deeper than this, and `serialize` calls itself for
+// each level.
+const MAX_DEPTH = 512
 
 /**
- * The PDF page has no doctype, and without one a browser leaves a table inside
- * its paragraph. The parser closes the paragraph at a `<table>`, which would
- * add an empty line, so it gets to see another name.
+ * Writes the markup the way a browser reads it on the PDF page, with every tag
+ * closed. The page has no doctype, and without one a browser leaves a table
+ * inside its paragraph. The parser of `sanitize-html` closes the paragraph at a
+ * `<table>`, which would add an empty line, so it gets to see another name.
  *
- * With that paragraph open, the parser would match a stray `</p>` in a cell to
- * it and close the table too. A browser reads the stray tag as an empty
- * paragraph, so it is written as one.
+ * Markup that is nested too deeply comes back as it is.
  */
-const readTablesAsBrowser = (html: string): string => {
-  const open: Array<string> = []
+const readAsBrowser = (html: string): string => {
+  const document = parse(html)
+  let body: ParentNode = document
+  let level: Array<ParentNode> = [document]
 
-  return html.replace(/<(\/?)([a-z][\w:-]*)/gi, (tag, slash, tagName) => {
-    const name = tagName.toLowerCase()
-
-    if (!slash) {
-      if (open[open.length - 1] === 'p' && CLOSES_PARAGRAPH.test(name)) {
-        open.pop()
-      }
-      if (!NEVER_OPEN.test(name)) {
-        open.push(name)
-      }
-    } else {
-      const start = open.lastIndexOf(name)
-      if (name === 'p' && start < open.lastIndexOf('table')) {
-        return '<p></p'
-      }
-      if (start !== -1) {
-        open.length = start
-      }
+  for (let depth = 0; level.length > 0; depth++) {
+    if (depth > MAX_DEPTH) {
+      return html
     }
 
-    return name === 'table' ? `<${slash}x-table` : tag
-  })
+    for (const node of level) {
+      if ('tagName' in node && node.tagName === 'body') {
+        body = node
+      } else if ('tagName' in node && node.tagName === 'table') {
+        node.tagName = 'x-table'
+      }
+    }
+    level = level
+      .flatMap((node) => node.childNodes)
+      .filter((child) => 'childNodes' in child)
+  }
+
+  return serialize(body)
 }
 
 /**
@@ -153,4 +152,4 @@ const readTablesAsBrowser = (html: string): string => {
  * and its text kept. Unlike `simpleSanitize` it keeps the layout of signatures.
  */
 export const sanitizeAdvertPdfHtml = (html?: string | null): string =>
-  sanitizeHtml(readTablesAsBrowser(html ?? ''), OPTIONS)
+  sanitizeHtml(readAsBrowser(html ?? ''), OPTIONS)

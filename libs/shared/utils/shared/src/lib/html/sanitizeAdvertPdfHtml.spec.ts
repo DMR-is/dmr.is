@@ -44,12 +44,28 @@ describe('sanitizeAdvertPdfHtml', () => {
       cells('<p>1</p><div>b</div><p></p>'),
     )
     expectKept(cells('<p>1</p><p>b</p>'))
+    for (const first of [
+      '<p>1<a name="x"><a href="#y">z</a><div>b</div></p>',
+      '<p>1<embed><div>b</div></p>',
+      '1<!-- <p> --></p>',
+    ]) {
+      expect(sanitizeAdvertPdfHtml(cells(first))).toMatch(
+        /<\/td><td>2<\/td><\/tr><\/tbody><\/table><\/p>$/,
+      )
+    }
   })
 
-  it('leaves a paragraph around cells as it is', () => {
-    expectKept(
-      '<table><tbody><p style="text-align:center"><td>1</td></p></tbody></table>',
+  it('reads a table in a comment or an attribute as text', () => {
+    expect(sanitizeAdvertPdfHtml('<p>x<!-- <table> --></p><p>y</p>')).toBe(
+      '<p>x</p><p>y</p>',
     )
+    expect(
+      sanitizeAdvertPdfHtml('<p><img alt="<table>" /></p><p>y</p>'),
+    ).toBe('<p><img alt="&lt;table&gt;" /></p><p>y</p>')
+  })
+
+  it('keeps the text of deeply nested markup', () => {
+    expect(sanitizeAdvertPdfHtml(`${'<div>'.repeat(20_000)}a`)).toContain('a')
   })
 
   it('keeps page breaks, border sides and table rules', () => {
