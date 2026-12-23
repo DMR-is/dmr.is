@@ -143,7 +143,6 @@
     "jest-environment-jsdom": "30.0.5",
     "jest-environment-node": "30.0.5",
     "jest-util": "30.0.5",
-    "jsdom": "^26.0.0",
     "jsonc-eslint-parser": "^2.1.0",
     "license-checker": "^25.0.1",
     "nx": "22.7.12",
