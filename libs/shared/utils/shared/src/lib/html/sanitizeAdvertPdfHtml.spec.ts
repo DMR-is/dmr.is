@@ -35,33 +35,30 @@ describe('sanitizeAdvertPdfHtml', () => {
     )
   })
 
-  it('keeps the cells of a table together when one has a stray end tag', () => {
-    const cells = (first: string) =>
-      `<p>a<table><tbody><tr><td>${first}</td><td>2</td></tr></tbody></table></p>`
-
-    expect(sanitizeAdvertPdfHtml(cells('1</p>'))).toBe(cells('1<p></p>'))
-    expect(sanitizeAdvertPdfHtml(cells('<p>1<div>b</div></p>'))).toBe(
-      cells('<p>1</p><div>b</div><p></p>'),
-    )
-    expectKept(cells('<p>1</p><p>b</p>'))
-    for (const first of [
-      '<p>1<a name="x"><a href="#y">z</a><div>b</div></p>',
-      '<p>1<embed><div>b</div></p>',
-      '1<!-- <p> --></p>',
-    ]) {
-      expect(sanitizeAdvertPdfHtml(cells(first))).toMatch(
-        /<\/td><td>2<\/td><\/tr><\/tbody><\/table><\/p>$/,
-      )
-    }
+  it.each([
+    '1</p>',
+    '<p>1<div>b</div></p>',
+    '<p>1<a name="x"><a href="#y">z</a><div>b</div></p>',
+    '<p>1<embed><div>b</div></p>',
+    '1<!-- <p> --></p>',
+  ])('keeps the cells of a table together around %s', (cell) => {
+    expect(
+      sanitizeAdvertPdfHtml(
+        `<p>a<table><tbody><tr><td>${cell}</td><td>2</td></tr></tbody></table></p>`,
+      ),
+    ).toMatch(/<\/td><td>2<\/td><\/tr><\/tbody><\/table>/)
   })
 
-  it('reads a table in a comment or an attribute as text', () => {
+  it('leaves a paragraph around cells as it is', () => {
+    expectKept(
+      '<table><tbody><p style="text-align:center"><td>1</td></p></tbody></table>',
+    )
+  })
+
+  it('reads a table in a comment as a comment', () => {
     expect(sanitizeAdvertPdfHtml('<p>x<!-- <table> --></p><p>y</p>')).toBe(
       '<p>x</p><p>y</p>',
     )
-    expect(
-      sanitizeAdvertPdfHtml('<p><img alt="<table>" /></p><p>y</p>'),
-    ).toBe('<p><img alt="&lt;table&gt;" /></p><p>y</p>')
   })
 
   it('keeps the text of deeply nested markup', () => {

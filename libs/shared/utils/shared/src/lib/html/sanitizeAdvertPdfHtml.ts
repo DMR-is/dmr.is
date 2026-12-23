@@ -1,4 +1,3 @@
-import { type DefaultTreeAdapterMap, parse, serialize } from 'parse5'
 import sanitizeHtml from 'sanitize-html'
 
 // Words, numbers, units, quoted font names, `#hex` and the colour functions.
@@ -108,48 +107,35 @@ const OPTIONS: sanitizeHtml.IOptions = {
   },
 }
 
-type ParentNode = DefaultTreeAdapterMap['parentNode']
-
-// Chrome nests elements no deeper than this, and `serialize` calls itself for
-// each level.
-const MAX_DEPTH = 512
-
-/**
- * Writes the markup the way a browser reads it on the PDF page, with every tag
- * closed. The page has no doctype, and without one a browser leaves a table
- * inside its paragraph. The parser of `sanitize-html` closes the paragraph at a
- * `<table>`, which would add an empty line, so it gets to see another name.
- *
- * Markup that is nested too deeply comes back as it is.
- */
-const readAsBrowser = (html: string): string => {
-  const document = parse(html)
-  let body: ParentNode = document
-  let level: Array<ParentNode> = [document]
-
-  for (let depth = 0; level.length > 0; depth++) {
-    if (depth > MAX_DEPTH) {
-      return html
-    }
-
-    for (const node of level) {
-      if ('tagName' in node && node.tagName === 'body') {
-        body = node
-      } else if ('tagName' in node && node.tagName === 'table') {
-        node.tagName = 'x-table'
-      }
-    }
-    level = level
-      .flatMap((node) => node.childNodes)
-      .filter((child) => 'childNodes' in child)
-  }
-
-  return serialize(body)
-}
+const renameTables = (html: string): string =>
+  html.replace(/<(\/?)table(?=[\s/>])/gi, '<$1x-table')
 
 /**
  * Keeps the markup that adverts use in a PDF. Any other element is unwrapped
  * and its text kept. Unlike `simpleSanitize` it keeps the layout of signatures.
+ *
+ * The PDF page has no doctype, and without one a browser leaves a table inside
+ * its paragraph. The parser closes the paragraph at a `<table>`, which would
+ * add an empty line, so it gets to see another name.
+ *
+ * With that paragraph open, a stray `</p>` in a cell closes the table too. The
+ * parser reports that, and the markup is then read with the tables as they are:
+ * an empty line is better than a cell outside its table.
  */
-export const sanitizeAdvertPdfHtml = (html?: string | null): string =>
-  sanitizeHtml(readAsBrowser(html ?? ''), OPTIONS)
+export const sanitizeAdvertPdfHtml = (html?: string | null): string => {
+  const source = html ?? ''
+  let isTableCutShort = false
+
+  // `onCloseTag` is missing from the types of the package.
+  const options: sanitizeHtml.IOptions & {
+    onCloseTag: (name: string, isImplied: boolean) => void
+  } = {
+    ...OPTIONS,
+    onCloseTag: (name, isImplied) => {
+      isTableCutShort ||= isImplied && name === 'x-table'
+    },
+  }
+  const cleaned = sanitizeHtml(renameTables(source), options)
+
+  return isTableCutShort ? sanitizeHtml(source, OPTIONS) : cleaned
+}
