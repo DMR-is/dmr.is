@@ -95,6 +95,12 @@ export const MAX_PERSONAL_SUB_CRITERIA = 100
 export const MAX_EMPLOYEES = 10000
 
 /**
+ * Longest title an import accepts: criteria, sub-criteria, jobs, fields and
+ * departments. Descriptions may be `MAX_CELL_TEXT_LENGTH` long.
+ */
+export const MAX_TITLE_LENGTH = 256
+
+/**
  * Sheet names the template ships with. Keyed in English for code, valued in
  * Icelandic to match the file. `IGNORE` sheets are not parsed.
  */

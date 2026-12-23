@@ -22,6 +22,7 @@
 
 import ExcelJS from 'exceljs'
 
+import { MAX_CELL_TEXT_LENGTH } from '../../import-upload'
 import { ReportCriterionTypeEnum } from '../../report-criterion/models/report-criterion.model'
 import {
   ParsedCriterionDto,
@@ -33,6 +34,7 @@ import {
   CRITERION_TEGUND,
   JOB_BASED_TITLE_TO_TYPE,
   MAX_STEPS,
+  MAX_TITLE_LENGTH,
   MIN_STEPS,
   NAMED_RANGES,
   SHEETS,
@@ -43,7 +45,7 @@ import {
   readNumber,
   readString,
 } from './cell'
-import { ErrorBag } from './errors'
+import { ErrorBag, shorten } from './errors'
 
 const SUB_CRITERIA_COLS = {
   parent: 'B',
@@ -139,6 +141,19 @@ type CriteriaSheetScan = {
   slotBucketByTitle: Map<string, SlotBucket>
 }
 
+/** Report `text` when it is too long. Returns whether it was accepted. */
+const assertLength = (
+  text: string,
+  label: string,
+  maxLength: number,
+  cell: { sheet: string; row: number; column: string },
+  errors: ErrorBag,
+): boolean => {
+  if (text.length <= maxLength) return true
+  errors.addTooLong(cell.sheet, label, maxLength, cell)
+  return false
+}
+
 /** `'AB'` → 28. */
 const colToNum = (letters: string): number =>
   letters.split('').reduce((n, ch) => n * 26 + (ch.charCodeAt(0) - 64), 0)
@@ -214,7 +229,7 @@ const parseCriteriaSheet = (
   const titleCol = range.firstCol
   const descriptionCol = range.firstCol + 1
   const weightCol = range.firstCol + 2
-  for (let r = range.firstRow; r <= lastRow; r++) {
+  for (let r = range.firstRow; r <= lastRow && !errors.isFull; r++) {
     const tegundCell = sheet.getCell(r, tegundCol)
     const titleCell = sheet.getCell(r, titleCol)
     const descriptionCell = sheet.getCell(r, descriptionCol)
@@ -256,6 +271,23 @@ const parseCriteriaSheet = (
       })
       continue
     }
+
+    const at = { sheet: SHEETS.CRITERIA, row: r }
+    const titleFits = assertLength(
+      title,
+      'Viðmið',
+      MAX_TITLE_LENGTH,
+      { ...at, column: numToCol(titleCol) },
+      errors,
+    )
+    const descriptionFits = assertLength(
+      description,
+      'Lýsing',
+      MAX_CELL_TEXT_LENGTH,
+      { ...at, column: numToCol(descriptionCol) },
+      errors,
+    )
+    if (!titleFits || !descriptionFits) continue
 
     const type = resolveCriterionType(
       tegund,
@@ -300,7 +332,7 @@ const resolveCriterionType = (
     if (!mapped) {
       errors.add(
         SHEETS.CRITERIA,
-        `Óþekkt starfsbundið viðmið „${title}“ — reiknað var með einu af eftirfarandi: ${Object.keys(JOB_BASED_TITLE_TO_TYPE).join(', ')}`,
+        `Óþekkt starfsbundið viðmið „${shorten(title)}“ — reiknað var með einu af eftirfarandi: ${Object.keys(JOB_BASED_TITLE_TO_TYPE).join(', ')}`,
         { row, column: titleColumn },
       )
       return null
@@ -348,7 +380,7 @@ const parseSubCriteriaSheet = (
     range.lastRow,
     range.firstRow + ABSOLUTE_MAX_TABLE_ROWS - 1,
   )
-  for (let r = range.firstRow; r <= lastRow; r++) {
+  for (let r = range.firstRow; r <= lastRow && !errors.isFull; r++) {
     const parentCell = sheet.getCell(`${SUB_CRITERIA_COLS.parent}${r}`)
     const titleCell = sheet.getCell(`${SUB_CRITERIA_COLS.title}${r}`)
     const descriptionCell = sheet.getCell(
@@ -419,6 +451,26 @@ const parseSubCriteriaSheet = (
       continue
     }
 
+    const at = { sheet: SHEETS.SUB_CRITERIA, row: r }
+    const titleFits = assertLength(
+      title,
+      'Undirviðmið',
+      MAX_TITLE_LENGTH,
+      { ...at, column: SUB_CRITERIA_COLS.title },
+      errors,
+    )
+    const descriptionFits = assertLength(
+      description,
+      'Skilgreining',
+      MAX_CELL_TEXT_LENGTH,
+      { ...at, column: SUB_CRITERIA_COLS.description },
+      errors,
+    )
+    if (!titleFits || !descriptionFits) {
+      bucket?.push(null)
+      continue
+    }
+
     const formulaWeightHasNoCachedResult =
       hasFormulaWithoutCachedResult(weightCell)
     if (formulaWeightHasNoCachedResult) {
@@ -446,7 +498,7 @@ const parseSubCriteriaSheet = (
       if (!bucket) {
         errors.add(
           SHEETS.SUB_CRITERIA,
-          `Yfirviðmið „${parentTitle}“ fannst ekki á blaðinu ${SHEETS.CRITERIA}`,
+          `Yfirviðmið „${shorten(parentTitle)}“ fannst ekki á blaðinu ${SHEETS.CRITERIA}`,
           { row: r, column: SUB_CRITERIA_COLS.parent },
         )
       }
@@ -469,6 +521,14 @@ const parseSubCriteriaSheet = (
         }
         continue
       }
+      const fits = assertLength(
+        stepDesc,
+        `Þrep ${i}`,
+        MAX_CELL_TEXT_LENGTH,
+        { ...at, column: descCell.address.replace(/\d+$/, '') },
+        errors,
+      )
+      if (!fits) continue
       steps.push({
         order: i,
         description: stepDesc,

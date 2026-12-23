@@ -33,6 +33,9 @@
  */
 export const MAX_ISSUES = 200
 
+/** Closes a list that was cut at {@link MAX_ISSUES}. */
+export const TOO_MANY_ISSUES_MESSAGE = `Fleiri en ${MAX_ISSUES} villur fundust í innsendum gögnum; listinn er styttur. Leystu þær sem hér eru taldar og sendu gögnin aftur.`
+
 /** The region of the payload an issue is about. */
 export enum PayloadIssueScope {
   /**
@@ -79,7 +82,7 @@ export class PayloadIssueBag {
       this.full = true
       this.issues.push({
         scope: PayloadIssueScope.REPORT,
-        message: `Fleiri en ${MAX_ISSUES} villur fundust í innsendum gögnum; listinn er styttur. Leystu þær sem hér eru taldar og sendu gögnin aftur.`,
+        message: TOO_MANY_ISSUES_MESSAGE,
         ordinal: null,
       })
 

@@ -48,11 +48,12 @@ import {
 import { ParsedEmployeeDto, ParsedRoleDto } from '../dto/parsed-report.dto'
 import {
   GENDER_DISPLAY_TO_ENUM,
+  MAX_TITLE_LENGTH,
   SHEETS,
   TABLE_FIRST_DATA_ROW,
 } from '../workbook.schema'
 import { readDate, readNumber, readString, toIsoDate } from './cell'
-import { ErrorBag } from './errors'
+import { ErrorBag, shorten } from './errors'
 
 /**
  * Column letters in the Launagögn sheet. These MUST match the hand-authored
@@ -256,6 +257,20 @@ const buildEmployee = (
   if (baseSalary == null) missingField(COLS.baseSalary, 'Grunnlaun')
   if (!startDate) missingField(COLS.startDate, 'Ráðningardagsetning')
 
+  for (const [text, column, label] of [
+    [role, COLS.role, 'Starf'],
+    [field, COLS.field, 'Svið'],
+    [department, COLS.department, 'Deild'],
+  ] as const) {
+    if (text && text.length > MAX_TITLE_LENGTH) {
+      errors.addTooLong(SHEETS.EMPLOYEES, label, MAX_TITLE_LENGTH, {
+        row: r,
+        column,
+      })
+      ok = false
+    }
+  }
+
   if (
     !ok ||
     role == null ||
@@ -269,7 +284,7 @@ const buildEmployee = (
 
   const gender = GENDER_DISPLAY_TO_ENUM[genderDisplay]
   if (!gender) {
-    errors.add(SHEETS.EMPLOYEES, `Óþekkt kyn „${genderDisplay}“`, {
+    errors.add(SHEETS.EMPLOYEES, `Óþekkt kyn „${shorten(genderDisplay)}“`, {
       row: r,
       column: COLS.gender,
     })
@@ -346,7 +361,7 @@ export const parseEmployees = (
   )
 
   let consecutiveEmpty = 0
-  for (let r = TABLE_FIRST_DATA_ROW; r <= lastRow; r++) {
+  for (let r = TABLE_FIRST_DATA_ROW; r <= lastRow && !errors.isFull; r++) {
     const row = readRow(sheet, r)
     if (isEmptyRow(row)) {
       // Bail out of a runaway scan once we've seen a long unbroken blank run —

@@ -11,7 +11,7 @@
  * (ISAT code exists, postcode resolves) are deferred to the service.
  */
 
-import ExcelJS from 'exceljs'
+import type ExcelJS from 'exceljs'
 import JSZip from 'jszip'
 import { isValid as isValidKennitala, sanitize } from 'kennitala'
 
@@ -21,9 +21,13 @@ import { CompanySizeEnum } from '../../company/models/company.enums'
 import {
   ArchiveTooLargeError,
   assertArchiveWithinBudget,
+  loadWorkbook,
   MAX_INFLATED_ARCHIVE_BYTES,
+  WorkbookLimitEnum,
+  WorkbookLimitError,
 } from '../../import-upload'
 import { readInteger, readString } from '../../report-excel/parser/cell'
+import { shorten } from '../../report-excel/parser/errors'
 import { CompanyImportErrorDto } from '../dto/company-import-result.dto'
 import {
   ParsedCompanyImport,
@@ -96,6 +100,16 @@ const EMPTY_ROW_RUN_LIMIT = 200
 export const computeLastRow = (rowCount: number): number =>
   Math.min(rowCount, FIRST_DATA_ROW + ABSOLUTE_MAX_COMPANY_ROWS - 1)
 
+/** Longest value accepted in a text column. */
+const MAX_FIELD_LENGTH = 256
+
+const LIMIT_MESSAGES: Readonly<Record<WorkbookLimitEnum, string>> = {
+  [WorkbookLimitEnum.SHEETS]: 'it has too many sheets',
+  [WorkbookLimitEnum.ROWS]: 'it has too many rows',
+  [WorkbookLimitEnum.MERGED_CELLS]: 'its merged cells cover too large an area',
+  [WorkbookLimitEnum.NAMED_RANGES]: 'its named ranges cover too many cells',
+}
+
 /** LAUNAFLOKKUR → size bucket. Anything that isn't 50+/25-49 is treated as SMALL. */
 export const mapSizeLabel = (label: string | null): CompanySizeEnum => {
   const v = (label ?? '').replace(/\s/g, '')
@@ -120,21 +134,26 @@ export const normalizeIsatCode = (raw: string | null): string | null => {
 export const parseCompanyImport = async (
   fileBuffer: Buffer,
 ): Promise<ParsedCompanyImport> => {
-  const workbook = new ExcelJS.Workbook()
+  let workbook: ExcelJS.Workbook
   try {
     // Same exposure as the report importer: the buffer comes from
     // `fetchWorkbook`, whose only size check counts compressed bytes, and
-    // `xlsx.load` will expand whatever it is given. Authenticated rather than
+    // ExcelJS will expand whatever it is given. Authenticated rather than
     // public, which narrows who can reach it but bounds nothing once here —
     // that is this check's job, not the guard's.
     await assertArchiveWithinBudget(await JSZip.loadAsync(fileBuffer))
-    await workbook.xlsx.load(fileBuffer)
+    workbook = await loadWorkbook(fileBuffer, { definedNames: [] })
   } catch (e) {
     if (e instanceof ArchiveTooLargeError) {
       throw new BadRequestException(
         `The uploaded workbook expands beyond the ${
           MAX_INFLATED_ARCHIVE_BYTES / (1024 * 1024)
         }MB limit`,
+      )
+    }
+    if (e instanceof WorkbookLimitError) {
+      throw new BadRequestException(
+        `Could not read the uploaded workbook: ${LIMIT_MESSAGES[e.limit]}`,
       )
     }
     throw new BadRequestException(
@@ -197,7 +216,7 @@ export const parseCompanyImport = async (
     if (!nationalId || !isValidKennitala(nationalId)) {
       errors.push({
         row: rowNo,
-        nationalId: rawKt,
+        nationalId: rawKt && shorten(rawKt),
         reason: 'Invalid or missing kennitala',
       })
       continue
@@ -212,8 +231,28 @@ export const parseCompanyImport = async (
       continue
     }
 
+    // Before the length check: a row that is too long still makes the other row
+    // with its kennitala a duplicate.
     if (seenAt.has(nationalId)) dupKennitalas.add(nationalId)
     else seenAt.set(nationalId, rowNo)
+
+    const address = cellStr(rowNo, HEADERS.address)
+    const postcodeCode = cellStr(rowNo, HEADERS.postcode)
+    const isatCategoryCode = normalizeIsatCode(cellStr(rowNo, HEADERS.isat))
+    const tooLong = [
+      { header: HEADERS.name, text: name },
+      { header: HEADERS.address, text: address },
+      { header: HEADERS.postcode, text: postcodeCode },
+      { header: HEADERS.isat, text: isatCategoryCode },
+    ].find(({ text }) => text && text.length > MAX_FIELD_LENGTH)
+    if (tooLong) {
+      errors.push({
+        row: rowNo,
+        nationalId,
+        reason: `${tooLong.header} is longer than ${MAX_FIELD_LENGTH} characters`,
+      })
+      continue
+    }
 
     const yearCol = col(HEADERS.year)
     if (yearCol) {
@@ -225,9 +264,9 @@ export const parseCompanyImport = async (
       row: rowNo,
       nationalId,
       name,
-      address: cellStr(rowNo, HEADERS.address),
-      postcodeCode: cellStr(rowNo, HEADERS.postcode),
-      isatCategoryCode: normalizeIsatCode(cellStr(rowNo, HEADERS.isat)),
+      address,
+      postcodeCode,
+      isatCategoryCode,
       size: mapSizeLabel(cellStr(rowNo, HEADERS.size)),
     })
   }

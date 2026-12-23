@@ -2,7 +2,7 @@ import ExcelJS from 'exceljs'
 
 import { SHEETS, TABLE_HEADER_ROW } from '../workbook.schema'
 import { readString } from './cell'
-import { ErrorBag } from './errors'
+import { ErrorBag, shorten } from './errors'
 
 /**
  * Confirms the uploaded workbook has the column layout the parsers assume,
@@ -148,7 +148,7 @@ export function assertWorkbookLayout(
       ok = false
       errors.add(
         sheetName,
-        `Sniðmátið er af eldri útgáfu — reitur ${column}${TABLE_HEADER_ROW} á að vera „${startsWith}“ en er „${actual ?? ''}“. Sæktu nýjasta sniðmátið og færðu gögnin yfir í það.`,
+        `Sniðmátið er af eldri útgáfu — reitur ${column}${TABLE_HEADER_ROW} á að vera „${startsWith}“ en er „${shorten(actual ?? '')}“. Sæktu nýjasta sniðmátið og færðu gögnin yfir í það.`,
         { row: TABLE_HEADER_ROW, column },
       )
     }
