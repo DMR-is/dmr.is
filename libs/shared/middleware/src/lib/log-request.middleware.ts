@@ -18,7 +18,8 @@ export class LogRequestMiddleware implements NestMiddleware {
         method,
         protocol,
         url: fullUrl,
-        body: req.body,
+        // The size as sent, never the body: bodies carry personal data.
+        contentLength: req.headers['content-length'] ?? null,
         params: req.params,
         query: req.query,
         timestamp: now.toISOString(),
