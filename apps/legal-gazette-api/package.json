@@ -52,7 +52,7 @@
     "puppeteer": "^22.8.1",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.0",
-    "sanitize-html": "2.18.1",
+    "sanitize-html": "2.18.2",
     "sequelize": "6.37.8",
     "sequelize-typescript": "2.1.6",
     "validator": "13.15.22",

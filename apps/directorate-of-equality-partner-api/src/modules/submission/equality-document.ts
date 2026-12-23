@@ -167,6 +167,8 @@ const MAMMOTH_OPTIONS = {
   // picture there without carrying it. `textContentOf` ignores it, so a plan
   // that is *only* pictures still reads as empty and is refused.
   convertImage: mammoth.images.imgElement(() => Promise.resolve({ src: '' })),
+  // The conversion uses our own style mapping, not one carried by the document.
+  includeEmbeddedStyleMap: false,
 }
 
 /** Decimal, to match `ONE_MEGA_BYTE` — so a message names the same number the constant does. */
