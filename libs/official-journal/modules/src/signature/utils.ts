@@ -3,6 +3,8 @@ import is from 'date-fns/locale/is'
 import { Includeable, Op, WhereOptions } from 'sequelize'
 import { Sequelize } from 'sequelize-typescript'
 
+import { escapeHtml } from '@dmr.is/utils-shared/html/escapeHtml'
+
 import { AdvertInvolvedPartyModel } from '../journal/models'
 import { SignatureMemberModel } from './models/signature-member.model'
 import { SignatureRecordModel } from './models/signature-record.model'
@@ -13,10 +15,10 @@ const memberTemplate = (member: SignatureMemberModel) => {
   }
 
   // TODO: add hypante (available in newer versions of island.is submodule (ui core lib))
-  const name = member.name
-  const above = member.textAbove
-  const after = member.textAfter
-  const below = member.textBelow
+  const name = escapeHtml(member.name)
+  const above = escapeHtml(member.textAbove)
+  const after = escapeHtml(member.textAfter)
+  const below = escapeHtml(member.textBelow)
 
   const aboveMarkup = above
     ? `<p style="margin-bottom: 0;" align="center">${above}</p>`
@@ -68,15 +70,15 @@ export const signatureTemplate = (record: SignatureRecordModel) => {
   const membersMarkup =
     members.map((member) => memberTemplate(member)).join('') ?? ''
 
-  const additionalMarkup = `<div class="additional_member_wrapper"><p align="right" class="additional_signature_member"><em>${record.additional}</em></p></div>`
+  const additionalMarkup = `<div class="additional_member_wrapper"><p align="right" class="additional_signature_member"><em>${escapeHtml(record.additional)}</em></p></div>`
 
   return `
       <div class="signature" style="margin-bottom: 1.5em;">
         <p align="center">
           <em>
-            ${
-              record.institution
-            } <span class="signature__date">${formattedDate}</span>
+            ${escapeHtml(
+              record.institution,
+            )} <span class="signature__date">${formattedDate}</span>
           </em>
         </p>
         ${chairmanMarkup}
