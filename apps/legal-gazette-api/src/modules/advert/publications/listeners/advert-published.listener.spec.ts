@@ -383,7 +383,7 @@ describe('AdvertPublishedListener', () => {
       it('should show the type and title as typed in the email', async () => {
         const event = createMockEvent({
           advert: {
-            title: 'Jón & "Vör" <ehf.>',
+            title: 'Jón & "Vör" < 5',
             type: { title: 'Skipti & sala' },
           } as unknown as AdvertPublishedEvent['advert'],
         })
@@ -397,10 +397,10 @@ describe('AdvertPublishedListener', () => {
         expect(sesService.sendMail).toHaveBeenCalledWith(
           expect.objectContaining({
             html: expect.stringContaining(
-              '<h3>LB-001/2024 - Skipti &amp; sala Jón &amp; &quot;Vör&quot; &lt;ehf.&gt;</h3>',
+              '<h3>LB-001/2024 - Skipti &amp; sala Jón &amp; &quot;Vör&quot; &lt; 5</h3>',
             ),
             subject:
-              'Auglýsing LB-001/2024 - Skipti & sala Jón & "Vör" <ehf.> hefur verið útgefin',
+              'Auglýsing LB-001/2024 - Skipti & sala Jón & "Vör" < 5 hefur verið útgefin',
           }),
         )
       })

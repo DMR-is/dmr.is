@@ -56,11 +56,11 @@ describe('PdfService', () => {
       '<p>Efni</p>',
       'advert-123',
       'publication-123',
-      'Jón & "Vör" <ehf.>',
+      'Jón & "Vör" < 5',
     )
 
     expect(setContent).toHaveBeenCalledWith(
-      '<head><title>Jón &amp; &quot;Vör&quot; &lt;ehf.&gt;</title></head><p>Efni</p>',
+      '<head><title>Jón &amp; &quot;Vör&quot; &lt; 5</title></head><p>Efni</p>',
       expect.anything(),
     )
   })

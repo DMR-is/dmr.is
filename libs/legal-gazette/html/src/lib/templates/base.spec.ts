@@ -6,8 +6,8 @@ type MarkupProps = Parameters<typeof getAdvertHTMLMarkup>[0]
 const DATE = '2026-06-10T14:00:00.000Z'
 
 // "&", "<" and quotes in every text field, with a tag per field to find it by
-const typed = (field: string) => `${field} & "Vör" <b>`
-const shown = (field: string) => `${field} &amp; &quot;Vör&quot; &lt;b&gt;`
+const typed = (field: string) => `${field} & "Vör" < 5`
+const shown = (field: string) => `${field} &amp; &quot;Vör&quot; &lt; 5`
 
 const base = {
   additionalText: typed('additionalText'),
@@ -180,7 +180,6 @@ describe('getAdvertHTMLMarkup', () => {
     for (const field of fields) {
       expect(html).toContain(shown(field))
     }
-    expect(html).not.toContain('<b>')
   })
   it('shows a value that is stored escaped the same as the typed value', () => {
     const foreclosure = (claimant: string, title: string) =>

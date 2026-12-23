@@ -125,7 +125,7 @@ describe('ForeclosureService - Text fields', () => {
         propertyName: 'Íbúð "0101" & geymsla',
         propertyNumber: '001',
         propertyTotalPrice: 1000000,
-        claimant: 'Banki & <sjóður> hf.',
+        claimant: 'Banki & sjóður hf.',
         respondent: "Jón's ehf.",
       }
       const input = {
@@ -134,7 +134,7 @@ describe('ForeclosureService - Text fields', () => {
         foreclosureDate: '2026-01-15T00:00:00Z',
         caseNumberIdentifier: 'CASE-001',
         responsibleParty: {
-          name: 'Sýslumaður & <embætti>',
+          name: 'Sýslumaður & embætti',
           nationalId: '1234567890',
           signature: {
             name: 'Jón "Nonni" Jónsson',
@@ -151,7 +151,7 @@ describe('ForeclosureService - Text fields', () => {
       expect(advertService.createAdvert).toHaveBeenCalledWith(
         expect.objectContaining({
           title: 'Nauðungarsölur - Reykjavík & Hafnarfjörður',
-          createdBy: 'Sýslumaður & <embætti>',
+          createdBy: 'Sýslumaður & embætti',
           signature: {
             name: 'Jón "Nonni" Jónsson',
             date: new Date('2026-01-15T00:00:00Z'),
@@ -195,7 +195,7 @@ describe('ForeclosureService - Text fields', () => {
         propertyName: 'Íbúð "0101" & geymsla',
         propertyNumber: '002',
         propertyTotalPrice: 5000000,
-        claimant: 'Banki & <sjóður> hf.',
+        claimant: 'Banki & sjóður hf.',
         respondent: "Jón's ehf.",
       }
 

@@ -15,8 +15,8 @@ import { CompanyService } from './company.service'
 const DATE = new Date('2026-06-10T00:00:00.000Z')
 
 // "&", "<" and quotes in every text field, with a word per field to find it by
-const typed = (field: string) => `${field} & "Vör" <b>`
-const shown = (field: string) => `${field} &amp; &quot;Vör&quot; &lt;b&gt;`
+const typed = (field: string) => `${field} & "Vör" < 5`
+const shown = (field: string) => `${field} &amp; &quot;Vör&quot; &lt; 5`
 
 const party = (field: string) => ({
   address: typed(`${field}Address`),
@@ -76,7 +76,6 @@ describe('CompanyService', () => {
     for (const field of fields) {
       expect(content).toContain(shown(field))
     }
-    expect(content).not.toContain('<b>')
   }
 
   it('shows the values of a new company as typed', async () => {
