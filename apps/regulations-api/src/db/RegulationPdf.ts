@@ -6,7 +6,6 @@ import os from 'os'
 import path from 'path'
 
 import { cleanTitle } from '@dmr.is/regulations-tools/cleanTitle'
-import { cleanupAllEditorOutputs } from '@dmr.is/regulations-tools/cleanupEditorOutput'
 import {
   ensureISODate,
   ensureRegName,
@@ -36,6 +35,7 @@ import {
   RegulationMaybeDiff,
   RegulationRedirect,
 } from '../routes/types'
+import { cleanupInWorker } from '../utils/cleanup-worker'
 import { formatDate as fmt } from '../utils/misc'
 import { fetchModifiedDate, getRegulation } from './Regulation'
 
@@ -480,9 +480,9 @@ export const isDraftPdfBody = (body: unknown): boolean => {
   )
 }
 
-const cleanUpRegulationBodyInput = (
+const cleanUpRegulationBodyInput = async (
   reqBody: unknown,
-): InputRegulation | undefined => {
+): Promise<InputRegulation | undefined> => {
   if (typeof reqBody !== 'object' || reqBody == null) {
     return
   }
@@ -513,11 +513,11 @@ const cleanUpRegulationBodyInput = (
     .filter(isNonNull)
 
   const title = cleanTitle(dirtyTitle)
-  const { text, appendixes, comments } = cleanupAllEditorOutputs({
+  const { text, appendixes, comments } = (await cleanupInWorker({
     text: dirtyText,
     appendixes: dirtyAppendixes,
     comments: dirtyCommments,
-  }) as Pick<Regulation, 'text' | 'appendixes' | 'comments'>
+  })) as Pick<Regulation, 'text' | 'appendixes' | 'comments'>
 
   if (title && text) {
     return {
@@ -675,7 +675,7 @@ type PDFGenResults = {
 }
 
 export const makeDraftPdf = async (body: unknown): Promise<PDFGenResults> => {
-  const unpublishedReg = cleanUpRegulationBodyInput(body)
+  const unpublishedReg = await cleanUpRegulationBodyInput(body)
   if (unpublishedReg) {
     const fileName = getDraftPdfFilename(unpublishedReg)
     const pdfContents = await makeRegulationPdf(unpublishedReg, true)
