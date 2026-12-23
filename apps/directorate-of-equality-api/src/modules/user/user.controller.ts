@@ -28,10 +28,10 @@ import {
 import { type DMRUser } from '@dmr.is/island-auth-nest/dmrUser'
 import { TokenJwtAuthGuard } from '@dmr.is/shared-modules'
 
-import { DoeResponse } from '../../core/decorators/doe-response.decorator'
-import { AdminGuard } from '../../core/guards/admin/admin.guard'
-import { RequireAdminRoleGuard } from '../../core/guards/admin-role/require-admin-role.guard'
-import { ParseNationalIdPipe } from '../../core/pipes/parse-national-id.pipe'
+import { DoeResponse } from '#src/core/decorators/doe-response.decorator'
+import { AdminGuard } from '#src/core/guards/admin/admin.guard'
+import { RequireAdminRoleGuard } from '#src/core/guards/admin-role/require-admin-role.guard'
+import { ParseNationalIdPipe } from '#src/core/pipes/parse-national-id.pipe'
 
 type RequestWithAdminUser = { adminUser: UserModel }
 

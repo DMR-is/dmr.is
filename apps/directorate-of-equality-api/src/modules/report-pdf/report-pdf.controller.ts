@@ -15,8 +15,8 @@ import { ApiBearerAuth, ApiTags } from '@nestjs/swagger'
 import { IReportPdfService } from '@dmr.is/doe-modules/report-pdf'
 import { TokenJwtAuthGuard } from '@dmr.is/shared-modules'
 
-import { DoeResponse } from '../../core/decorators/doe-response.decorator'
-import { AdminGuard } from '../../core/guards/admin/admin.guard'
+import { DoeResponse } from '#src/core/decorators/doe-response.decorator'
+import { AdminGuard } from '#src/core/guards/admin/admin.guard'
 
 @Controller({ path: 'reports/:reportId/pdf', version: '1' })
 @ApiTags('Report PDF')

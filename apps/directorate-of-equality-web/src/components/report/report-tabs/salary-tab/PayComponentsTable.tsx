@@ -5,9 +5,9 @@ import { Stack } from '@dmr.is/ui/components/island-is/Stack'
 import { Text } from '@dmr.is/ui/components/island-is/Text'
 import { Table } from '@dmr.is/ui/components/Tables/Table'
 
-import { type BenefitsBreakdownDto } from '../../../../gen/fetch'
-import { reportText } from '../../../../lib/text'
-import { formatPercent, formatSalary } from '../../../../lib/utils'
+import { type BenefitsBreakdownDto } from '#src/gen/fetch/index'
+import { reportText } from '#src/lib/text'
+import { formatPercent, formatSalary } from '#src/lib/utils'
 
 import { type ColumnDef } from '@tanstack/react-table'
 

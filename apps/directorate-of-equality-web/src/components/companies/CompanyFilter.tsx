@@ -10,10 +10,11 @@ import { MultiSelectFilter } from '@dmr.is/ui/components/island-is/MultiSelectFi
 import { Stack } from '@dmr.is/ui/components/island-is/Stack'
 import { Text } from '@dmr.is/ui/components/island-is/Text'
 
-import { useIsMobile } from '../../hooks/useIsMobile'
-import { useIsTablet } from '../../hooks/useIsTablet'
-import { companiesText, sharedText } from '../../lib/text'
-import { EMPLOYEE_RANGES } from '../../lib/utils'
+import { useIsMobile } from '#src/hooks/useIsMobile'
+import { useIsTablet } from '#src/hooks/useIsTablet'
+import { companiesText, sharedText } from '#src/lib/text'
+import { EMPLOYEE_RANGES } from '#src/lib/utils'
+
 import {
   EXPIRES_FILTER_OPTIONS,
   FLAG_FILTER_OPTIONS,

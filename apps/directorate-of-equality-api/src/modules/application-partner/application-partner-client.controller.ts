@@ -30,9 +30,9 @@ import { ApiKeyOriginEnum } from '@dmr.is/doe-shared'
 import { type DMRUser } from '@dmr.is/island-auth-nest/dmrUser'
 import { TokenJwtAuthGuard } from '@dmr.is/shared-modules'
 
-import { CurrentPartnerClient } from '../../core/decorators/current-partner-client.decorator'
-import { DoeResponse } from '../../core/decorators/doe-response.decorator'
-import { PartnerClientResourceGuard } from '../../core/guards/partner-client-resource/partner-client-resource.guard'
+import { CurrentPartnerClient } from '#src/core/decorators/current-partner-client.decorator'
+import { DoeResponse } from '#src/core/decorators/doe-response.decorator'
+import { PartnerClientResourceGuard } from '#src/core/guards/partner-client-resource/partner-client-resource.guard'
 
 /**
  * An approved provider collecting and rotating its own vendor keys, signed in

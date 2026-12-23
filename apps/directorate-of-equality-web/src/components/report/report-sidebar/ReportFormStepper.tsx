@@ -4,9 +4,9 @@ import { Box } from '@dmr.is/ui/components/island-is/Box'
 import { FormStepper } from '@dmr.is/ui/components/island-is/FormStepper'
 import { Section } from '@dmr.is/ui/components/island-is/Section'
 
-import { ReportStatusEnum } from '../../../gen/fetch'
-import { ReportStatusTranslatedEnum } from '../../../lib/constants'
-import { reportText } from '../../../lib/text'
+import { ReportStatusEnum } from '#src/gen/fetch/index'
+import { ReportStatusTranslatedEnum } from '#src/lib/constants'
+import { reportText } from '#src/lib/text'
 
 type Props = {
   status: ReportStatusEnum

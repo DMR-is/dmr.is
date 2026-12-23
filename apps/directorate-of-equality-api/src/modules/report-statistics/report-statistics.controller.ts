@@ -9,8 +9,8 @@ import {
 } from '@dmr.is/doe-modules/report-statistics'
 import { TokenJwtAuthGuard } from '@dmr.is/shared-modules'
 
-import { DoeResponse } from '../../core/decorators/doe-response.decorator'
-import { AdminGuard } from '../../core/guards/admin/admin.guard'
+import { DoeResponse } from '#src/core/decorators/doe-response.decorator'
+import { AdminGuard } from '#src/core/guards/admin/admin.guard'
 
 @Controller({
   path: 'reports/:reportId/statistics',

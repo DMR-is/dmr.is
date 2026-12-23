@@ -9,7 +9,8 @@ import { Reflector } from '@nestjs/core'
 
 import { Logger, LOGGER_PROVIDER } from '@dmr.is/logging'
 
-import { PUBLIC_ROUTE_METADATA } from '../../decorators/public-route.decorator'
+import { PUBLIC_ROUTE_METADATA } from '#src/core/decorators/public-route.decorator'
+
 import { RequireActiveCompanyGuard } from '../active-company/require-active-company.guard'
 import { ApiKeyGuard } from '../api-key/api-key.guard'
 import { RequireApiScopeGuard } from '../api-key-scope/require-api-scope.guard'

@@ -7,7 +7,7 @@ import { Button } from '@dmr.is/ui/components/island-is/Button'
 import { Input } from '@dmr.is/ui/components/island-is/Input'
 import { Text } from '@dmr.is/ui/components/island-is/Text'
 
-import { companiesText } from '../../lib/text'
+import { companiesText } from '#src/lib/text'
 
 const t = companiesText.sendEmail
 

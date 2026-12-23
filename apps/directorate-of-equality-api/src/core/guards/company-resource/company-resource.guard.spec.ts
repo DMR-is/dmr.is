@@ -1,8 +1,9 @@
 import { ForbiddenException, UnauthorizedException } from '@nestjs/common'
 
-import { AUTO_PROVISION_COMPANY_METADATA } from '../../decorators/auto-provision-company.decorator'
-import { CompanyReadTokenSurface } from '../../decorators/company-read-token-surface.decorator'
-import { SelfServiceTokenSurface } from '../../decorators/self-service-token-surface.decorator'
+import { AUTO_PROVISION_COMPANY_METADATA } from '#src/core/decorators/auto-provision-company.decorator'
+import { CompanyReadTokenSurface } from '#src/core/decorators/company-read-token-surface.decorator'
+import { SelfServiceTokenSurface } from '#src/core/decorators/self-service-token-surface.decorator'
+
 import {
   ISLAND_IS_APPLICATION_SCOPE,
   ISLAND_IS_SALARY_APPLICATION_SCOPE,

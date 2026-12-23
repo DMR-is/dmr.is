@@ -1,10 +1,10 @@
 import { Hero } from '@dmr.is/ui/components/Hero/Hero'
 import { Box } from '@dmr.is/ui/components/island-is/Box'
 
-import { PartnerClientsContainer } from '../../../containers/partner-clients/PartnerClientsContainer'
-import { requireNavAccess } from '../../../lib/auth/requireNavAccess'
-import { NAV_PATHS } from '../../../lib/constants'
-import { headerText, partnerClientsText, sharedText } from '../../../lib/text'
+import { PartnerClientsContainer } from '#src/containers/partner-clients/PartnerClientsContainer'
+import { requireNavAccess } from '#src/lib/auth/requireNavAccess'
+import { NAV_PATHS } from '#src/lib/constants'
+import { headerText, partnerClientsText, sharedText } from '#src/lib/text'
 
 export default async function ThjonustuadilarPage() {
   await requireNavAccess(NAV_PATHS.thjonustuadilar)

@@ -41,10 +41,10 @@ import {
 import { UserModel } from '@dmr.is/doe-modules/user'
 import { TokenJwtAuthGuard } from '@dmr.is/shared-modules'
 
-import { CurrentAdminUser } from '../../core/decorators/current-admin-user.decorator'
-import { DoeResponse } from '../../core/decorators/doe-response.decorator'
-import { AdminGuard } from '../../core/guards/admin/admin.guard'
-import { ParseNationalIdPipe } from '../../core/pipes/parse-national-id.pipe'
+import { CurrentAdminUser } from '#src/core/decorators/current-admin-user.decorator'
+import { DoeResponse } from '#src/core/decorators/doe-response.decorator'
+import { AdminGuard } from '#src/core/guards/admin/admin.guard'
+import { ParseNationalIdPipe } from '#src/core/pipes/parse-national-id.pipe'
 
 @Controller({
   path: 'companies',

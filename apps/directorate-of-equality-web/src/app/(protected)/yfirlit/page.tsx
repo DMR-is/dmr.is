@@ -4,8 +4,8 @@ import { Hero } from '@dmr.is/ui/components/Hero/Hero'
 import { Box } from '@dmr.is/ui/components/island-is/Box'
 import { SearchDashboardLoading } from '@dmr.is/ui/components/SearchDashboard/SearchDashboardLoading'
 
-import { ReportsContainer } from '../../../containers/reports/ReportsContainer'
-import { headerText, overviewText, sharedText } from '../../../lib/text'
+import { ReportsContainer } from '#src/containers/reports/ReportsContainer'
+import { headerText, overviewText, sharedText } from '#src/lib/text'
 
 export default function MalPage() {
   return (

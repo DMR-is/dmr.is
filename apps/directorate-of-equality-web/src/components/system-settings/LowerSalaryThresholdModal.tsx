@@ -12,14 +12,14 @@ import { Text } from '@dmr.is/ui/components/island-is/Text'
 import { toast } from '@dmr.is/ui/components/island-is/ToastContainer'
 import { Modal } from '@dmr.is/ui/components/Modal/Modal'
 
-import { SALARY_DIFFERENCE_THRESHOLD_CONFIG_KEY } from '../../lib/constants'
-import { sharedText, systemSettingsText } from '../../lib/text'
-import { useTRPC } from '../../lib/trpc/client/trpc'
+import { SALARY_DIFFERENCE_THRESHOLD_CONFIG_KEY } from '#src/lib/constants'
+import { sharedText, systemSettingsText } from '#src/lib/text'
+import { useTRPC } from '#src/lib/trpc/client/trpc'
 import {
   formatPercentValue,
   parsePercentInput,
   parseStoredPercent,
-} from '../../lib/utils'
+} from '#src/lib/utils'
 
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 

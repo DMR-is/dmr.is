@@ -3,8 +3,8 @@ import {
   type NoticeIssueRowDto,
   NoticeReasonEnum,
   type ReportTypeEnum,
-} from '../../gen/fetch/types.gen'
-import { noticeIssuesText } from '../../lib/text'
+} from '#src/gen/fetch/types.gen'
+import { noticeIssuesText } from '#src/lib/text'
 
 const t = noticeIssuesText
 

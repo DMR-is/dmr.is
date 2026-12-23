@@ -8,7 +8,8 @@ import {
   AutoReviewDecisionEnum,
   ReportEventTypeEnum,
   ReportStatusEnum,
-} from '../../../../../gen/fetch'
+} from '#src/gen/fetch/index'
+
 import { TimelineEntryKind, TimelineItem } from './timelineHelpers'
 
 type Props = {

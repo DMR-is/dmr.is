@@ -1,11 +1,12 @@
-import type { ReportCriteria } from '../../components/data-export/ReportCriteriaCards'
+import type { ReportCriteria } from '#src/components/data-export/ReportCriteriaCards'
 import {
   ADMIN_GENDER_OPTIONS,
   IMPROVEMENT_PLAN_OPTIONS,
   REPORT_TYPE_OPTIONS,
   type ReportFilterOption,
-} from '../../components/data-export/reportExportOptions'
-import { dataExportText } from '../../lib/text'
+} from '#src/components/data-export/reportExportOptions'
+import { dataExportText } from '#src/lib/text'
+
 import {
   DATE_RANGE_LABELS,
   dateLine,

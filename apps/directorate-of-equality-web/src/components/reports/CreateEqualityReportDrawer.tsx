@@ -16,11 +16,12 @@ import { Select } from '@dmr.is/ui/components/island-is/Select'
 import { Text } from '@dmr.is/ui/components/island-is/Text'
 import { toast } from '@dmr.is/ui/components/island-is/ToastContainer'
 
-import { GenderEnum } from '../../gen/fetch/types.gen'
-import { useAllCompanies } from '../../hooks/useAllCompanies'
-import { overviewText, reportText, sharedText } from '../../lib/text'
-import { useTRPC } from '../../lib/trpc/client/trpc'
-import { parseInflightConflictStatus } from '../../lib/utils'
+import { GenderEnum } from '#src/gen/fetch/types.gen'
+import { useAllCompanies } from '#src/hooks/useAllCompanies'
+import { overviewText, reportText, sharedText } from '#src/lib/text'
+import { useTRPC } from '#src/lib/trpc/client/trpc'
+import { parseInflightConflictStatus } from '#src/lib/utils'
+
 import { UtilityButton } from '../buttons/UtilityButton'
 
 import { useMutation, useQueryClient } from '@tanstack/react-query'

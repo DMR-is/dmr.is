@@ -5,7 +5,7 @@ import { GridColumn } from '@dmr.is/ui/components/island-is/GridColumn'
 import { GridRow } from '@dmr.is/ui/components/island-is/GridRow'
 import { LinkCard } from '@dmr.is/ui/components/LinkCard/LinkCard'
 
-import { frontPageText } from '../../lib/text'
+import { frontPageText } from '#src/lib/text'
 
 type Props = {
   userName?: string | null

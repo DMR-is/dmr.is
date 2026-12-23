@@ -14,9 +14,10 @@ import { FilterMultiChoice } from '@dmr.is/ui/components/island-is/FilterMultiCh
 import { Stack } from '@dmr.is/ui/components/island-is/Stack'
 import { Text } from '@dmr.is/ui/components/island-is/Text'
 
-import { useIsMobile } from '../../../hooks/useIsMobile'
-import { useIsTablet } from '../../../hooks/useIsTablet'
-import { overviewText, sharedText } from '../../../lib/text'
+import { useIsMobile } from '#src/hooks/useIsMobile'
+import { useIsTablet } from '#src/hooks/useIsTablet'
+import { overviewText, sharedText } from '#src/lib/text'
+
 import * as styles from './ReportFilter.css'
 
 export type FilterOption = { value: string; label: string }

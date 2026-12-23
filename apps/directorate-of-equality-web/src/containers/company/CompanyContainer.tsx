@@ -7,8 +7,9 @@ import { GridColumn } from '@dmr.is/ui/components/island-is/GridColumn'
 import { GridContainer } from '@dmr.is/ui/components/island-is/GridContainer'
 import { GridRow } from '@dmr.is/ui/components/island-is/GridRow'
 
-import { CompanyDto } from '../../gen/fetch'
-import { companiesText } from '../../lib/text'
+import { CompanyDto } from '#src/gen/fetch/index'
+import { companiesText } from '#src/lib/text'
+
 import { CompanyFormContainer } from './CompanyFormContainer'
 
 type CompanyContainerProps = {

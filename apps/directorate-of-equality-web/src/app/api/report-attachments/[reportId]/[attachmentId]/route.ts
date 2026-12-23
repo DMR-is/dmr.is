@@ -2,8 +2,8 @@ import { NextRequest, NextResponse } from 'next/server'
 
 import { getLogger } from '@dmr.is/logging-next'
 
-import { getBaseUrl } from '../../../../../lib/api/createClient'
-import { getServerIdToken } from '../../../../../lib/auth/getServerToken'
+import { getBaseUrl } from '#src/lib/api/createClient'
+import { getServerIdToken } from '#src/lib/auth/getServerToken'
 
 const logger = getLogger('report-attachments')
 

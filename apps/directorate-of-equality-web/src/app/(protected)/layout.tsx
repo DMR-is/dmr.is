@@ -1,8 +1,8 @@
 'use client'
 
-import { Header } from '../../components/header/Header'
+import { Header } from '#src/components/header/Header'
 
-import '../../styles/global.css'
+import '#src/styles/global.css'
 
 export default function ProtectedLayout({
   children,

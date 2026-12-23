@@ -4,10 +4,10 @@ import { Hero } from '@dmr.is/ui/components/Hero/Hero'
 import { Box } from '@dmr.is/ui/components/island-is/Box'
 import { SearchDashboardLoading } from '@dmr.is/ui/components/SearchDashboard/SearchDashboardLoading'
 
-import { NoticeIssuesContainer } from '../../../containers/notice-issues/NoticeIssuesContainer'
-import { requireNavAccess } from '../../../lib/auth/requireNavAccess'
-import { NAV_PATHS } from '../../../lib/constants'
-import { headerText, noticeIssuesText } from '../../../lib/text'
+import { NoticeIssuesContainer } from '#src/containers/notice-issues/NoticeIssuesContainer'
+import { requireNavAccess } from '#src/lib/auth/requireNavAccess'
+import { NAV_PATHS } from '#src/lib/constants'
+import { headerText, noticeIssuesText } from '#src/lib/text'
 
 export default async function TilkynningarPage() {
   await requireNavAccess(NAV_PATHS.tilkynningar)

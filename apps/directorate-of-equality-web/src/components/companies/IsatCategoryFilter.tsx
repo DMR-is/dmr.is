@@ -5,8 +5,8 @@ import { useMemo } from 'react'
 import { useQuery } from '@dmr.is/trpc/client/trpc'
 import { MultiSelectFilter } from '@dmr.is/ui/components/island-is/MultiSelectFilter'
 
-import { companiesText } from '../../lib/text'
-import { useTRPC } from '../../lib/trpc/client/trpc'
+import { companiesText } from '#src/lib/text'
+import { useTRPC } from '#src/lib/trpc/client/trpc'
 
 type Props = {
   label?: string

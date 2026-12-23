@@ -3,9 +3,10 @@ import { Box } from '@dmr.is/ui/components/island-is/Box'
 import { Stack } from '@dmr.is/ui/components/island-is/Stack'
 import { Text } from '@dmr.is/ui/components/island-is/Text'
 
-import { type ReportOutlierGroupDto } from '../../../../gen/fetch'
-import { reportText } from '../../../../lib/text'
-import { type DeviationDirection } from '../../../../lib/utils'
+import { type ReportOutlierGroupDto } from '#src/gen/fetch/index'
+import { reportText } from '#src/lib/text'
+import { type DeviationDirection } from '#src/lib/utils'
+
 import { OutlierGroupTable } from './OutlierGroupTable'
 import { OutlierInputForm } from './OutlierInputForm'
 

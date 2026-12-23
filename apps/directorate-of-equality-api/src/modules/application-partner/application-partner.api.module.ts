@@ -5,9 +5,10 @@ import { ApiKeyCoreModule } from '@dmr.is/doe-modules/api-key'
 import { CompanyCoreModule } from '@dmr.is/doe-modules/company'
 import { PartnerClientCoreModule } from '@dmr.is/doe-modules/partner-client'
 
-import { CompanyResourceGuard } from '../../core/guards/company-resource/company-resource.guard'
-import { PartnerApplicantGuard } from '../../core/guards/partner-applicant/partner-applicant.guard'
-import { PartnerClientResourceGuard } from '../../core/guards/partner-client-resource/partner-client-resource.guard'
+import { CompanyResourceGuard } from '#src/core/guards/company-resource/company-resource.guard'
+import { PartnerApplicantGuard } from '#src/core/guards/partner-applicant/partner-applicant.guard'
+import { PartnerClientResourceGuard } from '#src/core/guards/partner-client-resource/partner-client-resource.guard'
+
 import { ApplicationApiKeyController } from './application-api-key.controller'
 import { ApplicationPartnerController } from './application-partner.controller'
 import { ApplicationPartnerClientController } from './application-partner-client.controller'

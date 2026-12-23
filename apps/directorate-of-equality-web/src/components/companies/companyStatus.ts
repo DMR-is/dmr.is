@@ -6,8 +6,8 @@ import {
   CompanySizeEnum,
   CompanyStatusEnum,
   CompanyValidReportFilterEnum,
-} from '../../gen/fetch/types.gen'
-import { companiesText } from '../../lib/text'
+} from '#src/gen/fetch/types.gen'
+import { companiesText } from '#src/lib/text'
 
 // Icelandic labels + tag colours for the company report status. The status
 // itself is computed server-side and returned on `CompanyDto.reportStatus`;

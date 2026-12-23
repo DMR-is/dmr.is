@@ -5,9 +5,9 @@ import { useMemo } from 'react'
 import { Box } from '@dmr.is/ui/components/island-is/Box'
 import { InlineSelect } from '@dmr.is/ui/components/island-is/InlineSelect'
 
-import { ReportStatusEnum } from '../../gen/fetch/types.gen'
-import { useAssignReviewer, useReviewerOptions } from '../../hooks/useReviewers'
-import { overviewText } from '../../lib/text'
+import { ReportStatusEnum } from '#src/gen/fetch/types.gen'
+import { useAssignReviewer, useReviewerOptions } from '#src/hooks/useReviewers'
+import { overviewText } from '#src/lib/text'
 
 type Props = {
   reportId: string

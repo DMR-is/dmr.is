@@ -14,13 +14,13 @@ import { Stack } from '@dmr.is/ui/components/island-is/Stack'
 import { Text } from '@dmr.is/ui/components/island-is/Text'
 import { toast } from '@dmr.is/ui/components/island-is/ToastContainer'
 
-import { CompanyActiveFilters } from '../../components/companies/CompanyActiveFilters'
+import { CompanyActiveFilters } from '#src/components/companies/CompanyActiveFilters'
 import {
   CompanyFilter,
   type CompanyFilters,
-} from '../../components/companies/CompanyFilter'
-import { splitStatusFilter } from '../../components/companies/companyStatus'
-import { CompanyTable } from '../../components/companies/CompanyTable'
+} from '#src/components/companies/CompanyFilter'
+import { splitStatusFilter } from '#src/components/companies/companyStatus'
+import { CompanyTable } from '#src/components/companies/CompanyTable'
 import {
   EMPTY_GAP_BOUNDS,
   EMPTY_REPORT_CRITERIA,
@@ -30,15 +30,16 @@ import {
   type ReportDateRanges,
   type ReportGapBounds,
   type ReportGapKey,
-} from '../../components/data-export/ReportCriteriaCards'
+} from '#src/components/data-export/ReportCriteriaCards'
 import {
   CompanyExpiryFilterEnum,
   CompanySectorEnum,
   CompanySizeEnum,
   CompanyStatusEnum,
-} from '../../gen/fetch'
-import { dataExportText, serverErrorText } from '../../lib/text'
-import { useTRPC } from '../../lib/trpc/client/trpc'
+} from '#src/gen/fetch/index'
+import { dataExportText, serverErrorText } from '#src/lib/text'
+import { useTRPC } from '#src/lib/trpc/client/trpc'
+
 import * as styles from './DataExportContainer.css'
 import { fileNameFromDisposition, saveBlob } from './downloadFile'
 import { buildFilterSummary, type Submission } from './filterSummary'

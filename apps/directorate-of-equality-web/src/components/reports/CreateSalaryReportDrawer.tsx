@@ -29,18 +29,19 @@ import {
   type ParsedReportDto,
   type SalaryAnalysisOutlierDto,
   SalaryDataBasisEnum,
-} from '../../gen/fetch/types.gen'
-import { useAllCompanies } from '../../hooks/useAllCompanies'
-import { formatMonthYearIS } from '../../lib/constants'
-import { putWorkbookToPresignedUrl } from '../../lib/import-upload'
-import { overviewText, sharedText } from '../../lib/text'
-import { useTRPC } from '../../lib/trpc/client/trpc'
+} from '#src/gen/fetch/types.gen'
+import { useAllCompanies } from '#src/hooks/useAllCompanies'
+import { formatMonthYearIS } from '#src/lib/constants'
+import { putWorkbookToPresignedUrl } from '#src/lib/import-upload'
+import { overviewText, sharedText } from '#src/lib/text'
+import { useTRPC } from '#src/lib/trpc/client/trpc'
 import {
   foldDeviationDirection,
   formatHourlyRate,
   formatPercent,
   parseInflightConflictStatus,
-} from '../../lib/utils'
+} from '#src/lib/utils'
+
 import { UtilityButton } from '../buttons/UtilityButton'
 
 import { useMutation, useQueryClient } from '@tanstack/react-query'

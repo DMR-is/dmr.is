@@ -5,7 +5,7 @@ import { Button } from '@dmr.is/ui/components/island-is/Button'
 import { GridContainer } from '@dmr.is/ui/components/island-is/GridContainer'
 import { ProblemTemplate } from '@dmr.is/ui/components/island-is/ProblemTemplate'
 
-import { reportNotFoundText } from '../../../../lib/text'
+import { reportNotFoundText } from '#src/lib/text'
 
 export default function ReportNotFound() {
   return (

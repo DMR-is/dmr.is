@@ -10,13 +10,10 @@ import { SkeletonLoader } from '@dmr.is/ui/components/island-is/SkeletonLoader'
 import { Stack } from '@dmr.is/ui/components/island-is/Stack'
 import { Text } from '@dmr.is/ui/components/island-is/Text'
 
-import {
-  NAV_PATHS,
-  ReportStatusTranslatedEnum,
-} from '../../../../lib/constants'
-import { companiesText, serverErrorText } from '../../../../lib/text'
-import { useTRPC } from '../../../../lib/trpc/client/trpc'
-import { formatTimestampDate, reportTypeLabel } from '../../../../lib/utils'
+import { NAV_PATHS, ReportStatusTranslatedEnum } from '#src/lib/constants'
+import { companiesText, serverErrorText } from '#src/lib/text'
+import { useTRPC } from '#src/lib/trpc/client/trpc'
+import { formatTimestampDate, reportTypeLabel } from '#src/lib/utils'
 
 const t = companiesText.detailView
 

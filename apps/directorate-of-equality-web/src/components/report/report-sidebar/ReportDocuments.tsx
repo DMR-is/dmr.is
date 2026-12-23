@@ -5,8 +5,8 @@ import { Button } from '@dmr.is/ui/components/island-is/Button'
 import { Stack } from '@dmr.is/ui/components/island-is/Stack'
 import { Text } from '@dmr.is/ui/components/island-is/Text'
 
-import { ReportTypeEnum } from '../../../gen/fetch'
-import { reportText } from '../../../lib/text'
+import { ReportTypeEnum } from '#src/gen/fetch/index'
+import { reportText } from '#src/lib/text'
 
 const t = reportText.documents
 

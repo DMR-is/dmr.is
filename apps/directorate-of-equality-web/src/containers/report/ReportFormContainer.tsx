@@ -6,9 +6,10 @@ import { Icon } from '@dmr.is/ui/components/island-is/Icon'
 import { Stack } from '@dmr.is/ui/components/island-is/Stack'
 import { Text } from '@dmr.is/ui/components/island-is/Text'
 
-import type { ReportDetailDto } from '../../gen/fetch'
-import { formatDateIS, NAV_PATHS } from '../../lib/constants'
-import { headerText, reportText, sharedText } from '../../lib/text'
+import type { ReportDetailDto } from '#src/gen/fetch/index'
+import { formatDateIS, NAV_PATHS } from '#src/lib/constants'
+import { headerText, reportText, sharedText } from '#src/lib/text'
+
 import { ReportTabsContainer } from './ReportTabsContainer'
 
 type ReportFormContainerProps = {

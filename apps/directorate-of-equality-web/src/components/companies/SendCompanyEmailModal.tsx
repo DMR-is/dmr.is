@@ -24,10 +24,11 @@ import {
   CompanyEmailPreviewDto,
   CompanyEmailRecipientStatusEnum,
   ReportTypeEnum,
-} from '../../gen/fetch'
-import { putFileToPresignedUrl } from '../../lib/import-upload'
-import { companiesText } from '../../lib/text'
-import { useTRPC } from '../../lib/trpc/client/trpc'
+} from '#src/gen/fetch/index'
+import { putFileToPresignedUrl } from '#src/lib/import-upload'
+import { companiesText } from '#src/lib/text'
+import { useTRPC } from '#src/lib/trpc/client/trpc'
+
 import {
   CompanyEmailRecipientList,
   RecipientRow,

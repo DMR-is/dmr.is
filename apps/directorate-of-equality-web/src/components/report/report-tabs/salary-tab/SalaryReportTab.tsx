@@ -9,6 +9,7 @@ import { Text } from '@dmr.is/ui/components/island-is/Text'
 
 import { Stack } from '@island.is/island-ui/core'
 
+import { Empty } from '#src/components/Empty'
 import {
   type BenefitsBreakdownDto,
   GenderEnum,
@@ -19,14 +20,14 @@ import {
   type SalaryChartPointDto,
   SalaryDataBasisEnum,
   type WageGapDecompositionDto,
-} from '../../../../gen/fetch'
-import { reportText } from '../../../../lib/text'
+} from '#src/gen/fetch/index'
+import { reportText } from '#src/lib/text'
 import {
   foldDeviationDirection,
   formatSalary,
   isLegacyCalculationVersion,
-} from '../../../../lib/utils'
-import { Empty } from '../../../Empty'
+} from '#src/lib/utils'
+
 import { OutlierPlanTable } from './OutlierPlanTable'
 import { PayComponentsTable } from './PayComponentsTable'
 import { PayDispersionTable } from './PayDispersionTable'

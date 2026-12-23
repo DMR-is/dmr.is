@@ -2,15 +2,16 @@ import { NotFoundException, ServiceUnavailableException } from '@nestjs/common'
 
 import type { CompanyDto } from '@dmr.is/doe-modules/company'
 
-import { CompanyResourceGuard } from '../../core/guards/company-resource/company-resource.guard'
-import { PartnerClientResourceGuard } from '../../core/guards/partner-client-resource/partner-client-resource.guard'
+import { CompanyResourceGuard } from '#src/core/guards/company-resource/company-resource.guard'
+import { PartnerClientResourceGuard } from '#src/core/guards/partner-client-resource/partner-client-resource.guard'
 import {
   assertIdentityGuarded,
   assertTokenSurface,
   ISLAND_IS_APPLICATION_SCOPE,
   ISLAND_IS_SALARY_APPLICATION_SCOPE,
   MY_PAGES_SCOPE,
-} from '../../core/guards/token-surface/token-surface.testing'
+} from '#src/core/guards/token-surface/token-surface.testing'
+
 import { ApplicationController } from './application.controller'
 
 const logger = {

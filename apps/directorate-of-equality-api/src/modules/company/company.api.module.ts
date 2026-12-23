@@ -4,7 +4,8 @@ import { AuthorizationCoreModule } from '@dmr.is/doe-modules/authorization'
 import { CompanyCoreModule } from '@dmr.is/doe-modules/company'
 import { CompanyCommentCoreModule } from '@dmr.is/doe-modules/company-comment'
 
-import { AdminGuard } from '../../core/guards/admin/admin.guard'
+import { AdminGuard } from '#src/core/guards/admin/admin.guard'
+
 import { CompanyController } from './company.controller'
 
 @Module({

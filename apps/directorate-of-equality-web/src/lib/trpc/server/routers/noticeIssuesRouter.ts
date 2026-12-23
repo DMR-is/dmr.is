@@ -2,7 +2,8 @@ import {
   zReconcileMailboxDeliveryBody,
   zReconcileMailboxDeliveryPath,
   zRetryNoticePath,
-} from '../../../../gen/fetch/zod.gen'
+} from '#src/gen/fetch/zod.gen'
+
 import { protectedProcedure, router } from '../trpc'
 
 /** The admin "Tilkynningar" page. doe-api enforces the ADMIN role on every call. */

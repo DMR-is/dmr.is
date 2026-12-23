@@ -13,13 +13,14 @@ import {
 } from '@dmr.is/doe-modules/partner-client'
 import { ApiKeyKindEnum, ApiKeyScopeEnum } from '@dmr.is/doe-shared'
 
-import { CurrentApiKey } from '../../core/decorators/current-api-key.decorator'
-import { PartnerResponse } from '../../core/decorators/partner-response.decorator'
-import { ApiKeyGuard } from '../../core/guards/api-key/api-key.guard'
-import { RequireApiScope } from '../../core/guards/api-key-scope/require-api-scope.decorator'
-import { RequireApiScopeGuard } from '../../core/guards/api-key-scope/require-api-scope.guard'
-import { ApiKeyThrottlerGuard } from '../../core/guards/api-key-throttler/api-key-throttler.guard'
-import { PartnerClientGuard } from '../../core/guards/partner-client/partner-client.guard'
+import { CurrentApiKey } from '#src/core/decorators/current-api-key.decorator'
+import { PartnerResponse } from '#src/core/decorators/partner-response.decorator'
+import { ApiKeyGuard } from '#src/core/guards/api-key/api-key.guard'
+import { RequireApiScope } from '#src/core/guards/api-key-scope/require-api-scope.decorator'
+import { RequireApiScopeGuard } from '#src/core/guards/api-key-scope/require-api-scope.guard'
+import { ApiKeyThrottlerGuard } from '#src/core/guards/api-key-throttler/api-key-throttler.guard'
+import { PartnerClientGuard } from '#src/core/guards/partner-client/partner-client.guard'
+
 import { ApiKeyContext } from '../api-key/api-key.types'
 
 /**

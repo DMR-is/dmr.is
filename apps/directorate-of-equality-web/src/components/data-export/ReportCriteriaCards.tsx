@@ -9,7 +9,8 @@ import { MultiSelectFilter } from '@dmr.is/ui/components/island-is/MultiSelectFi
 import { Stack } from '@dmr.is/ui/components/island-is/Stack'
 import { Text } from '@dmr.is/ui/components/island-is/Text'
 
-import { companiesText, dataExportText } from '../../lib/text'
+import { companiesText, dataExportText } from '#src/lib/text'
+
 import { SelectFilter } from '../companies/SelectFilter'
 import {
   ADMIN_GENDER_OPTIONS,

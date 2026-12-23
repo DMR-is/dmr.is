@@ -6,13 +6,9 @@ import { Table } from '@dmr.is/ui/components/Tables/Table/Table'
 import {
   type PayDispersionDto,
   type PayDispersionEmployeeDto,
-} from '../../../../gen/fetch'
-import { reportText, sharedText } from '../../../../lib/text'
-import {
-  formatHourlyRate,
-  formatPercent,
-  formatSalary,
-} from '../../../../lib/utils'
+} from '#src/gen/fetch/index'
+import { reportText, sharedText } from '#src/lib/text'
+import { formatHourlyRate, formatPercent, formatSalary } from '#src/lib/utils'
 
 import { type ColumnDef } from '@tanstack/react-table'
 

@@ -12,14 +12,10 @@ import {
   ReportOutlierGroupDto,
   ReportOutlierSortByEnum,
   SortDirectionEnum,
-} from '../../../../gen/fetch'
-import { reportText as r, sharedText } from '../../../../lib/text'
-import { useTRPC } from '../../../../lib/trpc/client/trpc'
-import {
-  formatHourlyRate,
-  formatIsoDate,
-  formatPercent,
-} from '../../../../lib/utils'
+} from '#src/gen/fetch/index'
+import { reportText as r, sharedText } from '#src/lib/text'
+import { useTRPC } from '#src/lib/trpc/client/trpc'
+import { formatHourlyRate, formatIsoDate, formatPercent } from '#src/lib/utils'
 
 import { keepPreviousData } from '@tanstack/react-query'
 import { type ColumnDef, type SortingState } from '@tanstack/react-table'

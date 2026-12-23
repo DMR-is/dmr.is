@@ -26,16 +26,17 @@ import {
   HttpExceptionFilter,
 } from '@dmr.is/shared-filters'
 
-import { configureApp } from '../../configure-app'
-import { RequireActiveCompanyGuard } from '../../core/guards/active-company/require-active-company.guard'
-import { ApiKeyGuard } from '../../core/guards/api-key/api-key.guard'
-import { RequireApiScopeGuard } from '../../core/guards/api-key-scope/require-api-scope.guard'
+import { configureApp } from '#src/configure-app'
+import { RequireActiveCompanyGuard } from '#src/core/guards/active-company/require-active-company.guard'
+import { ApiKeyGuard } from '#src/core/guards/api-key/api-key.guard'
+import { RequireApiScopeGuard } from '#src/core/guards/api-key-scope/require-api-scope.guard'
 import {
   ApiKeyThrottlerGuard,
   DryRunThrottlerGuard,
-} from '../../core/guards/api-key-throttler/api-key-throttler.guard'
-import { PartnerCompanyGuard } from '../../core/guards/partner-company/partner-company.guard'
-import { MAX_PARTNER_JSON_BYTES } from '../../request-limits'
+} from '#src/core/guards/api-key-throttler/api-key-throttler.guard'
+import { PartnerCompanyGuard } from '#src/core/guards/partner-company/partner-company.guard'
+import { MAX_PARTNER_JSON_BYTES } from '#src/request-limits'
+
 import { PartnerSubmissionService } from '../submission/partner-submission.service'
 import { PartnerController } from './partner.controller'
 

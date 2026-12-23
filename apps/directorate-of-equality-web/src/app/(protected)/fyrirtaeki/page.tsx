@@ -4,9 +4,9 @@ import { Hero } from '@dmr.is/ui/components/Hero/Hero'
 import { Box } from '@dmr.is/ui/components/island-is/Box'
 import { SearchDashboardLoading } from '@dmr.is/ui/components/SearchDashboard/SearchDashboardLoading'
 
-import { CompaniesContainer } from '../../../containers/companies/CompaniesContainer'
-import { NAV_PATHS } from '../../../lib/constants'
-import { companiesText, headerText, sharedText } from '../../../lib/text'
+import { CompaniesContainer } from '#src/containers/companies/CompaniesContainer'
+import { NAV_PATHS } from '#src/lib/constants'
+import { companiesText, headerText, sharedText } from '#src/lib/text'
 
 export default async function FyrirtaekiPage() {
   return (

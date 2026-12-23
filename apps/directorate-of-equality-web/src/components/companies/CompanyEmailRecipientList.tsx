@@ -6,7 +6,8 @@ import { Box } from '@dmr.is/ui/components/island-is/Box'
 import { Button } from '@dmr.is/ui/components/island-is/Button'
 import { Text } from '@dmr.is/ui/components/island-is/Text'
 
-import { companiesText } from '../../lib/text'
+import { companiesText } from '#src/lib/text'
+
 import * as styles from './CompanyEmailRecipientList.css'
 
 const t = companiesText.sendEmail

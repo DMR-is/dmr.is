@@ -13,8 +13,8 @@ import { Table } from '@dmr.is/ui/components/Tables/Table'
 import {
   type CompanySizeEnum,
   type EmployeeCountHistoryEntryDto,
-} from '../../../../gen/fetch'
-import { reportText, sharedText } from '../../../../lib/text'
+} from '#src/gen/fetch/index'
+import { reportText, sharedText } from '#src/lib/text'
 import {
   COMPANY_SIZE_LABEL,
   formatEmployeeCount,
@@ -23,7 +23,8 @@ import {
   formatTimestampDate,
   mapGender,
   reportTypeLabel,
-} from '../../../../lib/utils'
+} from '#src/lib/utils'
+
 import { InfoItems } from './InfoItems'
 
 import { type ColumnDef } from '@tanstack/react-table'

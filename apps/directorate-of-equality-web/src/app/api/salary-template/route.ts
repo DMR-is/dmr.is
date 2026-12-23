@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 
-import { getBaseUrl } from '../../../lib/api/createClient'
-import { getServerIdToken } from '../../../lib/auth/getServerToken'
+import { getBaseUrl } from '#src/lib/api/createClient'
+import { getServerIdToken } from '#src/lib/auth/getServerToken'
 
 const XLSX_MIME =
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'

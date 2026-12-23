@@ -3,10 +3,10 @@
 import { AlertMessage } from '@dmr.is/ui/components/island-is/AlertMessage'
 import { SkeletonLoader } from '@dmr.is/ui/components/island-is/SkeletonLoader'
 
-import { ReportTabs } from '../../components/report/report-tabs/ReportTabs'
-import { ReportDetailDto, ReportTypeEnum } from '../../gen/fetch'
-import { reportText } from '../../lib/text'
-import { useTRPC } from '../../lib/trpc/client/trpc'
+import { ReportTabs } from '#src/components/report/report-tabs/ReportTabs'
+import { ReportDetailDto, ReportTypeEnum } from '#src/gen/fetch/index'
+import { reportText } from '#src/lib/text'
+import { useTRPC } from '#src/lib/trpc/client/trpc'
 
 import { useQuery } from '@tanstack/react-query'
 

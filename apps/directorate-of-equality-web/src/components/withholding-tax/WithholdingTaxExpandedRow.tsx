@@ -2,9 +2,10 @@
 
 import { Box } from '@dmr.is/ui/components/island-is/Box'
 
-import { type WithholdingTaxJobCountDto } from '../../gen/fetch/types.gen'
-import { withholdingTaxText } from '../../lib/text'
-import { formatNationalId } from '../../lib/utils'
+import { type WithholdingTaxJobCountDto } from '#src/gen/fetch/types.gen'
+import { withholdingTaxText } from '#src/lib/text'
+import { formatNationalId } from '#src/lib/utils'
+
 import { DetailGrid } from '../detail-grid/DetailGrid'
 
 const c = withholdingTaxText.columns

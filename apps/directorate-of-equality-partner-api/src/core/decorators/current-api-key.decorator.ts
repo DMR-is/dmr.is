@@ -4,7 +4,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common'
 
-import { ApiKeyContext } from '../../modules/api-key/api-key.types'
+import { ApiKeyContext } from '#src/modules/api-key/api-key.types'
 
 /**
  * The verified key behind the request. Only meaningful on routes guarded by

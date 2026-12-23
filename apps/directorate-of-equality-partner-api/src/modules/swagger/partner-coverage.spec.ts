@@ -1,13 +1,13 @@
 import { INestApplication } from '@nestjs/common'
 import { NestFactory } from '@nestjs/core'
 
-import { applyApiRouting } from '../../api-routing'
-import { AppModule } from '../../app/app.module'
-import { PUBLIC_ROUTE_METADATA } from '../../core/decorators/public-route.decorator'
-import { API_SCOPE_METADATA } from '../../core/guards/api-key-scope/require-api-scope.decorator'
-import { declaresAccess } from '../../core/guards/declared-access/declared-access.guard'
-import { buildSwaggerDocument } from '../../setupSwaggerDocument'
-import { SWAGGER_CONFIG } from '../../swagger.config'
+import { applyApiRouting } from '#src/api-routing'
+import { AppModule } from '#src/app/app.module'
+import { PUBLIC_ROUTE_METADATA } from '#src/core/decorators/public-route.decorator'
+import { API_SCOPE_METADATA } from '#src/core/guards/api-key-scope/require-api-scope.decorator'
+import { declaresAccess } from '#src/core/guards/declared-access/declared-access.guard'
+import { buildSwaggerDocument } from '#src/setupSwaggerDocument'
+import { SWAGGER_CONFIG } from '#src/swagger.config'
 
 /**
  * Controllers allowed to answer without a credential. Anything here is served to

@@ -1,6 +1,7 @@
 import { ApiKeyScopeEnum } from '@dmr.is/doe-shared'
 
-import { API_SCOPE_METADATA } from '../../core/guards/api-key-scope/require-api-scope.decorator'
+import { API_SCOPE_METADATA } from '#src/core/guards/api-key-scope/require-api-scope.decorator'
+
 import { PartnerController } from './partner.controller'
 
 /**

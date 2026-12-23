@@ -5,7 +5,7 @@ import { endSessionHandler } from '@dmr.is/auth/logoutHandler'
 import {
   AUTH_COOKIE_PREFIX,
   identityServerConfig,
-} from '../../../../lib/auth/identityServerConfig'
+} from '#src/lib/auth/identityServerConfig'
 
 export const dynamic = 'force-dynamic'
 

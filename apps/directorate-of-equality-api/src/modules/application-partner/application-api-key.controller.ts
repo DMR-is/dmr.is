@@ -30,10 +30,10 @@ import {
 import { type DMRUser } from '@dmr.is/island-auth-nest/dmrUser'
 import { TokenJwtAuthGuard } from '@dmr.is/shared-modules'
 
-import { CurrentCompany } from '../../core/decorators/current-company.decorator'
-import { DoeResponse } from '../../core/decorators/doe-response.decorator'
-import { SelfServiceTokenSurface } from '../../core/decorators/self-service-token-surface.decorator'
-import { CompanyResourceGuard } from '../../core/guards/company-resource/company-resource.guard'
+import { CurrentCompany } from '#src/core/decorators/current-company.decorator'
+import { DoeResponse } from '#src/core/decorators/doe-response.decorator'
+import { SelfServiceTokenSurface } from '#src/core/decorators/self-service-token-surface.decorator'
+import { CompanyResourceGuard } from '#src/core/guards/company-resource/company-resource.guard'
 
 /**
  * A signed-in company's own API keys, for filing through the partner API

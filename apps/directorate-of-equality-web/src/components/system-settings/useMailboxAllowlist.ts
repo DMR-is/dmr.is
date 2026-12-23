@@ -2,8 +2,9 @@
 
 import { useQuery } from '@dmr.is/trpc/client/trpc'
 
-import { MAILBOX_ALLOWLIST_CONFIG_KEY } from '../../lib/constants'
-import { useTRPC } from '../../lib/trpc/client/trpc'
+import { MAILBOX_ALLOWLIST_CONFIG_KEY } from '#src/lib/constants'
+import { useTRPC } from '#src/lib/trpc/client/trpc'
+
 import { parseMailboxAllowlist } from './mailboxAllowlist'
 
 /**

@@ -13,7 +13,8 @@ import {
   ReportPdfDownloadGateCoreModule,
 } from '@dmr.is/doe-modules/report-pdf'
 
-import { CompanyResourceGuard } from '../../core/guards/company-resource/company-resource.guard'
+import { CompanyResourceGuard } from '#src/core/guards/company-resource/company-resource.guard'
+
 import { ApplicationController } from './application.controller'
 
 @Module({

@@ -14,14 +14,15 @@ import { Text } from '@dmr.is/ui/components/island-is/Text'
 import { toast } from '@dmr.is/ui/components/island-is/ToastContainer'
 import { Modal } from '@dmr.is/ui/components/Modal/Modal'
 
-import { type PartnerClientKeyDto } from '../../gen/fetch/types.gen'
-import { formatDateIS } from '../../lib/constants'
+import { type PartnerClientKeyDto } from '#src/gen/fetch/types.gen'
+import { formatDateIS } from '#src/lib/constants'
 import {
   companiesText,
   partnerClientsText,
   serverErrorText,
-} from '../../lib/text'
-import { useTRPC } from '../../lib/trpc/client/trpc'
+} from '#src/lib/text'
+import { useTRPC } from '#src/lib/trpc/client/trpc'
+
 import { IssuePartnerClientKeyModal } from './IssuePartnerClientKeyModal'
 
 import { useMutation, useQueryClient } from '@tanstack/react-query'

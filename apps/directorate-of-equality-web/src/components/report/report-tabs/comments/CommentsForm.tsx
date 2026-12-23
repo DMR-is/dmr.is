@@ -3,8 +3,9 @@
 import { Box } from '@dmr.is/ui/components/island-is/Box'
 import { Text } from '@dmr.is/ui/components/island-is/Text'
 
-import { ReportTimelineItemDto, ReportTypeEnum } from '../../../../gen/fetch'
-import { reportText } from '../../../../lib/text'
+import { ReportTimelineItemDto, ReportTypeEnum } from '#src/gen/fetch/index'
+import { reportText } from '#src/lib/text'
+
 import { TimelineFeed } from './timeline/TimelineFeed'
 import { CommentInputForm } from './CommentInputForm'
 import { ExternalCommentConfirmModal } from './ExternalCommentConfirmModal'

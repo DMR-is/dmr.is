@@ -16,23 +16,23 @@ import { Tag } from '@dmr.is/ui/components/island-is/Tag'
 import { Text } from '@dmr.is/ui/components/island-is/Text'
 import { Table } from '@dmr.is/ui/components/Tables/Table'
 
-import { MailboxRecentDeliveries } from '../../components/notice-issues/MailboxRecentDeliveries'
-import { NoticeIssueExpandedRow } from '../../components/notice-issues/NoticeIssueExpandedRow'
+import { MailboxRecentDeliveries } from '#src/components/notice-issues/MailboxRecentDeliveries'
+import { NoticeIssueExpandedRow } from '#src/components/notice-issues/NoticeIssueExpandedRow'
 import {
   filterNoticeIssues,
   hasNoticeIssueFilters,
   NoticeIssueFilter,
   useNoticeIssueFilters,
-} from '../../components/notice-issues/NoticeIssueFilter'
-import { noticeKindLabel } from '../../components/notice-issues/noticeIssueLabels'
-import { ResolveNoticeDialog } from '../../components/notice-issues/ResolveNoticeDialog'
+} from '#src/components/notice-issues/NoticeIssueFilter'
+import { noticeKindLabel } from '#src/components/notice-issues/noticeIssueLabels'
+import { ResolveNoticeDialog } from '#src/components/notice-issues/ResolveNoticeDialog'
 import {
   type NoticeIssueRowDto,
   type NoticeIssueStatusEnum,
-} from '../../gen/fetch/types.gen'
-import { formatDateIS } from '../../lib/constants'
-import { noticeIssuesText } from '../../lib/text'
-import { useTRPC } from '../../lib/trpc/client/trpc'
+} from '#src/gen/fetch/types.gen'
+import { formatDateIS } from '#src/lib/constants'
+import { noticeIssuesText } from '#src/lib/text'
+import { useTRPC } from '#src/lib/trpc/client/trpc'
 
 import { type ColumnDef } from '@tanstack/react-table'
 

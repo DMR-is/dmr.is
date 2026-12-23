@@ -10,16 +10,16 @@ import { GridColumn } from '@dmr.is/ui/components/island-is/GridColumn'
 import { GridContainer } from '@dmr.is/ui/components/island-is/GridContainer'
 import { GridRow } from '@dmr.is/ui/components/island-is/GridRow'
 
-import { CompanyActiveFilters } from '../../components/companies/CompanyActiveFilters'
+import { CompanyActiveFilters } from '#src/components/companies/CompanyActiveFilters'
 import {
   CompanyFilter,
   type CompanyFilters,
-} from '../../components/companies/CompanyFilter'
-import { CompanyImportModal } from '../../components/companies/CompanyImportModal'
-import { splitStatusFilter } from '../../components/companies/companyStatus'
-import { CompanyTable } from '../../components/companies/CompanyTable'
-import { CreateCompanyModal } from '../../components/companies/CreateCompanyModal'
-import { SendCompanyEmailModal } from '../../components/companies/SendCompanyEmailModal'
+} from '#src/components/companies/CompanyFilter'
+import { CompanyImportModal } from '#src/components/companies/CompanyImportModal'
+import { splitStatusFilter } from '#src/components/companies/companyStatus'
+import { CompanyTable } from '#src/components/companies/CompanyTable'
+import { CreateCompanyModal } from '#src/components/companies/CreateCompanyModal'
+import { SendCompanyEmailModal } from '#src/components/companies/SendCompanyEmailModal'
 import {
   CompanyExpiryFilterEnum,
   CompanyObligationFilterEnum,
@@ -27,11 +27,11 @@ import {
   CompanySectorEnum,
   CompanySizeEnum,
   CompanyStatusEnum,
-} from '../../gen/fetch'
-import { useCompanies } from '../../hooks/useCompanies'
-import { useIsTablet } from '../../hooks/useIsTablet'
-import { companiesText, serverErrorText } from '../../lib/text'
-import { useTRPC } from '../../lib/trpc/client/trpc'
+} from '#src/gen/fetch/index'
+import { useCompanies } from '#src/hooks/useCompanies'
+import { useIsTablet } from '#src/hooks/useIsTablet'
+import { companiesText, serverErrorText } from '#src/lib/text'
+import { useTRPC } from '#src/lib/trpc/client/trpc'
 
 export const CompaniesContainer = () => {
   const { isTablet } = useIsTablet()
