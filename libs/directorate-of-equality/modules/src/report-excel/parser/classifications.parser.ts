@@ -58,7 +58,7 @@ import {
 import { NAMED_RANGES, SHEETS } from '../workbook.schema'
 import { readInteger, readString } from './cell'
 import { SubCriteriaSheetOrder, SubCriterionRef } from './criteria.parser'
-import { ErrorBag } from './errors'
+import { ErrorBag, shorten } from './errors'
 
 /**
  * Geometry of a classification matrix's step-input region, derived from a
@@ -199,9 +199,9 @@ const assertColumnAlignment = (
 
     mismatches.push({
       column: sheet.getColumn(col).letter,
-      sheetLabel: [sheetCriterionTitle, sheetSubTitle]
-        .filter(Boolean)
-        .join(' → '),
+      sheetLabel: shorten(
+        [sheetCriterionTitle, sheetSubTitle].filter(Boolean).join(' → '),
+      ),
       ref,
     })
   })
@@ -309,15 +309,17 @@ export const parseRoleClassifications = (
 
   roles.forEach((role, roleIdx) => {
     const row = grid.firstRow + roleIdx
+    if (errors.isFull) return
     jobBased.forEach((ref, subIdx) => {
       // Reserved slot: the column exists but its Undirviðmið row was
       // rejected, so there is nothing to assign against. The row's own error
       // already fails the upload.
       if (!ref) return
       const col = grid.firstCol + 2 * subIdx
-      const cell = sheet.getCell(row, col)
-      const stepOrder = readInteger(cell)
-      if (stepOrder == null) return
+      // `findCell` returns nothing for a missing cell, where `getCell` adds one.
+      const cell = sheet.findCell(row, col)
+      const stepOrder = cell ? readInteger(cell) : null
+      if (!cell || stepOrder == null) return
       const assignment = buildAssignment(
         ref,
         stepOrder,
@@ -411,13 +413,15 @@ export const parseEmployeeClassifications = (
 
   employees.forEach((employee, empIdx) => {
     const row = grid.firstRow + empIdx
+    if (errors.isFull) return
     personal.forEach((ref, subIdx) => {
       // Reserved slot — see `parseRoleClassifications`.
       if (!ref) return
       const col = grid.firstCol + 2 * subIdx
-      const cell = sheet.getCell(row, col)
-      const stepOrder = readInteger(cell)
-      if (stepOrder == null) return
+      // `findCell` returns nothing for a missing cell, where `getCell` adds one.
+      const cell = sheet.findCell(row, col)
+      const stepOrder = cell ? readInteger(cell) : null
+      if (!cell || stepOrder == null) return
       const assignment = buildAssignment(
         ref,
         stepOrder,

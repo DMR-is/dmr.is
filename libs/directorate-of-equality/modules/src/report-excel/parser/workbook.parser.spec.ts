@@ -248,6 +248,24 @@ const writeEmployeeRow = (
   s.getCell(`O${r}`).value = values.bonusOther
 }
 
+/** A complete employee row, for tests that vary one field of it. */
+const EMPLOYEE: Parameters<typeof writeEmployeeRow>[2] = {
+  name: 'Nafn',
+  role: 'Sérfræðingur',
+  gender: 'Kona',
+  paidHours: 173.33,
+  baseSalary: 700000,
+  additionalFixedOvertime: null,
+  additionalFixedCarAllowance: null,
+  additionalFixedOther: null,
+  bonusOccasionalOvertime: null,
+  bonusOccasionalCarAllowance: null,
+  bonusOther: null,
+  field: 'Svið',
+  department: 'Deild',
+  startDate: new Date('2023-01-01'),
+}
+
 // Step-order inputs sit on every SECOND column (score column interleaved after
 // each): role rows start at row 11 and job-sub columns start at G (col 7);
 // employee rows start at row 11 and personal-sub columns start at F (col 6).
@@ -1994,6 +2012,145 @@ describe('parseWorkbook', () => {
    * inside the messages (Starfsmat, Viðmið, Undirviðmið), which made a bare
    * leading `Starfsmat:` read as part of the sentence.
    */
+  describe('capacity limits', () => {
+    it('refuses a report with too many jobs before reading the matrices', async () => {
+      const wb = await freshTemplate()
+      for (let i = 1; i <= 101; i++) {
+        writeEmployeeRow(wb, i, { ...EMPLOYEE, role: `Starf ${i}` })
+      }
+      fillCriteriaAndSubCriteria(wb)
+
+      const { message } = await expectBadRequest(parseInMemory(wb))
+
+      // The empty matrices would add an error for every job and employee.
+      expect(message).toEqual([
+        'Blað: Launagögn – Að hámarki 100 störf eru leyfð; fjöldi var 101',
+      ])
+    })
+
+    it('refuses a criterion with too many sub-criteria before reading the matrices', async () => {
+      const wb = await freshTemplate()
+      writeEmployeeRow(wb, 1, EMPLOYEE)
+      fillCriteriaAndSubCriteria(wb)
+      for (let i = 0; i < 25; i++) {
+        addSubCriterion(wb, 11 + i, 'Ábyrgð', `Undirviðmið ${i}`, 1, FIVE_STEPS)
+      }
+
+      const { message } = await expectBadRequest(parseInMemory(wb))
+
+      expect(message).toEqual([
+        'Blað: Undirviðmið – Viðmið „Ábyrgð“ er með 26 undirviðmið; að hámarki 25 eru leyfð á hvert viðmið',
+      ])
+    })
+  })
+
+  describe('text length', () => {
+    it('names the cell when a title is too long, without quoting it', async () => {
+      const wb = await freshTemplate()
+      writeEmployeeRow(wb, 1, { ...EMPLOYEE, department: 'd'.repeat(257) })
+      fillCriteriaAndSubCriteria(wb)
+      wb.getWorksheet('Undirviðmið')!.getCell('C7').value = 't'.repeat(257)
+
+      const { message } = await expectBadRequest(parseInMemory(wb))
+
+      expect(message).toEqual(
+        expect.arrayContaining([
+          'Blað: Launagögn (röð 6, dálkur G) – Textinn í „Deild“ er of langur; hann má vera að hámarki 256 stafir',
+          'Blað: Undirviðmið (röð 7, dálkur C) – Textinn í „Undirviðmið“ er of langur; hann má vera að hámarki 256 stafir',
+        ]),
+      )
+    })
+
+    it('names the cell when a description is too long', async () => {
+      const wb = await freshTemplate()
+      writeEmployeeRow(wb, 1, EMPLOYEE)
+      fillCriteriaAndSubCriteria(wb)
+      wb.getWorksheet('Viðmið')!.getCell('D6').value = 'l'.repeat(5001)
+      wb.getWorksheet('Undirviðmið')!.getCell('K7').value = 'þ'.repeat(5001)
+
+      // BYTE PATH, deliberately: the load cuts long text, and must leave
+      // enough of it for this check to see.
+      const { message } = await expectBadRequest(
+        parseWorkbook(await serialize(wb)),
+      )
+
+      expect(message).toEqual(
+        expect.arrayContaining([
+          'Blað: Viðmið (röð 6, dálkur D) – Textinn í „Lýsing“ er of langur; hann má vera að hámarki 5000 stafir',
+          'Blað: Undirviðmið (röð 7, dálkur K) – Textinn í „Þrep 2“ er of langur; hann má vera að hámarki 5000 stafir',
+        ]),
+      )
+    })
+
+    it('refuses a description that is cut where it has a space or line break', async () => {
+      const wb = await freshTemplate()
+      writeEmployeeRow(wb, 1, EMPLOYEE)
+      fillCriteriaAndSubCriteria(wb)
+      wb.getWorksheet('Viðmið')!.getCell('D6').value =
+        `${'l'.repeat(5000)} meiri texti`
+      wb.getWorksheet('Undirviðmið')!.getCell('K7').value =
+        `${'þ'.repeat(5000)}\nmeiri texti`
+
+      // BYTE PATH: the load does the cutting.
+      const { message } = await expectBadRequest(
+        parseWorkbook(await serialize(wb)),
+      )
+
+      expect(message).toEqual(
+        expect.arrayContaining([
+          'Blað: Viðmið (röð 6, dálkur D) – Textinn í „Lýsing“ er of langur; hann má vera að hámarki 5000 stafir',
+          'Blað: Undirviðmið (röð 7, dálkur K) – Textinn í „Þrep 2“ er of langur; hann má vera að hámarki 5000 stafir',
+        ]),
+      )
+    })
+
+    it('accepts text of exactly the longest length', async () => {
+      const wb = await freshTemplate()
+      const role = 's'.repeat(256)
+      const description = 'l'.repeat(5000)
+      writeEmployeeRow(wb, 1, { ...EMPLOYEE, role })
+      fillCriteriaAndSubCriteria(wb)
+      wb.getWorksheet('Viðmið')!.getCell('D6').value = description
+      fillRoleClassification(wb, [[1, 1, 1, 1]])
+      fillEmployeeClassification(wb, [[1]])
+
+      const report = await parseWorkbook(await serialize(wb))
+
+      expect(report.roles[0].title).toBe(role)
+      expect(report.criteria[0].description).toBe(description)
+    })
+  })
+
+  describe('error list', () => {
+    it('stops at 200 errors and says that it was shortened', async () => {
+      const wb = await freshTemplate()
+      for (let i = 1; i <= 250; i++) {
+        writeEmployeeRow(wb, i, { ...EMPLOYEE, gender: 'Annað' })
+      }
+      fillCriteriaAndSubCriteria(wb)
+
+      const { message, errors } = await expectBadRequest(parseInMemory(wb))
+
+      expect(errors).toHaveLength(201)
+      expect(message[199]).toBe(
+        'Blað: Launagögn (röð 205, dálkur D) – Óþekkt kyn „Annað“',
+      )
+      expect(message[200]).toMatch(/^Blað: Yfirlit – Fleiri en 200 villur/)
+    })
+
+    it('quotes only the start of a long cell text', async () => {
+      const wb = await freshTemplate()
+      writeEmployeeRow(wb, 1, { ...EMPLOYEE, gender: 'k'.repeat(4000) })
+      fillCriteriaAndSubCriteria(wb)
+
+      const { message } = await expectBadRequest(parseInMemory(wb))
+
+      expect(message).toContain(
+        `Blað: Launagögn (röð 6, dálkur D) – Óþekkt kyn „${'k'.repeat(100)}…“`,
+      )
+    })
+  })
+
   describe('error line formatting', () => {
     it('labels the sheet, with no location to report', async () => {
       const { message } = await expectBadRequest(

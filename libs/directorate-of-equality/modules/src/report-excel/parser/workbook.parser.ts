@@ -8,6 +8,7 @@
  * 1. Load the workbook via exceljs.
  * 2. Parse criteria + sub-criteria (tree shape, step scores computed).
  * 3. Parse employees (Launagögn) — derives the role list as a side effect.
+ *    Stop here if the counts are over the report's capacity limits.
  * 4. Parse role classifications (Starfsmat) — attaches step assignments
  *    to the roles produced in (3).
  * 5. Parse employee classifications (Einstaklingsmat) — attaches
@@ -20,7 +21,7 @@
  * owned by the submit flow, not by the Excel importer.
  */
 
-import ExcelJS from 'exceljs'
+import type ExcelJS from 'exceljs'
 import JSZip from 'jszip'
 
 import { BadRequestException } from '@nestjs/common'
@@ -28,19 +29,25 @@ import { BadRequestException } from '@nestjs/common'
 import {
   ArchiveTooLargeError,
   assertArchiveWithinBudget,
+  loadWorkbook,
   MAX_INFLATED_ARCHIVE_BYTES,
+  WorkbookLimitEnum,
+  WorkbookLimitError,
 } from '../../import-upload'
 import { ImportErrorDto } from '../dto/import-error.dto'
 import { ParsedReportDto } from '../dto/parsed-report.dto'
-import { validateSemantics } from '../validators/semantic.validator'
-import { SHEETS } from '../workbook.schema'
+import {
+  validateCapacity,
+  validateSemantics,
+} from '../validators/semantic.validator'
+import { NAMED_RANGES, SHEETS } from '../workbook.schema'
 import {
   parseEmployeeClassifications,
   parseRoleClassifications,
 } from './classifications.parser'
 import { parseCriteriaTree } from './criteria.parser'
 import { parseEmployees } from './employees.parser'
-import { ErrorBag } from './errors'
+import { ErrorBag, shorten } from './errors'
 import { assertWorkbookLayout } from './layout.assert'
 import {
   checkTemplateVersion,
@@ -148,6 +155,32 @@ const workbookTooLarge = (): BadRequestException =>
     ],
   })
 
+/** The defined names the parsers below read; the rest are left unloaded. */
+const READ_NAMES = [
+  NAMED_RANGES.TEMPLATE_VERSION,
+  NAMED_RANGES.CRITERIA_TABLE,
+  NAMED_RANGES.SUB_PARENT,
+  NAMED_RANGES.ROLE_STEP_INPUTS,
+  NAMED_RANGES.EMP_STEP_INPUTS,
+]
+
+const LIMIT_MESSAGES: Readonly<Record<WorkbookLimitEnum, string>> = {
+  [WorkbookLimitEnum.SHEETS]: 'of mörg blöð eru í henni',
+  [WorkbookLimitEnum.ROWS]: 'of margar raðir eru í henni',
+  [WorkbookLimitEnum.MERGED_CELLS]:
+    'sameinaðir reitir (merged cells) ná yfir of stórt svæði',
+  [WorkbookLimitEnum.NAMED_RANGES]:
+    'nafngreind svæði (named ranges) ná yfir of marga reiti',
+}
+
+const workbookOverLimit = (limit: WorkbookLimitEnum): BadRequestException => {
+  const message = `Ekki er hægt að lesa vinnubókina — ${LIMIT_MESSAGES[limit]}.`
+  return new BadRequestException({
+    message,
+    errors: [{ sheet: '(workbook)', row: null, column: null, message }],
+  })
+}
+
 const emptySharedStringsXml = (count: number): string => {
   const items = Array.from({ length: count }, () => '<si><t></t></si>').join('')
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="${count}" uniqueCount="${count}">${items}</sst>`
@@ -239,10 +272,21 @@ const formatImportError = (e: ImportErrorDto): string => {
   return `Blað: ${where} – ${e.message}`
 }
 
+const importErrors = (errors: ErrorBag): BadRequestException => {
+  const list = [...errors.list]
+  return new BadRequestException({
+    // Array `message` → the shared HttpExceptionFilter forwards it verbatim
+    // as `details`, so the web client can list every problem for the user.
+    message: list.map(formatImportError),
+    // Structured form retained for server-side logging / debugging.
+    errors: list,
+  })
+}
+
 export const parseWorkbook = async (
   fileBuffer: Buffer,
 ): Promise<ParsedReportDto> => {
-  const workbook = new ExcelJS.Workbook()
+  let workbook: ExcelJS.Workbook
   // Read from the archive while it is open, checked after the load succeeds:
   // a workbook too corrupt to load has a better error than "wrong version".
   let templateMetadata: TemplateMetadata = NO_TEMPLATE_METADATA
@@ -251,14 +295,7 @@ export const parseWorkbook = async (
     await assertArchiveWithinBudget(zip)
     templateMetadata = await readTemplateMetadata(zip)
     const guardedBuffer = await guardMissingSharedStrings(zip, fileBuffer)
-    // exceljs declares its own `Buffer extends ArrayBuffer` shape that
-    // conflicts with Node 20's `Buffer extends Uint8Array<ArrayBufferLike>`.
-    // Hand it the underlying ArrayBuffer slice to satisfy both contracts.
-    const arrayBuffer = guardedBuffer.buffer.slice(
-      guardedBuffer.byteOffset,
-      guardedBuffer.byteOffset + guardedBuffer.byteLength,
-    ) as ArrayBuffer
-    await workbook.xlsx.load(arrayBuffer)
+    workbook = await loadWorkbook(guardedBuffer, { definedNames: READ_NAMES })
   } catch (e) {
     // The guard above rejects on purpose, with a message that already says
     // what is wrong. Re-wrapping it would replace that with "is this a valid
@@ -267,6 +304,7 @@ export const parseWorkbook = async (
     // message; `errors` does not reach the client, so the headline is the
     // only part the user reads.
     if (e instanceof ArchiveTooLargeError) throw workbookTooLarge()
+    if (e instanceof WorkbookLimitError) throw workbookOverLimit(e.limit)
     if (e instanceof BadRequestException) throw e
 
     throw new BadRequestException({
@@ -277,7 +315,9 @@ export const parseWorkbook = async (
           row: null,
           column: null,
           message:
-            e instanceof Error ? e.message : 'Óþekkt villa við lestur xlsx',
+            e instanceof Error
+              ? shorten(e.message)
+              : 'Óþekkt villa við lestur xlsx',
         },
       ],
     })
@@ -345,23 +385,20 @@ export const parseLoadedWorkbook = (
   // report their own per-row failures — describing the submitter's data rather
   // than the stale sheet that caused it. One accurate error beats a page of
   // misleading ones.
-  if (!assertWorkbookLayout(workbook, errors)) {
-    const list = [...errors.list]
-    throw new BadRequestException({
-      message: list.map(formatImportError),
-      errors: list,
-    })
-  }
+  if (!assertWorkbookLayout(workbook, errors)) throw importErrors(errors)
 
   // `sheetOrder` carries the sub-criteria in Undirviðmið ROW order — the order
   // the classification matrices lay their columns out in, which the criterion
   // tree does not preserve. See `SubCriteriaSheetOrder`.
   const { criteria, sheetOrder } = parseCriteriaTree(workbook, errors)
   const { employees, roles } = parseEmployees(workbook, errors)
+  const report: ParsedReportDto = { criteria, roles, employees }
+
+  // Before the matrices: a report over a limit is refused whatever they hold.
+  if (!validateCapacity(report, errors)) throw importErrors(errors)
+
   parseRoleClassifications(workbook, sheetOrder, roles, errors)
   parseEmployeeClassifications(workbook, sheetOrder, employees, errors)
-
-  const report: ParsedReportDto = { criteria, roles, employees }
 
   // Semantic pass runs AFTER parse so it can rely on the tree being
   // structurally sound (no rogue types, no out-of-range step orders). It
@@ -369,16 +406,7 @@ export const parseLoadedWorkbook = (
   // in a single response.
   validateSemantics(report, errors)
 
-  if (errors.hasErrors) {
-    const list = [...errors.list]
-    throw new BadRequestException({
-      // Array `message` → the shared HttpExceptionFilter forwards it verbatim
-      // as `details`, so the web client can list every problem for the user.
-      message: list.map(formatImportError),
-      // Structured form retained for server-side logging / debugging.
-      errors: list,
-    })
-  }
+  if (errors.hasErrors) throw importErrors(errors)
 
   return report
 }

@@ -14,6 +14,10 @@
  */
 
 import {
+  collectCapacityIssues,
+  collectSubCriteriaCapacityIssues,
+} from '../../report/lib/employee-scores'
+import {
   PayloadIssueBag,
   PayloadIssueScope,
 } from '../../report/lib/parsed-payload-issues'
@@ -48,7 +52,28 @@ export const validateSemantics = (
 ): void => {
   const issues = new PayloadIssueBag()
   collectParsedPayloadSemantics(report, issues)
+  addToErrors(issues, errors)
+}
 
+/**
+ * Check the report against its capacity limits: criteria, roles, employees and
+ * sub-criteria. Runs before the classification matrices are read, so it needs
+ * no assignments.
+ *
+ * @returns `false` when a limit is broken. The caller must not read the matrices.
+ */
+export const validateCapacity = (
+  report: ParsedReportDto,
+  errors: ErrorBag,
+): boolean => {
+  const issues = new PayloadIssueBag()
+  collectCapacityIssues(report, issues)
+  collectSubCriteriaCapacityIssues(report.criteria, issues)
+  addToErrors(issues, errors)
+  return !issues.hasIssues
+}
+
+const addToErrors = (issues: PayloadIssueBag, errors: ErrorBag): void => {
   for (const issue of issues.list) {
     // Sheet only, never a row.
     //

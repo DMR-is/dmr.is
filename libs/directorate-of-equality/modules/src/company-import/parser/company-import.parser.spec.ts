@@ -223,6 +223,59 @@ describe('company-import parser', () => {
     expect(result.rows.map((r) => r.nationalId)).toEqual([kt1, kt2])
   })
 
+  it('rejects a row whose text is too long, naming the column', async () => {
+    const result = await parseCompanyImport(
+      await buildBook([
+        row({ name: 'N'.repeat(257) }),
+        row({ kt: kt2, address: 'A'.repeat(256) }),
+      ]),
+    )
+
+    expect(result.errors).toEqual([
+      {
+        row: 2,
+        nationalId: kt1,
+        reason: 'NAFN is longer than 256 characters',
+      },
+    ])
+    expect(result.rows.map((r) => r.nationalId)).toEqual([kt2])
+  })
+
+  it('rejects an ISAT cell too long to read whole, though its digits fit', async () => {
+    const result = await parseCompanyImport(
+      await buildBook([row({ isat: `4939${'x'.repeat(5000)}0` })]),
+    )
+
+    expect(result.rows).toEqual([])
+    expect(result.errors).toEqual([
+      {
+        row: 2,
+        nationalId: kt1,
+        reason: 'ISAT is longer than 256 characters',
+      },
+    ])
+  })
+
+  it('applies no row of a duplicated kennitala when one of them is too long', async () => {
+    const result = await parseCompanyImport(
+      await buildBook([row({ name: 'N'.repeat(257) }), row()]),
+    )
+
+    expect(result.rows).toEqual([])
+    expect(result.errors.map((e) => e.reason)).toEqual([
+      'NAFN is longer than 256 characters',
+      'Duplicate kennitala in file — no row applied',
+    ])
+  })
+
+  it('quotes only the start of a long invalid kennitala', async () => {
+    const result = await parseCompanyImport(
+      await buildBook([row({ kt: 'x'.repeat(300) })]),
+    )
+
+    expect(result.errors[0].nationalId).toBe(`${'x'.repeat(100)}…`)
+  })
+
   it('throws on a missing required header', async () => {
     const badHeader = ['TEKJUAR', 'NAFN', 'LAUNAFLOKKUR'] // no KENNITALA
     await expect(

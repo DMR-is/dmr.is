@@ -7,6 +7,7 @@ import {
 import { ReportCriterionTypeEnum } from '../../report-criterion/models/report-criterion.model'
 import { computeRegularWages } from '../../report-employee/models/report-employee.model'
 import {
+  ParsedCriterionDto,
   ParsedReportDto,
   ParsedRoleDto,
 } from '../../report-excel/dto/parsed-report.dto'
@@ -133,20 +134,69 @@ const subPairKey = (criterionTitle: string, subTitle: string) =>
  * both preview and submit.
  */
 export function assertWithinCapacity(parsed: ParsedReportDto): void {
+  const issues = new PayloadIssueBag()
+  collectCapacityIssues(parsed, issues)
+  if (issues.hasIssues) {
+    throw new BadRequestException(issues.messages.slice(0, 1))
+  }
+}
+
+/** The limits behind {@link assertWithinCapacity}, for a caller with a list. */
+export function collectCapacityIssues(
+  parsed: ParsedReportDto,
+  issues: PayloadIssueBag,
+): void {
   if (parsed.criteria.length > MAX_CRITERIA) {
-    throw new BadRequestException([
+    issues.add(
+      PayloadIssueScope.CRITERIA,
       `Að hámarki ${MAX_CRITERIA} viðmið eru leyfð; fjöldi var ${parsed.criteria.length}`,
-    ])
+    )
   }
   if (parsed.roles.length > MAX_ROLES) {
-    throw new BadRequestException([
+    issues.add(
+      PayloadIssueScope.ROLES,
       `Að hámarki ${MAX_ROLES} störf eru leyfð; fjöldi var ${parsed.roles.length}`,
-    ])
+    )
   }
   if (parsed.employees.length > MAX_EMPLOYEES) {
-    throw new BadRequestException([
+    issues.add(
+      PayloadIssueScope.EMPLOYEES,
       `Að hámarki ${MAX_EMPLOYEES} starfsmenn eru leyfðir; fjöldi var ${parsed.employees.length}`,
-    ])
+    )
+  }
+}
+
+/** The limits on sub-criteria: per criterion, in total, and personal ones. */
+export function collectSubCriteriaCapacityIssues(
+  criteria: ReadonlyArray<ParsedCriterionDto>,
+  issues: PayloadIssueBag,
+): void {
+  let total = 0
+  let personal = 0
+  for (const { title, type, subCriteria } of criteria) {
+    if (subCriteria.length > MAX_SUB_CRITERIA_PER_CRITERION) {
+      issues.add(
+        PayloadIssueScope.SUB_CRITERIA,
+        `Viðmið „${title}“ er með ${subCriteria.length} undirviðmið; að hámarki ${MAX_SUB_CRITERIA_PER_CRITERION} eru leyfð á hvert viðmið`,
+      )
+    }
+    total += subCriteria.length
+    if (type === ReportCriterionTypeEnum.PERSONAL) {
+      personal += subCriteria.length
+    }
+  }
+
+  if (total > MAX_TOTAL_SUB_CRITERIA) {
+    issues.add(
+      PayloadIssueScope.SUB_CRITERIA,
+      `Að hámarki ${MAX_TOTAL_SUB_CRITERIA} undirviðmið eru leyfð samtals; fjöldi var ${total}`,
+    )
+  }
+  if (personal > MAX_PERSONAL_SUB_CRITERIA) {
+    issues.add(
+      PayloadIssueScope.SUB_CRITERIA,
+      `Að hámarki ${MAX_PERSONAL_SUB_CRITERIA} persónubundin undirviðmið eru leyfð; fjöldi var ${personal}`,
+    )
   }
 }
 
@@ -188,8 +238,6 @@ export function collectParsedPayloadIntegrity(
   // silently comes out low.
   const knownSubKeys = new Set<string>()
   const criterionTitles = new Set<string>()
-  let totalSubCriteria = 0
-  let personalSubCriteria = 0
   for (const criterion of parsed.criteria) {
     if (criterionTitles.has(criterion.title)) {
       issues.add(
@@ -198,17 +246,6 @@ export function collectParsedPayloadIntegrity(
       )
     }
     criterionTitles.add(criterion.title)
-
-    if (criterion.subCriteria.length > MAX_SUB_CRITERIA_PER_CRITERION) {
-      issues.add(
-        PayloadIssueScope.SUB_CRITERIA,
-        `Viðmið „${criterion.title}“ er með ${criterion.subCriteria.length} undirviðmið; að hámarki ${MAX_SUB_CRITERIA_PER_CRITERION} eru leyfð á hvert viðmið`,
-      )
-    }
-    totalSubCriteria += criterion.subCriteria.length
-    if (criterion.type === ReportCriterionTypeEnum.PERSONAL) {
-      personalSubCriteria += criterion.subCriteria.length
-    }
 
     const subTitlesInCriterion = new Set<string>()
     for (const sub of criterion.subCriteria) {
@@ -254,18 +291,7 @@ export function collectParsedPayloadIntegrity(
     }
   }
 
-  if (totalSubCriteria > MAX_TOTAL_SUB_CRITERIA) {
-    issues.add(
-      PayloadIssueScope.SUB_CRITERIA,
-      `Að hámarki ${MAX_TOTAL_SUB_CRITERIA} undirviðmið eru leyfð samtals; fjöldi var ${totalSubCriteria}`,
-    )
-  }
-  if (personalSubCriteria > MAX_PERSONAL_SUB_CRITERIA) {
-    issues.add(
-      PayloadIssueScope.SUB_CRITERIA,
-      `Að hámarki ${MAX_PERSONAL_SUB_CRITERIA} persónubundin undirviðmið eru leyfð; fjöldi var ${personalSubCriteria}`,
-    )
-  }
+  collectSubCriteriaCapacityIssues(parsed.criteria, issues)
 
   // Assignments that name a step the criteria tree does not contain. The
   // completeness question — every required assignment PRESENT — is the
