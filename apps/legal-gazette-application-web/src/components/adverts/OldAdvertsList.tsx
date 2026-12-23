@@ -8,7 +8,8 @@ import { Pagination } from '@dmr.is/ui/components/island-is/Pagination'
 import { Stack } from '@dmr.is/ui/components/island-is/Stack'
 import { PagingTotalItemsText } from '@dmr.is/ui/components/PagingTotaItemsText/PagingTotalItemsText'
 
-import { Paging } from '../../gen/fetch'
+import { Paging } from '#src/gen/fetch/index'
+
 import { AdvertCard, AdvertCardData } from './AdvertCard'
 
 type Props = {

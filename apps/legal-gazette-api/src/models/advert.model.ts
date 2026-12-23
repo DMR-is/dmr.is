@@ -16,8 +16,8 @@ import { InternalServerErrorException } from '@nestjs/common'
 
 import { getLogger } from '@dmr.is/logging'
 import { ParanoidModel, ParanoidTable } from '@dmr.is/shared-models-base'
-import { cleanLegalGazetteLegacyHtml } from '@dmr.is/utils-server/cleanLegacyHtml'
 import { getHtmlTextLength } from '@dmr.is/utils-server/serverUtils'
+import { cleanLegalGazetteLegacyHtml } from '@dmr.is/utils-shared/html/cleanLegacyHtml'
 
 import { LegalGazetteModels } from '../core/constants'
 import { AdvertTemplateType } from '../core/enums/advert-template-type.enum'

@@ -8,7 +8,8 @@ import { Text } from '@dmr.is/ui/components/island-is/Text'
 import { Table } from '@dmr.is/ui/components/Tables/Table'
 import { formatDate } from '@dmr.is/utils-shared/format/date'
 
-import { ChangeLogAction } from '../../gen/fetch'
+import { ChangeLogAction } from '#src/gen/fetch/index'
+
 import * as styles from './CategoryTypeTree.css'
 import {
   buildTitleResolver,

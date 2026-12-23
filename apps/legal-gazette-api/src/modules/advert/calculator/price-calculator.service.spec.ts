@@ -8,11 +8,12 @@ import { Test, TestingModule } from '@nestjs/testing'
 import { getApplicationPreview } from '@dmr.is/legal-gazette-html'
 import { LOGGER_PROVIDER } from '@dmr.is/logging'
 
-import { StatusIdEnum } from '../../../core/enums/status.enum'
-import { AdvertModel } from '../../../models/advert.model'
-import { TBRCompanySettingsModel } from '../../../models/tbr-company-settings.model'
-import { TypeIdEnum, TypeModel } from '../../../models/type.model'
-import { IApplicationService } from '../../applications/application.service.interface'
+import { StatusIdEnum } from '#src/core/enums/status.enum'
+import { AdvertModel } from '#src/models/advert.model'
+import { TBRCompanySettingsModel } from '#src/models/tbr-company-settings.model'
+import { TypeIdEnum, TypeModel } from '#src/models/type.model'
+import { IApplicationService } from '#src/modules/applications/application.service.interface'
+
 import { PriceCalculatorService } from './price-calculator.service'
 // Mock Kennitala module
 jest.mock('kennitala')

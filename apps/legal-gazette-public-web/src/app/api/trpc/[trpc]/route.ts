@@ -1,7 +1,7 @@
 import { NextRequest } from 'next/server'
 
-import { appRouter } from '../../../../lib/trpc/server/routers/_app'
-import { createTRPCContext } from '../../../../lib/trpc/server/trpc'
+import { appRouter } from '#src/lib/trpc/server/routers/_app'
+import { createTRPCContext } from '#src/lib/trpc/server/trpc'
 
 import { fetchRequestHandler } from '@trpc/server/adapters/fetch'
 

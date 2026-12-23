@@ -1,4 +1,5 @@
-import { AdvertVersionEnum } from '../../../core/enums/advert-version.enum'
+import { AdvertVersionEnum } from '#src/core/enums/advert-version.enum'
+
 import {
   AdvertPublicationDetailedDto,
   GetCombinedHTMLDto,

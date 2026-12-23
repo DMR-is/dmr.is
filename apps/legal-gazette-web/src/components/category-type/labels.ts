@@ -1,4 +1,4 @@
-import { ChangeLogAction } from '../../gen/fetch'
+import { ChangeLogAction } from '#src/gen/fetch/index'
 
 export const changeLogActionLabels: Record<ChangeLogAction, string> = {
   [ChangeLogAction.CREATE]: 'Stofnað',

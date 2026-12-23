@@ -9,11 +9,12 @@ import {
   getSearchAnalyticsOverviewMock,
   getSearchAnalyticsQueriesMock,
   getSearchAnalyticsTrendsMock,
-} from '../../../search-analytics/mock-data'
+} from '#src/lib/search-analytics/mock-data'
 import {
   SearchAnalyticsInterval,
   SearchAnalyticsQueryTableType,
-} from '../../../search-analytics/types'
+} from '#src/lib/search-analytics/types'
+
 import { protectedProcedure, router } from '../trpc'
 
 const useSearchAnalyticsMocks = process.env.NODE_ENV !== 'production'

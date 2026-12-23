@@ -1,6 +1,7 @@
 import * as z from 'zod'
 
-import { TBRTransactionStatus, TBRTransactionType } from '../../../../gen/fetch'
+import { TBRTransactionStatus, TBRTransactionType } from '#src/gen/fetch/index'
+
 import { protectedProcedure, router } from '../trpc'
 
 const getPaymentsInput = z.object({

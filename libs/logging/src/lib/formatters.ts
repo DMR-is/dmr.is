@@ -1,16 +1,30 @@
 import { MESSAGE } from 'triple-beam'
 import { format } from 'winston'
 
-import { maskNationalId, maskPiiInObject } from './maskNationalId'
+import { createPiiReplacer, maskPii } from '@dmr.is/utils-shared/pii/maskPii'
 
 const messageSymbol = MESSAGE as unknown as string
 
-export const maskNationalIdFormatter = format((info) => {
-  // Mask national IDs in the log message string
-  info[messageSymbol] = maskNationalId(info[messageSymbol])
+const json = format.json()
 
-  // Mask PII in metadata objects (nationalId, kennitala, ssn, national_id fields)
-  const maskedInfo = maskPiiInObject(info)
+// Supplying a replacer replaces logform's default one, which writes a BigInt
+// as a string (logform/json.js), so keep that before masking.
+const createJsonReplacer = () => {
+  const mask = createPiiReplacer()
+  return (key: string, value: unknown) =>
+    mask(key, typeof value === 'bigint' ? value.toString() : value)
+}
 
-  return maskedInfo
+// Masks while serialising, never the finished line: masking the line would
+// also hit numbers shaped like national IDs and break the JSON. logform's json
+// format reads the replacer at transform time, so each line gets a fresh one
+// and the replacer's per-line state never carries over.
+export const maskedJsonFormatter = format((info) =>
+  json.transform(info, { replacer: createJsonReplacer() }),
+)
+
+// The development line is not JSON, so masking the rendered text is safe.
+export const maskRenderedLineFormatter = format((info) => {
+  info[messageSymbol] = maskPii(info[messageSymbol])
+  return info
 })

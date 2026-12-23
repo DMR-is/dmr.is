@@ -1,9 +1,9 @@
 import { GridContainer } from '@dmr.is/ui/components/island-is/GridContainer'
 
-import { CreateCommonAdvertModal } from '../../../../../components/create-advert/modals/CreateCommonAdvertModal'
-import { CreateBankruptcyAdvertModal } from '../../../../../components/create-advert/modals/CreateRecallBankruptcyAdvertModal'
-import { CreateDeceasedAdvertModal } from '../../../../../components/create-advert/modals/CreateRecallDeceasedAdvertModal'
-import { RitstjornHero } from '../../../../../components/ritstjorn/Hero'
+import { CreateCommonAdvertModal } from '#src/components/create-advert/modals/CreateCommonAdvertModal'
+import { CreateBankruptcyAdvertModal } from '#src/components/create-advert/modals/CreateRecallBankruptcyAdvertModal'
+import { CreateDeceasedAdvertModal } from '#src/components/create-advert/modals/CreateRecallDeceasedAdvertModal'
+import { RitstjornHero } from '#src/components/ritstjorn/Hero'
 
 export const dynamicParams = false
 

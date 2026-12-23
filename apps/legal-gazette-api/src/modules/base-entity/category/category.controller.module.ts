@@ -1,7 +1,8 @@
 import { Module } from '@nestjs/common'
 import { SequelizeModule } from '@nestjs/sequelize'
 
-import { CategoryModel } from '../../../models/category.model'
+import { CategoryModel } from '#src/models/category.model'
+
 import { CategoryController } from './category.controller'
 
 @Module({

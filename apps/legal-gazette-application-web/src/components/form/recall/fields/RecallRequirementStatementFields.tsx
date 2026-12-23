@@ -12,9 +12,9 @@ import {
 import { GridColumn } from '@dmr.is/ui/components/island-is/GridColumn'
 import { GridRow } from '@dmr.is/ui/components/island-is/GridRow'
 
-import { useUpdateApplication } from '../../../../hooks/useUpdateApplication'
-import { InputController } from '../../controllers/InputController'
-import { SelectController } from '../../controllers/SelectController'
+import { InputController } from '#src/components/form/controllers/InputController'
+import { SelectController } from '#src/components/form/controllers/SelectController'
+import { useUpdateApplication } from '#src/hooks/useUpdateApplication'
 
 export const RecallRequirementStatementFields = () => {
   const { getValues, setValue, watch } =

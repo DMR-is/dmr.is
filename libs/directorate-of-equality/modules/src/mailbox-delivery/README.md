@@ -7,9 +7,17 @@ SendDocToIslandIs. Each delivery is one row in `mailbox_delivery`.
 Three callers, all in doe-api: the notice dispatcher (`notice-dispatch/`, the
 submission receipt and the approval and denial letters, from `notice_outbox`),
 the deadline-reminder task, and the company-register message send
-(`company-email/`, kind `COMPANY_MESSAGE`, keyed on the batch id).
+(`company-email/`, kind `COMPANY_MESSAGE_SALARY` or `COMPANY_MESSAGE_EQUALITY` by the
+batch's `report_type`, keyed on the batch id; `COMPANY_MESSAGE` for a batch from before
+21 Dec 2026).
 
-A `COMPANY_MESSAGE` key is called again only when a batch is resumed: the
+The two new message kinds each have their own case template (`EFTIRLIT-SKYRSLA`,
+`EFTIRLIT-J-AAETLUN`); the legacy `COMPANY_MESSAGE` keeps the equality-plan one.
+The case is left open, as for the report kinds: CreateCase finds-or-creates by kennitala
+and template, so a company's later messages of the same type go in the same case, and
+Jafnréttisstofa files the company's replies there (their choice, 21 Dec 2026).
+
+A company-message key is called again only when a batch is resumed: the
 `CompanyEmailResumeTask` (doe-api, every five minutes) finishes a QUEUED or
 SENDING batch whose process left it, by its `company_email.heartbeat_at`, under
 the same keys, one batch per run and only batches from the last 24 hours. An
@@ -18,10 +26,16 @@ again as a new one: new keys file a second letter for every company it reached.
 Once a batch has walked its rows nothing calls its keys again. A FAILED one was never accepted by
 island.is, so the admin may send the message again as a new batch. An UNCERTAIN
 or exhausted one is recorded on the recipient row as `MAILBOX_UNCONFIRMED`:
-check One first, and settle it SENT here if the letter is there. Settling it
-changes only this row: the recipient row and the company's timeline entry stay
-unconfirmed. Re-arming one or settling it NOT_SENT sends nothing, since no
-caller will use the key again.
+check One first, then settle the delivery. Settled through
+`POST /api/v1/notice-issues/deliveries/<id>/reconcile` (Tilkynningar does not
+list company messages), the recipient row and the company's timeline are settled
+too. If either follow-up write fails, reconciliation still succeeds. Check the
+error log and repair what is missing; a recipient row that was not settled has
+no timeline entry either. The route refuses an exhausted delivery with no filed
+document; fix its recipient row by hand. Settled with the SQL under
+[Reconciling an UNCERTAIN row](#reconciling-an-uncertain-row), only the delivery
+changes. Re-arming one or settling it NOT_SENT sends nothing, since no caller
+will use the key again.
 
 A company gets a letter only when all three hold:
 
@@ -33,20 +47,23 @@ A company gets a letter only when all three hold:
    dev it names only Jafnréttisstofa's own kennitala.
 3. The kind has a case template and a valid island.is Category/Type in
    `mailbox-delivery.kinds.ts`. Every kind in use has both (`SKYRSLA` salary,
-   `J-AAETLUN` equality, confirmed by Jafnréttisstofa 30 Sep 2026; Atvinna /
-   Tilkynning, chosen 26 Nov 2026). `OVERDUE_NOTICE` and `FINES_PRECURSOR`
+   `J-AAETLUN` equality, confirmed by Jafnréttisstofa 30 Sep 2026;
+   `EFTIRLIT-SKYRSLA` and `EFTIRLIT-J-AAETLUN` for company messages, created
+   17 Dec 2026; Atvinna / Tilkynning, chosen 26 Nov 2026). `OVERDUE_NOTICE` and `FINES_PRECURSOR`
    have neither: nothing sends them yet. A kind without them answers
    `UNCONFIGURED`, logged at error, before it writes a row. (A delivery whose
    template is unset after it reached One, by a rollback, answers as its row
    stands instead; see [Statuses](#statuses).) The dispatcher holds the notice without counting an
    attempt, and the reminder task emails the reminder instead.
 
-A company failing 1 or 2 is treated as though mailbox delivery were off: the
+For notices and reminders, a company failing 1 or 2 is treated as though mailbox delivery were off: the
 dispatcher emails approvals and denials and holds receipts, and the reminder
 task emails. Callers ask `isMailboxOpenFor` (or read `mailboxAllowlist` once
 per batch); `deliverToMailbox` checks both again and answers `DISABLED`. The
 flag is checked here, not in the OneSystems client: the client is not gated,
-so any new consumer of the client must go through this service.
+so any new consumer of the client must go through this service. Company
+messages never fall back to email: see "Company-register messages" in
+[the DoE database README](../../../../../apps/directorate-of-equality-api/db/README.md#mailbox-delivery-islandis-pósthólf-via-onesystems).
 
 A quarantined company (`company.quarantined`) gets nothing: `deliverToMailbox`
 returns `QUARANTINED` before it writes a row, and the next call with the same

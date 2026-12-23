@@ -9,11 +9,11 @@ import { GridRow } from '@dmr.is/ui/components/island-is/GridRow'
 import { Stack } from '@dmr.is/ui/components/island-is/Stack'
 import { toCalendarDateIso } from '@dmr.is/utils-shared/date/calendarDate'
 
-import { useUpdateApplication } from '../../../../hooks/useUpdateApplication'
-import { useTRPC } from '../../../../lib/trpc/client/trpc'
-import { DatePickerController } from '../../controllers/DatePickerController'
-import { InputController } from '../../controllers/InputController'
-import { SelectController } from '../../controllers/SelectController'
+import { DatePickerController } from '#src/components/form/controllers/DatePickerController'
+import { InputController } from '#src/components/form/controllers/InputController'
+import { SelectController } from '#src/components/form/controllers/SelectController'
+import { useUpdateApplication } from '#src/hooks/useUpdateApplication'
+import { useTRPC } from '#src/lib/trpc/client/trpc'
 
 export const RecallAdvertFields = () => {
   const trpc = useTRPC()

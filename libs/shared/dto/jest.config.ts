@@ -1,5 +1,5 @@
 export default {
-  displayName: 'dto',
+  displayName: 'shared-dto',
   preset: '../../../jest.preset.js',
   testEnvironment: 'node',
   transform: {

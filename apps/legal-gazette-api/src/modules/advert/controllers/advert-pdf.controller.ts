@@ -21,10 +21,11 @@ import { CurrentUser } from '@dmr.is/decorators'
 import { type DMRUser } from '@dmr.is/island-auth-nest/dmrUser'
 import { TokenJwtAuthGuard } from '@dmr.is/shared-modules'
 
-import { AdminAccess } from '../../../core/decorators/admin.decorator'
-import { AdvertVersionEnum } from '../../../core/enums/advert-version.enum'
-import { AuthorizationGuard } from '../../../core/guards/authorization.guard'
-import { PublicWebScopes } from '../../../core/guards/scope-guards/scopes.decorator'
+import { AdminAccess } from '#src/core/decorators/admin.decorator'
+import { AdvertVersionEnum } from '#src/core/enums/advert-version.enum'
+import { AuthorizationGuard } from '#src/core/guards/authorization.guard'
+import { PublicWebScopes } from '#src/core/guards/scope-guards/scopes.decorator'
+
 import { PdfService } from '../pdf/pdf.service'
 import { IPublicationService } from '../publications/publication.service.interface'
 

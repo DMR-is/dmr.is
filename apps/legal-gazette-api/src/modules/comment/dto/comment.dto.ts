@@ -2,7 +2,7 @@ import { ApiProperty } from '@nestjs/swagger'
 
 import { ApiString } from '@dmr.is/decorators'
 
-import { CommentDto } from '../../../models/comment.dto'
+import { CommentDto } from '#src/models/comment.dto'
 
 export class GetCommentsDto {
   @ApiProperty({ type: [CommentDto] })

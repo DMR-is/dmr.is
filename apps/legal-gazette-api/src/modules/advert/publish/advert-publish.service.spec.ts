@@ -10,10 +10,11 @@ import { Test, TestingModule } from '@nestjs/testing'
 
 import { LOGGER_PROVIDER } from '@dmr.is/logging'
 
-import { LegalGazetteEvents, SYSTEM_ACTOR } from '../../../core/constants'
-import { AdvertModel } from '../../../models/advert.model'
-import { AdvertPublicationModel } from '../../../models/advert-publication.model'
-import { StatusIdEnum } from '../../../models/status.model'
+import { LegalGazetteEvents, SYSTEM_ACTOR } from '#src/core/constants'
+import { AdvertModel } from '#src/models/advert.model'
+import { AdvertPublicationModel } from '#src/models/advert-publication.model'
+import { StatusIdEnum } from '#src/models/status.model'
+
 import { AdvertPublishService } from './advert-publish.service'
 const createMockLogger = () => ({
   info: jest.fn(),

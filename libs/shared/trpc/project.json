@@ -3,14 +3,15 @@
   "$schema": "../../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "libs/shared/trpc/src",
   "projectType": "library",
-  "tags": [],
+  "tags": ["scope:shared", "runtime:mixed", "type:platform"],
+  "metadata": {
+    "description": "tRPC and React Query client setup, server-side prefetch helpers and error handling, used by every Next.js web app."
+  },
   "targets": {
     "tsc": {
       "executor": "nx:run-commands",
       "options": {
-        "commands": ["tsc -p tsconfig.lib.json --noEmit"],
-        "cwd": "libs/shared/trpc",
-        "forwardAllArgs": false
+        "commands": ["tsc -p tsconfig.lib.json --noEmit"]
       }
     },
     "lint": {

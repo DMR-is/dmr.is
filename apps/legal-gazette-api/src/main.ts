@@ -8,6 +8,7 @@ import { logger } from '@dmr.is/logging'
 
 import { AppModule } from './app/app.module'
 import { applyApiRouting, GLOBAL_PREFIX } from './api-routing'
+import { applyBodyLimits } from './body-limits'
 import { setupSwaggerDocument } from './setupSwaggerDocument'
 import { SWAGGER_CONFIG } from './swagger.config'
 
@@ -19,6 +20,8 @@ async function bootstrap() {
       instance: logger,
     }),
   })
+
+  applyBodyLimits(app)
 
   app.useGlobalPipes(
     new ValidationPipe({

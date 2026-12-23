@@ -3,7 +3,10 @@
   "$schema": "../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "apps/official-journal-admin-api/src",
   "projectType": "application",
-  "tags": [],
+  "tags": ["scope:ojoi", "runtime:server", "type:app"],
+  "metadata": {
+    "description": "NestJS admin API for Official Journal editors, serving official-journal-web."
+  },
   "targets": {
     "tsc": {
       "executor": "nx:run-commands",
@@ -11,9 +14,7 @@
         "commands": [
           "tsc -p tsconfig.app.json --noEmit",
           "tsc -p tsconfig.spec.json --noEmit"
-        ],
-        "cwd": "apps/official-journal-admin-api",
-        "forwardAllArgs": false
+        ]
       }
     },
     "build": {
@@ -56,10 +57,6 @@
     },
     "test": {
       "executor": "@nx/jest:jest",
-      "outputs": ["{workspaceRoot}/coverage/{projectRoot}"],
-      "options": {
-        "jestConfig": "apps/official-journal-admin-api/jest.config.ts"
-      },
       "inputs": [
         "default",
         "^production",
@@ -68,15 +65,7 @@
       ]
     },
     "container": {
-      "executor": "@nx-tools/nx-container:build",
-      "dependsOn": ["build"],
-      "options": {
-        "engine": "docker",
-        "metadata": {
-          "load": true
-        },
-        "file": "apps/official-journal-admin-api/Dockerfile"
-      }
+      "executor": "@nx-tools/nx-container:build"
     }
   }
 }

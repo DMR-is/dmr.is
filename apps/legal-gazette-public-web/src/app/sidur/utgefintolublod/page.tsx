@@ -4,7 +4,7 @@ import { GridContainer } from '@dmr.is/ui/components/island-is/GridContainer'
 import { GridRow } from '@dmr.is/ui/components/island-is/GridRow'
 import { Text } from '@dmr.is/ui/components/island-is/Text'
 
-import { SearchIssuesPage } from '../../../components/client-components/search-issues-page/SearchIssuesPage'
+import { SearchIssuesPage } from '#src/components/client-components/search-issues-page/SearchIssuesPage'
 
 export default function Page() {
   return (

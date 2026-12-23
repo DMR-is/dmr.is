@@ -1,7 +1,8 @@
 import { type DMRUser } from '@dmr.is/island-auth-nest/dmrUser'
 import { PagingQuery } from '@dmr.is/shared-dto'
 
-import { SubscriberDto } from '../../models/subscriber.model'
+import { SubscriberDto } from '#src/models/subscriber.model'
+
 import {
   CreateSubscriberAdminDto,
   GetSubscribersWithPagingResponse,

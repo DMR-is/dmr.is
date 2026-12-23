@@ -343,12 +343,12 @@ describe('CompanyService', () => {
       findOne.mockResolvedValue(null)
       getEntityByNationalId.mockResolvedValue({
         entity: makeRegistryEntity({
-          kennitala: '9901234567',
+          kennitala: '9999999999',
           nafn: 'Afskráð ehf.',
         }),
       })
       getLegalEntityByNationalId.mockResolvedValue({
-        nationalId: '9901234567',
+        nationalId: '9999999999',
         name: 'Afskráð ehf.',
         status: 'Afskráð',
         deregistration: { deregistered: true },
@@ -359,7 +359,7 @@ describe('CompanyService', () => {
       create.mockResolvedValue(makeCompanyModel({ id: 'company-5' }))
       findOneOrThrow.mockResolvedValue(makeCompanyModel({ id: 'company-5' }))
 
-      await service.getOrCreateByNationalId('9901234567')
+      await service.getOrCreateByNationalId('9999999999')
 
       const createArg = create.mock.calls[0][0]
       expect(createArg.sector).toBe(CompanySectorEnum.FYRIRTAEKI)
@@ -372,7 +372,7 @@ describe('CompanyService', () => {
       getEntityByNationalId.mockResolvedValue({ entity: null })
 
       await expect(
-        service.getOrCreateByNationalId('8801234567'),
+        service.getOrCreateByNationalId('8888888888'),
       ).rejects.toThrow(NotFoundException)
 
       expect(create).not.toHaveBeenCalled()

@@ -8,10 +8,7 @@ import {
   toReykjavikDateTimeIso,
 } from '@dmr.is/utils-shared/date/calendarDate'
 
-import {
-  MAX_SELECTABLE_YEAR,
-  MIN_SELECTABLE_YEAR,
-} from '../../../lib/constants'
+import { MAX_SELECTABLE_YEAR, MIN_SELECTABLE_YEAR } from '#src/lib/constants'
 
 type Props = UseControllerProps & {
   label: string

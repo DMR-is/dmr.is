@@ -12,10 +12,10 @@ import { Input } from '@dmr.is/ui/components/island-is/Input'
 import { toast } from '@dmr.is/ui/components/island-is/ToastContainer'
 import { Modal } from '@dmr.is/ui/components/Modal/Modal'
 
-import { CreateCommunicationChannelDto } from '../../gen/fetch'
-import { useToggle } from '../../hooks/useToggle'
-import { useTRPC } from '../../lib/trpc/client/trpc'
-import { AdvertDetails } from '../../lib/trpc/types'
+import { CreateCommunicationChannelDto } from '#src/gen/fetch/index'
+import { useToggle } from '#src/hooks/useToggle'
+import { useTRPC } from '#src/lib/trpc/client/trpc'
+import { AdvertDetails } from '#src/lib/trpc/types'
 
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 

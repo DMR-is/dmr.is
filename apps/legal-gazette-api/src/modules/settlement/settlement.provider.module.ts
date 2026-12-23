@@ -1,7 +1,8 @@
 import { Module } from '@nestjs/common'
 import { SequelizeModule } from '@nestjs/sequelize'
 
-import { SettlementModel } from '../../models/settlement.model'
+import { SettlementModel } from '#src/models/settlement.model'
+
 import { SettlementService } from './settlement.service'
 import { ISettlementService } from './settlement.service.interface'
 

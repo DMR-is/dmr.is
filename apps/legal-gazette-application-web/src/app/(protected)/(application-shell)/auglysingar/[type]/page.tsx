@@ -6,11 +6,7 @@ import { LinkV2 } from '@dmr.is/ui/components/island-is/LinkV2'
 import { Stack } from '@dmr.is/ui/components/island-is/Stack'
 import { Text } from '@dmr.is/ui/components/island-is/Text'
 
-import {
-  ALLOWED_FORM_TYPES,
-  FormTypes,
-  PageRoutes,
-} from '../../../../../lib/constants'
+import { ALLOWED_FORM_TYPES, FormTypes, PageRoutes } from '#src/lib/constants'
 
 export default async function ApplicationTypePage({
   params,

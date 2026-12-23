@@ -4,7 +4,8 @@ import { createRoot } from 'react-dom/client'
 
 import { toast } from '@dmr.is/ui/components/island-is/ToastContainer'
 
-import { consumeRenewalConfirmed } from '../../../lib/renewal-confirmation'
+import { consumeRenewalConfirmed } from '#src/lib/renewal-confirmation'
+
 import { RegistrationButton } from './RegistrationButton'
 
 const mockUpdate = jest.fn()
@@ -13,7 +14,7 @@ const mockPurchase = jest.fn()
 jest.mock('next-auth/react', () => ({
   useSession: () => ({ update: mockUpdate }),
 }))
-jest.mock('../../../lib/trpc/client/trpc', () => ({
+jest.mock('#src/lib/trpc/client/trpc', () => ({
   useTRPC: () => ({
     createSubscription: { mutationOptions: (options: unknown) => options },
   }),

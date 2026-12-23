@@ -5,12 +5,13 @@ import { InjectModel } from '@nestjs/sequelize'
 
 import { type Logger, LOGGER_PROVIDER } from '@dmr.is/logging'
 
-import { SYSTEM_ACTOR } from '../../core/constants'
-import { AdvertModel } from '../../models/advert.model'
-import { CommentDto } from '../../models/comment.dto'
-import { CommentModel, CommentTypeEnum } from '../../models/comment.model'
-import { StatusIdEnum, StatusModel } from '../../models/status.model'
-import { UserModel } from '../../models/users.model'
+import { SYSTEM_ACTOR } from '#src/core/constants'
+import { AdvertModel } from '#src/models/advert.model'
+import { CommentDto } from '#src/models/comment.dto'
+import { CommentModel, CommentTypeEnum } from '#src/models/comment.model'
+import { StatusIdEnum, StatusModel } from '#src/models/status.model'
+import { UserModel } from '#src/models/users.model'
+
 import { ILGNationalRegistryService } from '../national-registry/national-registry.service.interface'
 import {
   CreateAddPublicationCommentDto,

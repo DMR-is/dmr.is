@@ -14,12 +14,13 @@ import { type DMRUser } from '@dmr.is/island-auth-nest/dmrUser'
 import { UUIDValidationPipe } from '@dmr.is/pipelines'
 import { TokenJwtAuthGuard } from '@dmr.is/shared-modules'
 
-import { AdminAccess } from '../../../core/decorators/admin.decorator'
-import { LGResponse } from '../../../core/decorators/lg-response.decorator'
-import { AuthorizationGuard } from '../../../core/guards/authorization.guard'
-import { AdvertDetailedDto } from '../../../models/advert.dto'
-import { IAdvertService } from '../../../modules/advert/advert.service.interface'
-import { UpdateAdvertDto } from '../../../modules/advert/dto/advert.dto'
+import { AdminAccess } from '#src/core/decorators/admin.decorator'
+import { LGResponse } from '#src/core/decorators/lg-response.decorator'
+import { AuthorizationGuard } from '#src/core/guards/authorization.guard'
+import { AdvertDetailedDto } from '#src/models/advert.dto'
+
+import { IAdvertService } from '../advert.service.interface'
+import { UpdateAdvertDto } from '../dto/advert.dto'
 
 @Controller({
   path: 'adverts/:id',

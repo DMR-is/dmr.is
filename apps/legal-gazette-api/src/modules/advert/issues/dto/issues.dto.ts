@@ -6,7 +6,7 @@ import { ApiProperty } from '@nestjs/swagger'
 import { ApiOptionalDateTime } from '@dmr.is/decorators'
 import { Paging, PagingQuery } from '@dmr.is/shared-dto'
 
-import { IssueDto } from '../../../../models/issues.model'
+import { IssueDto } from '#src/models/issues.model'
 
 export class GetIssuesDto {
   @ApiProperty({

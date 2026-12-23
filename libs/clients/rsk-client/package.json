@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@dmr.is/logging": "*",
+    "@dmr.is/utils-server": "*",
     "zod": "4.6.7"
   }
 }

@@ -10,9 +10,9 @@ import { LinkV2 } from '@dmr.is/ui/components/island-is/LinkV2'
 import { Stack } from '@dmr.is/ui/components/island-is/Stack'
 import { Text } from '@dmr.is/ui/components/island-is/Text'
 
-import { trpc } from '../../../lib/trpc/client/server'
-import { PublicationCard } from '../../client-components/cards/PublicationCard'
-import { BannerSearch } from '../../client-components/front-page/banner-search/BannerSearch'
+import { PublicationCard } from '#src/components/client-components/cards/PublicationCard'
+import { BannerSearch } from '#src/components/client-components/front-page/banner-search/BannerSearch'
+import { trpc } from '#src/lib/trpc/client/server'
 
 export const HomePage = async () => {
   const quickLinks: React.ComponentProps<typeof BannerSearch>['quickLinks'] = [

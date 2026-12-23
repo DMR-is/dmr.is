@@ -1,9 +1,10 @@
 import { forwardRef, Module } from '@nestjs/common'
 import { SequelizeModule } from '@nestjs/sequelize'
 
-import { ApplicationModel } from '../../models/application.model'
-import { CaseModel } from '../../models/case.model'
-import { CategoryModel } from '../../models/category.model'
+import { ApplicationModel } from '#src/models/application.model'
+import { CaseModel } from '#src/models/case.model'
+import { CategoryModel } from '#src/models/category.model'
+
 import { AdvertProviderModule } from '../advert/advert.provider.module'
 import { RecallApplicationProviderModule } from './recall/recall-application.provider.module'
 import { ApplicationService } from './application.service'

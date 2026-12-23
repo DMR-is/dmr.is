@@ -4,7 +4,7 @@ import { GridContainer } from '@dmr.is/ui/components/island-is/GridContainer'
 import { GridRow } from '@dmr.is/ui/components/island-is/GridRow'
 import { Text } from '@dmr.is/ui/components/island-is/Text'
 
-import { getSubscriptionFee } from '../../../lib/subscription-fee'
+import { getSubscriptionFee } from '#src/lib/subscription-fee'
 
 export default async function Page() {
   const fee = await getSubscriptionFee()

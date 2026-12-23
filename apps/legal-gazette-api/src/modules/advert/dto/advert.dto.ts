@@ -31,14 +31,15 @@ import {
   AdvertDetailedDto,
   AdvertDto,
   ExternalAdvertDto,
-} from '../../../models/advert.dto'
-import { AdvertTemplateType } from '../../../models/advert.model'
-import { CategoryDto } from '../../../models/category.model'
-import { StatusDto } from '../../../models/status.model'
-import { TypeDto } from '../../../models/type.model'
-import { CreateCommunicationChannelDto } from '../../communication-channel/dto/communication-channel.dto'
-import { CreateSettlementDto } from '../../settlement/dto/settlement.dto'
-import { QueryDto } from '../../shared/dto/query.dto'
+} from '#src/models/advert.dto'
+import { AdvertTemplateType } from '#src/models/advert.model'
+import { CategoryDto } from '#src/models/category.model'
+import { StatusDto } from '#src/models/status.model'
+import { TypeDto } from '#src/models/type.model'
+import { CreateCommunicationChannelDto } from '#src/modules/communication-channel/dto/communication-channel.dto'
+import { CreateSettlementDto } from '#src/modules/settlement/dto/settlement.dto'
+import { QueryDto } from '#src/modules/shared/dto/query.dto'
+
 import { CreateSignatureDto } from '../signature/dto/signature.dto'
 
 export class GetAdvertsDto {

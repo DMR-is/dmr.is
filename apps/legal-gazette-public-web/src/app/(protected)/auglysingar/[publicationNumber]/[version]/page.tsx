@@ -3,8 +3,8 @@ import { AdvertDisplay } from '@dmr.is/ui/components/AdvertDisplay/AdvertDisplay
 import { Breadcrumbs } from '@dmr.is/ui/components/island-is/Breadcrumbs'
 import { Stack } from '@dmr.is/ui/components/island-is/Stack'
 
-import { trpc } from '../../../../../lib/trpc/client/server'
-import { handlePublicationRedirects } from '../../../../../lib/utils/url-helpers'
+import { trpc } from '#src/lib/trpc/client/server'
+import { handlePublicationRedirects } from '#src/lib/utils/url-helpers'
 
 export const dynamic = 'force-dynamic'
 

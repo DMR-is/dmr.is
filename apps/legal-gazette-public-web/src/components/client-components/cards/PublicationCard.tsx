@@ -9,7 +9,7 @@ import { Stack } from '@dmr.is/ui/components/island-is/Stack'
 import { Tag } from '@dmr.is/ui/components/island-is/Tag'
 import { Text } from '@dmr.is/ui/components/island-is/Text'
 
-import { PublicationCardItem } from '../../../lib/trpc/types'
+import { PublicationCardItem } from '#src/lib/trpc/types'
 
 type Props = {
   publication: PublicationCardItem

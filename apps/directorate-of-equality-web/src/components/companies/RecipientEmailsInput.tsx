@@ -226,7 +226,10 @@ export const RecipientEmailsInput = ({
         // addresses, which the browser's own validation would flag as invalid.
         type="text"
         inputMode="email"
+        // Never autofilled: an address a password manager picks would become a
+        // recipient. 1Password ignores `autoComplete="off"` alone.
         autoComplete="off"
+        data-1p-ignore
         value={draft}
         /*
          * Never disabled, not even at the cap — the cap is reached by committing

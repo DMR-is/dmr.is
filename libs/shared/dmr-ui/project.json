@@ -1,27 +1,24 @@
 {
-  "name": "shared-dmr-ui",
+  "name": "ui",
   "$schema": "../../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "libs/shared/dmr-ui/src",
   "projectType": "library",
-  "tags": [],
+  "tags": ["scope:shared", "runtime:browser", "type:ui"],
+  "metadata": {
+    "description": "React component library built on island-ui, used by every Next.js web app and ui-lazy."
+  },
   "targets": {
     "tsc": {
       "executor": "nx:run-commands",
       "options": {
-        "commands": ["tsc -p tsconfig.lib.json --noEmit"],
-        "cwd": "libs/shared/dmr-ui",
-        "forwardAllArgs": false
+        "commands": ["tsc -p tsconfig.lib.json --noEmit"]
       }
     },
     "lint": {
       "executor": "@nx/eslint:lint"
     },
     "test": {
-      "executor": "@nx/jest:jest",
-      "outputs": ["{workspaceRoot}/coverage/{projectRoot}"],
-      "options": {
-        "jestConfig": "libs/shared/dmr-ui/jest.config.ts"
-      }
+      "executor": "@nx/jest:jest"
     }
   }
 }

@@ -5,11 +5,12 @@ import { formatNationalId } from '@dmr.is/utils-server/formatting'
 import { formatDate } from '@dmr.is/utils-server/serverUtils'
 import { numberFormat } from '@dmr.is/utils-shared/format/number'
 
-import { SYSTEM_ACTOR } from '../../../core/constants'
-import { AdvertTemplateType } from '../../../models/advert.model'
-import { StatusIdEnum } from '../../../models/status.model'
-import { IAdvertService } from '../../advert/advert.service.interface'
-import { ICommentService } from '../../comment/comment.service.interface'
+import { SYSTEM_ACTOR } from '#src/core/constants'
+import { AdvertTemplateType } from '#src/models/advert.model'
+import { StatusIdEnum } from '#src/models/status.model'
+import { IAdvertService } from '#src/modules/advert/advert.service.interface'
+import { ICommentService } from '#src/modules/comment/comment.service.interface'
+
 import {
   CreateAdditionalAnnouncementsDto,
   RegisterCompanyFirmaskraDto,

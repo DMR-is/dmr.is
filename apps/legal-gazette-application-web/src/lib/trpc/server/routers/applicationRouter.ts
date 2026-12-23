@@ -11,7 +11,8 @@ import {
   ApplicationTypeEnum,
   CreateApplicationApplicationTypeEnum,
   SortDirectionEnum,
-} from '../../../../gen/fetch'
+} from '#src/gen/fetch/index'
+
 import { protectedProcedure, router } from '../trpc'
 
 export const createApplicationSchema = z.enum(

@@ -16,11 +16,11 @@ import {
 } from '@dmr.is/utils-client/clientUtils'
 import { formatDate } from '@dmr.is/utils-shared/format/date'
 
-import { useAdvertSelection } from '../../hooks/useAdvertSelection'
-import { useBulkPublish } from '../../hooks/useBulkPublish'
-import { useFilterContext } from '../../hooks/useFilters'
-import { ritstjornTableMessages } from '../../lib/messages/ritstjorn/tables'
-import { useTRPC } from '../../lib/trpc/client/trpc'
+import { useAdvertSelection } from '#src/hooks/useAdvertSelection'
+import { useBulkPublish } from '#src/hooks/useBulkPublish'
+import { useFilterContext } from '#src/hooks/useFilters'
+import { ritstjornTableMessages } from '#src/lib/messages/ritstjorn/tables'
+import { useTRPC } from '#src/lib/trpc/client/trpc'
 
 import { useQuery } from '@tanstack/react-query'
 

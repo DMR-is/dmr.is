@@ -1,6 +1,7 @@
 import { Global, Module } from '@nestjs/common'
 
-import { UsersProviderModule } from '../../modules/users/users.provider.module'
+import { UsersProviderModule } from '#src/modules/users/users.provider.module'
+
 import { UserContextModule } from '../context/user/user-context.module'
 import { AuthorizationGuard } from './authorization.guard'
 

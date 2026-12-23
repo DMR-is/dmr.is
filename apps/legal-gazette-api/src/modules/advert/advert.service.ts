@@ -9,45 +9,48 @@ import { type DMRUser } from '@dmr.is/island-auth-nest/dmrUser'
 import { ApplicationTypeEnum } from '@dmr.is/legal-gazette-schemas'
 import { type Logger, LOGGER_PROVIDER } from '@dmr.is/logging'
 import { PagingQuery } from '@dmr.is/shared-dto'
-import { sanitizeLegalGazetteHtml } from '@dmr.is/utils-server/sanitizeLegalGazetteHtml'
 import {
   generatePaging,
   getLimitAndOffset,
 } from '@dmr.is/utils-server/serverUtils'
 
-import { LegalGazetteEvents } from '../../core/constants'
-import { lockAdvertRow, resolveTransaction } from '../../core/utils/advert-lock'
-import { assertAdvertEditable } from '../../core/utils/advert-status.util'
+import { LegalGazetteEvents } from '#src/core/constants'
+import { sanitizeLegalGazetteHtml } from '#src/core/html/sanitizeLegalGazetteHtml'
+import { lockAdvertRow, resolveTransaction } from '#src/core/utils/advert-lock'
+import { assertAdvertEditable } from '#src/core/utils/advert-status.util'
 import {
   feeQuantityForChange,
   isFeeQuantityFrozen,
   resolveFeeQuantity,
   warnOnZeroFeeQuantity,
-} from '../../core/utils/fee-quantity.util'
-import { idEquals } from '../../core/utils/id.util'
-import { AdvertDetailedDto } from '../../models/advert.dto'
-import { AdvertModel, AdvertTemplateType } from '../../models/advert.model'
-import { AdvertPublicationModel } from '../../models/advert-publication.model'
+} from '#src/core/utils/fee-quantity.util'
+import { idEquals } from '#src/core/utils/id.util'
+import { AdvertDetailedDto } from '#src/models/advert.dto'
+import { AdvertModel, AdvertTemplateType } from '#src/models/advert.model'
+import { AdvertPublicationModel } from '#src/models/advert-publication.model'
 import {
   type ApplicationAnswers,
   ApplicationModel,
   ApplicationStatusEnum,
-} from '../../models/application.model'
-import { CaseModel } from '../../models/case.model'
+} from '#src/models/application.model'
+import { CaseModel } from '#src/models/case.model'
 import {
   CategoryDefaultIdEnum,
   CategoryModel,
-} from '../../models/category.model'
-import { CommunicationChannelModel } from '../../models/communication-channel.model'
-import { SettlementModel } from '../../models/settlement.model'
-import { SignatureModel } from '../../models/signature.model'
+} from '#src/models/category.model'
+import { CommunicationChannelModel } from '#src/models/communication-channel.model'
+import { SettlementModel } from '#src/models/settlement.model'
+import { SignatureModel } from '#src/models/signature.model'
 import {
   DELETABLE_ADVERT_STATUS_IDS,
   StatusIdEnum,
   StatusModel,
-} from '../../models/status.model'
-import { TypeIdEnum, TypeModel } from '../../models/type.model'
-import { UserModel } from '../../models/users.model'
+} from '#src/models/status.model'
+import { TypeIdEnum, TypeModel } from '#src/models/type.model'
+import { UserModel } from '#src/models/users.model'
+
+import { ILGNationalRegistryService } from '../national-registry/national-registry.service.interface'
+import { ITypeCategoriesService } from '../type-categories/type-categories.service.interface'
 import {
   CreateAdvertInternalDto,
   GetAdvertsDto,
@@ -57,14 +60,12 @@ import {
   GetMyAdvertsDto,
   MyAdvertListItemDto,
   UpdateAdvertDto,
-} from '../../modules/advert/dto/advert.dto'
+} from './dto/advert.dto'
 import {
   CreateCommonAdvertAndApplicationDto,
   CreateRecallBankruptcyAdvertAndApplicationDto,
   CreateRecallDeceasedAdvertAndApplicationDto,
-} from '../../modules/advert/dto/advert-application.dto'
-import { ILGNationalRegistryService } from '../national-registry/national-registry.service.interface'
-import { ITypeCategoriesService } from '../type-categories/type-categories.service.interface'
+} from './dto/advert-application.dto'
 import { IAdvertService } from './advert.service.interface'
 
 // Search pattern constants

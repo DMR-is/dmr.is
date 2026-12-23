@@ -1,4 +1,5 @@
-import { CommentDto } from '../../models/comment.dto'
+import { CommentDto } from '#src/models/comment.dto'
+
 import {
   CreateAddPublicationCommentDto,
   CreateAssignCommentDto,

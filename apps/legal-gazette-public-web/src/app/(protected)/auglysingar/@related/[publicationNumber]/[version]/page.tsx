@@ -5,9 +5,9 @@ import {
   HydrateClient,
 } from '@dmr.is/trpc/client/server'
 
-import { RelatedPublicationsContainer } from '../../../../../../containers/RelatedPublicationsContainer'
-import { trpc } from '../../../../../../lib/trpc/client/server'
-import { handlePublicationRedirects } from '../../../../../../lib/utils/url-helpers'
+import { RelatedPublicationsContainer } from '#src/containers/RelatedPublicationsContainer'
+import { trpc } from '#src/lib/trpc/client/server'
+import { handlePublicationRedirects } from '#src/lib/utils/url-helpers'
 
 export const dynamic = 'force-dynamic'
 

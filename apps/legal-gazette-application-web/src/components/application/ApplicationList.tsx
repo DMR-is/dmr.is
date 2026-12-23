@@ -11,7 +11,8 @@ import { Stack } from '@dmr.is/ui/components/island-is/Stack'
 import { Text } from '@dmr.is/ui/components/island-is/Text'
 import { PagingTotalItemsText } from '@dmr.is/ui/components/PagingTotaItemsText/PagingTotalItemsText'
 
-import { ApplicationListItem, ApplicationsPaging } from '../../lib/trpc/types'
+import { ApplicationListItem, ApplicationsPaging } from '#src/lib/trpc/types'
+
 import { ApplicationCard } from './ApplicationCard'
 
 type Props = {

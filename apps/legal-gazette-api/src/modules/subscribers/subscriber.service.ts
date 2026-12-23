@@ -8,10 +8,11 @@ import { type DMRUser } from '@dmr.is/island-auth-nest/dmrUser'
 import { getSubscriptionEligibility } from '@dmr.is/legal-gazette-schemas'
 import { type Logger, LOGGER_PROVIDER } from '@dmr.is/logging'
 
-import { LegalGazetteEvents } from '../../core/constants'
-import { SubscriberDto, SubscriberModel } from '../../models/subscriber.model'
-import { MutationResponse } from '../../modules/shared/dto/mutation.dto'
+import { LegalGazetteEvents } from '#src/core/constants'
+import { SubscriberDto, SubscriberModel } from '#src/models/subscriber.model'
+
 import { PgAdvisoryLockService } from '../advert/tasks/lock.service'
+import { MutationResponse } from '../shared/dto/mutation.dto'
 import { SubscriberCreatedEvent } from './events/subscriber-created.event'
 import { ISubscriberService } from './subscriber.service.interface'
 

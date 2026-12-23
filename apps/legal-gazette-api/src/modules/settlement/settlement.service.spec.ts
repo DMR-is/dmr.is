@@ -4,9 +4,10 @@ import { Test, TestingModule } from '@nestjs/testing'
 
 import { LOGGER_PROVIDER } from '@dmr.is/logging'
 
-import { AdvertModel } from '../../models/advert.model'
-import { SettlementModel } from '../../models/settlement.model'
-import { StatusIdEnum } from '../../models/status.model'
+import { AdvertModel } from '#src/models/advert.model'
+import { SettlementModel } from '#src/models/settlement.model'
+import { StatusIdEnum } from '#src/models/status.model'
+
 import { UpdateSettlementDto } from './dto/settlement.dto'
 import { SettlementService } from './settlement.service'
 // ==========================================
@@ -305,7 +306,7 @@ describe('SettlementService - Status Protection', () => {
           liquidatorRecallStatementLocation: 'New Statement Location',
           liquidatorRecallStatementType: 'COURTHOUSE' as any,
           name: 'New Name',
-          nationalId: '9876543210',
+          nationalId: '0101302129',
           address: 'New Address',
           deadline: new Date('2024-12-31T23:59:59.000Z'),
           dateOfDeath: new Date('2023-06-15T00:00:00.000Z'),
@@ -320,7 +321,7 @@ describe('SettlementService - Status Protection', () => {
           liquidatorRecallStatementLocation: 'New Statement Location',
           liquidatorRecallStatementType: 'COURTHOUSE',
           name: 'New Name',
-          nationalId: '9876543210',
+          nationalId: '0101302129',
           address: 'New Address',
           declaredClaims: 5,
           type: 'ESTATE',

@@ -3,17 +3,16 @@
   "$schema": "../../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "libs/shared/auth/src",
   "projectType": "library",
-  "tags": [],
+  "tags": ["scope:shared", "runtime:mixed", "type:platform"],
+  "metadata": {
+    "description": "NextAuth identity-server configuration, token refresh, session-cookie middleware and logout helpers for every Next.js web app, trpc and ui."
+  },
   "targets": {
     "lint": {
       "executor": "@nx/eslint:lint"
     },
     "test": {
-      "executor": "@nx/jest:jest",
-      "outputs": ["{workspaceRoot}/coverage/{projectRoot}"],
-      "options": {
-        "jestConfig": "libs/shared/auth/jest.config.ts"
-      }
+      "executor": "@nx/jest:jest"
     },
     "tsc": {
       "executor": "nx:run-commands",
@@ -21,9 +20,7 @@
         "commands": [
           "tsc -p tsconfig.lib.json --noEmit",
           "tsc -p tsconfig.spec.json --noEmit"
-        ],
-        "cwd": "libs/shared/auth",
-        "forwardAllArgs": false
+        ]
       }
     }
   }

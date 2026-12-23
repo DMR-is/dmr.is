@@ -1,23 +1,24 @@
 /* eslint-disable no-console */
-import { maskNationalId } from './maskNationalId'
+import { createPiiReplacer, maskPii } from '@dmr.is/utils-shared/pii/maskPii'
+
 import type { LogEntry, Logger, LogLevel } from './types'
 
-// JSON.stringify drops an Error's message and stack (they aren't enumerable).
-// One replacer per log call: it tracks errors already written, so a cyclic
-// cause chain prints "[Circular]" instead of recursing until it overflows.
-const serializeErrors = () => {
-  const seen = new WeakSet<Error>()
+// Preserve Next's existing Error shape. JSON.stringify skips non-enumerable
+// fields such as message and stack, and an Error can be its own cause.
+const serializeForLog = () => {
+  const mask = createPiiReplacer()
+  const seenErrors = new WeakSet<Error>()
 
-  return (_key: string, value: unknown) => {
-    if (!(value instanceof Error)) return value
-    if (seen.has(value)) return '[Circular]'
-    seen.add(value)
+  return (key: string, value: unknown) => {
+    if (!(value instanceof Error)) return mask(key, value)
+    if (seenErrors.has(value)) return '[Circular]'
+    seenErrors.add(value)
 
     const { code, cause } = value as { code?: unknown; cause?: unknown }
     return {
       name: value.name,
-      message: maskNationalId(value.message),
-      ...(value.stack && { stack: maskNationalId(value.stack) }),
+      message: value.message,
+      ...(value.stack && { stack: value.stack }),
       ...(code !== undefined && { code }),
       ...(cause !== undefined && { cause }),
     }
@@ -51,7 +52,7 @@ class NextLogger implements Logger {
   ): string {
     const entry: LogEntry = {
       level,
-      message: maskNationalId(message),
+      message,
       timestamp: new Date().toISOString(),
       ...(this.category && {
         category: this.category,
@@ -62,13 +63,15 @@ class NextLogger implements Logger {
 
     // In production, output JSON
     if (process.env['NODE_ENV'] === 'production') {
-      return JSON.stringify(entry, serializeErrors())
+      return JSON.stringify(entry, serializeForLog())
     }
 
     // In development, use readable format
     const prefix = this.category ? `[${this.category}]` : ''
-    const metaStr = meta ? ` ${JSON.stringify(meta, serializeErrors())}` : ''
-    return `${entry.timestamp} ${prefix} ${level.toUpperCase()}: ${entry.message}${metaStr}`
+    const metaStr = meta ? ` ${JSON.stringify(meta, serializeForLog())}` : ''
+    return `${
+      entry.timestamp
+    } ${prefix} ${level.toUpperCase()}: ${maskPii(message)}${metaStr}`
   }
 
   private log(

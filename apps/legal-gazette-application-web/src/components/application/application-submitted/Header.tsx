@@ -5,8 +5,9 @@ import { Stack } from '@dmr.is/ui/components/island-is/Stack'
 import { Text } from '@dmr.is/ui/components/island-is/Text'
 import { amountFormat } from '@dmr.is/utils-shared/format/number'
 
-import { AddAdvertsToApplicationMenu } from '../../adverts/AddAdvertsToApplicationMenu'
-import { BackButton } from '../../back-button/BackButton'
+import { AddAdvertsToApplicationMenu } from '#src/components/adverts/AddAdvertsToApplicationMenu'
+import { BackButton } from '#src/components/back-button/BackButton'
+
 import * as styles from './Header.css'
 
 type Props = {

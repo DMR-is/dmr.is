@@ -46,7 +46,7 @@ export const OriginalCompare = ({ disclosure }: Props) => {
       const [{ default: getStructuredDiff }, { simpleSanitize }] =
         await Promise.all([
           import('@dmr.is/regulations-tools/structuredDiff-browser'),
-          import('@dmr.is/utils-server/cleanLegacyHtml'),
+          import('@dmr.is/utils-shared/html/cleanLegacyHtml'),
         ])
       const { diff } = getStructuredDiff(
         simpleSanitize(orignal) as HTMLText,

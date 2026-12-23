@@ -120,6 +120,19 @@ const NOTICE_CLASSIFICATION = {
   islandIsType: 'Tilkynning',
 } as const satisfies Partial<MailboxDeliveryKindConfig>
 
+/**
+ * The case templates for free-text messages from the company register, one
+ * per report type. Created in One by Jafnréttisstofa on 17 Dec 2026 and
+ * confirmed 21 Dec, because a message is not a report and should not be filed
+ * in a report's case. One names the case after the template, since CreateCase
+ * takes no case title (OneSystems, 18 Dec 2026). The case is left open, like
+ * the report kinds', so a company's later messages of the same type and its
+ * replies go in it; Jafnréttisstofa asked for that (21 Dec 2026). The same ⚠️
+ * applies as to the report templates.
+ */
+const SALARY_MESSAGE_CASE_TYPE: string | undefined = 'EFTIRLIT-SKYRSLA'
+const EQUALITY_MESSAGE_CASE_TYPE: string | undefined = 'EFTIRLIT-J-AAETLUN'
+
 const salary = { caseType: SALARY_CASE_TYPE, ...NOTICE_CLASSIFICATION }
 const equality = { caseType: EQUALITY_CASE_TYPE, ...NOTICE_CLASSIFICATION }
 
@@ -143,10 +156,17 @@ export const MAILBOX_DELIVERY_KINDS: MailboxDeliveryKindConfigs = {
   [MailboxDeliveryKindEnum.EQUALITY_REPORT_DENIED]: equality,
   [MailboxDeliveryKindEnum.SALARY_REPORT_DEADLINE_REMINDER]: salary,
   [MailboxDeliveryKindEnum.EQUALITY_REPORT_DEADLINE_REMINDER]: equality,
-  // Filed under the equality-plan template until Jafnréttisstofa has a
-  // template of its own for free messages (Jón, 8 Dec 2026): the first use is
-  // the recall of equality plans.
+  // Before the message templates, messages were filed under the equality-plan
+  // template. Kept for a batch from then that is resumed.
   [MailboxDeliveryKindEnum.COMPANY_MESSAGE]: equality,
+  [MailboxDeliveryKindEnum.COMPANY_MESSAGE_SALARY]: {
+    caseType: SALARY_MESSAGE_CASE_TYPE,
+    ...NOTICE_CLASSIFICATION,
+  },
+  [MailboxDeliveryKindEnum.COMPANY_MESSAGE_EQUALITY]: {
+    caseType: EQUALITY_MESSAGE_CASE_TYPE,
+    ...NOTICE_CLASSIFICATION,
+  },
 }
 
 /**

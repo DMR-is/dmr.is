@@ -3,10 +3,11 @@ import { Op } from 'sequelize'
 import { Injectable } from '@nestjs/common'
 import { InjectModel } from '@nestjs/sequelize'
 
-import { AdvertModel } from '../../../models/advert.model'
-import { AdvertPublicationModel } from '../../../models/advert-publication.model'
-import { CommentModel, CommentTypeEnum } from '../../../models/comment.model'
-import { StatusIdEnum } from '../../../models/status.model'
+import { AdvertModel } from '#src/models/advert.model'
+import { AdvertPublicationModel } from '#src/models/advert-publication.model'
+import { CommentModel, CommentTypeEnum } from '#src/models/comment.model'
+import { StatusIdEnum } from '#src/models/status.model'
+
 import {
   GetAdvertsInProgressStatsDto,
   GetAdvertsToBePublishedStatsDto,

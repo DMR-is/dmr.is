@@ -10,11 +10,12 @@ import { toast } from '@dmr.is/ui/components/island-is/ToastContainer'
 import { Modal } from '@dmr.is/ui/components/Modal/Modal'
 import { formatDate } from '@dmr.is/utils-shared/format/date'
 
-import { useTRPC } from '../../lib/trpc/client/trpc'
+import { useTRPC } from '#src/lib/trpc/client/trpc'
 import {
   AdvertPublicationDetails,
   ApplicationAdvert,
-} from '../../lib/trpc/types'
+} from '#src/lib/trpc/types'
+
 import * as styles from './advert.css'
 
 import { useMutation } from '@tanstack/react-query'

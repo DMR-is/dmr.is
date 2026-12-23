@@ -16,7 +16,8 @@ import {
   getLimitAndOffset,
 } from '@dmr.is/utils-server/serverUtils'
 
-import { SubscriberDto, SubscriberModel } from '../../models/subscriber.model'
+import { SubscriberDto, SubscriberModel } from '#src/models/subscriber.model'
+
 import { LGNationalRegistryService } from '../national-registry/national-registry.service'
 import { ILGNationalRegistryService } from '../national-registry/national-registry.service.interface'
 import {

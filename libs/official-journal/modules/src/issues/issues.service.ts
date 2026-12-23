@@ -4,14 +4,13 @@ import { Op } from 'sequelize'
 import { BadRequestException, Inject, Injectable } from '@nestjs/common'
 import { InjectModel } from '@nestjs/sequelize'
 
-import { LOGGER_PROVIDER } from '@dmr.is/logging'
-import { Logger } from '@dmr.is/logging-next'
+import { type Logger, LOGGER_PROVIDER } from '@dmr.is/logging'
 import { IAWSService } from '@dmr.is/shared-modules'
-import { cleanLegacyHtml } from '@dmr.is/utils-server/cleanLegacyHtml'
 import {
   getS3Bucket,
   handlePdfAdditions,
 } from '@dmr.is/utils-server/serverUtils'
+import { cleanLegacyHtml } from '@dmr.is/utils-shared/html/cleanLegacyHtml'
 
 import { caseAdditionMigrate } from '../case/migrations/case-addition.migrate'
 import { AdvertModel } from '../journal/models'

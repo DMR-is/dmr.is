@@ -1307,7 +1307,7 @@ describe('ReportWorkflowService', () => {
      * rejection escaping it becomes an unhandled rejection with no request left
      * to fail.
      */
-    it('swallows a throw from the deferred work itself', async () => {
+    it('propagates inline failures and logs deferred failures', async () => {
       const fake = makeFakeTransaction()
       const boom = jest.fn(async () => {
         throw new Error('detached failure')
@@ -1320,15 +1320,20 @@ describe('ReportWorkflowService', () => {
         ) => Promise<void>
       }
 
+      await expect(withPrivate.runAfterCommit('inline', boom)).rejects.toThrow(
+        'detached failure',
+      )
+
+      boom.mockClear()
       await withAmbientTransaction(fake, () =>
         withPrivate.runAfterCommit('test work', boom),
       )
 
       await expect(fake.commit()).resolves.toBeUndefined()
-      expect(boom).toHaveBeenCalled()
+      expect(boom).toHaveBeenCalledTimes(1)
       expect(logger.error).toHaveBeenCalledWith(
-        expect.stringContaining('Post-commit test work failed'),
-        expect.anything(),
+        'Post-commit test work failed',
+        { context: 'ReportWorkflowService', message: 'detached failure' },
       )
     })
 

@@ -20,7 +20,8 @@ import { Text } from '@dmr.is/ui/components/island-is/Text'
 import { toast } from '@dmr.is/ui/components/island-is/ToastContainer'
 import { toCalendarDateIso } from '@dmr.is/utils-shared/date/calendarDate'
 
-import { useTRPC } from '../../lib/trpc/client/trpc'
+import { useTRPC } from '#src/lib/trpc/client/trpc'
+
 import { CreateDeceasedCompanies } from './CreateDeceasedCompanies'
 
 import { useMutation } from '@tanstack/react-query'

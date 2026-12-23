@@ -1,9 +1,12 @@
 {
-  "name": "client-utils",
+  "name": "utils-client",
   "$schema": "../../../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "libs/shared/utils/client/src",
   "projectType": "library",
-  "tags": [],
+  "tags": ["scope:shared", "runtime:universal", "type:util"],
+  "metadata": {
+    "description": "Date, publishing-day and URL helpers for the web apps and api-client."
+  },
   "targets": {
     "tsc": {
       "executor": "nx:run-commands",
@@ -11,9 +14,7 @@
         "commands": [
           "tsc -p tsconfig.lib.json --noEmit",
           "tsc -p tsconfig.spec.json --noEmit"
-        ],
-        "cwd": "libs/shared/utils/client",
-        "forwardAllArgs": false
+        ]
       }
     },
     "lint": {
@@ -21,11 +22,7 @@
       "outputs": ["{options.outputFile}"]
     },
     "test": {
-      "executor": "@nx/jest:jest",
-      "outputs": ["{workspaceRoot}/coverage/{projectRoot}"],
-      "options": {
-        "jestConfig": "libs/shared/utils/client/jest.config.ts"
-      }
+      "executor": "@nx/jest:jest"
     }
   }
 }

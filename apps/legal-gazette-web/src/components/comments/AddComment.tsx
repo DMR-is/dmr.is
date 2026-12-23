@@ -9,9 +9,9 @@ import { Input } from '@dmr.is/ui/components/island-is/Input'
 import { Stack } from '@dmr.is/ui/components/island-is/Stack'
 import { toast } from '@dmr.is/ui/components/island-is/ToastContainer'
 
-import { CommentTypeEnum } from '../../gen/fetch'
-import { useTRPC } from '../../lib/trpc/client/trpc'
-import { AdvertDetails } from '../../lib/trpc/types'
+import { CommentTypeEnum } from '#src/gen/fetch/index'
+import { useTRPC } from '#src/lib/trpc/client/trpc'
+import { AdvertDetails } from '#src/lib/trpc/types'
 
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 

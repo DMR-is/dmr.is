@@ -218,8 +218,7 @@ const SELF_SERVICE_HANDLERS: readonly string[] = [
 
 /**
  * Handlers behind `PartnerApplicantGuard`, the one identity guard that binds no
- * row: it trusts the token's kennitala alone. Safe only for handlers that read
- * or write nothing but that kennitala's own applications, so the set is pinned
+ * row. Its comment says which handlers that is safe for, so the set is pinned
  * exactly. Adding a handler here is a review decision, not a test fix.
  */
 const PARTNER_APPLICANT_HANDLERS: readonly string[] = [

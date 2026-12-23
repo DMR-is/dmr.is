@@ -8,8 +8,8 @@ import { CommonApplicationWebSchema } from '@dmr.is/legal-gazette-schemas'
 import { GridColumn } from '@dmr.is/ui/components/island-is/GridColumn'
 import { GridRow } from '@dmr.is/ui/components/island-is/GridRow'
 
-import { useUpdateApplication } from '../../../../hooks/useUpdateApplication'
-import { Editor } from '../../../editor/Editor'
+import { Editor } from '#src/components/editor/Editor'
+import { useUpdateApplication } from '#src/hooks/useUpdateApplication'
 
 export const AdvertContentField = () => {
   const { getValues, setValue, clearErrors, watch, formState } =

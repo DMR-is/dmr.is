@@ -6,8 +6,8 @@ import { Checkbox } from '@dmr.is/ui/components/island-is/Checkbox'
 import { Stack } from '@dmr.is/ui/components/island-is/Stack'
 import { Text } from '@dmr.is/ui/components/island-is/Text'
 
-import { useUpdateApplication } from '../../../hooks/useUpdateApplication'
-import { FormStep } from '../../form-step/FormStep'
+import { FormStep } from '#src/components/form-step/FormStep'
+import { useUpdateApplication } from '#src/hooks/useUpdateApplication'
 
 export const PrerequisitesSteps = () => {
   const { setValue, watch, getValues } =

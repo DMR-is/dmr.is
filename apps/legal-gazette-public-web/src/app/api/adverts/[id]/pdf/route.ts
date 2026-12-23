@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 
-import { getServerClient } from '../../../../../lib/api/serverClient'
+import { getServerClient } from '#src/lib/api/serverClient'
 
 import { TRPCError } from '@trpc/server'
 

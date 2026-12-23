@@ -4,7 +4,8 @@ import { InjectModel } from '@nestjs/sequelize'
 import { type Logger, LOGGER_PROVIDER } from '@dmr.is/logging'
 import { IAWSService } from '@dmr.is/shared-modules'
 
-import { AdvertPublicationModel } from '../../../models/advert-publication.model'
+import { AdvertPublicationModel } from '#src/models/advert-publication.model'
+
 import { getBrowser } from './lib/browser'
 import {
   firstPageHeader,

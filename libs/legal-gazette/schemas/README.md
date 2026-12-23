@@ -1,7 +1,7 @@
-# schemas
+# legal-gazette-schemas
 
 This library was generated with [Nx](https://nx.dev).
 
-## Building
+## Running unit tests
 
-Run `nx build schemas` to build the library.
+Run `nx test legal-gazette-schemas` to execute the unit tests via [Jest](https://jestjs.io).

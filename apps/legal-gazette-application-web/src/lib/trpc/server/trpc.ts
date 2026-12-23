@@ -2,7 +2,7 @@ import { cache } from 'react'
 
 import { apiErrorMiddleware } from '@dmr.is/trpc/utils/errorHandler'
 
-import { getServerClient } from '../../api/serverClient'
+import { getServerClient } from '#src/lib/api/serverClient'
 
 import { initTRPC, TRPCError } from '@trpc/server'
 

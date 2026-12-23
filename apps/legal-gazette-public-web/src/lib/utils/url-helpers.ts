@@ -2,7 +2,8 @@ import { notFound, redirect } from 'next/navigation'
 
 import { fetchQueryWithHandler } from '@dmr.is/trpc/client/server'
 
-import { AdvertVersionEnum } from '../../gen/fetch'
+import { AdvertVersionEnum } from '#src/gen/fetch/index'
+
 import { trpc } from '../trpc/client/server'
 
 /**

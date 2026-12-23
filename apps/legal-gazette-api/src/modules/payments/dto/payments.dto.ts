@@ -15,8 +15,8 @@ import { Paging } from '@dmr.is/shared-dto'
 import {
   TBRTransactionStatus,
   TBRTransactionType,
-} from '../../../models/tbr-transactions.model'
-import { QueryDto } from '../../shared/dto/query.dto'
+} from '#src/models/tbr-transactions.model'
+import { QueryDto } from '#src/modules/shared/dto/query.dto'
 
 export class GetPaymentsQuery extends QueryDto {
   @ApiOptionalEnum(TBRTransactionType, {

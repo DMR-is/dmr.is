@@ -1,5 +1,5 @@
 export default {
-  displayName: 'shared-sequelize',
+  displayName: 'db',
   preset: '../../../jest.preset.js',
   testEnvironment: 'node',
   transform: {

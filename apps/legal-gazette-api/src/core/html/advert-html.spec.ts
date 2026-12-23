@@ -1,8 +1,9 @@
-import { AdvertVersionEnum } from '../../core/enums/advert-version.enum'
-import type { AdvertModel } from '../../models/advert.model'
-import { AdvertTemplateType } from '../../models/advert.model'
-import { formatCompanyAnnouncement } from '../../modules/external-systems/company/utils'
+import type { AdvertModel } from '#src/models/advert.model'
+import { AdvertTemplateType } from '#src/models/advert.model'
+import { formatCompanyAnnouncement } from '#src/modules/external-systems/company/utils'
+
 import { PENDING_PUBLICATION_NUMBER } from '../constants'
+import { AdvertVersionEnum } from '../enums/advert-version.enum'
 import { getAdvertHtmlMarkup } from './advert-html'
 
 const JUDGEMENT_DATE = new Date('2026-05-06T00:00:00.000Z')
