@@ -28,6 +28,9 @@ const REGULATION_TTL = 0.1
 const PDF_FILE_TTL = 1
 const REGULATION_REDIS_TTL = REGULATION_TTL * 60 * 60
 
+/** Room for the largest draft island.is can save (400 kB). */
+export const DRAFT_PDF_BODY_LIMIT = 512 * 1024
+
 // ---------------------------------------------------------------------------
 
 type EarlierDate = ISODate | 'original'
@@ -488,7 +491,7 @@ export const regulationRoutes: FastifyPluginCallback = (
    */
   fastify.post<QStr<'responseType'>>(
     '/regulation/generate-pdf',
-    opts,
+    { bodyLimit: DRAFT_PDF_BODY_LIMIT },
     (req, res) => {
       if (!isDraftPdfBody(req.body)) {
         return res.code(400).send({ error: 'Invalid regulation body' })
