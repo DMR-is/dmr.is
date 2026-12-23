@@ -13,7 +13,7 @@
   "dependencies": {
     "@dmr.is/constants": "*",
     "@dmr.is/logging": "*",
-    "@dmr.is/regulations-tools": "1.0.0-next.14",
+    "@dmr.is/regulations-tools": "1.0.0-next.15",
     "@dmr.is/shared-dto": "*",
     "@dmr.is/types": "*",
     "@dmr.is/utils-shared": "*",
@@ -23,7 +23,7 @@
     "date-fns": "2.30.0",
     "fridagar": "^4.2.2",
     "keyv": "^5.5.3",
-    "sanitize-html": "2.18.1"
+    "sanitize-html": "2.18.2"
   },
   "devDependencies": {
     "@types/sanitize-html": "^2"

@@ -78,12 +78,15 @@ const handleRequest = async <N extends string = RegQueryName>(
 ) => {
   const { name, date, diff, onDate, earlierDate, current = false } = opts
   const dateMissing = 'date' in opts && !date
+  // Routes without an earlier date leave the option out.
+  const earlierDateMissing = 'earlierDate' in opts && !earlierDate
   const validEarlierDate =
-    !date ||
-    !diff ||
-    !earlierDate ||
-    earlierDate === 'original' ||
-    earlierDate <= date
+    !earlierDateMissing &&
+    (!date ||
+      !diff ||
+      !earlierDate ||
+      earlierDate === 'original' ||
+      earlierDate <= date)
 
   if (name && !dateMissing && validEarlierDate) {
     const earlierDateDate =

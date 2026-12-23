@@ -157,6 +157,17 @@ const imageDocx = async (paragraphs: string[] = []): Promise<Buffer> => {
 }
 
 describe('convertEqualityDocumentToHtml', () => {
+  it('ignores a style map embedded in the document', async () => {
+    const zip = await JSZip.loadAsync(await docx(['Jafnréttisáætlun']))
+    zip.file('mammoth/style-map', 'p => h1')
+
+    const { html } = await convertEqualityDocumentToHtml(
+      await zip.generateAsync({ type: 'nodebuffer' }),
+    )
+
+    expect(html).toBe('<p>Jafnréttisáætlun</p>')
+  })
+
   it('converts a .docx into HTML', async () => {
     const { html } = await convertEqualityDocumentToHtml(
       await docx(['Jafnréttisáætlun', 'Markmið félagsins er jafnrétti.']),

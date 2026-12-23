@@ -6,7 +6,7 @@
     "@aws-sdk/client-s3": "3.744.0",
     "@aws-sdk/lib-storage": "3.744.0",
     "@aws-sdk/s3-presigned-post": "3.744.0",
-    "@dmr.is/regulations-tools": "1.0.0-next.14",
+    "@dmr.is/regulations-tools": "1.0.0-next.15",
     "@fastify/basic-auth": "6.3.0",
     "@fastify/compress": "9.2.0",
     "@fastify/multipart": "10.1.0",
@@ -22,12 +22,14 @@
     "node-fetch": "2.6.7",
     "pg": "8.13.3",
     "reflect-metadata": "^0.2.2",
+    "sanitize-html": "2.18.2",
     "sequelize": "6.37.8",
     "sequelize-typescript": "2.1.6",
     "sharp": "0.35.5",
     "xss": "1.0.15"
   },
   "devDependencies": {
-    "@types/express": "^5.0.0"
+    "@types/express": "^5.0.0",
+    "@types/sanitize-html": "^2"
   }
 }

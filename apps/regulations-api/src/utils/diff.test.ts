@@ -72,11 +72,22 @@ describe('getHtmlDiff', () => {
 })
 
 describe('getTextContentDiff', () => {
-  it('escapes > in plain text', () => {
-    const title = 'Reglugerð um mörk > 3,5 tonn' as PlainText
+  it('escapes plain text', () => {
+    const title = 'Reglugerð um mörk > 3,5 & < 7 tonn' as PlainText
     expect(getTextContentDiff(title, title)).toBe(
-      'Reglugerð um mörk &gt; 3,5 tonn',
+      'Reglugerð um mörk &gt; 3,5 &amp; &lt; 7 tonn',
     )
+  })
+
+  it('escapes plain text that it diffs', () => {
+    const older = 'Mörk & magn < 7 tonn' as PlainText
+    const newer = 'Mörk & magn < 9 tonn' as PlainText
+    const div = asDiv(getTextContentDiff(older, newer))
+
+    expect(div.querySelector('del')?.textContent).toBe('7')
+    expect(div.querySelector('ins')?.textContent).toBe('9')
+    div.querySelector('del')?.remove()
+    expect(div.textContent).toBe(newer)
   })
 
   it('word-diffs plain text', () => {
