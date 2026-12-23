@@ -14,7 +14,9 @@
  * letter before the digits is skipped.
  */
 export const leadingIsatDigits = (value: string): string | null => {
-  const match = /^\s*[A-Za-z]?\s*(\d{2}(?:\.?\d){0,3})(?![.\d])/.exec(value)
+  const match = /^(?:[A-Za-z]\s*)?(\d{2}(?:\.?\d){0,3})(?![.\d])/.exec(
+    value.trim(),
+  )
   return match ? match[1].replace(/\./g, '') : null
 }
 

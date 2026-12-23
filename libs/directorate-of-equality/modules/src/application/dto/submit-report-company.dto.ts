@@ -8,6 +8,9 @@ import { IsKennitala } from '../../report/lib/kennitala-validators'
  */
 export const MAX_SUBSIDIARIES = 100
 
+/** Upper bound on each text field of the company snapshot. */
+export const MAX_COMPANY_FIELD_LENGTH = 256
+
 /**
  * The reporting company, frozen onto the report as a snapshot rather than
  * looked up at read time — the register is synced from Skatturinn once a year,
@@ -21,19 +24,19 @@ export const MAX_SUBSIDIARIES = 100
  * directly, which also makes the two structurally incapable of disagreeing.
  */
 export class SubmitReportCompanyDto {
-  @ApiString()
+  @ApiString({ maxLength: MAX_COMPANY_FIELD_LENGTH })
   name!: string
 
-  @ApiString()
+  @ApiString({ maxLength: MAX_COMPANY_FIELD_LENGTH })
   address!: string
 
-  @ApiString()
+  @ApiString({ maxLength: MAX_COMPANY_FIELD_LENGTH })
   city!: string
 
-  @ApiString()
+  @ApiString({ maxLength: MAX_COMPANY_FIELD_LENGTH })
   postcode!: string
 
-  @ApiString()
+  @ApiString({ maxLength: MAX_COMPANY_FIELD_LENGTH })
   isatCategory!: string
 }
 
