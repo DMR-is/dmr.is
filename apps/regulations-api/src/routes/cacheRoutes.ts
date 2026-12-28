@@ -4,7 +4,7 @@ import { del } from '../utils/cache'
 
 export const cacheRoutes: FastifyPluginCallback = (fastify, opts, done) => {
   /**
-   * Clears all cached ministry entries (matches `ministries-*`).
+   * Clears all cached ministry entries (matches `ministries*`).
    * @returns {{ deleted: number }}
    */
   fastify.delete(
@@ -14,7 +14,7 @@ export const cacheRoutes: FastifyPluginCallback = (fastify, opts, done) => {
     }),
     async (req, res) => {
       const { redis } = fastify
-      const deleted = await del(redis, 'ministries-*')
+      const deleted = await del(redis, 'ministries*')
       return res.send({ deleted })
     },
   )
