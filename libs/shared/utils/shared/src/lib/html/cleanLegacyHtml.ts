@@ -516,38 +516,6 @@ const advertDisplayOptions: sanitizeHtml.IOptions = {
   },
 }
 
-const TEXT_SIZES = new Set([
-  ...['font', 'font-size', 'line-height', 'letter-spacing', 'word-spacing'],
-])
-
-// About how many pixels a unit is in an advert, which is some 800 pixels wide
-// prettier-ignore
-const PIXELS: Record<string, number | undefined> = {
-  '': 1, px: 1, pt: 4 / 3, pc: 16, in: 96, cm: 38, mm: 3.8,
-  em: 16, rem: 16, ex: 8, ch: 8, '%': 8, fr: 1,
-}
-// For text a percentage is of the font size, and a bare number a multiple
-const TEXT_PIXELS: typeof PIXELS = { ...PIXELS, '': 0, '%': 0.16 }
-
-/**
- * Whether a style value leaves its element about where it is. Hanging indents
- * are negative, but not by much, and no text or element is enormous. Numbers
- * are read as CSS reads them: `0-15px` is two.
- */
-const staysInPlace = (property: string, value: string) => {
-  const isText = TEXT_SIZES.has(property)
-  const numbers = value
-    .replace(/#\w+|\w+\([^)]*\)/g, ' ')
-    .matchAll(/(?<![a-z_])([-+]?\d*\.?\d+)([a-z%]*)/gi)
-
-  return [...numbers].every(([, amount, unit]) => {
-    const pixels = (isText ? TEXT_PIXELS : PIXELS)[unit.toLowerCase()]
-    if (pixels === undefined) return false
-    const size = Number(amount) * pixels
-    return size >= -150 && size <= (isText ? 150 : 10000)
-  })
-}
-
 const advertAttributes = [
   ...['class', 'title', 'lang', 'dir', 'style'],
   ...['align', 'valign', 'width', 'height', 'bgcolor'],
@@ -557,7 +525,9 @@ const advertAttributes = [
  * Adds to `advertDisplayOptions` what the signature template writes and what
  * published adverts use to look the way they do: signature columns, the class
  * that hides a signature date, and the styles that the PDF of an advert keeps.
- * Positioning, `url()`, `id`, `name` and other classes stay out.
+ * Positioning, `url()`, `id`, `name` and other classes stay out. Sizes and
+ * margins are kept as they are, so clip the element that shows the result, as
+ * `AdvertHtml` in the Official Journal staff web does.
  */
 const storedAdvertOptions: sanitizeHtml.IOptions = {
   ...advertDisplayOptions,
@@ -604,8 +574,7 @@ const storedAdvertOptions: sanitizeHtml.IOptions = {
     ...advertDisplayOptions.transformTags,
     '*': (tagName, attribs) => {
       const { style, ...others } = attribs
-      const cleaned =
-        style && cleanAdvertStyle(normalizeStyle(style), staysInPlace)
+      const cleaned = style && cleanAdvertStyle(normalizeStyle(style))
       return {
         tagName,
         attribs: cleaned ? { ...attribs, style: cleaned } : others,

@@ -5,6 +5,8 @@ import { createRoot, Root } from 'react-dom/client'
 import { StoredHtmlEditor } from '../editor/StoredHtmlEditor'
 import { AdvertHtml } from './AdvertHtml'
 
+jest.mock('./AdvertHtml.css', () => ({ area: 'area' }))
+
 const mockLoggerError = jest.fn()
 jest.mock('@dmr.is/logging-next', () => ({
   getLogger: () => ({
@@ -73,7 +75,7 @@ describe('AdvertHtml', () => {
       '<h3 class="article__title">1. gr.</h3><p align="center">Texti</p>'
     await render(<AdvertHtml className="text" html={html} />)
 
-    expect(container.innerHTML).toBe(`<div class="text">${html}</div>`)
+    expect(container.innerHTML).toBe(`<div class="area text">${html}</div>`)
   })
 
   it('shows nothing until the text is ready', () => {
@@ -98,7 +100,7 @@ describe('AdvertHtml', () => {
     )
 
     expect(container.innerHTML).toBe(
-      '<div><p>a</p><blockquote>b</blockquote><div class="signature">Undirritun</div></div>',
+      '<div class="area"><p>a</p><blockquote>b</blockquote><div class="signature">Undirritun</div></div>',
     )
   })
 
@@ -106,7 +108,7 @@ describe('AdvertHtml', () => {
     await render(<AdvertHtml html='<i><p align="center">a</i>b</p>' />)
 
     expect(container.innerHTML).toBe(
-      '<div><i></i><p align="center"><i>a</i>b</p></div>',
+      '<div class="area"><i></i><p align="center"><i>a</i>b</p></div>',
     )
   })
 
@@ -115,7 +117,7 @@ describe('AdvertHtml', () => {
       '<p><del class="diffmod">a</del><ins class="diffmod">b</ins></p>'
     await render(<AdvertHtml kind="regulationDiff" html={html} />)
 
-    expect(container.innerHTML).toBe(`<div>${html}</div>`)
+    expect(container.innerHTML).toBe(`<div class="area">${html}</div>`)
   })
 
   it('shows an error instead of the text when it cannot be prepared', async () => {

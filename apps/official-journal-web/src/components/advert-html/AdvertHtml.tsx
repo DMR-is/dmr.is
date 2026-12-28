@@ -1,5 +1,8 @@
+import cn from 'classnames'
+
 import { AlertMessage } from '@dmr.is/ui/components/island-is/AlertMessage'
 
+import * as styles from './AdvertHtml.css'
 import { useCleanedHtml } from './useCleanedHtml'
 
 type Props = {
@@ -35,7 +38,10 @@ export const AdvertHtml = ({
     return null
   }
   return (
-    <div className={className} dangerouslySetInnerHTML={{ __html: cleaned }} />
+    <div
+      className={cn(styles.area, className)}
+      dangerouslySetInnerHTML={{ __html: cleaned }}
+    />
   )
 }
 
