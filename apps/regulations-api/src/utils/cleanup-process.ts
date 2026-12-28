@@ -21,14 +21,16 @@ const PROCESS_SOURCE = `
     const reply = {}
     try {
       reply.output = require(modulePath).cleanupAllEditorOutputs(input)
-    } catch (error) {
-      reply.error = String(error)
+    } catch ({ message, stack }) {
+      reply.error = { message, stack }
     }
     process.send(reply, () => process.disconnect())
   })
 `
 
-type Reply = { output: CleanupOutput } | { error: string }
+type Reply =
+  | { output: CleanupOutput }
+  | { error: { message: string; stack: string } }
 
 const runProcess = (input: CleanupInput, limits: typeof LIMITS) =>
   new Promise<CleanupOutput>((resolve, reject) => {
@@ -44,30 +46,38 @@ const runProcess = (input: CleanupInput, limits: typeof LIMITS) =>
       child.kill('SIGKILL')
     }, limits.time)
 
+    // The logger includes a `cause` only when it is an `Error`.
     child.once('message', (reply: Reply) =>
       'error' in reply
-        ? reject(new Error('Regulation cleanup failed', { cause: reply.error }))
+        ? reject(
+            new Error('Regulation cleanup failed', {
+              cause: Object.assign(new Error(), reply.error),
+            }),
+          )
         : resolve(reply.output),
     )
     child.on('error', (error) => {
       clearTimeout(timer)
-      reject(error)
+      reject(new Error('Regulation cleanup could not run', { cause: error }))
     })
     child.once('close', (code, signal) => {
       clearTimeout(timer)
       // Does nothing if the process has already answered.
       reject(
         new Error('Regulation cleanup stopped without a result', {
-          cause: signal ?? code,
+          cause: new Error(signal ? `Signal ${signal}` : `Exit code ${code}`),
         }),
       )
     })
-    child.send({
-      input,
-      modulePath: require.resolve(
-        '@dmr.is/regulations-tools/cleanupEditorOutput',
-      ),
-    })
+    // Without a process there may be no channel to send on.
+    child.once('spawn', () =>
+      child.send({
+        input,
+        modulePath: require.resolve(
+          '@dmr.is/regulations-tools/cleanupEditorOutput',
+        ),
+      }),
+    )
   })
 
 let jobCount = 0

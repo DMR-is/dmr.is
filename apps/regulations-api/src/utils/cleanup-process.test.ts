@@ -42,7 +42,23 @@ describe('cleanupInProcess', () => {
 
   it('passes on an error from the cleanup, and recovers', async () => {
     const invalid = { ...small, appendixes: null as never }
-    await expect(cleanupInProcess(invalid)).rejects.toThrow('cleanup failed')
+    const error: Error = await cleanupInProcess(invalid).catch((e) => e)
+    expect(error.message).toBe('Regulation cleanup failed')
+    expect(error.cause).toBeInstanceOf(Error)
+    expect((error.cause as Error).stack).toContain('cleanupEditorOutput.js')
+    await expect(cleanupInProcess(small)).resolves.toBeDefined()
+  })
+
+  it('passes on an error from starting the process, and recovers', async () => {
+    const { execPath } = process
+    process.execPath = '/does/not/exist'
+    try {
+      await expect(cleanupInProcess(small)).rejects.toMatchObject({
+        cause: { code: 'ENOENT' },
+      })
+    } finally {
+      process.execPath = execPath
+    }
     await expect(cleanupInProcess(small)).resolves.toBeDefined()
   })
 
