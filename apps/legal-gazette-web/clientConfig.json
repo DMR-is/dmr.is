@@ -4501,7 +4501,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/GetNationalRegistryEntityDto"
+                  "$ref": "#/components/schemas/GetLGNationalRegistryEntityDto"
                 }
               }
             }
@@ -7503,39 +7503,31 @@
           "phone": { "type": "string" }
         }
       },
-      "NationalRegistryEntityDto": {
+      "LGNationalRegistryEntityDto": {
         "type": "object",
         "properties": {
-          "stada": { "type": "string" },
           "kennitala": { "type": "string" },
           "nafn": { "type": "string" },
-          "loghHusk": { "type": "string" },
           "heimili": { "type": "string" },
           "postaritun": { "type": "string" },
-          "sveitarfelag": { "type": "string" },
-          "svfNr": { "type": "string" },
-          "kynkodi": { "type": "number" }
+          "sveitarfelag": { "type": "string" }
         },
         "required": [
-          "stada",
           "kennitala",
           "nafn",
-          "loghHusk",
           "heimili",
           "postaritun",
-          "sveitarfelag",
-          "svfNr",
-          "kynkodi"
+          "sveitarfelag"
         ]
       },
-      "GetNationalRegistryEntityDto": {
+      "GetLGNationalRegistryEntityDto": {
         "type": "object",
         "properties": {
           "entity": {
             "nullable": true,
             "type": "object",
             "allOf": [
-              { "$ref": "#/components/schemas/NationalRegistryEntityDto" }
+              { "$ref": "#/components/schemas/LGNationalRegistryEntityDto" }
             ]
           }
         },
