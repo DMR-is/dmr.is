@@ -1,5 +1,5 @@
 import { PDFDocument, PDFFont, PDFPage, rgb, StandardFonts } from 'pdf-lib'
-import type { Browser, Page } from 'puppeteer'
+import { type Browser, type Page, TimeoutError } from 'puppeteer'
 
 import { Inject, Injectable, OnModuleDestroy } from '@nestjs/common'
 
@@ -28,6 +28,7 @@ import {
 } from '../auth/application-party'
 import { caseDetailedMigrate } from '../case/migrations/case-detailed.migrate'
 import { IUtilityService } from '../utility/utility.service.interface'
+import { IApplicationPdfGate } from './application-pdf-gate.service.interface'
 import { pdfCss } from './pdf.css'
 import { IPdfService, IssuePdfAdvertInput } from './pdf.service.interface'
 import { advertPdfTemplate } from './pdf-advert-template'
@@ -40,6 +41,9 @@ import { getBrowser } from './puppetBrowser'
 
 const LOGGING_CATEGORY = 'pdf-service'
 
+/** For the whole render of an application PDF, all attempts included. */
+const APPLICATION_PDF_DEADLINE_MS = 60_000
+
 /**
  * `isEvalSupported: false` is pdf.js's own mitigation for GHSA-wgrm-67xf-hhpq.
  * Exported so `pdfjs-legacy-build.spec.ts` loads pdfjs with the same options.
@@ -50,17 +54,52 @@ export const PDFJS_DOCUMENT_OPTIONS = { isEvalSupported: false } as const
 export class PdfService implements OnModuleDestroy, IPdfService {
   private cachedPdfJs: any | null = null
   private browser: Browser | null = null
+  private browserStart: Promise<Browser> | null = null
 
   constructor(
     @Inject(IUtilityService)
     private readonly utilityService: IUtilityService,
+    @Inject(IApplicationPdfGate)
+    private readonly applicationPdfGate: IApplicationPdfGate,
     @Inject(LOGGER_PROVIDER) private readonly logger: Logger,
   ) {}
 
   async onModuleDestroy() {
+    // A render can be starting the browser right now.
+    await this.browserStart?.catch(() => undefined)
+
     if (this.browser) {
       await this.browser.close()
       this.browser = null
+    }
+  }
+
+  /** Renders that find no browser wait for the same start. */
+  private async getSharedBrowser(): Promise<Browser> {
+    if (this.browser?.connected) return this.browser
+
+    this.browserStart ??= this.startBrowser().finally(() => {
+      this.browserStart = null
+    })
+    return this.browserStart
+  }
+
+  private async startBrowser(): Promise<Browser> {
+    this.logger.debug('Creating new browser instance', {
+      category: LOGGING_CATEGORY,
+    })
+    this.browser = await getBrowser()
+    return this.browser
+  }
+
+  /** Another render may have started a new browser already. That one stays. */
+  private async resetBrowser(browser: Browser): Promise<void> {
+    if (this.browser === browser) this.browser = null
+
+    try {
+      await browser.close()
+    } catch {
+      /* ignore */
     }
   }
 
@@ -458,7 +497,15 @@ export class PdfService implements OnModuleDestroy, IPdfService {
       markup = markup + '<style>.signature__date { display: none; }</style>'
     }
 
-    const pdf = (await this.generatePdfFromHtml(markup)).unwrap()
+    const pdf = await this.applicationPdfGate.run(async () =>
+      (
+        await this.generatePdfFromHtml(
+          markup,
+          undefined,
+          APPLICATION_PDF_DEADLINE_MS,
+        )
+      ).unwrap(),
+    )
 
     return ResultWrapper.ok(pdf)
   }
@@ -499,24 +546,48 @@ export class PdfService implements OnModuleDestroy, IPdfService {
     })
   }
 
+  /**
+   * With `deadlineMs`, all attempts share that time and a timeout is final.
+   * Without it, each step has its own timeout and every error is tried again.
+   */
   @LogAndHandle({ logArgs: false })
   private async generatePdfFromHtml(
     htmlContent: string,
     header?: string,
+    deadlineMs?: number,
   ): Promise<ResultWrapper<Buffer>> {
-    const attempt = async (): Promise<Buffer> => {
-      // (Re)create browser if missing or disconnected
-      if (!this.browser || !this.browser.connected) {
-        this.logger.debug('Creating new browser instance', {
-          category: LOGGING_CATEGORY,
-        })
-        this.browser = await getBrowser()
-      }
+    const deadline = new AbortController()
+    const { signal } = deadline
+    const deadlineAt = Date.now() + (deadlineMs ?? Infinity)
+    const deadlineTimer =
+      deadlineMs === undefined
+        ? undefined
+        : setTimeout(() => {
+            deadline.abort(
+              new TimeoutError(`PDF not ready within ${deadlineMs} ms`),
+            )
+          }, deadlineMs)
 
+    const canRetry = (error: unknown) =>
+      deadlineMs === undefined ||
+      (!(error instanceof TimeoutError) &&
+        Date.now() + PDF_RETRY_DELAY < deadlineAt)
+
+    const attempt = async (browser: Browser): Promise<Buffer> => {
       let page: Page | null = null
+      let closing: Promise<void> | undefined
+
+      const closePage = () =>
+        (closing ??= page?.close().catch(() => {
+          /* ignore */
+        }))
+
+      // Closing the page ends whatever it is doing.
+      signal.addEventListener('abort', () => void closePage())
 
       try {
-        page = (await this.browser.newPage()) as Page
+        page = await browser.newPage()
+        signal.throwIfAborted()
 
         page.setDefaultTimeout(60000)
         page.setDefaultNavigationTimeout(60000)
@@ -665,20 +736,21 @@ export class PdfService implements OnModuleDestroy, IPdfService {
           return pdf
         }
       } finally {
-        try {
-          await page?.close({ runBeforeUnload: true })
-        } catch {
-          /* ignore */
-        }
+        await closePage()
       }
     }
 
     try {
       const buffer = await retryAsync(
         async () => {
+          const browser = await this.getSharedBrowser()
+
           try {
-            return await attempt()
+            return await attempt(browser)
           } catch (err: any) {
+            // The deadline closed the page. The browser is fine.
+            signal.throwIfAborted()
+
             const msg = String(err?.message ?? '')
             // If Chrome/DevTools connection dropped, rebuild browser for the next try
             if (
@@ -693,18 +765,14 @@ export class PdfService implements OnModuleDestroy, IPdfService {
                   error: msg,
                 },
               )
-              try {
-                await this.browser?.close()
-              } catch {
-                /* ignore */
-              }
-              this.browser = null
+              await this.resetBrowser(browser)
             }
             throw err // let retryAsync back off and retry
           }
         },
         PDF_RETRY_ATTEMPTS,
         PDF_RETRY_DELAY,
+        canRetry,
       )
 
       return ResultWrapper.ok(buffer)
@@ -718,6 +786,8 @@ export class PdfService implements OnModuleDestroy, IPdfService {
         code: 500,
         message: 'Failed to generate PDF',
       })
+    } finally {
+      clearTimeout(deadlineTimer)
     }
   }
 

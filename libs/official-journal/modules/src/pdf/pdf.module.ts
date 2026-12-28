@@ -4,6 +4,8 @@ import { LoggingModule } from '@dmr.is/logging'
 import { AwsModule } from '@dmr.is/shared-modules'
 
 import { UtilityModule } from '../utility/utility.module'
+import { ApplicationPdfGate } from './application-pdf-gate.service'
+import { IApplicationPdfGate } from './application-pdf-gate.service.interface'
 import { PdfController } from './pdf.controller'
 import { PdfService } from './pdf.service'
 import { IPdfService } from './pdf.service.interface'
@@ -25,6 +27,7 @@ export { IPdfService }
       provide: IPdfService,
       useClass: PdfService,
     },
+    { provide: IApplicationPdfGate, useClass: ApplicationPdfGate },
   ],
   exports: [IPdfService],
 })
