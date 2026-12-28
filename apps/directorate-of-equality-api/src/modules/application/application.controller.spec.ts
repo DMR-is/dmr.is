@@ -23,7 +23,7 @@ const logger = {
 }
 
 const COMPANY = {
-  id: 'company-1',
+  id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
   name: 'Acme ehf.',
   nationalId: '5501234567',
 } as CompanyDto

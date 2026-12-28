@@ -27,7 +27,7 @@ const KEY =
 const PROVIDER_ID = 'island-is-application-uuid-draft'
 
 const COMPANY = {
-  id: 'company-1',
+  id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
   nationalId: '5500000000',
   employeeCountCategory: CompanySizeEnum.LARGE,
   status: CompanyStatusEnum.ACTIVE,

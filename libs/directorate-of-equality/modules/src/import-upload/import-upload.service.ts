@@ -28,12 +28,13 @@ const LOGGING_CONTEXT = 'ImportUploadService'
  * Facet on `@errorCode:IMPORT_CLEANUP_KEY_REFUSED` to find a delete attempted
  * outside a boundary's own prefix.
  *
- * This is client-reachable, not impossible: `ImportKeyDto` validates only
- * length, so any authenticated caller POSTing `{"key":"x"}` fails
- * `assertKeyWithinBoundary`, and the resulting 400 is terminal — so the delete
- * path runs and refuses here. A pattern on the DTO would not help; the DTO does
- * not know the caller's boundary, so it could only carry a weaker second copy
- * of the rule.
+ * Expected from the routes that check the key inside their `try`, such as the
+ * admin importers: `ImportKeyDto` validates only length, so a malformed key
+ * gets a terminal 400 there, and the cleanup that follows refuses it here. The
+ * application import and the draft import check the key before the `try`, so
+ * they answer 400 without reaching this. A pattern on the DTO would not help;
+ * the DTO does not know the caller's boundary, so it could only carry a weaker
+ * second copy of the rule.
  *
  * What is worth investigating is this firing for a *well-formed* key, which
  * means a call site passed one it had not validated against its own boundary.
