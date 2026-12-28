@@ -58,11 +58,19 @@ describe('/auglysingar/[publicationNumber]', () => {
   })
 
   it('should show not found when the publication id is unknown', async () => {
-    mockFetch.mockRejectedValue(new Error('Not found'))
+    // fetchQueryWithHandler calls notFound() itself when the API answers 404
+    mockFetch.mockImplementation(async () => notFound())
 
     await expect(openPage(PUBLICATION_ID)).rejects.toThrow('NEXT_NOT_FOUND')
     expect(mockFetch).toHaveBeenCalledWith({ publicationId: PUBLICATION_ID })
     expect(redirect).not.toHaveBeenCalled()
+  })
+
+  it('should not show not found when the lookup fails', async () => {
+    mockFetch.mockRejectedValue(new Error('API Error (503)'))
+
+    await expect(openPage(PUBLICATION_ID)).rejects.toThrow('API Error (503)')
+    expect(notFound).not.toHaveBeenCalled()
   })
 
   it('should show not found when the advert has no publication number', async () => {
