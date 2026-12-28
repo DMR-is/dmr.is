@@ -514,8 +514,143 @@ const advertDisplayOptions: sanitizeHtml.IOptions = {
   },
 }
 
+const margin =
+  '(?:-\\d{1,2}(?:\\.\\d+)?(?:px|pt)?|\\d{1,3}(?:\\.\\d+)?(?:px|pt|em|rem|%)?|auto)'
+const marginValue = [new RegExp(`^${margin}$`, 'i')]
+
+// What published adverts and the signature template write. Every value is
+// matched in full, so nothing here can position an element or load a file.
+const advertStyles: Record<string, Array<RegExp>> = {
+  'text-align': [/^(left|right|center|justify)$/i],
+  'vertical-align': [/^(top|middle|bottom|baseline)$/i],
+  margin: [new RegExp(`^${margin}(?: ${margin}){0,3}$`, 'i')],
+  'margin-top': marginValue,
+  'margin-right': marginValue,
+  'margin-bottom': marginValue,
+  'margin-left': marginValue,
+  'text-indent': marginValue,
+  'text-decoration': [/^(none|underline|overline|line-through)$/i],
+  color: plainValue,
+  'font-family': [/^[\w\s,'"-]{1,200}$/],
+  'font-size': [
+    /^\d{1,2}(\.\d+)?(px|pt)$/i,
+    /^\d{1,3}(\.\d+)?%$/,
+    /^(xx-small|x-small|small|medium|large|x-large)$/i,
+  ],
+  'font-style': [/^(normal|italic|oblique)$/i],
+  'font-variant': [/^(normal|small-caps)$/i],
+  'font-weight': [/^(normal|bold|[1-9]00)$/i],
+}
+
+const advertAttributes = [
+  ...['class', 'title', 'lang', 'dir', 'style'],
+  ...['align', 'valign', 'width', 'height', 'bgcolor'],
+]
+
+/**
+ * Adds to `advertDisplayOptions` what the signature template writes and what
+ * published adverts use to look the way they do: signature columns, the class
+ * that hides a signature date, indents, text formatting, and table borders and
+ * colours. Positioning, `url()`, `id`, `name` and other classes stay out.
+ */
+const storedAdvertOptions: sanitizeHtml.IOptions = {
+  ...advertDisplayOptions,
+  allowedTags: [
+    ...(advertDisplayOptions.allowedTags || []),
+    ...['section', 'center', 'dir', 'dl', 'dt', 'dd'],
+    ...['font', 'big', 'small', 'strike', 'ins', 'del', 'nobr'],
+  ],
+  // The text inside these is never text for the reader.
+  nonTextTags: [...(baseOptions.nonTextTags || []), 'noscript'],
+  allowedAttributes: {
+    ...advertDisplayOptions.allowedAttributes,
+    '*': advertAttributes,
+    br: ['clear'],
+    font: ['size', 'face', 'color'],
+    hr: ['size', 'noshade', 'color'],
+    img: ['src', 'alt', 'border', 'hspace', 'vspace'],
+    li: ['type', 'value'],
+    ul: ['type'],
+    table: [
+      ...['border', 'bordercolor', 'cellpadding', 'cellspacing'],
+      ...['frame', 'rules'],
+    ],
+    td: ['colspan', 'rowspan', 'nowrap', 'scope'],
+    th: ['colspan', 'rowspan', 'nowrap', 'scope'],
+  },
+  allowedClasses: {
+    '*': [
+      ...((advertDisplayOptions.allowedClasses || {})['*'] as Array<string>),
+      'signature',
+      'signature__date',
+      'signature__content',
+      'signature__member',
+      'additional_member_wrapper',
+      'additional_signature_member',
+      // The title that the staff web puts above a published advert
+      'compare-title',
+    ],
+  },
+  // Every tag may carry a style here, because `*` below filters them all.
+  transformTags: {
+    ...advertDisplayOptions.transformTags,
+    '*': (tagName, attribs) => ({
+      tagName,
+      attribs: attribs.style
+        ? {
+            ...attribs,
+            // Older adverts write property names in capitals
+            style: normalizeStyle(attribs.style).replace(
+              /(^|;)([^:;]*)(?=:)/g,
+              (name) => name.toLowerCase(),
+            ),
+          }
+        : attribs,
+    }),
+  },
+  allowedStyles: {
+    ...baseOptions.allowedStyles,
+    '*': advertStyles,
+    div: {
+      display: [/^(block|grid)$/i],
+      'grid-template-columns': [/^1fr( 1fr){0,2}$/i],
+    },
+  },
+}
+
 export const sanitizeAdvertForDisplay = (html: string) => {
-  return sanitizeHtml(html, advertDisplayOptions)
+  return sanitizeHtml(html, storedAdvertOptions)
+}
+
+/**
+ * For a stored change to a regulation: what an advert may contain, and the
+ * marks of the differ (`DIFF_CLASSES` and `data-diff` in
+ * `@dmr.is/regulations-tools`).
+ */
+const regulationDiffOptions: sanitizeHtml.IOptions = {
+  ...storedAdvertOptions,
+  allowedAttributes: {
+    ...storedAdvertOptions.allowedAttributes,
+    '*': [...advertAttributes, 'data-diff'],
+  },
+  allowedClasses: {
+    '*': [
+      ...((storedAdvertOptions.allowedClasses || {})['*'] as Array<string>),
+      ...['diffins', 'diffdel', 'diffmod', 'diffmove', 'mod'],
+    ],
+  },
+  allowedStyles: {
+    ...storedAdvertOptions.allowedStyles,
+    '*': {
+      ...advertStyles,
+      display: [/^table$/i],
+      width: [...boundedWidth.width, /^auto$/i],
+    },
+  },
+}
+
+export const sanitizeRegulationDiffForDisplay = (html: string) => {
+  return sanitizeHtml(html, regulationDiffOptions)
 }
 
 export function cleanLegacyHtml(input: string): string {

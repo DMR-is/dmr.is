@@ -2,6 +2,7 @@ import {
   cleanLegacyHtml,
   sanitizeAdvertForDisplay,
   sanitizeForDisplay,
+  sanitizeRegulationDiffForDisplay,
   simpleSanitize,
 } from './cleanLegacyHtml'
 
@@ -286,6 +287,90 @@ describe('sanitizeAdvertForDisplay', () => {
     ).toBe(
       '<a rel="noopener noreferrer">a</a><img src="data:image/png;base64,AAAA" />',
     )
+  })
+})
+
+describe('sanitizeAdvertForDisplay with signatures and older adverts', () => {
+  const kept = (html: string) =>
+    expect(sanitizeAdvertForDisplay(html)).toBe(html)
+
+  it.each(['1fr', '1fr 1fr', '1fr 1fr 1fr'])(
+    'keeps the columns of a signature (%s)',
+    (columns) => {
+      kept(
+        '<div class="signature" style="margin-bottom:1.5em">' +
+          `<div style="display:grid;grid-template-columns:${columns}" class="signature__content">` +
+          '<div class="signature__member">' +
+          '<p style="margin-bottom:0" align="center">ráðherra</p>' +
+          '<p style="margin-bottom:1.5em" align="center"><strong>Nafn</strong> eftir</p>' +
+          '</div></div></div>',
+      )
+    },
+  )
+
+  it('keeps the class that hides the date of a signature', () => {
+    kept(
+      '<p align="center"><em>Ráðuneytið, <span class="signature__date">1. janúar 2026.</span></em></p>',
+    )
+  })
+
+  it('keeps the additional text of a signature', () => {
+    kept(
+      '<div class="additional_member_wrapper"><p align="right" class="additional_signature_member"><em>Viðbót</em></p></div>',
+    )
+  })
+
+  it('keeps the publication line', () => {
+    kept(
+      '<p align="center" style="margin-top:1.5em"><strong>B deild</strong></p>',
+    )
+  })
+
+  it('keeps the title that the comparison adds', () => {
+    kept('<h2 class="compare-title">REGLUGERÐ</h2>')
+  })
+
+  it.each([
+    '<p style="font-style:italic !important;font-weight:bold !important">a</p>',
+    '<p style="margin-left:-15px">a</p>',
+    '<span style="text-decoration:underline;color:#000000">a</span>',
+    '<span style="font-variant:small-caps">a</span>',
+    '<ol><li value="3" style="text-align:justify">a</li></ol>',
+    '<ul type="square"><li>a</li></ul>',
+    '<center><font size="2">a</font></center>',
+    '<table bgcolor="#eeeeee" dir="ltr"><tbody><tr><td nowrap="nowrap" style="padding-right:6%;border-top:1px solid black">a</td></tr></tbody></table>',
+  ])('keeps the formatting of older adverts: %s', kept)
+
+  it('reads style names in capitals', () => {
+    expect(
+      sanitizeAdvertForDisplay(
+        '<blockquote style="MARGIN-RIGHT: 0px; TEXT-ALIGN: center">a</blockquote>',
+      ),
+    ).toBe(
+      '<blockquote style="margin-right:0px;text-align:center">a</blockquote>',
+    )
+  })
+})
+
+describe('sanitizeRegulationDiffForDisplay', () => {
+  it.each([
+    '<p data-diff="modify">a <del class="diffmod">b</del><ins class="diffmod">c</ins></p>',
+    '<p data-diff="insert"><ins class="diffins">a</ins></p>',
+    '<p data-diff="delete"><del class="diffdel">a</del></p>',
+    '<p><ins class="mod"><strong>a</strong></ins></p>',
+    '<p><ins class="diffins diffmove">a</ins><del class="diffdel diffmove">b</del></p>',
+    '<hr data-diff="insert" /><hr data-diff="delete" />',
+  ])('keeps the marks of a change: %s', (html) => {
+    expect(sanitizeRegulationDiffForDisplay(html)).toBe(html)
+  })
+
+  it('keeps the headings and layout of a regulation', () => {
+    const html =
+      '<section><h3 class="article__title">1. gr. <em class="article__name">Heiti</em></h3>' +
+      '<p class="indented" style="text-indent:2em">a</p>' +
+      '<table class="layout" style="display:table;width:auto"><tbody><tr><td>b</td></tr></tbody></table></section>'
+
+    expect(sanitizeRegulationDiffForDisplay(html)).toBe(html)
   })
 })
 
