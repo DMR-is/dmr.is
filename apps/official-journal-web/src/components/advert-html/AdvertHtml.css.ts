@@ -1,4 +1,4 @@
-import { globalStyle, style } from '@vanilla-extract/css'
+import { style } from '@vanilla-extract/css'
 
 // Room for the hanging indents that adverts use
 const INDENT = '2rem'
@@ -18,9 +18,3 @@ export const area = style({
     clear: 'both',
   },
 })
-
-// Text that is longer than its stored height would be cut off at the end
-globalStyle(
-  `${area} :not(table, thead, tbody, tfoot, tr, th, td, colgroup, col, img)`,
-  { height: 'auto !important' },
-)

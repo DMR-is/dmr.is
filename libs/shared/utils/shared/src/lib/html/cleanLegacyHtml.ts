@@ -516,8 +516,33 @@ const advertDisplayOptions: sanitizeHtml.IOptions = {
   },
 }
 
-// These would move the element that shows the advert, not only its text.
-const NEGATIVE_MARGIN = /(^|;)\s*margin(-top|-bottom)?\s*:[^;]*-[\d.][^;]*/gi
+const HAS_OWN_HEIGHT = new Set([
+  ...['table', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td', 'img', 'hr'],
+])
+
+/**
+ * Changes what does not work inside a clipped area. A negative top or bottom
+ * margin would move the area itself, and text that is longer than its stored
+ * height would be cut off at the end.
+ */
+const fitArea = (tagName: string, style: string) => {
+  const fitted = style.replace(
+    /((?:^|;)\s*margin(?:-top|-bottom)?\s*:)([^;]*)/g,
+    (_, name: string, value: string) => {
+      let side = 0
+      // The first and third values are the top and bottom
+      return (
+        name +
+        value.replace(/[-+]?\.?\d[\w.%]*|auto/gi, (size) =>
+          side++ % 2 === 0 && size.startsWith('-') ? ' 0' : size,
+        )
+      )
+    },
+  )
+  return HAS_OWN_HEIGHT.has(tagName)
+    ? fitted
+    : fitted.replace(/((?:^|;)\s*)height(?=\s*:)/g, '$1min-height')
+}
 
 const advertAttributes = [
   ...['class', 'title', 'lang', 'dir', 'style'],
@@ -578,8 +603,7 @@ const storedAdvertOptions: sanitizeHtml.IOptions = {
     '*': (tagName, attribs) => {
       const { style, ...others } = attribs
       const cleaned =
-        style &&
-        cleanAdvertStyle(normalizeStyle(style).replace(NEGATIVE_MARGIN, '$1'))
+        style && fitArea(tagName, cleanAdvertStyle(normalizeStyle(style)))
       return {
         tagName,
         attribs: cleaned ? { ...attribs, style: cleaned } : others,

@@ -358,6 +358,26 @@ describe('sanitizeAdvertForDisplay with signatures and older adverts', () => {
     ).toBe('<p style="text-align:center">a</p>')
   })
 
+  it('keeps the other sides when the top or bottom margin is negative', () => {
+    const show = (style: string) =>
+      sanitizeAdvertForDisplay(`<p style="${style}">a</p>`)
+
+    expect(show('margin:0cm 0cm 8pt -14.2pt')).toBe(
+      '<p style="margin:0cm 0cm 8pt -14.2pt">a</p>',
+    )
+    expect(show('margin:1em 2em -3em')).toBe(
+      '<p style="margin:1em 2em  0">a</p>',
+    )
+  })
+
+  it('reads the height of text as its least height', () => {
+    expect(
+      sanitizeAdvertForDisplay(
+        '<div style="height:40px">a</div><hr style="height:1px" />',
+      ),
+    ).toBe('<div style="min-height:40px">a</div><hr style="height:1px" />')
+  })
+
   it('reads style names in capitals', () => {
     expect(
       sanitizeAdvertForDisplay(
