@@ -59,6 +59,7 @@ import { AdditionalPartiesModel } from '../additional-parties/models'
 import { AdvertMainTypeModel, AdvertTypeModel } from '../advert-type/models'
 import { caseAdditionMigrate } from '../case/migrations/case-addition.migrate'
 import { CaseCategoriesModel, CaseModel } from '../case/models'
+import { limitPageSize } from '../paging/limit-page-size'
 import { advertUpdateParametersMapper } from './mappers/advert-update-parameters.mapper'
 import { advertSimilarMigrate } from './migrations/advert-similar.migrate'
 import { removeAllHtmlComments } from './util/removeAllHtmlComments'
@@ -1059,8 +1060,9 @@ export class JournalService implements IJournalService {
   async getAdverts(
     params?: GetAdvertsQueryParams,
   ): Promise<ResultWrapper<GetAdvertsResponse>> {
-    const page = params?.page ?? 1
-    const pageSize = params?.pageSize ?? DEFAULT_PAGE_SIZE
+    // Both arrive as strings from the query.
+    const page = Math.max(1, Math.trunc(Number(params?.page ?? DEFAULT_PAGE)))
+    const pageSize = limitPageSize(params?.pageSize ?? DEFAULT_PAGE_SIZE)
 
     try {
       // Check if the search is for an internal case number

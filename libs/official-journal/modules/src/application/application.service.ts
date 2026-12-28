@@ -16,6 +16,7 @@ import {
   ApplicationEvent,
   ApplicationStates,
   AttachmentTypeParam,
+  DEFAULT_PAGE_SIZE,
 } from '@dmr.is/constants'
 import { LogAndHandle, Transactional } from '@dmr.is/decorators'
 import { type Logger, LOGGER_PROVIDER } from '@dmr.is/logging'
@@ -68,6 +69,7 @@ import {
   AdvertDepartmentModel,
   AdvertModel,
 } from '../journal/models'
+import { limitPageSize } from '../paging/limit-page-size'
 import { IPriceService } from '../price/price.service.interface'
 import { ISignatureService } from '../signature/signature.service.interface'
 import { IUtilityService } from '../utility/utility.service.interface'
@@ -753,7 +755,7 @@ export class ApplicationService implements IApplicationService {
   ): Promise<ResultWrapper<GetApplicationAdverts>> {
     const { limit, offset } = getLimitAndOffset({
       page: query?.page,
-      pageSize: query?.pageSize,
+      pageSize: limitPageSize(query?.pageSize ?? DEFAULT_PAGE_SIZE),
     })
 
     const whereClause = {}

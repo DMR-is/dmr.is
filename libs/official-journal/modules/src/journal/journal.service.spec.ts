@@ -143,3 +143,136 @@ describe('JournalService stored adverts', () => {
     expect(text).toBe(ADVERT_HTML.replace(/<[^>]*>/g, ''))
   })
 })
+
+describe('JournalService lists', () => {
+  const TOTAL = 250
+  const date = new Date('2026-03-02T00:00:00.000Z')
+
+  // Answers a query as the database would: the rows from `offset`, at most
+  // `limit` of them.
+  const listModel = (row: (index: number) => object) => ({
+    findAndCountAll: jest.fn(
+      async ({ limit, offset }: { limit: number; offset: number }) => ({
+        rows: Array.from({ length: TOTAL }, (_, index) => row(index + 1)).slice(
+          offset,
+          offset + limit,
+        ),
+        count: TOTAL,
+      }),
+    ),
+  })
+  const advert = (index: number) => ({
+    id: `advert-${index}`,
+    subject: 'um gjaldskrá',
+    status: { id: 'status-1', title: 'Útgefin' },
+    involvedParty: { id: 'party-1', title: 'Ráðuneytið', slug: 'raduneytid' },
+    attachments: [],
+    created: date,
+    updated: date,
+    signatureDate: date,
+    publicationDate: date,
+    documentHtml: '<p>Texti</p>',
+    isLegacy: false,
+  })
+  const titled = (index: number) => ({
+    id: `id-${index}`,
+    title: `Titill ${index}`,
+    slug: `titill-${index}`,
+  })
+  const caseModel = { findOne: jest.fn() }
+  const service = new (JournalService as unknown as new (
+    ...args: Array<unknown>
+  ) => JournalService)(
+    { log: jest.fn(), info: jest.fn(), error: jest.fn(), debug: jest.fn() },
+    { stores: [], get: jest.fn(), set: jest.fn(), del: jest.fn() },
+    listModel(advert),
+    listModel(titled),
+    listModel(titled),
+    listModel(titled),
+    listModel(titled),
+    {},
+    {},
+    {},
+    {},
+    caseModel,
+  )
+
+  // Query parameters of the advert list arrive as strings.
+  const getAdverts = async (params?: Record<string, string>) =>
+    ResultWrapper.unwrap(await service.getAdverts(params as never))
+
+  describe('getAdverts', () => {
+    it.each([
+      { pageSize: undefined, rows: 20, totalPages: 13 },
+      { pageSize: '100', rows: 100, totalPages: 3 },
+      { pageSize: '101', rows: 100, totalPages: 3 },
+      { pageSize: '0', rows: 1, totalPages: 250 },
+      { pageSize: '1.5', rows: 1, totalPages: 250 },
+    ])(
+      'returns $rows adverts for page size $pageSize',
+      async ({ pageSize, rows, totalPages }) => {
+        const { adverts, paging } = await getAdverts(
+          pageSize ? { pageSize } : undefined,
+        )
+
+        expect(adverts).toHaveLength(rows)
+        expect(paging).toMatchObject({ page: 1, pageSize: rows, totalPages })
+      },
+    )
+
+    it('starts page 2 at the advert after the last one on page 1', async () => {
+      const { adverts, paging } = await getAdverts({
+        page: '2',
+        pageSize: '101',
+      })
+
+      expect(adverts[0].id).toBe('advert-101')
+      expect(paging).toMatchObject({
+        page: 2,
+        pageSize: 100,
+        previousPage: 1,
+        nextPage: 3,
+      })
+    })
+
+    it.each([
+      { result: 'an advert', found: { advert: advert(1) }, rows: 1 },
+      { result: 'no advert', found: null, rows: 0 },
+    ])(
+      'gives the same page size when a case number finds $result',
+      async ({ found, rows }) => {
+        caseModel.findOne.mockResolvedValue(found)
+
+        const { adverts, paging } = await getAdverts({
+          search: '20260300001',
+          pageSize: '101',
+        })
+
+        expect(adverts).toHaveLength(rows)
+        expect(paging.pageSize).toBe(100)
+      },
+    )
+  })
+
+  it('returns every category, department and institution on a page of 1000', async () => {
+    const params = { page: 1, pageSize: 1000 }
+
+    const { mainCategories } = ResultWrapper.unwrap(
+      await service.getMainCategories(params),
+    )
+    const { categories } = ResultWrapper.unwrap(
+      await service.getCategories(params),
+    )
+    const { departments } = ResultWrapper.unwrap(
+      await service.getDepartments(params),
+    )
+    const { institutions } = ResultWrapper.unwrap(
+      await service.getInstitutions(params),
+    )
+
+    expect(mainCategories).toHaveLength(TOTAL)
+    expect(categories).toHaveLength(TOTAL)
+    expect(departments).toHaveLength(TOTAL)
+    expect(institutions).toHaveLength(TOTAL)
+  })
+})
