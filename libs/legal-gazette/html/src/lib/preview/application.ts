@@ -12,6 +12,7 @@ import {
 } from '@dmr.is/legal-gazette-schemas'
 
 import { LegalGazetteHTMLTemplates } from '../constants'
+import { sanitizeLegalGazetteHtml } from '../sanitize/sanitizeLegalGazetteHtml'
 import { getAdvertHTMLMarkup } from '../templates/base'
 import { toPossessiveCourtDistrict } from '../templates/utils'
 
@@ -109,7 +110,9 @@ export const getApplicationPreview = (
       const html = getAdvertHTMLMarkup({
         templateType: LegalGazetteHTMLTemplates.COMMON,
         additionalText: answers.additionalText,
-        content: answers.fields?.html ?? '',
+        // The form can hold text that has not been saved yet. Show it as it
+        // will be stored.
+        content: sanitizeLegalGazetteHtml(answers.fields?.html ?? ''),
         publishDate: firstPub ? new Date(firstPub) : undefined,
         signature: answers.signature,
         title: `${answers.fields?.type?.title}${answers.fields?.caption ? ` - ${answers.fields.caption}` : ''}`,

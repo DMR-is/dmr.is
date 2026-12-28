@@ -6,6 +6,7 @@ import { EventEmitter2 } from '@nestjs/event-emitter'
 import { InjectModel } from '@nestjs/sequelize'
 
 import { type DMRUser } from '@dmr.is/island-auth-nest/dmrUser'
+import { sanitizeLegalGazetteHtml } from '@dmr.is/legal-gazette-html/sanitize/sanitizeLegalGazetteHtml'
 import { ApplicationTypeEnum } from '@dmr.is/legal-gazette-schemas'
 import { type Logger, LOGGER_PROVIDER } from '@dmr.is/logging'
 import { PagingQuery } from '@dmr.is/shared-dto'
@@ -15,7 +16,6 @@ import {
 } from '@dmr.is/utils-server/serverUtils'
 
 import { LegalGazetteEvents } from '#src/core/constants'
-import { sanitizeLegalGazetteHtml } from '#src/core/html/sanitizeLegalGazetteHtml'
 import { lockAdvertRow, resolveTransaction } from '#src/core/utils/advert-lock'
 import { assertAdvertEditable } from '#src/core/utils/advert-status.util'
 import {

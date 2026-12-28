@@ -1,7 +1,5 @@
 'use client'
 
-import { isBase64 } from 'class-validator'
-
 import { GridColumn } from '@dmr.is/ui/components/island-is/GridColumn'
 import { GridRow } from '@dmr.is/ui/components/island-is/GridRow'
 import { Input } from '@dmr.is/ui/components/island-is/Input'
@@ -26,10 +24,6 @@ export const ContentFields = ({
 }: ContentFieldsProps) => {
   const { updateCaption, updateContent } = useUpdateAdvert(id)
 
-  const decodedContent = isBase64(content)
-    ? Buffer.from(content, 'base64').toString('utf-8')
-    : content
-
   return (
     <Stack space={[1, 2]}>
       <GridRow>
@@ -50,7 +44,7 @@ export const ContentFields = ({
         <GridColumn span="12/12">
           <Editor
             disabled={!canEdit}
-            defaultValue={decodedContent}
+            defaultValue={content}
             onBlur={(value) => updateContent({ content: value })}
           />
         </GridColumn>
