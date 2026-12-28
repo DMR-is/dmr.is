@@ -18,8 +18,7 @@ export * from './parse-gate.token'
 // `Semaphore` is deliberately NOT re-exported. Publishing the constructor from
 // the barrel is publishing the `new Semaphore(...)` this module exists to
 // prevent — a second, unshared gate that leaves both importers looking bounded
-// while the process holds twice the budgeted heap. The two specs that need the
-// class reach it by relative path. The one other importer is
-// `report-pdf/report-pdf-download-gate.service.ts`, which owns a deliberately
-// separate gate for PDF downloads; nothing else outside this directory should.
-export { SemaphoreQueueFullError } from './semaphore'
+// while the process holds twice the budgeted heap. A separate gate with
+// its own budget, such as `report-pdf/report-pdf-download-gate.service.ts`,
+// takes the class from `@dmr.is/utils-server/semaphore`.
+export { SemaphoreQueueFullError } from '@dmr.is/utils-server/semaphore'

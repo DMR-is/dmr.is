@@ -51,6 +51,7 @@ import { ApplicationWebSwaggerModule } from '../modules/swagger/application-web.
 import { ExternalSystemsSwaggerModule } from '../modules/swagger/external-systems.swagger.module'
 import { InternalWebSwaggerModule } from '../modules/swagger/internal-web.swagger.module'
 import { PublicWebSwaggerModule } from '../modules/swagger/public-web.swagger.module'
+import { ROUTES_WITHOUT_TRANSACTION } from './routes-without-transaction'
 
 // Added comment to trigger redeploy
 @Module({
@@ -149,7 +150,10 @@ import { PublicWebSwaggerModule } from '../modules/swagger/public-web.swagger.mo
 })
 export class AppModule implements NestModule {
   async configure(consumer: MiddlewareConsumer) {
-    consumer.apply(CLSMiddleware).forRoutes('*')
+    consumer
+      .apply(CLSMiddleware)
+      .exclude(...ROUTES_WITHOUT_TRANSACTION)
+      .forRoutes('*')
     consumer.apply(LogRequestMiddleware).forRoutes('*')
   }
 }
