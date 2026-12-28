@@ -299,7 +299,7 @@ describe('sanitizeAdvertForDisplay with signatures and older adverts', () => {
     (columns) => {
       kept(
         '<div class="signature" style="margin-bottom:1.5em">' +
-          `<div style="display:grid;grid-template-columns:${columns}" class="signature__content">` +
+          `<div style="display:grid; grid-template-columns:${columns}" class="signature__content">` +
           '<div class="signature__member">' +
           '<p style="margin-bottom:0" align="center">ráðherra</p>' +
           '<p style="margin-bottom:1.5em" align="center"><strong>Nafn</strong> eftir</p>' +
@@ -331,20 +331,20 @@ describe('sanitizeAdvertForDisplay with signatures and older adverts', () => {
   })
 
   it.each([
-    '<p style="font-style:italic !important;font-weight:bold !important">a</p>',
+    '<p style="font-style:italic !important; font-weight:bold !important">a</p>',
     '<p style="margin-left:-15px">a</p>',
-    '<span style="text-decoration:underline;color:#000000">a</span>',
+    '<span style="text-decoration:underline; color:#000000">a</span>',
     '<span style="font-variant:small-caps">a</span>',
     '<ol><li value="3" style="text-align:justify">a</li></ol>',
     '<ul type="square"><li>a</li></ul>',
     '<ol><li style="list-style-type:none"><ol style="list-style-type:none"><li>a</li></ol></li></ol>',
-    '<p style="padding-left:40px;text-indent:-1cm">a</p>',
+    '<p style="padding-left:40px; text-indent:-1cm">a</p>',
     '<p style="margin:0cm 0cm 8pt 36pt">a</p>',
     '<p><img src="https://example.com/a.png" style="width:200px" /></p>',
-    '<span style="background-color:yellow;font-size:1.2em">a</span>',
+    '<span style="background-color:yellow; font-size:1.2em">a</span>',
     '<table><colgroup><col style="width:20%" /></colgroup><tbody><tr><td>a</td></tr></tbody></table>',
     '<center><font size="2">a</font></center>',
-    '<table bgcolor="#eeeeee" dir="ltr"><tbody><tr><td nowrap="nowrap" style="padding-right:6%;border-top:1px solid black">a</td></tr></tbody></table>',
+    '<table bgcolor="#eeeeee" dir="ltr"><tbody><tr><td nowrap="nowrap" style="padding-right:6%; border-top:1px solid black">a</td></tr></tbody></table>',
   ])('keeps the formatting of older adverts: %s', kept)
 
   it('keeps the rest of a style when one part is malformed', () => {
@@ -380,7 +380,7 @@ describe('sanitizeRegulationDiffForDisplay', () => {
     const html =
       '<section><h3 class="article__title">1. gr. <em class="article__name">Heiti</em></h3>' +
       '<p class="indented" style="text-indent:2em">a</p>' +
-      '<table class="layout" style="display:table;width:auto"><tbody><tr><td>b</td></tr></tbody></table></section>'
+      '<table class="layout" style="display:table; width:auto"><tbody><tr><td>b</td></tr></tbody></table></section>'
 
     expect(sanitizeRegulationDiffForDisplay(html)).toBe(html)
   })

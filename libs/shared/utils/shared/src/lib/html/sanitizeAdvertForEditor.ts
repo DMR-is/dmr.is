@@ -18,11 +18,12 @@ const OPTIONS: sanitizeHtml.IOptions = {
   },
   allowedSchemesByTag: { img: ['http', 'https', 'data'] },
   transformTags: {
-    '*': (tagName, { style, ...attribs }) => {
+    '*': (tagName, attribs) => {
+      const { style, ...others } = attribs
       const cleaned = style && cleanAdvertStyle(style)
       return {
         tagName,
-        attribs: cleaned ? { ...attribs, style: cleaned } : attribs,
+        attribs: cleaned ? { ...attribs, style: cleaned } : others,
       }
     },
   },

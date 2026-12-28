@@ -589,12 +589,13 @@ const storedAdvertOptions: sanitizeHtml.IOptions = {
   allowedStyles: undefined,
   transformTags: {
     ...advertDisplayOptions.transformTags,
-    '*': (tagName, { style, ...attribs }) => {
+    '*': (tagName, attribs) => {
+      const { style, ...others } = attribs
       const cleaned =
         style && cleanAdvertStyle(normalizeStyle(style), staysInPlace)
       return {
         tagName,
-        attribs: cleaned ? { ...attribs, style: cleaned } : attribs,
+        attribs: cleaned ? { ...attribs, style: cleaned } : others,
       }
     },
   },
