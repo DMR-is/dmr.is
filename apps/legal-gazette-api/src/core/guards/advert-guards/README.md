@@ -37,11 +37,19 @@ The `AdvertGuardsModule` centralizes all advert-related authorization logic, mak
 - **Use case**: Operations that should be allowed for both editors and publishers
 - **Example**: Creating/updating/deleting publications
 
+### 5. `CanReadPublicationGuard`
+
+- **Purpose**: Decides which versions of an advert a user may read by publication id
+- **Logic**: Staff (`adminUserId`, set by `AuthorizationGuard`) and the advert's owner (`createdByNationalId` equals the user's `nationalId`) get any version, everyone else a published one
+- **Use case**: `GET /publications/:publicationId`, which staff, the application web and the public web all call
+- **Note**: Put it on the method, so it runs after the controller's `AuthorizationGuard`. It checks `publicationId` is a UUID itself, because guards run before pipes. A version the user may not read gets the same 404 as an unknown id
+- **Note**: It does not resolve an `advertId` and does not use `AdvertGuardUtils`
+
 ## Features
 
 ### Nested Resource Support
 
-All guards support nested resource resolution:
+All guards except `CanReadPublicationGuard` support nested resource resolution:
 
 - Direct routes: `/adverts/:advertId` or `/adverts/:id`
 - Nested routes: `/publications/:publicationId` (resolves `advertId` via lookup)
@@ -171,6 +179,7 @@ export class PublicationController {
    └─ CanPublishGuard
    └─ CanEditOrPublishGuard
    └─ CanPublishBulkGuard
+   └─ CanReadPublicationGuard
 ```
 
 ## Dependencies
@@ -190,6 +199,7 @@ All guards have comprehensive test suites:
 - `can-publish.guard.spec.ts` (18 tests)
 - `can-publish-bulk.guard.spec.ts` (19 tests)
 - `can-edit-or-publish.guard.spec.ts` (16 tests)
+- `can-read-publication.guard.spec.ts`
 
 Run tests:
 
@@ -199,14 +209,15 @@ yarn nx test legal-gazette-api --testFile=src/core/guards/advert-guards/can-edit
 
 ## Decision Matrix
 
-| Operation            | User Assignment | Advert Status           | Guard to Use            |
-| -------------------- | --------------- | ----------------------- | ----------------------- |
-| Edit draft           | ✅ Required     | Any                     | `CanEditGuard`          |
-| Publish ready advert | ❌ Not required | READY_FOR_PUBLICATION   | `CanPublishGuard`       |
-| Create publication   | ✅ OR Status    | Assigned OR Publishable | `CanEditOrPublishGuard` |
-| Update publication   | ✅ OR Status    | Assigned OR Publishable | `CanEditOrPublishGuard` |
-| Delete publication   | ✅ OR Status    | Assigned OR Publishable | `CanEditOrPublishGuard` |
-| Bulk publish         | ❌ Not required | READY_FOR_PUBLICATION   | `CanPublishBulkGuard`   |
+| Operation            | User Assignment | Advert Status           | Guard to Use              |
+| -------------------- | --------------- | ----------------------- | ------------------------- |
+| Edit draft           | ✅ Required     | Any                     | `CanEditGuard`            |
+| Publish ready advert | ❌ Not required | READY_FOR_PUBLICATION   | `CanPublishGuard`         |
+| Create publication   | ✅ OR Status    | Assigned OR Publishable | `CanEditOrPublishGuard`   |
+| Update publication   | ✅ OR Status    | Assigned OR Publishable | `CanEditOrPublishGuard`   |
+| Delete publication   | ✅ OR Status    | Assigned OR Publishable | `CanEditOrPublishGuard`   |
+| Bulk publish         | ❌ Not required | READY_FOR_PUBLICATION   | `CanPublishBulkGuard`     |
+| Read one version     | Staff or owner  | Published for others    | `CanReadPublicationGuard` |
 
 ## Architecture Notes
 
