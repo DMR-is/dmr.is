@@ -514,7 +514,7 @@ export class ApplicationService implements IApplicationService {
         typeof c === 'string' ? c : c.id,
       ),
       // A missing value leaves the text of the case as it is.
-      advertHtml: html === undefined ? undefined : sanitizeAdvertHtml(html),
+      advertHtml: html && sanitizeAdvertHtml(html),
       ...(isRegulation
         ? {
             applicationType: application.answers.applicationType,

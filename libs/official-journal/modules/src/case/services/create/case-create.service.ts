@@ -447,11 +447,14 @@ export class CaseCreateService implements ICaseCreateService {
       (addition) => addition.content !== undefined,
     ) ?? []) as CreateAddtionBody[]
 
+    // The database refuses a missing text, so it is not made an empty one here.
+    const { html } = application.answers.advert
+
     const additionsBody = additions.map((addition) => {
       return {
         id: addition.id,
         title: addition.title,
-        content: sanitizeAdvertHtml(addition.content),
+        content: addition.content && sanitizeAdvertHtml(addition.content),
       }
     })
 
@@ -468,7 +471,7 @@ export class CaseCreateService implements ICaseCreateService {
         year: signatureDate.getFullYear(),
         caseNumber: internalCaseNumber.internalCaseNumber,
         advertTitle: application.answers.advert.title,
-        html: sanitizeAdvertHtml(application.answers.advert.html),
+        html: html && sanitizeAdvertHtml(html),
         requestedPublicationDate: requestedDate,
         assignedUserId: null,
         publishedAt: null,

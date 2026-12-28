@@ -73,6 +73,7 @@ describe('CaseService', () => {
   let runner: IReindexRunnerService
   let utilityService: IUtilityService
   let casePublishedAdvertsModel: typeof CasePublishedAdvertsModel
+  let caseAdditionsModel: typeof CaseAdditionsModel
   beforeAll(async () => {
     const app = await Test.createTestingModule({
       imports: [LoggingModule],
@@ -294,6 +295,7 @@ describe('CaseService', () => {
     )
     sequelize = app.get<Sequelize>(Sequelize)
     utilityService = app.get<IUtilityService>(IUtilityService)
+    caseAdditionsModel = app.get(getModelToken(CaseAdditionsModel))
     casePublishedAdvertsModel = app.get(
       getModelToken(CasePublishedAdvertsModel),
     )
@@ -475,12 +477,6 @@ describe('CaseService', () => {
           department: { slug: 'b-deild', title: 'B deild' },
           involvedParty: { id: 'party-1' },
           advertType: { slug: 'auglysing', title: 'AUGLÝSING' },
-          additions: [
-            {
-              content: '<!-- drög --><p>Viðauki</p>',
-              update: updateAddition,
-            },
-          ],
           update: jest.fn(),
         } as never)
       jest
@@ -501,6 +497,16 @@ describe('CaseService', () => {
       })
       Object.assign(advertMainTypeModel, {
         findAll: jest.fn().mockResolvedValue([]),
+      })
+      Object.assign(caseAdditionsModel, {
+        findAll: jest.fn().mockResolvedValue([
+          {
+            caseAddition: {
+              content: '<!-- drög --><p>Viðauki</p>',
+              update: updateAddition,
+            },
+          },
+        ]),
       })
 
       await caseService.publishCases({ caseIds: ['case-1'] })

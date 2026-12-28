@@ -860,7 +860,7 @@ export class CaseService implements ICaseService {
   ): Promise<ResultWrapper> {
     const { advertHtml: html, title, ...rest } = body
     // The case, the published advert and the correction store the same text.
-    const advertHtml = sanitizeAdvertHtml(html)
+    const advertHtml = html && sanitizeAdvertHtml(html)
 
     const activeCase = await this.caseModel.findByPk(caseId, {
       include: [
@@ -1353,10 +1353,15 @@ export class CaseService implements ICaseService {
     )
 
     // The public API reads the appendixes from the case.
+    const additions = await this.caseAdditionsModel.findAll({
+      where: { caseId },
+      include: [{ model: CaseAdditionModel }],
+      transaction,
+    })
     await Promise.all(
-      (caseToPublish.additions ?? []).map((addition) =>
-        addition.update(
-          { content: sanitizeAdvertHtml(addition.content) },
+      additions.map(({ caseAddition }) =>
+        caseAddition.update(
+          { content: sanitizeAdvertHtml(caseAddition.content) },
           { transaction },
         ),
       ),
