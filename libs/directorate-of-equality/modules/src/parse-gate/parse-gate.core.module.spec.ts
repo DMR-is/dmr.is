@@ -5,6 +5,7 @@ import { Inject, Injectable, Module } from '@nestjs/common'
 import { Test } from '@nestjs/testing'
 
 import { LOGGER_PROVIDER } from '@dmr.is/logging'
+import { Semaphore } from '@dmr.is/utils-server/semaphore'
 
 import { CompanyImportCoreModule } from '../company-import/company-import.core.module'
 import { ReportExcelCoreModule } from '../report-excel/report-excel.core.module'
@@ -15,7 +16,6 @@ import {
   ParseGateCoreModule,
 } from './parse-gate.core.module'
 import { PARSE_GATE } from './parse-gate.token'
-import { Semaphore } from './semaphore'
 
 /**
  * Two consumers standing in for `ReportExcelService` and

@@ -22,9 +22,9 @@
 import { Module } from '@nestjs/common'
 
 import { type Logger, LOGGER_PROVIDER, LoggingModule } from '@dmr.is/logging'
+import { Semaphore } from '@dmr.is/utils-server/semaphore'
 
 import { PARSE_GATE } from './parse-gate.token'
-import { Semaphore } from './semaphore'
 
 const LOGGING_CONTEXT = 'ParseGateCoreModule'
 

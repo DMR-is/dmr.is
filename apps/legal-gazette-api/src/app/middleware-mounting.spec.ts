@@ -2,7 +2,7 @@
  * Proves the global middleware this app mounts is actually reached by a request.
  *
  * `AppModule.configure` mounts `CLSMiddleware` and then `LogRequestMiddleware`,
- * both with `forRoutes('*')`. The Express 5 spelling of that catch-all is
+ * both with `forRoutes('*')`, the first without `ROUTES_WITHOUT_TRANSACTION`. The Express 5 spelling of that catch-all is
  * `'{*splat}'`, and adopting it before the Nest 11 bump silently mounts both on
  * a path no request can have: the app boots, every route answers, and every
  * request loses its transaction namespace and its access-log line without a
@@ -35,12 +35,6 @@ describe('global middleware mounting', () => {
     // Both are stubbed: CLSMiddleware would otherwise open a real transaction
     // against the stubbed Sequelize. What is under test is whether Express
     // calls them at all.
-    cls = jest
-      .spyOn(CLSMiddleware.prototype, 'use')
-      .mockImplementation(async (_req, _res, next) => {
-        order.push('cls')
-        next()
-      })
     logRequest = jest
       .spyOn(LogRequestMiddleware.prototype, 'use')
       .mockImplementation((_req, _res, next) => {
@@ -61,6 +55,17 @@ describe('global middleware mounting', () => {
     await app.init()
   }, 120000)
 
+  // Before each test: `jest.preset.js` restores spies between tests, and with an
+  // excluded route Nest looks `use` up on every request
+  beforeEach(() => {
+    cls = jest
+      .spyOn(CLSMiddleware.prototype, 'use')
+      .mockImplementation(async (_req, _res, next) => {
+        order.push('cls')
+        next()
+      })
+  })
+
   afterAll(async () => {
     cls?.mockRestore()
     logRequest?.mockRestore()
@@ -71,7 +76,6 @@ describe('global middleware mounting', () => {
     // An unrouted path on purpose: middleware runs before routing, so this
     // needs no database, no auth token and no real handler.
     order.length = 0
-    cls.mockClear()
     logRequest.mockClear()
 
     await request(app.getHttpServer()).get('/api/v1/no-such-route')
@@ -80,4 +84,20 @@ describe('global middleware mounting', () => {
     expect(logRequest).toHaveBeenCalledTimes(1)
     expect(order).toEqual(['cls', 'log-request'])
   }, 30000)
+
+  it.each([
+    ['get', '/api/v1/adverts/pdf/123?version=A', ['log-request']],
+    ['post', '/api/v1/adverts/pdf/123', ['cls', 'log-request']],
+    ['get', '/api/v1/adverts/123', ['cls', 'log-request']],
+  ] as const)(
+    '%s %s runs %j',
+    async (method, path, expected) => {
+      order.length = 0
+
+      await request(app.getHttpServer())[method](path)
+
+      expect(order).toEqual(expected)
+    },
+    30000,
+  )
 })

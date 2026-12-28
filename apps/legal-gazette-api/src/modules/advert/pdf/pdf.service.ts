@@ -1,3 +1,5 @@
+import { type Page } from 'puppeteer'
+
 import { Inject, Injectable } from '@nestjs/common'
 import { InjectModel } from '@nestjs/sequelize'
 
@@ -16,8 +18,13 @@ import {
 } from './lib/issue-templates'
 import { mergePdfBuffers, PdfBufferInformation } from './lib/mergeBuffer'
 import { pdfStyles } from './lib/pdf.css'
+import { IPdfDownloadGate } from './pdf-download-gate.service.interface'
 
 const LOGGING_CONTEXT = 'PdfService'
+
+/** Longer than the timeouts of the slowest valid render, an issue, put together. */
+const RENDER_DEADLINE_MS = 2 * 60 * 1000
+
 const bucket =
   process.env.LEGAL_GAZETTE_BUCKET || 'legal-gazette-files-bucket-dev'
 const cdnUrl =
@@ -31,25 +38,54 @@ export class PdfService {
     @Inject(IAWSService) private readonly s3: IAWSService,
     @InjectModel(AdvertPublicationModel)
     private readonly advertPublicationModel: typeof AdvertPublicationModel,
+    @Inject(IPdfDownloadGate) private readonly downloadGate: IPdfDownloadGate,
   ) {}
 
   async generatePdfFromHtml(html: string): Promise<Buffer> {
-    const browers = await getBrowser()
+    return this.renderPage(html, [pdfStyles], (page) =>
+      page.pdf({ format: 'A4' }),
+    )
+  }
+
+  /**
+   * The documents are self-contained: the fonts are data URIs in the styles and
+   * the images are inline. So the page runs without scripts and network.
+   */
+  private async renderPage<T>(
+    html: string,
+    styles: string[],
+    print: (page: Page) => Promise<T>,
+  ): Promise<T> {
+    const browser = await getBrowser()
+    // Not every step has a timeout of its own. Ending the process fails them all
+    const deadline = setTimeout(() => {
+      browser.process()?.kill('SIGKILL')
+    }, RENDER_DEADLINE_MS)
     try {
-      const page = await browers.newPage()
+      const page = await browser.newPage()
 
-      await page.setContent(html, {
-        waitUntil: 'networkidle0',
+      await page.setJavaScriptEnabled(false)
+      await page.setRequestInterception(true)
+      page.on('request', (request) => {
+        const url = request.url()
+        // `about:` is the blank document that `setContent` writes into
+        if (url.startsWith('data:') || url.startsWith('about:')) {
+          request.continue()
+          return
+        }
+        this.logger.warn('Skipped an external resource in a PDF', {
+          context: LOGGING_CONTEXT,
+          resourceType: request.resourceType(),
+        })
+        request.abort()
       })
 
-      await page.addStyleTag({ content: pdfStyles })
+      await page.setContent(html, { waitUntil: 'load' })
+      for (const content of styles) {
+        await page.addStyleTag({ content })
+      }
 
-      const pdfBuffer = await page.pdf({
-        format: 'A4',
-      })
-
-      await browers.close()
-      return pdfBuffer
+      return await print(page)
     } catch (error) {
       this.logger.warn('Failed to generate PDF', {
         context: LOGGING_CONTEXT,
@@ -58,7 +94,8 @@ export class PdfService {
 
       throw error
     } finally {
-      await browers.close()
+      clearTimeout(deadline)
+      await browser.close()
     }
   }
 
@@ -160,19 +197,22 @@ export class PdfService {
     if (pdfUrl) {
       return this.getPdfFromS3(pdfUrl)
     }
-    const generatedPdf = await this.generatePdfAndSaveToS3(
-      html,
-      advertId,
-      publicationId,
-      title,
-    )
+    const pdfBuffer = await this.downloadGate.run(publicationId, async () => {
+      const generated = await this.generatePdfAndSaveToS3(
+        html,
+        advertId,
+        publicationId,
+        title,
+      )
+      return generated.pdfBuffer
+    })
 
     this.logger.debug('Fetching advert PDF', {
       context: LOGGING_CONTEXT,
       advertId: advertId,
     })
 
-    return generatedPdf.pdfBuffer
+    return pdfBuffer
   }
 
   async generatePdfIssueFromHtml(
@@ -186,61 +226,35 @@ export class PdfService {
       syslumadur: string
     },
   ): Promise<PdfBufferInformation> {
-    const browers = await getBrowser()
-    try {
-      const page = await browers.newPage()
-      const issueFormatted = `${constants.issueNr}/${constants.issueYear}`
-      const html =
-        firstPageHeader(
-          constants.issueNr,
-          constants.yearsIssued,
-          constants.fullDate,
-        ) +
-        htmlContent +
-        lastPageFooter(
-          constants.syslumadur,
-          constants.issueNr,
-          constants.issueYear,
-        )
-
-      await page.setContent(html, {
-        waitUntil: 'networkidle0',
-      })
-
-      await page.addStyleTag({ content: pdfStyles })
-      await page.addStyleTag({
-        content: issueOverwriteCss,
-      })
-
-      const firstPageBuffer = await page.pdf({
-        format: 'A4',
-        pageRanges: '1',
-      })
-
-      const restBuffer = await page.pdf({
-        format: 'A4',
-        pageRanges: '2-',
-        footerTemplate: '<div></div>',
-        headerTemplate: pageHeaders(issueFormatted),
-        displayHeaderFooter: true,
-      })
-
-      const issueBufferInfo = await mergePdfBuffers(
-        [firstPageBuffer, restBuffer],
-        constants.pageNumberDisplayStart,
+    const issueFormatted = `${constants.issueNr}/${constants.issueYear}`
+    const html =
+      firstPageHeader(
+        constants.issueNr,
+        constants.yearsIssued,
+        constants.fullDate,
+      ) +
+      htmlContent +
+      lastPageFooter(
+        constants.syslumadur,
+        constants.issueNr,
+        constants.issueYear,
       )
 
-      await browers.close()
-      return issueBufferInfo
-    } catch (error) {
-      this.logger.warn('Failed to generate PDF', {
-        context: LOGGING_CONTEXT,
-        error: error,
-      })
+    const pages = await this.renderPage(
+      html,
+      [pdfStyles, issueOverwriteCss],
+      async (page) => [
+        await page.pdf({ format: 'A4', pageRanges: '1' }),
+        await page.pdf({
+          format: 'A4',
+          pageRanges: '2-',
+          footerTemplate: '<div></div>',
+          headerTemplate: pageHeaders(issueFormatted),
+          displayHeaderFooter: true,
+        }),
+      ],
+    )
 
-      throw error
-    } finally {
-      await browers.close()
-    }
+    return mergePdfBuffers(pages, constants.pageNumberDisplayStart)
   }
 }
