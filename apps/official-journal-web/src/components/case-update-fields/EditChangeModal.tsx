@@ -1,4 +1,3 @@
-import dynamic from 'next/dynamic'
 import { useSession } from 'next-auth/react'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -18,18 +17,14 @@ import { RegulationImpact } from '../../gen/fetch'
 import { useCaseContext } from '../../hooks/useCaseContext'
 import { useTRPC } from '../../lib/trpc/client/trpc'
 import { useFileUploader } from '../../lib/utils'
-import { HTMLEditor } from '../editor/Editor'
+import { AdvertHtml } from '../advert-html/AdvertHtml'
+import { StoredHtmlEditor } from '../editor/StoredHtmlEditor'
 import { OJOIInput } from '../select/OJOIInput'
 import * as styles from './EditChangeModal.css'
 
 import { useMutation } from '@tanstack/react-query'
 
 const logger = getLogger('EditChangeModal')
-
-const DynamicHTMLDump = dynamic(
-  () => import('@dmr.is/regulations-tools/html').then((m) => m.HTMLDump),
-  { ssr: false },
-)
 
 type Props = {
   visible: boolean
@@ -294,7 +289,7 @@ export const EditChangeModal = ({
                   border="standard"
                   borderRadius="large"
                 >
-                  <HTMLEditor
+                  <StoredHtmlEditor
                     key={impact?.id ?? 'new'}
                     defaultValue={(impact?.text ?? '') as HTMLText}
                     onChange={(val) => {
@@ -347,9 +342,10 @@ export const EditChangeModal = ({
                   {title && (
                     <h3 className={styles.referenceTextTitle}>{title}</h3>
                   )}
-                  <DynamicHTMLDump
+                  <AdvertHtml
                     className={styles.referenceTextBody}
                     html={diffHtml}
+                    kind="regulationDiff"
                   />
                 </div>
               </div>

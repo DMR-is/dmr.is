@@ -16,7 +16,7 @@ import { useFormatMessage } from '../../hooks/useFormatMessage'
 import { useTRPC } from '../../lib/trpc/client/trpc'
 import { useFileUploader } from '../../lib/utils'
 import { AdvertDisplay } from '../advert-display/AdvertDisplay'
-import { HTMLEditor } from '../editor/Editor'
+import { StoredHtmlEditor } from '../editor/StoredHtmlEditor'
 import { messages } from '../form-steps/messages'
 import * as styles from './AdvertFields.css'
 import { AmendingMismatchesAlert } from './AmendingMismatchesAlert'
@@ -83,7 +83,7 @@ export const AdvertFields = ({ toggle, onToggle }: Props) => {
           border="standard"
           borderRadius="large"
         >
-          <HTMLEditor
+          <StoredHtmlEditor
             readonly={!canEdit}
             defaultValue={currentCase.html}
             onChange={(val) => onChangeHandler({ advertHtml: val })}

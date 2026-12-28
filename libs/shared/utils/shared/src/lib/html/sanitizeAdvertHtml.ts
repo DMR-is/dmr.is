@@ -3,10 +3,10 @@ import sanitizeHtml from 'sanitize-html'
 // Words, numbers, units, quoted font names, `#hex` and the colour functions.
 // Each step of the group takes one character or one whole colour function,
 // which keeps the match linear.
-const PLAIN_VALUE =
+export const PLAIN_VALUE =
   /^(?=[^]{1,200}$)(?:[#\w\s.,/%+!'"-]|(?<![\w-])(?:rgba?|hsla?)\([\d\s.,%]*\))+$/i
 
-const STYLE_PROPERTIES = new Set([
+export const STYLE_PROPERTIES = new Set([
   ...['display', 'grid-template-columns', 'row-gap', 'float', 'clear'],
   ...['width', 'height', 'min-width', 'max-width'],
   ...['margin', 'margin-top', 'margin-right', 'margin-bottom', 'margin-left'],
@@ -56,7 +56,7 @@ const cleanStyle = (style: string): string => {
  * the signature, addition and publication templates and the editor write. Check
  * those when changing it.
  */
-const OPTIONS: sanitizeHtml.IOptions = {
+export const ADVERT_OPTIONS: sanitizeHtml.IOptions = {
   allowedTags: [
     ...['h1', 'h2', 'h3', 'h4', 'h5', 'h6'],
     ...['p', 'br', 'hr', 'blockquote', 'pre', 'div', 'section', 'center'],
@@ -141,12 +141,12 @@ export const sanitizeAdvertHtml = (html?: string | null): string => {
   const options: sanitizeHtml.IOptions & {
     onCloseTag: (name: string, isImplied: boolean) => void
   } = {
-    ...OPTIONS,
+    ...ADVERT_OPTIONS,
     onCloseTag: (name, isImplied) => {
       isTableCutShort ||= isImplied && name === 'x-table'
     },
   }
   const cleaned = sanitizeHtml(renameTables(source), options)
 
-  return isTableCutShort ? sanitizeHtml(source, OPTIONS) : cleaned
+  return isTableCutShort ? sanitizeHtml(source, ADVERT_OPTIONS) : cleaned
 }
