@@ -532,3 +532,89 @@ describe('CaseCreateService.createCaseByApplication involved party', () => {
     )
   })
 })
+
+describe('CaseCreateService.createCaseByApplication stored text', () => {
+  it('stores the text and appendixes of the application', async () => {
+    const lookup = (id: string) =>
+      jest.fn().mockResolvedValue(ResultWrapper.ok({ id }))
+    const caseModel = { create: jest.fn().mockResolvedValue({ id: 'case-1' }) }
+    const caseAdditionModel = { create: jest.fn() }
+    const service = new (CaseCreateService as unknown as new (
+      ...args: Array<unknown>
+    ) => CaseCreateService)(
+      { warn: jest.fn(), error: jest.fn(), info: jest.fn() },
+      {
+        departmentLookup: lookup('department-1'),
+        caseStatusLookup: lookup('status-1'),
+        caseTagLookup: lookup('tag-1'),
+        caseCommunicationStatusLookup: lookup('communication-1'),
+        generateInternalCaseNumber: jest
+          .fn()
+          .mockResolvedValue(ResultWrapper.ok({ internalCaseNumber: '1' })),
+        typeLookup: lookup('type-1'),
+      },
+      {},
+      {
+        getAllAttachments: jest
+          .fn()
+          .mockResolvedValue(ResultWrapper.ok({ attachments: [] })),
+      },
+      { createSignature: jest.fn().mockResolvedValue(ResultWrapper.ok()) },
+      { createSubmitComment: jest.fn() },
+      {},
+      { syncCaseAdditionalParties: jest.fn() },
+      {},
+      {},
+      caseModel,
+      {},
+      {},
+      caseAdditionModel,
+      { max: jest.fn().mockResolvedValue(null), create: jest.fn() },
+      {
+        transaction: jest
+          .fn()
+          .mockResolvedValue({ commit: jest.fn(), rollback: jest.fn() }),
+      },
+    )
+
+    const result = await service.createCaseByApplication(
+      {
+        ...applicationWith(PARTY_ID),
+        answers: {
+          advert: {
+            involvedPartyId: PARTY_ID,
+            department: { id: 'department-1' },
+            type: { id: 'type-1' },
+            title: 'Titill',
+            html: '<!-- drög --><p>Texti</p>',
+            requestedDate: '2026-03-02T00:00:00.000Z',
+            additions: [
+              {
+                id: 'addition-1',
+                title: 'Viðauki',
+                content:
+                  '<!-- drög --><table style="width: 50%;"><tr><td>1</td></tr></table>',
+              },
+            ],
+          },
+        },
+      } as never,
+      { ...applicant, involvedPartyIds: [PARTY_ID] },
+    )
+
+    expect(result.result.ok).toBe(true)
+    expect(caseModel.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        html: '<p>Texti</p>',
+      }),
+      expect.anything(),
+    )
+    expect(caseAdditionModel.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: 'Viðauki',
+        content: '<table style="width: 50%;"><tr><td>1</td></tr></table>',
+      }),
+      expect.anything(),
+    )
+  })
+})

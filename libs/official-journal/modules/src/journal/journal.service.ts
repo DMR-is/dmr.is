@@ -53,6 +53,7 @@ import { IAWSService } from '@dmr.is/shared-modules'
 import { ResultWrapper } from '@dmr.is/types'
 import { generatePaging, toUtf8 } from '@dmr.is/utils-server/serverUtils'
 import { cleanLegacyHtml } from '@dmr.is/utils-shared/html/cleanLegacyHtml'
+import { sanitizeAdvertHtml } from '@dmr.is/utils-shared/html/sanitizeAdvertHtml'
 
 import { AdditionalPartiesModel } from '../additional-parties/models'
 import { AdvertMainTypeModel, AdvertTypeModel } from '../advert-type/models'
@@ -178,7 +179,7 @@ export class JournalService implements IJournalService {
         publicationYear: publicationYear,
         publicationDate: body.publicationDate,
         signatureDate: body.signatureDate,
-        documentHtml: body.content,
+        documentHtml: sanitizeAdvertHtml(body.content),
         documentPdfUrl: body.pdfUrl,
         hideSignatureDate: body.hideSignatureDate,
         isLegacy: false,
@@ -905,7 +906,7 @@ export class JournalService implements IJournalService {
           category: LOGGING_CATEGORY,
           metadata: { advertId: id, error: e },
         })
-        html = advert.documentHtml
+        html = sanitizeAdvertHtml(html)
       }
     }
 

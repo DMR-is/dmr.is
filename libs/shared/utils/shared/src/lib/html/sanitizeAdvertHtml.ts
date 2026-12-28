@@ -27,23 +27,29 @@ const STYLE_PROPERTIES = new Set([
 ])
 
 /**
- * Keeps the declarations with a known name and a plain value. Each one is read
- * on its own, as a browser does: `allowedStyles` drops the whole attribute when
- * one declaration is malformed, and older adverts have many of those.
+ * Keeps the declarations with a known name and a plain value, as they are
+ * written: the editor recognises a centred list by its exact `style`. Each one
+ * is read on its own, as a browser does: `allowedStyles` drops the whole
+ * attribute when one declaration is malformed, and older adverts have many of
+ * those.
  */
-const cleanStyle = (style: string): string =>
-  style
+const cleanStyle = (style: string): string => {
+  const cleaned = style
     .split(';')
-    .map((declaration) => {
+    .flatMap((declaration) => {
+      if (!declaration.trim()) return declaration
       const colon = declaration.indexOf(':')
-      const property = declaration.slice(0, colon).trim().toLowerCase()
-      const value = declaration.slice(colon + 1).trim()
-      return STYLE_PROPERTIES.has(property) && PLAIN_VALUE.test(value)
+      const property = declaration.slice(0, colon).toLowerCase()
+      const value = declaration.slice(colon + 1)
+      return STYLE_PROPERTIES.has(property.trim()) &&
+        PLAIN_VALUE.test(value.trim())
         ? `${property}:${value}`
-        : ''
+        : []
     })
-    .filter(Boolean)
     .join(';')
+
+  return /[^;\s]/.test(cleaned) ? cleaned : ''
+}
 
 /**
  * The markup that adverts use: what the published adverts contain, and what
@@ -89,11 +95,12 @@ const OPTIONS: sanitizeHtml.IOptions = {
   allowedSchemes: ['http', 'https', 'mailto', 'tel'],
   allowedSchemesByTag: { img: ['https', 'data'] },
   transformTags: {
-    '*': (tagName, { style, ...attribs }) => {
+    '*': (tagName, attribs) => {
+      const { style, ...others } = attribs
       const cleaned = style && cleanStyle(style)
       return {
         tagName,
-        attribs: cleaned ? { ...attribs, style: cleaned } : attribs,
+        attribs: cleaned ? { ...attribs, style: cleaned } : others,
       }
     },
     'x-table': 'table',
@@ -111,8 +118,9 @@ const renameTables = (html: string): string =>
   html.replace(/<(\/?)table(?=[\s/>])/gi, '<$1x-table')
 
 /**
- * Keeps the markup that adverts use in a PDF. Any other element is unwrapped
- * and its text kept. Unlike `simpleSanitize` it keeps the layout of signatures.
+ * Keeps the markup that adverts use, for adverts that are stored and for their
+ * PDFs. Any other element is unwrapped and its text kept. Unlike
+ * `simpleSanitize` it keeps the layout of signatures.
  *
  * The PDF page has no doctype, and without one a browser leaves a table inside
  * its paragraph. The parser closes the paragraph at a `<table>`, which would
@@ -122,7 +130,7 @@ const renameTables = (html: string): string =>
  * parser reports that, and the markup is then read with the tables as they are:
  * an empty line is better than a cell outside its table.
  */
-export const sanitizeAdvertPdfHtml = (html?: string | null): string => {
+export const sanitizeAdvertHtml = (html?: string | null): string => {
   const source = html ?? ''
   let isTableCutShort = false
 

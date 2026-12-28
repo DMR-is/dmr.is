@@ -396,6 +396,37 @@ describe('CaseService', () => {
       )
     })
 
+    it('stores the same text in the case, the advert and the correction', async () => {
+      const text = '<p style="text-align: center;">leiðrétt</p>'
+
+      await caseService.updateAdvert('case-1', {
+        advertHtml: `<!-- drög -->${text}`,
+        title: 'Leiðrétting á villu',
+        description: 'Heiti lagfært',
+      } as never)
+
+      expect(caseService.updateAdvertByHtml).toHaveBeenCalledWith(
+        'case-1',
+        expect.objectContaining({ advertHtml: text }),
+        expect.anything(),
+      )
+      expect(updatePublishedAdvert).toHaveBeenCalledWith(
+        advertId,
+        expect.objectContaining({
+          documentHtml: expect.stringMatching(
+            /^<p style="text-align: center;">leiðrétt<\/p><p>undirritun<\/p>.*Útgáfudagur/,
+          ),
+        }),
+      )
+      expect(
+        (caseService as CaseService).postCaseCorrection,
+      ).toHaveBeenCalledWith(
+        'case-1',
+        expect.objectContaining({ documentHtml: text }),
+        expect.anything(),
+      )
+    })
+
     it('reindexes the advert after the correction commits', async () => {
       await caseService.updateAdvert('case-1', {
         advertHtml: '<p>leiðrétt</p>',
@@ -418,6 +449,66 @@ describe('CaseService', () => {
       } as never)
 
       await expect(runAfterCommit()).resolves.toBeDefined()
+    })
+  })
+
+  describe('publishCases', () => {
+    it('stores the appendixes in the case as they are published', async () => {
+      const updateAddition = jest.fn()
+      const transaction = {
+        commit: jest.fn(),
+        rollback: jest.fn(),
+        afterCommit: jest.fn(),
+      }
+      jest
+        .spyOn(sequelize, 'transaction')
+        .mockResolvedValue(transaction as never)
+      jest
+        .spyOn(caseModel as unknown as typeof CaseModel, 'findByPk')
+        .mockResolvedValue({
+          id: 'case-1',
+          html: '<p>Texti</p>',
+          signature: {
+            html: '<p>undirritun</p>',
+            records: [{ signatureDate: '2026-03-02T00:00:00.000Z' }],
+          },
+          department: { slug: 'b-deild', title: 'B deild' },
+          involvedParty: { id: 'party-1' },
+          advertType: { slug: 'auglysing', title: 'AUGLÝSING' },
+          additions: [
+            {
+              content: '<!-- drög --><p>Viðauki</p>',
+              update: updateAddition,
+            },
+          ],
+          update: jest.fn(),
+        } as never)
+      jest
+        .spyOn(caseService as never, 'createPdfAndUpload')
+        .mockResolvedValue(ResultWrapper.ok() as never)
+      Object.assign(utilityService, {
+        caseStatusLookup: jest
+          .fn()
+          .mockResolvedValue(ResultWrapper.ok({ id: 'status-published' })),
+        getNextPublicationNumber: jest
+          .fn()
+          .mockResolvedValue(ResultWrapper.ok(1)),
+      })
+      Object.assign(journalService, {
+        create: jest
+          .fn()
+          .mockResolvedValue(ResultWrapper.ok({ advert: { id: 'advert-1' } })),
+      })
+      Object.assign(advertMainTypeModel, {
+        findAll: jest.fn().mockResolvedValue([]),
+      })
+
+      await caseService.publishCases({ caseIds: ['case-1'] })
+
+      expect(updateAddition).toHaveBeenCalledWith(
+        { content: '<p>Viðauki</p>' },
+        { transaction },
+      )
     })
   })
 

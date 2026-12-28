@@ -76,6 +76,7 @@ import {
   getPublicationTemplate,
   getS3Bucket,
 } from '@dmr.is/utils-server/serverUtils'
+import { sanitizeAdvertHtml } from '@dmr.is/utils-shared/html/sanitizeAdvertHtml'
 
 import { AdditionalPartiesService } from '../additional-parties'
 import { AdvertMainTypeModel, AdvertTypeModel } from '../advert-type/models'
@@ -857,7 +858,9 @@ export class CaseService implements ICaseService {
     body: UpdateAdvertHtmlCorrection,
     transaction?: Transaction,
   ): Promise<ResultWrapper> {
-    const { advertHtml, title, ...rest } = body
+    const { advertHtml: html, title, ...rest } = body
+    // The case, the published advert and the correction store the same text.
+    const advertHtml = sanitizeAdvertHtml(html)
 
     const activeCase = await this.caseModel.findByPk(caseId, {
       include: [
@@ -1347,6 +1350,16 @@ export class CaseService implements ICaseService {
         },
         transaction: transaction,
       },
+    )
+
+    // The public API reads the appendixes from the case.
+    await Promise.all(
+      (caseToPublish.additions ?? []).map((addition) =>
+        addition.update(
+          { content: sanitizeAdvertHtml(addition.content) },
+          { transaction },
+        ),
+      ),
     )
 
     await this.additionalPartiesService.linkCasePartiesToAdvert(

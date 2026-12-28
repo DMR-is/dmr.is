@@ -54,6 +54,7 @@ import {
   applicationCallbackUrl as buildApplicationCallbackUrl,
   InvalidCallbackUrlError,
 } from '@dmr.is/utils-server/xroadUtils'
+import { sanitizeAdvertHtml } from '@dmr.is/utils-shared/html/sanitizeAdvertHtml'
 
 import { AdditionalPartiesService } from '../additional-parties'
 import { AdvertMainTypeModel, AdvertTypeModel } from '../advert-type/models'
@@ -496,6 +497,7 @@ export class ApplicationService implements IApplicationService {
     }
 
     const isRegulation = isRegulationApplication(application)
+    const { html } = application.answers.advert
 
     return {
       caseId,
@@ -511,7 +513,8 @@ export class ApplicationService implements IApplicationService {
       categoryIds: application.answers.advert?.categories?.map((c) =>
         typeof c === 'string' ? c : c.id,
       ),
-      advertHtml: application.answers.advert.html,
+      // A missing value leaves the text of the case as it is.
+      advertHtml: html === undefined ? undefined : sanitizeAdvertHtml(html),
       ...(isRegulation
         ? {
             applicationType: application.answers.applicationType,

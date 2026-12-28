@@ -29,6 +29,7 @@ import {
 } from '@dmr.is/shared-dto'
 import { ResultWrapper } from '@dmr.is/types'
 import { getFastTrack } from '@dmr.is/utils-server/serverUtils'
+import { sanitizeAdvertHtml } from '@dmr.is/utils-shared/html/sanitizeAdvertHtml'
 
 import { AdditionalPartiesService } from '../../../additional-parties'
 import { IAttachmentService } from '../../../attachments/attachment.service.interface'
@@ -450,7 +451,7 @@ export class CaseCreateService implements ICaseCreateService {
       return {
         id: addition.id,
         title: addition.title,
-        content: addition.content,
+        content: sanitizeAdvertHtml(addition.content),
       }
     })
 
@@ -467,7 +468,7 @@ export class CaseCreateService implements ICaseCreateService {
         year: signatureDate.getFullYear(),
         caseNumber: internalCaseNumber.internalCaseNumber,
         advertTitle: application.answers.advert.title,
-        html: application.answers.advert.html,
+        html: sanitizeAdvertHtml(application.answers.advert.html),
         requestedPublicationDate: requestedDate,
         assignedUserId: null,
         publishedAt: null,
