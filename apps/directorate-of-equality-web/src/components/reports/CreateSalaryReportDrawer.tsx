@@ -70,6 +70,10 @@ const GENDER_OPTIONS = [
 const MONTH_OPTION_COUNT = 36
 const FIRST_MONTH_OFFSET = 1
 
+/** Mirrors the API's limits on an outlier group (`CreateReportOutlierGroupDto`). */
+const MAX_OUTLIER_TEXT_LENGTH = 10_000
+const MAX_OUTLIER_NAME_LENGTH = 256
+
 const DATA_BASIS_OPTIONS = [
   { label: t.dataBasisMonthOption, value: SalaryDataBasisEnum.MONTH },
   { label: t.dataBasisAverageOption, value: SalaryDataBasisEnum.AVERAGE },
@@ -1193,6 +1197,7 @@ const OutlierEditor = ({
                       textarea
                       rows={2}
                       size="xs"
+                      maxLength={MAX_OUTLIER_TEXT_LENGTH}
                       value={group.reason}
                       onChange={(e) =>
                         updateGroup(group.id, { reason: e.target.value })
@@ -1206,6 +1211,7 @@ const OutlierEditor = ({
                       textarea
                       rows={2}
                       size="xs"
+                      maxLength={MAX_OUTLIER_TEXT_LENGTH}
                       value={group.action}
                       onChange={(e) =>
                         updateGroup(group.id, { action: e.target.value })
@@ -1217,6 +1223,7 @@ const OutlierEditor = ({
                       name={`sigName-${group.id}`}
                       label={d.signatureNameLabel}
                       size="xs"
+                      maxLength={MAX_OUTLIER_NAME_LENGTH}
                       value={group.signatureName}
                       onChange={(e) =>
                         updateGroup(group.id, { signatureName: e.target.value })
@@ -1228,6 +1235,7 @@ const OutlierEditor = ({
                       name={`sigRole-${group.id}`}
                       label={d.signatureRoleLabel}
                       size="xs"
+                      maxLength={MAX_OUTLIER_NAME_LENGTH}
                       value={group.signatureRole}
                       onChange={(e) =>
                         updateGroup(group.id, { signatureRole: e.target.value })

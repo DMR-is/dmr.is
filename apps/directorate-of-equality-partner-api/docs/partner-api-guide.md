@@ -640,13 +640,15 @@ one shared explanation (úrbótaáætlun) over the employees in it:
 
 | Field              | Notes                                                                                                                                                                    |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `name?`            | your label for the group. Not required to be unique; a default is assigned when omitted                                                                                  |
-| `reason`           | why the difference exists. Required, non-empty                                                                                                                           |
-| `action`           | what the employer will do about it. Required, non-empty                                                                                                                  |
-| `signatureName`    | who signs off. Required, non-empty                                                                                                                                       |
-| `signatureRole`    | their role. Required, non-empty                                                                                                                                          |
+| `name?`            | your label for the group. Not required to be unique; a default is assigned when omitted. At most 256 characters                                                          |
+| `reason`           | why the difference exists. Required, non-empty, at most 10,000 characters                                                                                                |
+| `action`           | what the employer will do about it. Required, non-empty, at most 10,000 characters                                                                                       |
+| `signatureName`    | who signs off. Required, non-empty, at most 256 characters                                                                                                               |
+| `signatureRole`    | their role. Required, non-empty, at most 256 characters                                                                                                                  |
 | `remedyDate`       | `YYYY-MM-DD` the improvements will be complete by. Must be in the **future** and no more than **three years** out — beyond that is a period this report cannot speak for |
 | `employeeOrdinals` | the ordinals this group covers. At least one                                                                                                                             |
+
+A report can have at most 1000 groups.
 
 The submission validates the partition strictly. The union of every group's
 `employeeOrdinals` must match the detected set **exactly**:

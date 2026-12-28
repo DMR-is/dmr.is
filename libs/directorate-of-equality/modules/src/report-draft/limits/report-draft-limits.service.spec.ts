@@ -184,9 +184,20 @@ describe('ReportDraftLimitsService', () => {
   })
 
   it.each<[string, DraftSize]>([
+    ['criteria', size({ criteria: criteria(MAX_DRAFT_CRITERIA + 5) })],
     ['roles', size({ roles: MAX_ROLES + 5 })],
+    ['employees', size({ employees: MAX_EMPLOYEES + 5 })],
+    ['outlier groups', size({ outlierGroups: MAX_OUTLIER_GROUPS + 5 })],
     ['steps', steps(MAX_STEPS + 5)],
     ['sub-criteria', subs(MAX_SUB_CRITERIA_PER_CRITERION + 5)],
+    [
+      'sub-criteria in total',
+      size({ criteria: criteria(11, MAX_TOTAL_SUB_CRITERIA / 10) }),
+    ],
+    [
+      'personal sub-criteria',
+      size({ criteria: criteria(6, MAX_PERSONAL_SUB_CRITERIA / 5, PERSONAL) }),
+    ],
   ])('allows a batch that does not add to the %s', async (_, unchanged) => {
     await expect(check(unchanged, unchanged)).resolves.toBeUndefined()
   })

@@ -635,10 +635,13 @@ describe('ReportDraftService', () => {
     }
 
     it('hard-deletes the report row after clearing its (empty) child tree', async () => {
-      reportFindOne.mockResolvedValueOnce(ownedDraft)
+      reportFindOne.mockResolvedValue(ownedDraft)
 
       await service.deleteDraft(PROVIDER_ID, COMPANY)
 
+      expect(reportFindOne).toHaveBeenLastCalledWith(
+        expect.objectContaining({ lock: 'UPDATE' }),
+      )
       expect(reportDestroy).toHaveBeenCalledWith({ where: { id: REPORT_ID } })
     })
 

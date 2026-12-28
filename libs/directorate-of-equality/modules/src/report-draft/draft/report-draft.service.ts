@@ -223,7 +223,7 @@ export class ReportDraftService implements IReportDraftService {
    * request transaction, so the whole delete is atomic.
    */
   async deleteDraft(providerId: string, company: CompanyDto): Promise<void> {
-    const report = await this.findOwnedDraft(providerId, company)
+    const report = await this.lockOwnedDraft(providerId, company)
     await this.hardDeleteDraftTree(report.id)
 
     this.logger.info(`Hard-deleted draft report "${report.id}"`, {
