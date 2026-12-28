@@ -519,8 +519,8 @@ describe('POST /api/v1/file-upload — rejections and limits', () => {
     // So the old path had no size limit at all.
     //
     // `@fastify/multipart` instead defaults `fileSize` to `bodyLimit`, so the
-    // explicit `fileSize` in file-upload.ts is what preserves this. Removing
-    // it makes this test fail with 413. Government regulation scans routinely exceed 1MB.
+    // explicit `fileSize` in file-upload.ts is what keeps files above 1MB
+    // accepted, up to 50MB. Removing it makes this test fail with 413. Government regulation scans routinely exceed 1MB.
     app = build()
 
     const big = Buffer.alloc(3 * 1024 * 1024, 7)
