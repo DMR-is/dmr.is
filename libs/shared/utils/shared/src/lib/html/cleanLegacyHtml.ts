@@ -4,6 +4,8 @@ import { findAll, findOne, getText } from 'domutils'
 import { parseDocument } from 'htmlparser2'
 import sanitizeHtml from 'sanitize-html'
 
+import { cleanAdvertStyle } from './cleanAdvertStyle'
+
 function despaceIfSpacedOut(input: string): string {
   const s = input ?? ''
 
@@ -514,33 +516,24 @@ const advertDisplayOptions: sanitizeHtml.IOptions = {
   },
 }
 
-const margin =
-  '(?:-\\d{1,2}(?:\\.\\d+)?(?:px|pt)?|\\d{1,3}(?:\\.\\d+)?(?:px|pt|em|rem|%)?|auto)'
-const marginValue = [new RegExp(`^${margin}$`, 'i')]
-
-// What published adverts and the signature template write. Every value is
-// matched in full, so nothing here can position an element or load a file.
-const advertStyles: Record<string, Array<RegExp>> = {
-  'text-align': [/^(left|right|center|justify)$/i],
-  'vertical-align': [/^(top|middle|bottom|baseline)$/i],
-  margin: [new RegExp(`^${margin}(?: ${margin}){0,3}$`, 'i')],
-  'margin-top': marginValue,
-  'margin-right': marginValue,
-  'margin-bottom': marginValue,
-  'margin-left': marginValue,
-  'text-indent': marginValue,
-  'text-decoration': [/^(none|underline|overline|line-through)$/i],
-  color: plainValue,
-  'font-family': [/^[\w\s,'"-]{1,200}$/],
-  'font-size': [
-    /^\d{1,2}(\.\d+)?(px|pt)$/i,
-    /^\d{1,3}(\.\d+)?%$/,
-    /^(xx-small|x-small|small|medium|large|x-large)$/i,
-  ],
-  'font-style': [/^(normal|italic|oblique)$/i],
-  'font-variant': [/^(normal|small-caps)$/i],
-  'font-weight': [/^(normal|bold|[1-9]00)$/i],
+// Pixels in the units that a negative value may have
+const PIXELS: Record<string, number> = {
+  '': 1,
+  px: 1,
+  pt: 1.34,
+  cm: 38,
+  mm: 3.8,
 }
+
+/**
+ * Whether a style value leaves its element about where it is: a hanging indent
+ * is negative, but not by much, and no size has five digits.
+ */
+const staysInPlace = (value: string) =>
+  !/(?:^|[\s(,])\d{5}/.test(value) &&
+  [...value.matchAll(/(?:^|\s)-([\d.]+)([a-z%]*)/gi)].every(
+    ([, amount, unit]) => Number(amount) * PIXELS[unit.toLowerCase()] <= 100,
+  )
 
 const advertAttributes = [
   ...['class', 'title', 'lang', 'dir', 'style'],
@@ -550,8 +543,8 @@ const advertAttributes = [
 /**
  * Adds to `advertDisplayOptions` what the signature template writes and what
  * published adverts use to look the way they do: signature columns, the class
- * that hides a signature date, indents, text formatting, and table borders and
- * colours. Positioning, `url()`, `id`, `name` and other classes stay out.
+ * that hides a signature date, and the styles that the PDF of an advert keeps.
+ * Positioning, `url()`, `id`, `name` and other classes stay out.
  */
 const storedAdvertOptions: sanitizeHtml.IOptions = {
   ...advertDisplayOptions,
@@ -591,29 +584,18 @@ const storedAdvertOptions: sanitizeHtml.IOptions = {
       'compare-title',
     ],
   },
-  // Every tag may carry a style here, because `*` below filters them all.
+  // `cleanAdvertStyle` has done this already.
+  parseStyleAttributes: false,
+  allowedStyles: undefined,
   transformTags: {
     ...advertDisplayOptions.transformTags,
-    '*': (tagName, attribs) => ({
-      tagName,
-      attribs: attribs.style
-        ? {
-            ...attribs,
-            // Older adverts write property names in capitals
-            style: normalizeStyle(attribs.style).replace(
-              /(^|;)([^:;]*)(?=:)/g,
-              (name) => name.toLowerCase(),
-            ),
-          }
-        : attribs,
-    }),
-  },
-  allowedStyles: {
-    ...baseOptions.allowedStyles,
-    '*': advertStyles,
-    div: {
-      display: [/^(block|grid)$/i],
-      'grid-template-columns': [/^1fr( 1fr){0,2}$/i],
+    '*': (tagName, { style, ...attribs }) => {
+      const cleaned =
+        style && cleanAdvertStyle(normalizeStyle(style), staysInPlace)
+      return {
+        tagName,
+        attribs: cleaned ? { ...attribs, style: cleaned } : attribs,
+      }
     },
   },
 }
@@ -638,14 +620,6 @@ const regulationDiffOptions: sanitizeHtml.IOptions = {
       ...((storedAdvertOptions.allowedClasses || {})['*'] as Array<string>),
       ...['diffins', 'diffdel', 'diffmod', 'diffmove', 'mod'],
     ],
-  },
-  allowedStyles: {
-    ...storedAdvertOptions.allowedStyles,
-    '*': {
-      ...advertStyles,
-      display: [/^table$/i],
-      width: [...boundedWidth.width, /^auto$/i],
-    },
   },
 }
 

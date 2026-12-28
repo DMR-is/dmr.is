@@ -37,14 +37,14 @@ jest.mock('@dmr.is/utils-shared/html/cleanLegacyHtml', () => {
     sanitizeRegulationDiffForDisplay: actual.sanitizeRegulationDiffForDisplay,
   }
 })
-jest.mock('@dmr.is/utils-shared/html/sanitizeAdvertPdfHtml', () => {
+jest.mock('@dmr.is/utils-shared/html/sanitizeAdvertForEditor', () => {
   const actual = jest.requireActual(
-    '@dmr.is/utils-shared/html/sanitizeAdvertPdfHtml',
+    '@dmr.is/utils-shared/html/sanitizeAdvertForEditor',
   )
   return {
-    get sanitizeAdvertPdfHtml() {
+    get sanitizeAdvertForEditor() {
       if (mockFails) throw new Error('Loading chunk failed')
-      return actual.sanitizeAdvertPdfHtml
+      return actual.sanitizeAdvertForEditor
     },
   }
 })

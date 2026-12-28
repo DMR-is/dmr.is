@@ -337,9 +337,21 @@ describe('sanitizeAdvertForDisplay with signatures and older adverts', () => {
     '<span style="font-variant:small-caps">a</span>',
     '<ol><li value="3" style="text-align:justify">a</li></ol>',
     '<ul type="square"><li>a</li></ul>',
+    '<ol><li style="list-style-type:none"><ol style="list-style-type:none"><li>a</li></ol></li></ol>',
+    '<p style="padding-left:40px;text-indent:-1cm">a</p>',
+    '<p style="margin:0cm 0cm 8pt 36pt">a</p>',
+    '<p><img src="https://example.com/a.png" style="width:200px" /></p>',
+    '<span style="background-color:yellow;font-size:1.2em">a</span>',
+    '<table><colgroup><col style="width:20%" /></colgroup><tbody><tr><td>a</td></tr></tbody></table>',
     '<center><font size="2">a</font></center>',
     '<table bgcolor="#eeeeee" dir="ltr"><tbody><tr><td nowrap="nowrap" style="padding-right:6%;border-top:1px solid black">a</td></tr></tbody></table>',
   ])('keeps the formatting of older adverts: %s', kept)
+
+  it('keeps the rest of a style when one part is malformed', () => {
+    expect(
+      sanitizeAdvertForDisplay('<p style="text-align:center; font-size">a</p>'),
+    ).toBe('<p style="text-align:center">a</p>')
+  })
 
   it('reads style names in capitals', () => {
     expect(
@@ -347,7 +359,7 @@ describe('sanitizeAdvertForDisplay with signatures and older adverts', () => {
         '<blockquote style="MARGIN-RIGHT: 0px; TEXT-ALIGN: center">a</blockquote>',
       ),
     ).toBe(
-      '<blockquote style="margin-right:0px;text-align:center">a</blockquote>',
+      '<blockquote style="margin-right: 0px; text-align: center">a</blockquote>',
     )
   })
 })

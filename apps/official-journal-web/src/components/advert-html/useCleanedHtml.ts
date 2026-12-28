@@ -15,8 +15,8 @@ const cleaners = {
       (m) => m.sanitizeRegulationDiffForDisplay,
     ),
   editor: () =>
-    import('@dmr.is/utils-shared/html/sanitizeAdvertPdfHtml').then(
-      (m) => m.sanitizeAdvertPdfHtml,
+    import('@dmr.is/utils-shared/html/sanitizeAdvertForEditor').then(
+      (m) => m.sanitizeAdvertForEditor,
     ),
 }
 
