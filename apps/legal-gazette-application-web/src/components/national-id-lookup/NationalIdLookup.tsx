@@ -1,7 +1,7 @@
 'use client'
 
 import { isValid } from 'kennitala'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFormContext } from 'react-hook-form'
 
 import { RecallApplicationWebSchema } from '@dmr.is/legal-gazette-schemas'
@@ -38,12 +38,23 @@ export const NationalIdLookup = ({
   const trpc = useTRPC()
   const { formState, clearErrors } =
     useFormContext<RecallApplicationWebSchema>()
+  const [nationalId, setNationalIdState] = useState(defaultValue)
+  // What the input holds now, so an answer for an earlier value is ignored
+  const currentNationalId = useRef(defaultValue)
+
+  const setNationalId = (val: string) => {
+    currentNationalId.current = val
+    setNationalIdState(val)
+  }
+
   const { mutate, isPending } = useMutation(
     trpc.getEntityByNationalId.mutationOptions({
       onMutate: () => {
         setErrorMessage?.(null)
       },
-      onSuccess: ({ entity }) => {
+      onSuccess: ({ entity }, variables) => {
+        if (variables.nationalId !== currentNationalId.current) return
+
         if (entity === null) {
           toast.error('Ekkert fannst fyrir gefna kennitölu', {
             toastId: 'national-id-lookup-fail',
@@ -60,7 +71,9 @@ export const NationalIdLookup = ({
           city: entity.sveitarfelag,
         })
       },
-      onError: (error) => {
+      onError: (error, variables) => {
+        if (variables.nationalId !== currentNationalId.current) return
+
         if (error.data?.code === 'TOO_MANY_REQUESTS') {
           setErrorMessage?.({
             title: 'Of margar uppflettingar',
@@ -77,8 +90,6 @@ export const NationalIdLookup = ({
       },
     }),
   )
-
-  const [nationalId, setNationalId] = useState(defaultValue)
 
   const onChangeHandler = (val: string) => {
     clearErrors('fields.settlementFields.nationalId')

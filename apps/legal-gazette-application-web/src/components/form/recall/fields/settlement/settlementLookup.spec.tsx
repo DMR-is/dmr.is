@@ -8,15 +8,17 @@ import type { RecallApplicationWebSchema } from '@dmr.is/legal-gazette-schemas'
 import { RecallBankruptcySettlementFields } from './RecallBankruptcySettlementFields'
 import { RecallSettlementDefault } from './RecallSettlementDefault'
 
+type Variables = { nationalId: string }
 type LookupOptions = {
-  onError: (error: { data: { code: string } }) => void
+  onSuccess: (data: { entity: object }, variables: Variables) => void
+  onError: (error: { data: { code: string } }, variables: Variables) => void
 }
 
 let mockErrorCode = 'BAD_GATEWAY'
 let mockLookupOptions: LookupOptions
-const mockLookUp = jest.fn(() =>
-  mockLookupOptions.onError({ data: { code: mockErrorCode } }),
-)
+const mockFail = (variables: Variables) =>
+  mockLookupOptions.onError({ data: { code: mockErrorCode } }, variables)
+const mockLookUp = jest.fn(mockFail)
 const mockUpdateLocalOnly = jest.fn()
 
 jest.mock('#src/lib/trpc/client/trpc', () => ({
@@ -56,8 +58,16 @@ jest.mock('@dmr.is/ui/components/island-is/Input', () => ({
   Input: ({
     value,
     onChange,
-  }: Pick<React.ComponentProps<'input'>, 'value' | 'onChange'>) => (
-    <input value={value} onChange={onChange} />
+    buttons,
+  }: Pick<React.ComponentProps<'input'>, 'value' | 'onChange'> & {
+    buttons: Array<{ label: string; onClick: () => void }>
+  }) => (
+    <>
+      <input value={value} onChange={onChange} />
+      {buttons.map(({ label, onClick }) => (
+        <button key={label} onClick={onClick} />
+      ))}
+    </>
   ),
 }))
 jest.mock('@dmr.is/ui/components/island-is/ToastContainer', () => ({
@@ -69,14 +79,17 @@ const NATIONAL_ID = '0101302399'
 describe.each([
   ['RecallSettlementDefault', RecallSettlementDefault],
   ['RecallBankruptcySettlementFields', RecallBankruptcySettlementFields],
-])('%s when a lookup fails', (_name, Fields) => {
+])('%s registry lookup', (_name, Fields) => {
   let root: Root
   let container: HTMLElement
   let form: UseFormReturn<RecallApplicationWebSchema>
 
-  const Form = () => {
+  const Form = ({ nationalId }: { nationalId?: string }) => {
     form = useForm<RecallApplicationWebSchema>({
-      defaultValues: { metadata: { applicationId: 'application-1' } },
+      defaultValues: {
+        metadata: { applicationId: 'application-1' },
+        fields: { settlementFields: { nationalId } },
+      },
     })
     return (
       <FormProvider {...form}>
@@ -96,6 +109,8 @@ describe.each([
       input.dispatchEvent(new Event('input', { bubbles: true }))
     })
   }
+
+  const clear = () => act(() => container.querySelector('button')?.click())
 
   beforeEach(() => {
     Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
@@ -123,11 +138,83 @@ describe.each([
   it('looks the same national id up again when it is retyped', () => {
     typeNationalId(NATIONAL_ID)
     typeNationalId(NATIONAL_ID.slice(0, -1))
-    expect(form.getValues('fields.settlementFields.nationalId')).toBe('')
-
     typeNationalId(NATIONAL_ID)
 
     expect(mockLookUp).toHaveBeenCalledTimes(2)
+  })
+
+  it('looks a national id kept from an earlier visit up again when it is retyped', () => {
+    typeNationalId(NATIONAL_ID)
+    act(() => root.render(<Form key="second visit" nationalId={NATIONAL_ID} />))
+    expect(mockLookUp).toHaveBeenCalledTimes(1)
+
+    typeNationalId(NATIONAL_ID.slice(0, -1))
+    typeNationalId(NATIONAL_ID)
+
+    expect(mockLookUp).toHaveBeenCalledTimes(2)
+  })
+
+  it('drops the stored national id when it is edited', () => {
+    typeNationalId(NATIONAL_ID)
+    typeNationalId(NATIONAL_ID.slice(0, -1))
+
+    expect(form.getValues('fields.settlementFields.nationalId')).toBe('')
+    expect(mockUpdateLocalOnly).toHaveBeenLastCalledWith({
+      fields: { settlementFields: { nationalId: '' } },
+    })
+  })
+
+  it.each([
+    ['cleared', clear],
+    ['edited', () => typeNationalId(NATIONAL_ID.slice(0, -1))],
+  ])(
+    'ignores a failure that arrives after the input was %s',
+    (_how, change) => {
+      mockLookUp.mockImplementationOnce(() => undefined)
+      typeNationalId(NATIONAL_ID)
+      change()
+
+      act(() => mockFail({ nationalId: NATIONAL_ID }))
+
+      expect(form.getValues('fields.settlementFields.nationalId')).toBe('')
+      expect(container.querySelector('[role=alert]')).toBeNull()
+    },
+  )
+
+  it('ignores an answer that arrives after the input was cleared', () => {
+    mockLookUp.mockImplementationOnce(() => undefined)
+    typeNationalId(NATIONAL_ID)
+    clear()
+
+    act(() =>
+      mockLookupOptions.onSuccess(
+        {
+          entity: {
+            kennitala: NATIONAL_ID,
+            nafn: 'Test Estate',
+            heimili: 'Prófgata 1',
+            postaritun: '101-Reykjavík',
+            sveitarfelag: 'Reykjavík',
+          },
+        },
+        { nationalId: NATIONAL_ID },
+      ),
+    )
+
+    expect(form.getValues('fields.settlementFields.nationalId')).toBe('')
+  })
+
+  it('clears name and address together with the national id', () => {
+    form.setValue('fields.settlementFields.name', 'Test Estate')
+    form.setValue('fields.settlementFields.address', 'Prófgata 1')
+
+    clear()
+
+    expect(form.getValues('fields.settlementFields')).toMatchObject({
+      nationalId: '',
+      name: '',
+      address: '',
+    })
   })
 
   it('asks the user to check the national id', () => {

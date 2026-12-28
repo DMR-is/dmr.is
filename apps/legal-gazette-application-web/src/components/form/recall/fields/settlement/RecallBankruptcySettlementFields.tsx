@@ -74,6 +74,8 @@ export const RecallBankruptcySettlementFields = () => {
   }
 
   const resetLookupFields = () => {
+    setValue('fields.settlementFields.name', '')
+    setValue('fields.settlementFields.address', '')
     setValue('fields.settlementFields.nationalId', '')
     updateLocalOnly({
       fields: {
@@ -103,11 +105,11 @@ export const RecallBankruptcySettlementFields = () => {
           }}
           onChange={(val) => {
             setKennitalaValue(val)
-            // After a failed lookup the form holds the national id that failed.
-            // Clear it on edit, so retyping it starts a new lookup
-            if (onLookupError) {
-              setValue('fields.settlementFields.nationalId', '')
-            }
+            // Set again when the lookup of the new value answers
+            setValue('fields.settlementFields.nationalId', '')
+            updateLocalOnly({
+              fields: { settlementFields: { nationalId: '' } },
+            })
           }}
         />
       </GridColumn>
