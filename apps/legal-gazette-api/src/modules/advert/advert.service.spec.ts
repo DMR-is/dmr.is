@@ -839,6 +839,16 @@ describe('createAdvert', () => {
     )
   })
 
+  it('stores content sent as base64 the same as content sent as HTML', async () => {
+    const html = '<p align="center">Þrotabú</p>'
+    await createWith(html)
+    await createWith(Buffer.from(html).toString('base64'))
+
+    const [plain, encoded] = create.mock.calls.map(([advert]) => advert.content)
+    expect(plain).toBe('<p style="text-align:center">Þrotabú</p>')
+    expect(encoded).toBe(plain)
+  })
+
   it('should leave missing content missing', async () => {
     await createWith(undefined)
 
@@ -863,6 +873,18 @@ describe('createAdvert', () => {
 
     it('derives one unit per property for a foreclosure with a lower-cased type id', async () => {
       await createAs(TypeIdEnum.FORECLOSURE.toLowerCase(), properties(16))
+
+      expect(create).toHaveBeenCalledWith(
+        expect.objectContaining({ feeQuantity: 16 }),
+        expect.anything(),
+      )
+    })
+
+    it('derives the same quantity when the content is sent as base64', async () => {
+      await createAs(
+        TypeIdEnum.FORECLOSURE,
+        Buffer.from(properties(16)).toString('base64'),
+      )
 
       expect(create).toHaveBeenCalledWith(
         expect.objectContaining({ feeQuantity: 16 }),

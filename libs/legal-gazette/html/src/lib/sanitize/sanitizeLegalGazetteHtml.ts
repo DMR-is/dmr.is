@@ -4,6 +4,8 @@ import { findAll, findOne } from 'domutils'
 import { parseDocument } from 'htmlparser2'
 import sanitizeHtml from 'sanitize-html'
 
+import { decodeBase64Html } from './decodeBase64Html'
+
 const ALIGNMENTS = /^(left|right|center|justify)$/i
 const TEXT_ALIGN = { 'text-align': [ALIGNMENTS] }
 const CELL_STYLES = {
@@ -223,5 +225,6 @@ export function sanitizeLegalGazetteHtml<T extends string | null | undefined>(
   html: T,
 ): T {
   if (typeof html !== 'string' || html === '') return html
-  return sanitizeHtml(divsToParagraphs(html), OPTIONS) as T
+  const plain = decodeBase64Html(html) ?? html
+  return sanitizeHtml(divsToParagraphs(plain), OPTIONS) as T
 }

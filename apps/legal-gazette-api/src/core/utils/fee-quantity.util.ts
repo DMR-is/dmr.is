@@ -1,3 +1,4 @@
+import { readStoredAdvertHtml } from '@dmr.is/legal-gazette-html/sanitize/readStoredAdvertHtml'
 import { type Logger } from '@dmr.is/logging'
 
 import { AdvertTemplateType } from '../enums/advert-template-type.enum'
@@ -30,7 +31,10 @@ export const resolveFeeQuantity = (
     return undefined
   }
 
-  return content?.match(FORECLOSURE_PROPERTY_LABEL)?.length ?? 0
+  return (
+    readStoredAdvertHtml(content)?.match(FORECLOSURE_PROPERTY_LABEL)?.length ??
+    0
+  )
 }
 
 /**

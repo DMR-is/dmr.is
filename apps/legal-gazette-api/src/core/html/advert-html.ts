@@ -4,6 +4,7 @@ import {
   getAdvertHTMLMarkup,
   LegalGazetteHTMLTemplates,
 } from '@dmr.is/legal-gazette-html'
+import { readStoredAdvertHtml } from '@dmr.is/legal-gazette-html/sanitize/readStoredAdvertHtml'
 import {
   ApplicationRequirementStatementEnum,
   SettlementType,
@@ -167,6 +168,7 @@ export function getAdvertHtmlMarkup(
     version,
     'Publication date not found for advert',
   )
+  const content = readStoredAdvertHtml(model.content) ?? ''
   const templateType = mapTemplateType({
     settlementDateOfDeath: model.settlement?.dateOfDeath,
     templateType: model.templateType,
@@ -250,7 +252,7 @@ export function getAdvertHtmlMarkup(
       return getAdvertHTMLMarkup({
         ...baseProps,
         address: model.settlement?.address ?? '',
-        content: model.content ?? '',
+        content,
         meetingDate: model.divisionMeetingDate?.toISOString() ?? '',
         meetingLocation: model.divisionMeetingLocation ?? '',
         name: model.settlement?.name ?? '',
@@ -260,7 +262,7 @@ export function getAdvertHtmlMarkup(
     case LegalGazetteHTMLTemplates.DIVISION_MEETING_DECEASED:
       return getAdvertHTMLMarkup({
         ...baseProps,
-        content: model.content ?? '',
+        content,
         meetingDate: model.divisionMeetingDate?.toISOString() ?? '',
         meetingLocation: model.divisionMeetingLocation ?? '',
         name: model.settlement?.name ?? '',
@@ -271,7 +273,7 @@ export function getAdvertHtmlMarkup(
     case LegalGazetteHTMLTemplates.DIVISION_ENDING_DECEASED:
       return getAdvertHTMLMarkup({
         ...baseProps,
-        content: model.content ?? '',
+        content,
         courtDistrict: model.courtDistrict?.possessiveTitle ?? '',
         endingDate: model.settlement?.endingDate ?? undefined,
         judgementDate: model.judgementDate?.toISOString() ?? '',
@@ -286,11 +288,8 @@ export function getAdvertHtmlMarkup(
         ...baseProps,
         content:
           model.templateType === AdvertTemplateType.ADDITIONAL_ANNOUNCEMENT
-            ? resolvePendingPublicationNumber(
-                model.content ?? '',
-                model.publicationNumber,
-              )
-            : (model.content ?? ''),
+            ? resolvePendingPublicationNumber(content, model.publicationNumber)
+            : content,
         templateType: LegalGazetteHTMLTemplates.COMMON,
       })
   }

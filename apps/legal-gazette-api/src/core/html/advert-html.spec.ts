@@ -47,6 +47,22 @@ const buildAdvert = (templateType: AdvertTemplateType) =>
  * agree, whatever timezone the API process happens to run in.
  */
 describe('getAdvertHtmlMarkup', () => {
+  it.each([
+    AdvertTemplateType.COMMON,
+    AdvertTemplateType.ADDITIONAL_ANNOUNCEMENT,
+    AdvertTemplateType.DIVISION_MEETING_BANKRUPTCY,
+    AdvertTemplateType.DIVISION_MEETING_DECEASED,
+    AdvertTemplateType.DIVISION_ENDING,
+  ])('renders content stored as base64 like stored HTML: %s', (type) => {
+    const advert = buildAdvert(type)
+    const encoded = Object.assign(buildAdvert(type), {
+      content: Buffer.from('<p>Skiptum lauk</p>').toString('base64'),
+    })
+
+    expect(getAdvertHtmlMarkup(advert)).toContain('<p>Skiptum lauk</p>')
+    expect(getAdvertHtmlMarkup(encoded)).toBe(getAdvertHtmlMarkup(advert))
+  })
+
   it('names the same ruling date in the Innkollun and the Skiptalok', () => {
     const recall = getAdvertHtmlMarkup(
       buildAdvert(AdvertTemplateType.RECALL_BANKRUPTCY),

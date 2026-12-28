@@ -14,6 +14,7 @@ import {
 
 import { InternalServerErrorException } from '@nestjs/common'
 
+import { readStoredAdvertHtml } from '@dmr.is/legal-gazette-html/sanitize/readStoredAdvertHtml'
 import { getLogger } from '@dmr.is/logging'
 import { ParanoidModel, ParanoidTable } from '@dmr.is/shared-models-base'
 import { getHtmlTextLength } from '@dmr.is/utils-server/serverUtils'
@@ -612,7 +613,7 @@ export class AdvertModel extends ParanoidModel<
       publicationNumber: model.publicationNumber ?? undefined,
       signature: model.signature?.fromModel(),
       caption: model.caption ?? undefined,
-      content: model.content ?? undefined,
+      content: readStoredAdvertHtml(model.content) ?? undefined,
       additionalText: model.additionalText ?? undefined,
       isAssignedToMe: model.assignedUserId === userId,
       courtDistrict: model.courtDistrict?.fromModel()
@@ -683,7 +684,7 @@ export class AdvertModel extends ParanoidModel<
         externalId: model.externalId ?? undefined,
         title: model.title,
         caption: model.caption ?? undefined,
-        content: model.content ?? undefined,
+        content: readStoredAdvertHtml(model.content) ?? undefined,
       }
     } catch (error) {
       this.logger.warn(
