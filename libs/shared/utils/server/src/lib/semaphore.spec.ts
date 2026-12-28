@@ -8,8 +8,7 @@ describe('Semaphore', () => {
    * `< 1` alone was not enough. `NaN < 1` is false, so a `NaN` limit
    * constructed cleanly and then made every `active < maxConcurrent`
    * comparison false — every acquire queued, the queue filled, and the gate
-   * shed everything with a 503 rather than throwing at startup. `readInt`
-   * keeps that out of the DI path, but the class is constructible directly.
+   * rejected everything instead of throwing at startup.
    */
   describe('constructor rejects limits that would wedge it', () => {
     it.each([

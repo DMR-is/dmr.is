@@ -22,8 +22,11 @@ import { IPdfDownloadGate } from './pdf-download-gate.service.interface'
 
 const LOGGING_CONTEXT = 'PdfService'
 
-/** Longer than the timeouts of the slowest valid render, an issue, put together. */
-const RENDER_DEADLINE_MS = 2 * 60 * 1000
+/**
+ * Longer than Puppeteer's own timeouts for an issue put together: 30 seconds for
+ * the content, and 30 for fonts and 30 for printing in each of the two prints.
+ */
+const RENDER_DEADLINE_MS = 3 * 60 * 1000
 
 const bucket =
   process.env.LEGAL_GAZETTE_BUCKET || 'legal-gazette-files-bucket-dev'
@@ -41,20 +44,28 @@ export class PdfService {
     @Inject(IPdfDownloadGate) private readonly downloadGate: IPdfDownloadGate,
   ) {}
 
-  async generatePdfFromHtml(html: string): Promise<Buffer> {
-    return this.renderPage(html, [pdfStyles], (page) =>
-      page.pdf({ format: 'A4' }),
+  async generatePdfFromHtml(
+    html: string,
+    logMeta: Record<string, unknown> = {},
+  ): Promise<Buffer> {
+    return this.renderPage(
+      html,
+      [pdfStyles],
+      (page) => page.pdf({ format: 'A4' }),
+      logMeta,
     )
   }
 
   /**
-   * The documents are self-contained: the fonts are data URIs in the styles and
-   * the images are inline. So the page runs without scripts and network.
+   * The page runs without scripts and network. The fonts are data URIs in the
+   * styles and our own images are inline, so only an external image in the
+   * advert itself is left out.
    */
   private async renderPage<T>(
     html: string,
     styles: string[],
     print: (page: Page) => Promise<T>,
+    logMeta: Record<string, unknown>,
   ): Promise<T> {
     const browser = await getBrowser()
     // Not every step has a timeout of its own. Ending the process fails them all
@@ -75,6 +86,7 @@ export class PdfService {
         }
         this.logger.warn('Skipped an external resource in a PDF', {
           context: LOGGING_CONTEXT,
+          ...logMeta,
           resourceType: request.resourceType(),
         })
         request.abort()
@@ -89,13 +101,14 @@ export class PdfService {
     } catch (error) {
       this.logger.warn('Failed to generate PDF', {
         context: LOGGING_CONTEXT,
+        ...logMeta,
         error: error,
       })
 
       throw error
     } finally {
-      clearTimeout(deadline)
       await browser.close()
+      clearTimeout(deadline)
     }
   }
 
@@ -140,6 +153,7 @@ export class PdfService {
   ): Promise<{ s3Url: string; key: string; pdfBuffer: Buffer }> {
     const pdfBuffer = await this.generatePdfFromHtml(
       `${title ? pdfMetaTitle(title) : ''}${html}`,
+      { advertId, publicationId },
     )
 
     const fileName = 'advert.pdf'
@@ -253,6 +267,7 @@ export class PdfService {
           displayHeaderFooter: true,
         }),
       ],
+      { issue: issueFormatted },
     )
 
     return mergePdfBuffers(pages, constants.pageNumberDisplayStart)

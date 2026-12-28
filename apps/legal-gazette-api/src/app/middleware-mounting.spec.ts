@@ -87,6 +87,7 @@ describe('global middleware mounting', () => {
 
   it.each([
     ['get', '/api/v1/adverts/pdf/123?version=A', ['log-request']],
+    ['head', '/api/v1/adverts/pdf/123', ['log-request']],
     ['post', '/api/v1/adverts/pdf/123', ['cls', 'log-request']],
     ['get', '/api/v1/adverts/123', ['cls', 'log-request']],
   ] as const)(

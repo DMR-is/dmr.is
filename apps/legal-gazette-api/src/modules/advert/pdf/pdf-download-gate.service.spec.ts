@@ -41,6 +41,24 @@ describe('PdfDownloadGate', () => {
     await expect(gate.run('a', async () => pdf)).resolves.toBe(pdf)
   })
 
+  it('gives the slot back after a failed render', async () => {
+    const failed = jest.fn().mockRejectedValue(new Error('render failed'))
+    for (let i = 0; i <= MAX_CONCURRENT_PDF_DOWNLOADS; i++) {
+      await expect(gate.run(`publication-${i}`, failed)).rejects.toThrow(
+        'render failed',
+      )
+    }
+    expect(failed).toHaveBeenCalledTimes(MAX_CONCURRENT_PDF_DOWNLOADS + 1)
+  })
+
+  it('renders again for a request that comes after the shared render', async () => {
+    const render = jest.fn(async () => pdf)
+    await gate.run('a', render)
+    await gate.run('a', render)
+
+    expect(render).toHaveBeenCalledTimes(2)
+  })
+
   it('answers 503 when the queue is full and works through the queue', async () => {
     const { promise, resolve } = deferred()
     const render = jest.fn(() => promise)

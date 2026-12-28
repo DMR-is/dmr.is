@@ -96,4 +96,22 @@ describe('PdfService', () => {
     expect(inline.continue).toHaveBeenCalled()
     expect(external.abort).toHaveBeenCalled()
   })
+
+  it('applies the page settings before it loads the content', async () => {
+    await service.generatePdfFromHtml('<p>Efni</p>')
+
+    const [loaded] = setContent.mock.invocationCallOrder
+    for (const setting of [setJavaScriptEnabled, setRequestInterception, on]) {
+      expect(setting.mock.invocationCallOrder[0]).toBeLessThan(loaded)
+    }
+  })
+
+  it('shares one render between downloads of the same publication', async () => {
+    const download = () =>
+      service.handleAdvertPdf('advert-123', 'publication-123', '<p>Efni</p>')
+
+    await Promise.all([download(), download()])
+
+    expect(getBrowser).toHaveBeenCalledTimes(1)
+  })
 })
