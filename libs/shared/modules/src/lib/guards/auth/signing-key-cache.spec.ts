@@ -4,6 +4,7 @@ import {
   FAILED_FETCH_COOLDOWN_MS,
   FETCH_DEADLINE_MS,
   KEY_SET_MAX_AGE_MS,
+  KEY_SET_REFRESH_AGE_MS,
   SigningKeyCache,
   UNKNOWN_KEY_COOLDOWN_MS,
 } from './signing-key-cache'
@@ -33,6 +34,41 @@ describe('SigningKeyCache', () => {
     expect(fetchKeys).toHaveBeenCalledTimes(1)
   })
 
+  it('serves a known key without a request until the refresh age', async () => {
+    await cache.getSigningKey('a')
+    jest.advanceTimersByTime(KEY_SET_REFRESH_AGE_MS - 1)
+
+    await expect(cache.getSigningKey('a')).resolves.toEqual(key('a'))
+    expect(fetchKeys).toHaveBeenCalledTimes(1)
+  })
+
+  it('refreshes in the background and keeps serving when that fails', async () => {
+    await cache.getSigningKey('a')
+    jest.advanceTimersByTime(KEY_SET_REFRESH_AGE_MS)
+    fetchKeys.mockRejectedValueOnce(new Error('connect ECONNRESET'))
+
+    await expect(cache.getSigningKey('a')).resolves.toEqual(key('a'))
+    expect(fetchKeys).toHaveBeenCalledTimes(2)
+
+    await jest.advanceTimersByTimeAsync(FAILED_FETCH_COOLDOWN_MS)
+    await expect(cache.getSigningKey('a')).resolves.toEqual(key('a'))
+    expect(fetchKeys).toHaveBeenCalledTimes(3)
+
+    // The third fetch succeeded, so the set is new past its first maximum age
+    await jest.advanceTimersByTimeAsync(KEY_SET_REFRESH_AGE_MS - 1)
+    await expect(cache.getSigningKey('a')).resolves.toEqual(key('a'))
+    expect(fetchKeys).toHaveBeenCalledTimes(3)
+  })
+
+  it('does not wait for a background refresh that hangs', async () => {
+    await cache.getSigningKey('a')
+    jest.advanceTimersByTime(KEY_SET_REFRESH_AGE_MS)
+    fetchKeys.mockReturnValueOnce(new Promise(() => undefined))
+
+    await expect(cache.getSigningKey('a')).resolves.toEqual(key('a'))
+    await expect(cache.getSigningKey('b')).resolves.toEqual(key('b'))
+  })
+
   it('fetches the set again when it reaches its maximum age', async () => {
     await cache.getSigningKey('a')
     jest.advanceTimersByTime(KEY_SET_MAX_AGE_MS)
@@ -56,7 +92,11 @@ describe('SigningKeyCache', () => {
     fetchKeys.mockRejectedValueOnce(new Error('connect ECONNREFUSED'))
 
     await expect(cache.getSigningKey('a')).rejects.toThrow('ECONNREFUSED')
-    jest.advanceTimersByTime(FAILED_FETCH_COOLDOWN_MS)
+    jest.advanceTimersByTime(FAILED_FETCH_COOLDOWN_MS - 1)
+    await expect(cache.getSigningKey('a')).rejects.toThrow('ECONNREFUSED')
+    expect(fetchKeys).toHaveBeenCalledTimes(1)
+
+    jest.advanceTimersByTime(1)
     await expect(cache.getSigningKey('a')).resolves.toEqual(key('a'))
   })
 
