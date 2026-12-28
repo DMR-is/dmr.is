@@ -6,7 +6,7 @@ import {
   SemaphoreQueueFullError,
 } from '@dmr.is/utils-server/semaphore'
 
-import { IApplicationPdfGate } from './application-pdf-gate.service.interface'
+import type { IApplicationPdfGate } from './application-pdf-gate.service.interface'
 
 const LOGGING_CONTEXT = 'ApplicationPdfGate'
 

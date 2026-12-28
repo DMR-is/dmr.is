@@ -1,3 +1,4 @@
+import { EventEmitter } from 'node:events'
 import type { Browser } from 'puppeteer'
 import { TimeoutError } from 'puppeteer'
 
@@ -5,13 +6,17 @@ import { ServiceUnavailableException } from '@nestjs/common'
 
 import { type Logger } from '@dmr.is/logging'
 
-import { IUtilityService } from '../utility/utility.service.interface'
+import { caseDetailedMigrate } from '../case/migrations/case-detailed.migrate'
+import type { IUtilityService } from '../utility/utility.service.interface'
 import { ApplicationPdfGate } from './application-pdf-gate.service'
-import { IApplicationPdfGate } from './application-pdf-gate.service.interface'
+import type { IApplicationPdfGate } from './application-pdf-gate.service.interface'
 import { PdfService } from './pdf.service'
 import { getBrowser } from './puppetBrowser'
 
 jest.mock('./puppetBrowser', () => ({ getBrowser: jest.fn() }))
+jest.mock('../case/migrations/case-detailed.migrate', () => ({
+  caseDetailedMigrate: jest.fn(),
+}))
 
 const APPLICANT = { nationalId: '0101010000' }
 const PDF = Buffer.from('pdf')
@@ -23,7 +28,7 @@ type Print = () => Promise<Buffer>
  * Stands in for Chromium. `print` decides how each page's PDF comes out, and
  * closing a page or the browser fails whatever that page is doing.
  */
-class FakeBrowser {
+class FakeBrowser extends EventEmitter {
   connected = true
   opened = 0
   readonly openPages = new Set<() => void>()
@@ -31,7 +36,9 @@ class FakeBrowser {
   constructor(
     private readonly print: Print,
     private readonly closeDelay = 0,
-  ) {}
+  ) {
+    super()
+  }
 
   async newPage() {
     this.opened++
@@ -62,10 +69,14 @@ class FakeBrowser {
 
   async close() {
     this.connected = false
-    setTimeout(
-      () => this.openPages.forEach((close) => close()),
-      this.closeDelay,
-    )
+    setTimeout(() => {
+      this.openPages.forEach((close) => close())
+      this.emit('disconnected')
+    }, this.closeDelay)
+  }
+
+  process() {
+    return { kill: () => void this.close() }
   }
 }
 
@@ -253,6 +264,78 @@ describe('PdfService renders', () => {
     })
   })
 
+  describe('a Chromium that stops answering', () => {
+    const stopAnswering = (method: 'newPage' | 'close') => {
+      startBrowser.mockImplementationOnce(async () => {
+        const browser = new FakeBrowser(print)
+        if (method === 'newPage') {
+          browser.newPage = never
+        } else {
+          const newPage = browser.newPage.bind(browser)
+          browser.newPage = async () => ({ ...(await newPage()), close: never })
+        }
+        return addBrowser(browser)
+      })
+    }
+
+    it.each(['newPage', 'close'] as const)(
+      'is ended after the deadline when %s hangs, and the next render gets a new one',
+      async (method) => {
+        stopAnswering(method)
+        print.mockImplementationOnce(
+          method === 'close' ? never : async () => PDF,
+        )
+        const service = build()
+        const stopped = expect(
+          service.getPdfByApplicationId('id', APPLICANT),
+        ).rejects.toMatchObject({ status: 500 })
+
+        await jest.advanceTimersByTimeAsync(65_001)
+        await stopped
+        expect(browsers[0].connected).toBe(false)
+
+        const next = await service.getPdfByApplicationId('id', APPLICANT)
+        expect(next.unwrap()).toBe(PDF)
+        expect(browsers).toHaveLength(2)
+      },
+    )
+
+    it('gives the place back at the deadline when it does not start', async () => {
+      startBrowser.mockImplementation(never)
+      const stopped = expect(
+        build().getPdfByApplicationId('id', APPLICANT),
+      ).rejects.toMatchObject({ status: 500 })
+
+      await jest.advanceTimersByTimeAsync(60_000)
+      await stopped
+    })
+
+    it('does not hold a finished PDF when the connection drops while the page closes', async () => {
+      stopAnswering('close')
+      const service = build()
+      const render = service.getPdfByApplicationId('id', APPLICANT)
+      const issue = service.generateIssuePdf('', '', [])
+      await jest.advanceTimersByTimeAsync(0)
+
+      await browsers[0].close()
+      await jest.advanceTimersByTimeAsync(0)
+
+      expect((await render).unwrap()).toBe(PDF)
+      await expect(issue).resolves.toBe(PDF)
+    })
+
+    it('is tried again when the connection drops while a page opens', async () => {
+      stopAnswering('newPage')
+      const render = build().getPdfByApplicationId('id', APPLICANT)
+      await jest.advanceTimersByTimeAsync(0)
+
+      await browsers[0].close()
+      await jest.advanceTimersByTimeAsync(5_000)
+
+      expect((await render).unwrap()).toBe(PDF)
+    })
+  })
+
   describe('the shared browser', () => {
     it('starts once for two renders that begin together', async () => {
       const service = build()
@@ -325,44 +408,55 @@ describe('PdfService renders', () => {
     })
   })
 
-  describe('issue PDFs', () => {
-    it('render while every place for application PDFs is taken', async () => {
-      print.mockImplementationOnce(never).mockImplementationOnce(never)
-      const service = build()
-      const stopped = [1, 2, 3].map(() =>
-        service.getPdfByApplicationId('id', APPLICANT).catch(() => undefined),
-      )
-      await jest.advanceTimersByTimeAsync(0)
-      expect(openPages()).toBe(2)
-
-      await expect(service.generateIssuePdf('', '', [])).resolves.toBe(PDF)
-
-      await jest.advanceTimersByTimeAsync(60_000)
-      await Promise.all(stopped)
+  describe.each([
+    ['issue', (service: PdfService) => service.generateIssuePdf('', '', [])],
+    [
+      'case',
+      async (service: PdfService) =>
+        (await service.generatePdfByCaseId('id')).unwrap(),
+    ],
+  ])('%s PDFs', (_, render) => {
+    beforeEach(() => {
+      utilityService.caseLookup.mockResolvedValue({ unwrap: () => ({}) })
+      jest.mocked(caseDetailedMigrate).mockReturnValue({
+        advertTitle: 'Titill',
+        advertType: { title: 'Reglugerð' },
+        advertDepartment: { title: 'B deild' },
+        html: '<p>Texti</p>',
+        additions: [],
+        signature: { html: '', records: [] },
+      } as unknown as ReturnType<typeof caseDetailedMigrate>)
     })
 
-    it('get three attempts, also after a timeout', async () => {
+    it('render on their own', async () => {
+      const gate = { run: jest.fn() }
+
+      await expect(render(build(gate))).resolves.toBe(PDF)
+      expect(gate.run).not.toHaveBeenCalled()
+    })
+
+    it('are ready on the third attempt', async () => {
       print
         .mockRejectedValueOnce(new TimeoutError('Timed out'))
-        .mockRejectedValueOnce(new TimeoutError('Timed out'))
-      const issue = build().generateIssuePdf('', '', [])
+        .mockRejectedValueOnce(new Error(LOST_CONNECTION))
+      const pdf = render(build())
 
       await jest.advanceTimersByTimeAsync(10_000)
 
-      await expect(issue).resolves.toBe(PDF)
+      await expect(pdf).resolves.toBe(PDF)
       expect(openedPages()).toBe(3)
     })
 
-    it('have no deadline for the whole render', async () => {
+    it('finish a render of 90 seconds', async () => {
       print.mockImplementationOnce(async () => {
         await new Promise((resolve) => setTimeout(resolve, 90_000))
         return PDF
       })
-      const issue = build().generateIssuePdf('', '', [])
+      const pdf = render(build())
 
       await jest.advanceTimersByTimeAsync(90_000)
 
-      await expect(issue).resolves.toBe(PDF)
+      await expect(pdf).resolves.toBe(PDF)
     })
   })
 })

@@ -1,8 +1,14 @@
+import request from 'supertest'
+
+import { ExecutionContext, ServiceUnavailableException } from '@nestjs/common'
+import { Test } from '@nestjs/testing'
+
 import { ROLES_KEY } from '@dmr.is/constants'
 import { TokenJwtAuthGuard } from '@dmr.is/shared-modules'
 
 import { RoleGuard } from '../guards/auth'
 import { PdfController } from './pdf.controller'
+import { IPdfService } from './pdf.service.interface'
 
 /**
  * Pins the route's guard stack, so a dropped decorator fails the build.
@@ -51,5 +57,43 @@ describe('PdfController caller identity', () => {
       { nationalId: '0101010000' },
       false,
     )
+  })
+})
+
+describe('PdfController over HTTP', () => {
+  it('answers 503 when the PDF service is busy', async () => {
+    const module = await Test.createTestingModule({
+      controllers: [PdfController],
+      providers: [
+        {
+          provide: IPdfService,
+          useValue: {
+            getPdfByApplicationId: jest
+              .fn()
+              .mockRejectedValue(new ServiceUnavailableException('Upptekið')),
+          },
+        },
+      ],
+    })
+      .overrideGuard(TokenJwtAuthGuard)
+      .useValue({
+        canActivate: (context: ExecutionContext) => {
+          context.switchToHttp().getRequest().user = {
+            nationalId: '0101010000',
+          }
+          return true
+        },
+      })
+      .compile()
+    const app = module.createNestApplication()
+    await app.init()
+
+    const response = await request(app.getHttpServer()).get(
+      '/pdf/application/c0a8012e-0000-4000-8000-000000000001',
+    )
+    await app.close()
+
+    expect(response.status).toBe(503)
+    expect(response.body.message).toBe('Upptekið')
   })
 })
