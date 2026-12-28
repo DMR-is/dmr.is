@@ -8,7 +8,7 @@ const getAdvertPublicationSchema = z.object({ publicationId: z.string() })
 
 const getPublicationsSchema = z.object({
   page: z.coerce.number().int().optional(),
-  pageSize: z.coerce.number().int().optional(),
+  pageSize: z.coerce.number().int().min(1).max(100).optional(),
   advertId: z.string().optional(),
   search: z.string().optional(),
   categoryId: z.array(z.string()).optional(),
