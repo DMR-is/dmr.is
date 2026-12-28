@@ -18,6 +18,7 @@ import { Text } from '@dmr.is/ui/components/island-is/Text'
 import { useCaseContext } from '../../hooks/useCaseContext'
 import { useTRPC } from '../../lib/trpc/client/trpc'
 import { formatDate } from '../../lib/utils'
+import { AdvertHtml } from '../advert-html/AdvertHtml'
 import * as styles from './AdvertCompare.css'
 import { normalizeForDiff } from './normalizeForDiff'
 import { withTitle } from './withTitle'
@@ -354,9 +355,9 @@ const CompareView = ({
     }
     if (!diffShowing) {
       return (
-        <HTMLDump
+        <AdvertHtml
           className={styles.bodyText}
-          html={withTitle(publishedTitle, publishedHtml) as HTMLText}
+          html={withTitle(publishedTitle, publishedHtml)}
         />
       )
     }

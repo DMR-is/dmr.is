@@ -1,6 +1,8 @@
 import {
   cleanLegacyHtml,
+  sanitizeAdvertForDisplay,
   sanitizeForDisplay,
+  sanitizeRegulationDiffForDisplay,
   simpleSanitize,
 } from './cleanLegacyHtml'
 
@@ -220,6 +222,192 @@ describe('sanitizeForDisplay', () => {
         '<a href=" JaVaScRiPt:alert(1)" onclick="x()">a</a><img src="x" onerror="x()" />',
       ),
     ).toBe('<a rel="noopener noreferrer">a</a><img src="x" />')
+  })
+})
+
+describe('sanitizeAdvertForDisplay', () => {
+  it('keeps a legacy advert table as stored', () => {
+    const html =
+      '<table width="100%" border="0" cellpadding="2" cellspacing="0" class="advertText">' +
+      '<colgroup><col width="120" /></colgroup><tbody>' +
+      '<tr class="advertType"><td valign="top" align="center" colspan="2" height="20">Auglýsing</td></tr>' +
+      '<tr class="advertSubSerial"><td valign="top" width="520">B deild - Útgáfud.: 1. janúar 2020</td></tr>' +
+      '</tbody></table>'
+
+    expect(sanitizeAdvertForDisplay(html)).toBe(html)
+  })
+
+  it('unwraps the nested document of a legacy advert', () => {
+    expect(
+      sanitizeAdvertForDisplay(
+        '<table><tbody><tr><td><html><body><meta charset="utf-8" /><p>Texti</p></body></html></td></tr></tbody></table>',
+      ),
+    ).toBe(
+      '<table><tbody><tr><td><div><p>Texti</p></div></td></tr></tbody></table>',
+    )
+  })
+
+  it('keeps the content classes and drops any other', () => {
+    expect(
+      sanitizeAdvertForDisplay(
+        '<h3 class="article__title regtools-dialog">1. gr.</h3><p class="Dags fixed">a</p>',
+      ),
+    ).toBe('<h3 class="article__title">1. gr.</h3><p class="Dags">a</p>')
+  })
+
+  it('applies the same style limits as sanitizeForDisplay', () => {
+    expect(
+      sanitizeAdvertForDisplay(
+        '<table style="position:fixed;inset:0;width:100%"><tbody><tr>' +
+          '<td style="z-index:9999;background:url(https://example.com/x.png);text-align:right">a</td>' +
+          '</tr></tbody></table>',
+      ),
+    ).toBe(
+      '<table style="width:100%"><tbody><tr><td style="text-align:right">a</td></tr></tbody></table>',
+    )
+  })
+
+  it('unquotes legacy style values, as sanitizeForDisplay does', () => {
+    const html =
+      '<p style="&quot;text-align:center&quot;">a</p>' +
+      '<table><tbody><tr><td style="\'vertical-align:top\'">b</td></tr></tbody></table>'
+
+    expect(sanitizeAdvertForDisplay(html)).toBe(
+      '<p style="text-align:center">a</p>' +
+        '<table><tbody><tr><td style="vertical-align:top">b</td></tr></tbody></table>',
+    )
+    expect(sanitizeAdvertForDisplay(html)).toBe(sanitizeForDisplay(html))
+  })
+
+  it('allows data: on images only', () => {
+    expect(
+      sanitizeAdvertForDisplay(
+        '<a href="data:text/html,x">a</a><img src="data:image/png;base64,AAAA" />',
+      ),
+    ).toBe(
+      '<a rel="noopener noreferrer">a</a><img src="data:image/png;base64,AAAA" />',
+    )
+  })
+})
+
+describe('sanitizeAdvertForDisplay with signatures and older adverts', () => {
+  const kept = (html: string) =>
+    expect(sanitizeAdvertForDisplay(html)).toBe(html)
+
+  it.each(['1fr', '1fr 1fr', '1fr 1fr 1fr'])(
+    'keeps the columns of a signature (%s)',
+    (columns) => {
+      kept(
+        '<div class="signature" style="margin-bottom:1.5em">' +
+          `<div style="display:grid; grid-template-columns:${columns}" class="signature__content">` +
+          '<div class="signature__member">' +
+          '<p style="margin-bottom:0" align="center">ráðherra</p>' +
+          '<p style="margin-bottom:1.5em" align="center"><strong>Nafn</strong> eftir</p>' +
+          '</div></div></div>',
+      )
+    },
+  )
+
+  it('keeps the class that hides the date of a signature', () => {
+    kept(
+      '<p align="center"><em>Ráðuneytið, <span class="signature__date">1. janúar 2026.</span></em></p>',
+    )
+  })
+
+  it('keeps the additional text of a signature', () => {
+    kept(
+      '<div class="additional_member_wrapper"><p align="right" class="additional_signature_member"><em>Viðbót</em></p></div>',
+    )
+  })
+
+  it('keeps the publication line', () => {
+    kept(
+      '<p align="center" style="margin-top:1.5em"><strong>B deild</strong></p>',
+    )
+  })
+
+  it('keeps the title that the comparison adds', () => {
+    kept('<h2 class="compare-title">REGLUGERÐ</h2>')
+  })
+
+  it.each([
+    '<p style="font-style:italic !important; font-weight:bold !important">a</p>',
+    '<p style="margin-left:-15px">a</p>',
+    '<span style="text-decoration:underline; color:#000000">a</span>',
+    '<span style="font-variant:small-caps">a</span>',
+    '<ol><li value="3" style="text-align:justify">a</li></ol>',
+    '<ul type="square"><li>a</li></ul>',
+    '<ol><li style="list-style-type:none"><ol style="list-style-type:none"><li>a</li></ol></li></ol>',
+    '<p style="padding-left:40px; text-indent:-1cm">a</p>',
+    '<p style="margin:0cm 0cm 8pt 36pt">a</p>',
+    '<p style="margin-left:.5in; text-indent:-.25in">a</p>',
+    '<p style="margin-left:85pt; text-indent:-85pt">a</p>',
+    '<p style="text-indent:-2em; line-height:1.5; font-size:120%">a</p>',
+    '<p style="font:italic 700 12px/1.5 Times">a</p>',
+    '<div style="width:100%; border:1px solid #123456">a</div>',
+    '<p><img src="https://example.com/a.png" style="width:200px" /></p>',
+    '<span style="background-color:yellow; font-size:1.2em">a</span>',
+    '<table><colgroup><col style="width:20%" /></colgroup><tbody><tr><td>a</td></tr></tbody></table>',
+    '<center><font size="2">a</font></center>',
+    '<table bgcolor="#eeeeee" dir="ltr"><tbody><tr><td nowrap="nowrap" style="padding-right:6%; border-top:1px solid black">a</td></tr></tbody></table>',
+  ])('keeps the formatting of older adverts: %s', kept)
+
+  it('keeps the rest of a style when one part is malformed', () => {
+    expect(
+      sanitizeAdvertForDisplay('<p style="text-align:center; font-size">a</p>'),
+    ).toBe('<p style="text-align:center">a</p>')
+  })
+
+  it('keeps the other sides when the top or bottom margin is negative', () => {
+    const show = (style: string) =>
+      sanitizeAdvertForDisplay(`<p style="${style}">a</p>`)
+
+    expect(show('margin:0cm 0cm 8pt -14.2pt')).toBe(
+      '<p style="margin:0cm 0cm 8pt -14.2pt">a</p>',
+    )
+    expect(show('margin:1em 2em -3em')).toBe(
+      '<p style="margin:1em 2em  0">a</p>',
+    )
+  })
+
+  it('reads the height of text as its least height', () => {
+    expect(
+      sanitizeAdvertForDisplay(
+        '<div style="height:40px">a</div><hr style="height:1px" />',
+      ),
+    ).toBe('<div style="min-height:40px">a</div><hr style="height:1px" />')
+  })
+
+  it('reads style names in capitals', () => {
+    expect(
+      sanitizeAdvertForDisplay(
+        '<blockquote style="MARGIN-RIGHT: 0px; TEXT-ALIGN: center">a</blockquote>',
+      ),
+    ).toBe(
+      '<blockquote style="margin-right: 0px; text-align: center">a</blockquote>',
+    )
+  })
+})
+
+describe('sanitizeRegulationDiffForDisplay', () => {
+  it.each([
+    '<p data-diff="modify">a <del class="diffmod">b</del><ins class="diffmod">c</ins></p>',
+    '<p data-diff="insert"><ins class="diffins">a</ins></p>',
+    '<p data-diff="delete"><del class="diffdel">a</del></p>',
+    '<p><ins class="mod"><strong>a</strong></ins></p>',
+    '<p><ins class="diffins diffmove">a</ins><del class="diffdel diffmove">b</del></p>',
+    '<hr data-diff="insert" /><hr data-diff="delete" />',
+  ])('keeps the marks of a change: %s', (html) => {
+    expect(sanitizeRegulationDiffForDisplay(html)).toBe(html)
+  })
+
+  it('keeps the headings and layout of a regulation', () => {
+    const html =
+      '<section><h3 class="article__title">1. gr. <em class="article__name">Heiti</em></h3>' +
+      '<p class="indented" style="text-indent:2em">a</p>' +
+      '<table class="layout" style="display:table; width:auto"><tbody><tr><td>b</td></tr></tbody></table></section>'
+
+    expect(sanitizeRegulationDiffForDisplay(html)).toBe(html)
   })
 })
 

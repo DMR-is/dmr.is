@@ -12,6 +12,7 @@ import { Text } from '@dmr.is/ui/components/island-is/Text'
 
 import { useCaseContext } from '../../hooks/useCaseContext'
 import { getMostRecentSignature } from '../../lib/utils'
+import { AdvertHtml } from '../advert-html/AdvertHtml'
 import * as styles from './AdvertDisplay.css'
 
 type Props = {
@@ -67,12 +68,11 @@ export const AdvertPreview = ({ disclosure }: Props) => {
                       <Text variant="h3">{currentCase.advertType.title}</Text>
                       <Text variant="h4">{currentCase.advertTitle}</Text>
                     </Box>
-                    <Box
+                    <AdvertHtml
                       className={styles.bodyText}
-                      dangerouslySetInnerHTML={{
-                        __html: currentCase.html + signatureHtml,
-                      }}
-                    ></Box>
+                      html={currentCase.html}
+                      signatureHtml={signatureHtml}
+                    />
                   </Box>
                 </Box>
               </Box>

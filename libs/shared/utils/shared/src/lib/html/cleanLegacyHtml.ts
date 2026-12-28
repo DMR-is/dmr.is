@@ -4,6 +4,8 @@ import { findAll, findOne, getText } from 'domutils'
 import { parseDocument } from 'htmlparser2'
 import sanitizeHtml from 'sanitize-html'
 
+import { cleanAdvertStyle } from './cleanAdvertStyle'
+
 function despaceIfSpacedOut(input: string): string {
   const s = input ?? ''
 
@@ -259,6 +261,36 @@ const tableStyles: Record<string, RegExp[]> = {
 // at all. An entry for a tag outside the set never runs (`div` today).
 const allowStyleOn = new Set(['p', 'table', 'tr', 'td', 'th', 'ol', 'ul'])
 
+/**
+ * Keeps styles on the tags that may carry them and unquotes legacy style values.
+ * With `convertSubSerial`, an `advertSubSerial` row becomes a centred
+ * paragraph, which suits the editor and the diff but not showing the advert as
+ * stored.
+ */
+const styleTransform =
+  ({
+    convertSubSerial,
+  }: {
+    convertSubSerial: boolean
+  }): sanitizeHtml.Transformer =>
+  (tagName, attribs) => {
+    if (!allowStyleOn.has(tagName)) delete attribs.style
+
+    if (attribs.style) {
+      attribs.style = normalizeStyle(attribs.style)
+    }
+
+    if (convertSubSerial && /\badvertSubSerial\b/.test(attribs.class || '')) {
+      const { class: _drop, ...rest } = attribs
+      return {
+        tagName: 'p',
+        attribs: { ...rest, style: ensureTextAlignCenter(rest.style) },
+      }
+    }
+
+    return { tagName, attribs }
+  }
+
 const baseOptions: sanitizeHtml.IOptions = {
   allowedTags: [
     'div',
@@ -332,25 +364,7 @@ const baseOptions: sanitizeHtml.IOptions = {
     th: tableStyles,
   },
   transformTags: {
-    '*': (tagName, attribs) => {
-      const cls = attribs.class || ''
-
-      if (!allowStyleOn.has(tagName)) delete attribs.style
-
-      if (attribs.style) {
-        attribs.style = normalizeStyle(attribs.style)
-      }
-
-      if (/\badvertSubSerial\b/.test(cls)) {
-        const { class: _drop, ...rest } = attribs
-        return {
-          tagName: 'p',
-          attribs: { ...rest, style: ensureTextAlignCenter(rest.style) },
-        }
-      }
-
-      return { tagName, attribs }
-    },
+    '*': styleTransform({ convertSubSerial: true }),
     body: 'div',
     meta: '',
   },
@@ -441,6 +455,188 @@ const displayOptions: sanitizeHtml.IOptions = {
 
 export const sanitizeForDisplay = (html: string) => {
   return sanitizeHtml(html, displayOptions)
+}
+
+const tableLayoutAttributes = ['width', 'height', 'valign', 'align']
+
+/**
+ * Like `sanitizeForDisplay`, for an Official Journal advert as stored: the
+ * same limits on styles, links, `id`/`name` and `data:`, but its tables are
+ * kept as they are. Legacy adverts lay out in tables, so this keeps
+ * `<colgroup>`/`<col>`, the table layout attributes (`border`, `cellpadding`,
+ * `valign`, `width`, …) and the advert classes the display styles target
+ * (`advertText`, `advertType`, `advertSubSerial`). Unlike `simpleSanitize`, it
+ * leaves `advertSubSerial` rows in place rather than turning them into
+ * paragraphs.
+ */
+const advertDisplayOptions: sanitizeHtml.IOptions = {
+  ...displayOptions,
+  allowedTags: [
+    ...(baseOptions.allowedTags || []),
+    'colgroup',
+    'col',
+    'caption',
+  ],
+  allowedAttributes: {
+    ...displayOptions.allowedAttributes,
+    table: [
+      ...(displayOptions.allowedAttributes || {}).table,
+      'border',
+      'cellpadding',
+      'cellspacing',
+      'width',
+      'height',
+    ],
+    tr: [
+      ...(displayOptions.allowedAttributes || {}).tr,
+      ...tableLayoutAttributes,
+    ],
+    td: [
+      ...(displayOptions.allowedAttributes || {}).td,
+      ...tableLayoutAttributes,
+    ],
+    th: [
+      ...(displayOptions.allowedAttributes || {}).th,
+      ...tableLayoutAttributes,
+    ],
+    colgroup: ['span', 'width'],
+    col: ['span', 'width'],
+  },
+  allowedClasses: {
+    '*': [
+      ...((displayOptions.allowedClasses || {})['*'] as Array<string>),
+      'advertText',
+      'advertType',
+      'advertSubSerial',
+    ],
+  },
+  transformTags: {
+    ...displayOptions.transformTags,
+    '*': styleTransform({ convertSubSerial: false }),
+  },
+}
+
+const HAS_OWN_HEIGHT = new Set([
+  ...['table', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td', 'img', 'hr'],
+])
+
+/**
+ * Changes what does not work inside a clipped area. A negative top or bottom
+ * margin would move the area itself, and text that is longer than its stored
+ * height would be cut off at the end.
+ */
+const fitArea = (tagName: string, style: string) => {
+  const fitted = style.replace(
+    /((?:^|;)\s*margin(?:-top|-bottom)?\s*:)([^;]*)/g,
+    (_, name: string, value: string) => {
+      let side = 0
+      // The first and third values are the top and bottom
+      return (
+        name +
+        value.replace(/[-+]?\.?\d[\w.%]*|auto/gi, (size) =>
+          side++ % 2 === 0 && size.startsWith('-') ? ' 0' : size,
+        )
+      )
+    },
+  )
+  return HAS_OWN_HEIGHT.has(tagName)
+    ? fitted
+    : fitted.replace(/((?:^|;)\s*)height(?=\s*:)/g, '$1min-height')
+}
+
+const advertAttributes = [
+  ...['class', 'title', 'lang', 'dir', 'style'],
+  ...['align', 'valign', 'width', 'height', 'bgcolor'],
+]
+
+/**
+ * Adds to `advertDisplayOptions` what the signature template writes and what
+ * published adverts use to look the way they do: signature columns, the class
+ * that hides a signature date, and the styles that the PDF of an advert keeps.
+ * Positioning, `url()`, `id`, `name` and other classes stay out. Sizes are
+ * kept as they are, so clip the element that shows the result, as `AdvertHtml`
+ * in the Official Journal staff web does.
+ */
+const storedAdvertOptions: sanitizeHtml.IOptions = {
+  ...advertDisplayOptions,
+  allowedTags: [
+    ...(advertDisplayOptions.allowedTags || []),
+    ...['section', 'center', 'dir', 'dl', 'dt', 'dd'],
+    ...['font', 'big', 'small', 'strike', 'ins', 'del', 'nobr'],
+  ],
+  // The text inside these is never text for the reader.
+  nonTextTags: [...(baseOptions.nonTextTags || []), 'noscript'],
+  allowedAttributes: {
+    ...advertDisplayOptions.allowedAttributes,
+    '*': advertAttributes,
+    br: ['clear'],
+    font: ['size', 'face', 'color'],
+    hr: ['size', 'noshade', 'color'],
+    img: ['src', 'alt', 'border', 'hspace', 'vspace'],
+    li: ['type', 'value'],
+    ul: ['type'],
+    table: [
+      ...['border', 'bordercolor', 'cellpadding', 'cellspacing'],
+      ...['frame', 'rules'],
+    ],
+    td: ['colspan', 'rowspan', 'nowrap', 'scope'],
+    th: ['colspan', 'rowspan', 'nowrap', 'scope'],
+  },
+  allowedClasses: {
+    '*': [
+      ...((advertDisplayOptions.allowedClasses || {})['*'] as Array<string>),
+      'signature',
+      'signature__date',
+      'signature__content',
+      'signature__member',
+      'additional_member_wrapper',
+      'additional_signature_member',
+      // The title that the staff web puts above a published advert
+      'compare-title',
+    ],
+  },
+  // `cleanAdvertStyle` has done this already.
+  parseStyleAttributes: false,
+  allowedStyles: undefined,
+  transformTags: {
+    ...advertDisplayOptions.transformTags,
+    '*': (tagName, attribs) => {
+      const { style, ...others } = attribs
+      const cleaned =
+        style && fitArea(tagName, cleanAdvertStyle(normalizeStyle(style)))
+      return {
+        tagName,
+        attribs: cleaned ? { ...attribs, style: cleaned } : others,
+      }
+    },
+  },
+}
+
+export const sanitizeAdvertForDisplay = (html: string) => {
+  return sanitizeHtml(html, storedAdvertOptions)
+}
+
+/**
+ * For a stored change to a regulation: what an advert may contain, and the
+ * marks of the differ (`DIFF_CLASSES` and `data-diff` in
+ * `@dmr.is/regulations-tools`).
+ */
+const regulationDiffOptions: sanitizeHtml.IOptions = {
+  ...storedAdvertOptions,
+  allowedAttributes: {
+    ...storedAdvertOptions.allowedAttributes,
+    '*': [...advertAttributes, 'data-diff'],
+  },
+  allowedClasses: {
+    '*': [
+      ...((storedAdvertOptions.allowedClasses || {})['*'] as Array<string>),
+      ...['diffins', 'diffdel', 'diffmod', 'diffmove', 'mod'],
+    ],
+  },
+}
+
+export const sanitizeRegulationDiffForDisplay = (html: string) => {
+  return sanitizeHtml(html, regulationDiffOptions)
 }
 
 export function cleanLegacyHtml(input: string): string {
