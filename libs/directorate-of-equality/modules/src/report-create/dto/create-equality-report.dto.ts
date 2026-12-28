@@ -74,7 +74,7 @@ export class CreateEqualityReportDto {
   // `resolveEqualityContent`, which is shared with the other write paths.
   @ApiOptionalHTML({
     description:
-      'Narrative gender-equality plan as base64-encoded HTML. Decoded server-side and persisted as `report.equality_report_content`. Mutually exclusive with `equalityReportPdf`.',
+      'Narrative gender-equality plan as base64-encoded HTML. Decoded server-side and persisted as `report.equality_report_content`. Mutually exclusive with `equalityReportPdf`. Max 4MB.',
   })
   equalityReportContent?: string
 
