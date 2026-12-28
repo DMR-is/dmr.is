@@ -1,3 +1,4 @@
+import { escapeHtml } from '@dmr.is/legal-gazette-html'
 import { formatNationalId } from '@dmr.is/utils-server/formatting'
 
 import { PENDING_PUBLICATION_NUMBER } from '#src/core/constants'
@@ -116,25 +117,25 @@ export const formatCompanyAnnouncement = ({
         <tr>
           <td>
             <i>Heiti: </i>
-            ${name}
+            ${escapeHtml(name)}
           </td>
         </tr>
         <tr>
           <td>
             <i>Kennitala: </i>
-            ${nationalId}
+            ${escapeHtml(nationalId)}
           </td>
         </tr>
         <tr>
           <td>
             <i>Staður: </i>
-            ${location}
+            ${escapeHtml(location)}
           </td>
         </tr>
         <tr>
           <td>
             <i>Tilkynningaratriði: </i>
-            ${items.join('')}
+            ${escapeHtml(items.join(''))}
           </td>
         </tr>
         <tr>

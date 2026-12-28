@@ -12,6 +12,7 @@ import {
   issueOverwriteCss,
   lastPageFooter,
   pageHeaders,
+  pdfMetaTitle,
 } from './lib/issue-templates'
 import { mergePdfBuffers, PdfBufferInformation } from './lib/mergeBuffer'
 import { pdfStyles } from './lib/pdf.css'
@@ -101,7 +102,7 @@ export class PdfService {
     title?: string,
   ): Promise<{ s3Url: string; key: string; pdfBuffer: Buffer }> {
     const pdfBuffer = await this.generatePdfFromHtml(
-      `${title ? `<head><title>${title}</title></head>` : ''}${html}`,
+      `${title ? pdfMetaTitle(title) : ''}${html}`,
     )
 
     const fileName = 'advert.pdf'

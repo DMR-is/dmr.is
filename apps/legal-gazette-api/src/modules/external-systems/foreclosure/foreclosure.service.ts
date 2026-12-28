@@ -6,7 +6,6 @@ import { InjectModel } from '@nestjs/sequelize'
 
 import { type Logger, LOGGER_PROVIDER } from '@dmr.is/logging'
 
-import { escapeHtml } from '#src/core/html/escapeHtml'
 import { lockAdvertRow } from '#src/core/utils/advert-lock'
 import { assertAdvertEditable } from '#src/core/utils/advert-status.util'
 import {
@@ -71,36 +70,18 @@ export class ForeclosureService implements IForeclosureService {
       context: LOGGING_CONTEXT,
     })
 
-    // Escape HTML in all text fields to prevent XSS
-    const escapedRegion = escapeHtml(body.foreclosureRegion) ?? ''
-    const escapedAddress = escapeHtml(body.foreclosureAddress) ?? ''
-    const escapedCreatedBy = escapeHtml(body.responsibleParty.name) ?? ''
-    const escapedSignatureName =
-      escapeHtml(body.responsibleParty.signature.name) ?? ''
-    const escapedOnBehalfOf = escapeHtml(
-      body.responsibleParty.signature.onBehalfOf,
-    )
-
-    // Escape properties
-    const escapedProperties = body.properties.map((property) => ({
-      ...property,
-      propertyName: escapeHtml(property.propertyName) ?? '',
-      claimant: escapeHtml(property.claimant) ?? '',
-      respondent: escapeHtml(property.respondent) ?? '',
-    }))
-
     const { id: advertId } = await this.advertService.createAdvert({
       typeId: TypeIdEnum.FORECLOSURE,
       categoryId: CategoryDefaultIdEnum.FORECLOSURES,
       templateType: AdvertTemplateType.FORECLOSURE,
-      title: `Nauðungarsölur - ${escapedRegion}`,
-      createdBy: escapedCreatedBy,
+      title: `Nauðungarsölur - ${body.foreclosureRegion}`,
+      createdBy: body.responsibleParty.name,
       createdByNationalId: body.responsibleParty.nationalId,
       signature: {
-        name: escapedSignatureName,
+        name: body.responsibleParty.signature.name ?? '',
         date: body.responsibleParty.signature.date,
         location: body.responsibleParty.signature.location,
-        onBehalfOf: escapedOnBehalfOf,
+        onBehalfOf: body.responsibleParty.signature.onBehalfOf,
       },
       scheduledAt: [body.foreclosureDate],
       isFromExternalSystem: true,
@@ -111,10 +92,10 @@ export class ForeclosureService implements IForeclosureService {
       {
         advertId: advertId,
         caseNumberIdentifier: body.caseNumberIdentifier,
-        foreclosureAddress: escapedAddress,
+        foreclosureAddress: body.foreclosureAddress,
         foreclosureDate: body.foreclosureDate,
-        foreclosureRegion: escapedRegion,
-        properties: escapedProperties,
+        foreclosureRegion: body.foreclosureRegion,
+        properties: body.properties,
       },
       { returning: true, include: [ForeclosurePropertyModel] },
     )
@@ -153,15 +134,14 @@ export class ForeclosureService implements IForeclosureService {
         // finished since, so check again on the locked row.
         assertAdvertEditable(advert, 'foreclosure property')
 
-        // Escape HTML in all text fields to prevent XSS
         const property = await this.foreclosurePropertyModel.create(
           {
             foreclosureId: id,
-            propertyName: escapeHtml(body.propertyName) ?? '',
+            propertyName: body.propertyName,
             propertyNumber: body.propertyNumber,
             propertyTotalPrice: body.propertyTotalPrice,
-            claimant: escapeHtml(body.claimant) ?? '',
-            respondent: escapeHtml(body.respondent) ?? '',
+            claimant: body.claimant,
+            respondent: body.respondent,
           },
           { returning: true, transaction },
         )

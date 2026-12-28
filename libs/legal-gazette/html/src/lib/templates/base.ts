@@ -116,7 +116,7 @@ export const getAdvertHTMLMarkup = (props: HTMLMarkupProps) => {
 
   const advertContent = !isEmpty(htmlContent)
     ? getElement({
-        text: htmlContent,
+        html: htmlContent,
         options: {
           as: 'div',
           className: 'advertContent',
@@ -136,7 +136,7 @@ export const getAdvertHTMLMarkup = (props: HTMLMarkupProps) => {
     .join('')
 
   const advertMarkup = getElement({
-    text: markup,
+    html: markup,
     options: {
       as: 'div',
       className: 'advert legal-gazette',

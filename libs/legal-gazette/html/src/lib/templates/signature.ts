@@ -30,7 +30,7 @@ export const getSignatureMarkup = ({
 
   const nameOuter = !isEmpty(nameInner)
     ? getElement({
-        text: nameInner,
+        html: nameInner,
         options: { className: 'advertSignatureName' },
       })
     : ''
@@ -44,7 +44,7 @@ export const getSignatureMarkup = ({
   }
 
   const signature = getElement({
-    text: markup,
+    html: markup,
     options: { as: 'div', className: 'advertSignature' },
   })
 
