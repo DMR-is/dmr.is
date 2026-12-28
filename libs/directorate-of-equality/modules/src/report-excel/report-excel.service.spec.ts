@@ -5,13 +5,13 @@ import {
 import { Test } from '@nestjs/testing'
 
 import { LOGGER_PROVIDER } from '@dmr.is/logging'
+import { Semaphore } from '@dmr.is/utils-server/semaphore'
 
 import {
   IImportUploadService,
   ImportUploadBoundary,
 } from '../import-upload/import-upload.service.interface'
 import { PARSE_GATE } from '../parse-gate/parse-gate.token'
-import { Semaphore } from '../parse-gate/semaphore'
 import { ReportExcelService } from './report-excel.service'
 
 jest.mock('./parser/workbook.parser', () => ({

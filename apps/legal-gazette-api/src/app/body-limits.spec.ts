@@ -41,11 +41,6 @@ describe('request body limits', () => {
   let logRequest: jest.SpyInstance
 
   beforeAll(async () => {
-    // CLSMiddleware would open a real transaction against the stubbed
-    // Sequelize; what is under test is the body parser in front of it.
-    cls = jest
-      .spyOn(CLSMiddleware.prototype, 'use')
-      .mockImplementation(async (_req, _res, next) => next())
     logRequest = jest
       .spyOn(LogRequestMiddleware.prototype, 'use')
       .mockImplementation((_req, _res, next) => next())
@@ -63,6 +58,16 @@ describe('request body limits', () => {
     applyApiRouting(app)
     await app.init()
   }, 120000)
+
+  // CLSMiddleware would open a real transaction against the stubbed Sequelize;
+  // what is under test is the body parser in front of it.
+  // Before each test: `jest.preset.js` restores spies between tests, and with an
+  // excluded route Nest looks `use` up on every request
+  beforeEach(() => {
+    cls = jest
+      .spyOn(CLSMiddleware.prototype, 'use')
+      .mockImplementation(async (_req, _res, next) => next())
+  })
 
   afterAll(async () => {
     cls?.mockRestore()

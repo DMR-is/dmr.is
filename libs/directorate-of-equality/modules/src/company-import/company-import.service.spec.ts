@@ -6,6 +6,7 @@ import { getConnectionToken, getModelToken } from '@nestjs/sequelize'
 import { Test } from '@nestjs/testing'
 
 import { LOGGER_PROVIDER } from '@dmr.is/logging'
+import { Semaphore } from '@dmr.is/utils-server/semaphore'
 
 import {
   CompanySizeEnum,
@@ -20,7 +21,6 @@ import {
 } from '../import-upload/import-upload.service.interface'
 import { PostcodeModel } from '../location/models/postcode.model'
 import { PARSE_GATE } from '../parse-gate/parse-gate.token'
-import { Semaphore } from '../parse-gate/semaphore'
 import { CompanyImportOutcomeEnum } from './dto/company-import-result.dto'
 import { ParsedCompanyRow } from './dto/parsed-company-row.dto'
 import { CompanyImportService } from './company-import.service'

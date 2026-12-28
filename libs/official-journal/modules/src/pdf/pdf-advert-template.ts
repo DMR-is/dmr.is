@@ -1,5 +1,5 @@
 import { escapeHtml } from '@dmr.is/utils-shared/html/escapeHtml'
-import { sanitizeAdvertPdfHtml } from '@dmr.is/utils-shared/html/sanitizeAdvertPdfHtml'
+import { sanitizeAdvertHtml } from '@dmr.is/utils-shared/html/sanitizeAdvertHtml'
 
 type AdvertTemplateProps = {
   type?: string
@@ -27,15 +27,15 @@ export const advertPdfTemplate = ({
   correction = '',
 }: AdvertTemplateProps) => {
   const titleText = escapeHtml(title)
-  const publishedMarkup = sanitizeAdvertPdfHtml(subSignature + correction)
+  const publishedMarkup = sanitizeAdvertHtml(subSignature + correction)
   return `
     <title>${titleText}</title>
     <div class="regulation__prefix">${escapeHtml(type?.toUpperCase())}</div>
     <h1 class="regulation__title">${titleText}</h1>
     <div class="regulation__text">
-      ${sanitizeAdvertPdfHtml(content)}
+      ${sanitizeAdvertHtml(content)}
       <section class="regulation__signature${hiddenSignature ? ' hidden' : ''}">
-        ${sanitizeAdvertPdfHtml(signature)}
+        ${sanitizeAdvertHtml(signature)}
         ${!additions ? publishedMarkup : ''}
       </section>
     </div>
@@ -43,7 +43,7 @@ export const advertPdfTemplate = ({
       additions
         ? `
     <div class="appendixes">
-      ${sanitizeAdvertPdfHtml(additions)}
+      ${sanitizeAdvertHtml(additions)}
       <section class="regulation__signature${hiddenSignature ? ' hidden' : ''}">
         ${publishedMarkup}
       </section>

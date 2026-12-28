@@ -83,10 +83,9 @@ export class PdfRenderService implements IPdfRenderService {
        * the approval's documents one at a time under its advisory lock, so a hang
        * here costs 30s per document and holds up every notice queued behind it.
        *
-       * The other PDF services in this repo (`legal-gazette-api`,
-       * `official-journal`) still pass `networkidle0`. They work in the deployed
+       * `official-journal` still passes `networkidle0`. It works in the deployed
        * container, so its `/usr/bin/chromium-browser` does settle — but the same
-       * latent hang is one Chromium bump away for them. Not changed here.
+       * latent hang is one Chromium bump away for it.
        */
       await page.setContent(html, { waitUntil: 'load' })
       await page.addStyleTag({ content: styles })

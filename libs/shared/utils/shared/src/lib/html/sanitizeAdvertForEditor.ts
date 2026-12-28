@@ -1,7 +1,7 @@
 import sanitizeHtml from 'sanitize-html'
 
 import { cleanAdvertStyle } from './cleanAdvertStyle'
-import { ADVERT_OPTIONS } from './sanitizeAdvertPdfHtml'
+import { ADVERT_OPTIONS } from './sanitizeAdvertHtml'
 
 const attributes = ADVERT_OPTIONS.allowedAttributes || {}
 

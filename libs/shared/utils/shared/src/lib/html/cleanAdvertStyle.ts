@@ -1,4 +1,4 @@
-import { PLAIN_VALUE, STYLE_PROPERTIES } from './sanitizeAdvertPdfHtml'
+import { PLAIN_VALUE, STYLE_PROPERTIES } from './sanitizeAdvertHtml'
 
 /**
  * Keeps the declarations that the PDF of an advert keeps, as they are written:

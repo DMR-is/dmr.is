@@ -532,3 +532,93 @@ describe('CaseCreateService.createCaseByApplication involved party', () => {
     )
   })
 })
+
+describe('CaseCreateService.createCaseByApplication stored text', () => {
+  const caseModel = { create: jest.fn() }
+  const caseAdditionModel = { create: jest.fn() }
+  const lookup = (id: string) => async () => ResultWrapper.ok({ id })
+  const service = new (CaseCreateService as unknown as new (
+    ...args: Array<unknown>
+  ) => CaseCreateService)(
+    { warn: jest.fn(), error: jest.fn(), info: jest.fn() },
+    {
+      departmentLookup: lookup('department-1'),
+      caseStatusLookup: lookup('status-1'),
+      caseTagLookup: lookup('tag-1'),
+      caseCommunicationStatusLookup: lookup('communication-1'),
+      generateInternalCaseNumber: async () =>
+        ResultWrapper.ok({ internalCaseNumber: '1' }),
+      typeLookup: lookup('type-1'),
+    },
+    {},
+    { getAllAttachments: async () => ResultWrapper.ok({ attachments: [] }) },
+    { createSignature: async () => ResultWrapper.ok() },
+    { createSubmitComment: jest.fn() },
+    {},
+    { syncCaseAdditionalParties: jest.fn() },
+    {},
+    {},
+    caseModel,
+    {},
+    {},
+    caseAdditionModel,
+    { max: async () => null, create: jest.fn() },
+    { transaction: async () => ({ commit: jest.fn(), rollback: jest.fn() }) },
+  )
+
+  const submit = (advert: Record<string, unknown>) =>
+    service.createCaseByApplication(
+      {
+        ...applicationWith(PARTY_ID),
+        answers: {
+          advert: {
+            involvedPartyId: PARTY_ID,
+            department: { id: 'department-1' },
+            type: { id: 'type-1' },
+            title: 'Titill',
+            requestedDate: '2026-03-02T00:00:00.000Z',
+            ...advert,
+          },
+        },
+      } as never,
+      { ...applicant, involvedPartyIds: [PARTY_ID] },
+    )
+
+  beforeEach(() => {
+    caseModel.create.mockResolvedValue({ id: 'case-1' })
+  })
+
+  it('stores the text and appendixes of the application', async () => {
+    const result = await submit({
+      html: '<!-- drög --><p>Texti</p>',
+      additions: [
+        {
+          id: 'addition-1',
+          title: 'Viðauki',
+          content:
+            '<!-- drög --><table style="width: 50%;"><tr><td>1</td></tr></table>',
+        },
+      ],
+    })
+
+    expect(result.result.ok).toBe(true)
+    expect(caseModel.create).toHaveBeenCalledWith(
+      expect.objectContaining({ html: '<p>Texti</p>' }),
+      expect.anything(),
+    )
+    expect(caseAdditionModel.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: 'Viðauki',
+        content: '<table style="width: 50%;"><tr><td>1</td></tr></table>',
+      }),
+      expect.anything(),
+    )
+  })
+
+  it('leaves it to the database to refuse an application without a text', async () => {
+    await submit({})
+
+    const [values] = caseModel.create.mock.calls[0]
+    expect(values.html).toBeUndefined()
+  })
+})
