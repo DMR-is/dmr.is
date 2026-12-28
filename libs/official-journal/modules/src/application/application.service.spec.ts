@@ -216,6 +216,38 @@ describe('ApplicationService.postApplication', () => {
     })
   })
 
+  it('stores the text of a re-posted application in the case', async () => {
+    const { service, caseService } = await setup()
+    const application = {
+      id: APPLICATION_ID,
+      answers: {
+        advert: {
+          title: 'Titill',
+          html: '<!-- drög --><p>Texti</p>',
+        },
+      },
+    } as never
+
+    await service.postApplication(application, CALLER)
+
+    expect(caseService.updateCase).toHaveBeenCalledWith(
+      CASE_ID,
+      expect.objectContaining({
+        advertHtml: '<p>Texti</p>',
+      }),
+      expect.anything(),
+    )
+  })
+
+  it('leaves the text of the case alone when the application has none', async () => {
+    const { service, caseService } = await setup()
+
+    await service.postApplication(APPLICATION, CALLER)
+
+    const [, body] = caseService.updateCase.mock.calls[0]
+    expect(body.advertHtml).toBeUndefined()
+  })
+
   it('uses the application it was given instead of reading it again', async () => {
     const { service, authService } = await setup()
 

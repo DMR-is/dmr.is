@@ -1,4 +1,5 @@
 import { UpdateAdvertBody } from '@dmr.is/shared-dto'
+import { sanitizeAdvertHtml } from '@dmr.is/utils-shared/html/sanitizeAdvertHtml'
 
 type UpdateParams = {
   departmentId?: string
@@ -46,7 +47,7 @@ export const advertUpdateParametersMapper = (
     updateParams.publicationYear = body.publicationYear
   }
   if (body.documentHtml) {
-    updateParams.documentHtml = body.documentHtml
+    updateParams.documentHtml = sanitizeAdvertHtml(body.documentHtml)
   }
 
   if (body.documentPdfUrl) {
