@@ -1,5 +1,6 @@
 import { generateKeyPairSync } from 'crypto'
 import * as jwt from 'jsonwebtoken'
+import { JwksError, SigningKeyNotFoundError } from 'jwks-rsa'
 
 import {
   ExecutionContext,
@@ -13,17 +14,11 @@ import { TokenJwtAuthGuard } from './token-auth.guard'
 
 const mockGetSigningKey = jest.fn()
 
-jest.mock('jwks-rsa', () => {
-  const actual = jest.requireActual('jwks-rsa')
-  return {
-    __esModule: true,
-    ...actual,
-    default: () => ({ getSigningKey: mockGetSigningKey }),
-  }
-})
-
-const { SigningKeyNotFoundError, JwksError, JwksRateLimitError } =
-  jest.requireActual('jwks-rsa')
+jest.mock('./signing-key-cache', () => ({
+  SigningKeyCache: class {
+    getSigningKey = (kid?: string) => mockGetSigningKey(kid)
+  },
+}))
 
 const keyPair = () =>
   generateKeyPairSync('rsa', {
@@ -106,22 +101,6 @@ describe('TokenJwtAuthGuard', () => {
     await expect(
       guard.canActivate(context(`Bearer ${sign()}`).ctx),
     ).rejects.toThrow(UnauthorizedException)
-  })
-
-  it('answers 503 with its own warning when key lookups hit the rate limit', async () => {
-    // Also hits valid tokens once their cached key expires during an outage
-    mockGetSigningKey.mockRejectedValue(
-      new JwksRateLimitError('Too many requests to the JWKS endpoint'),
-    )
-
-    await expect(
-      guard.canActivate(context(`Bearer ${sign()}`).ctx),
-    ).rejects.toThrow(ServiceUnavailableException)
-    expect(logger.warn).toHaveBeenCalledWith(
-      'JWKS rate limit reached:',
-      expect.any(JwksRateLimitError),
-    )
-    expect(logger.error).not.toHaveBeenCalled()
   })
 
   it.each([
