@@ -12,8 +12,6 @@ import {
 } from '@nestjs/common'
 import { ApiBearerAuth, ApiParam } from '@nestjs/swagger'
 
-import { CurrentUser } from '@dmr.is/decorators'
-import { type DMRUser } from '@dmr.is/island-auth-nest/dmrUser'
 import { EnumValidationPipe, UUIDValidationPipe } from '@dmr.is/pipelines'
 import { TokenJwtAuthGuard } from '@dmr.is/shared-modules/guards/auth'
 
@@ -22,6 +20,7 @@ import { LGResponse } from '#src/core/decorators/lg-response.decorator'
 import { AdvertVersionEnum } from '#src/core/enums/advert-version.enum'
 import { CanEditGuard } from '#src/core/guards/advert-guards/can-edit.guard'
 import { CanEditOrPublishGuard } from '#src/core/guards/advert-guards/can-edit-or-publish.guard'
+import { CanReadPublicationGuard } from '#src/core/guards/advert-guards/can-read-publication.guard'
 import { AuthorizationGuard } from '#src/core/guards/authorization.guard'
 import {
   PublicOrApplicationWebScopes,
@@ -94,11 +93,11 @@ export class AdvertPublicationController {
   })
   @AdminAccess()
   @PublicOrApplicationWebScopes()
+  @UseGuards(CanReadPublicationGuard)
   async getPublicationById(
     @Param('publicationId', new UUIDValidationPipe()) publicationId: string,
-    @CurrentUser() user: DMRUser,
   ): Promise<AdvertPublicationDetailedDto> {
-    return this.advertPublicationService.getPublicationById(publicationId, user)
+    return this.advertPublicationService.getPublicationById(publicationId)
   }
 
   @Get('/:publicationNumber/:version')

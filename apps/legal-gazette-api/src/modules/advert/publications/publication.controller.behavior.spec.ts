@@ -1,5 +1,3 @@
-import { type DMRUser } from '@dmr.is/island-auth-nest/dmrUser'
-
 import { GetPublicationsQueryDto } from './dto/publication.dto'
 import { AdvertPublicationController } from './publication.controller'
 import type { IPublicationService as IPublicationServiceContract } from './publication.service.interface'
@@ -68,17 +66,6 @@ describe('AdvertPublicationController behavior', () => {
 
   beforeEach(() => {
     jest.clearAllMocks()
-  })
-
-  it('looks a publication up by id for the signed-in user', async () => {
-    const user = { nationalId: '1122334455' } as DMRUser
-
-    await controller.getPublicationById('publication-1', user)
-
-    expect(publicationServiceMock.getPublicationById).toHaveBeenCalledWith(
-      'publication-1',
-      user,
-    )
   })
 
   it('tracks a normal publication search', async () => {

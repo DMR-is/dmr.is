@@ -7,7 +7,6 @@ import { EventEmitter2 } from '@nestjs/event-emitter'
 import { getModelToken } from '@nestjs/sequelize'
 import { Test, TestingModule } from '@nestjs/testing'
 
-import { type DMRUser } from '@dmr.is/island-auth-nest/dmrUser'
 import { LOGGER_PROVIDER } from '@dmr.is/logging'
 
 import { UserContext } from '#src/core/context/user/user.context'
@@ -403,16 +402,7 @@ describe('PublicationService - updatePublication', () => {
 })
 
 describe('PublicationService - one publication with its advert', () => {
-  const OWNER_NATIONAL_ID = '1122334455'
-  const READER_NATIONAL_ID = '0987654321'
   const publishedAt = new Date('2030-01-10T09:00:00.000Z')
-
-  const owner = { nationalId: OWNER_NATIONAL_ID } as DMRUser
-  const reader = { nationalId: READER_NATIONAL_ID } as DMRUser
-  const staff = {
-    nationalId: '1234567890',
-    adminUserId: 'admin-1',
-  } as DMRUser
 
   let service: IPublicationService
   const publicationModel = {
@@ -430,7 +420,7 @@ describe('PublicationService - one publication with its advert', () => {
     title: 'Innköllun þrotabús',
     publicationNumber: '20300110001',
     createdBy: 'Fyrirtæki ehf.',
-    createdByNationalId: OWNER_NATIONAL_ID,
+    createdByNationalId: '1122334455',
     category: { id: 'category-1', title: 'Innkallanir', slug: 'innkallanir' },
     type: { id: 'type-1', title: 'Innköllun', slug: 'innkollun' },
     status: { id: 'status-1', title: 'Í birtingu', slug: 'i-birtingu' },
@@ -495,32 +485,20 @@ describe('PublicationService - one publication with its advert', () => {
     ).resolves.toStrictEqual(expected)
   })
 
-  it.each([
-    ['staff', staff],
-    ['the owner', owner],
-    ['another reader', reader],
-  ])(
-    'returns the page fields of a published version to %s',
-    async (_, user) => {
-      publicationModel.findByPkOrThrow.mockResolvedValue(buildPublication())
+  it('returns the page fields by id', async () => {
+    publicationModel.findByPkOrThrow.mockResolvedValue(buildPublication())
 
-      await expect(
-        service.getPublicationById('pub-1', user),
-      ).resolves.toStrictEqual(expected)
-    },
-  )
+    await expect(service.getPublicationById('pub-1')).resolves.toStrictEqual(
+      expected,
+    )
+  })
 
-  it.each([
-    ['staff', staff],
-    ['its owner', owner],
-  ])('returns a scheduled version to %s', async (_, user) => {
+  it('returns a scheduled version by id without a publication date', async () => {
     publicationModel.findByPkOrThrow.mockResolvedValue(
       buildPublication({ publishedAt: null }),
     )
 
-    await expect(
-      service.getPublicationById('pub-1', user),
-    ).resolves.toStrictEqual({
+    await expect(service.getPublicationById('pub-1')).resolves.toStrictEqual({
       ...expected,
       publication: { ...expected.publication, publishedAt: undefined },
     })

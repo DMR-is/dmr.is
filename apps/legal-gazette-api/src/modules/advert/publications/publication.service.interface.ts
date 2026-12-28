@@ -1,5 +1,3 @@
-import { type DMRUser } from '@dmr.is/island-auth-nest/dmrUser'
-
 import { AdvertVersionEnum } from '#src/core/enums/advert-version.enum'
 
 import {
@@ -21,13 +19,9 @@ export interface IPublicationService {
 
   deletePublication(publicationId: string): Promise<void>
 
-  /**
-   * Users let in by the admin check and the advert's owner get any version,
-   * everyone else a published one.
-   */
+  /** Which versions a user may read is decided by CanReadPublicationGuard. */
   getPublicationById(
     publicationId: string,
-    user: DMRUser,
   ): Promise<AdvertPublicationDetailedDto>
 
   getPublicationByNumberAndVersion(

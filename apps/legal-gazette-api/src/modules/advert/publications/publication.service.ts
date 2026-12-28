@@ -2,17 +2,11 @@ import addDays from 'date-fns/addDays'
 import { Op } from 'sequelize'
 
 import { Cache, CACHE_MANAGER } from '@nestjs/cache-manager'
-import {
-  BadRequestException,
-  Inject,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common'
+import { BadRequestException, Inject, Injectable } from '@nestjs/common'
 import { EventEmitter2 } from '@nestjs/event-emitter'
 import { InjectModel } from '@nestjs/sequelize'
 
 import { Cacheable } from '@dmr.is/decorators'
-import { type DMRUser } from '@dmr.is/island-auth-nest/dmrUser'
 import { type Logger, LOGGER_PROVIDER } from '@dmr.is/logging'
 import {
   generatePaging,
@@ -435,20 +429,10 @@ export class PublicationService implements IPublicationService {
 
   async getPublicationById(
     publicationId: string,
-    user: DMRUser,
   ): Promise<AdvertPublicationDetailedDto> {
     const pub = await this.publicationModel.findByPkOrThrow(publicationId, {
       include: [{ model: AdvertModel.scope('detailed'), as: 'advert' }],
     })
-
-    // Only the admin check sets adminUserId, so it is what identifies staff
-    const canReadAnyVersion =
-      !!user.adminUserId || pub.advert.createdByNationalId === user.nationalId
-
-    if (!pub.publishedAt && !canReadAnyVersion) {
-      // The same answer as findByPkOrThrow gives for an unknown id
-      throw new NotFoundException('Entity not found')
-    }
 
     return toDetailedDto(pub, pub.advert)
   }
