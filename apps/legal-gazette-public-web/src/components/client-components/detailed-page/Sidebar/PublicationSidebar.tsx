@@ -60,7 +60,8 @@ export const PublicationSidebar = ({ publication }: Props) => {
         </Stack>
       </Box>
       <Box background="dark100" padding={3} borderRadius="large">
-        <LinkV2 href={link} newTab>
+        {/* Prefetching would generate the PDF each time the page is viewed */}
+        <LinkV2 href={link} prefetch={false} newTab>
           <Button
             variant="text"
             icon="document"

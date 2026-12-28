@@ -102,8 +102,21 @@ export class UserController {
   @ApiResponse({ status: 401, type: UnauthorizedException })
   @ApiResponse({ status: 403, type: ForbiddenException })
   @ApiResponse({ status: 500, type: InternalServerErrorException })
-  async getUserByNationalId(@Param('nationalId') nationalId: string) {
+  async getUserByNationalId(
+    @Param('nationalId') nationalId: string,
+    @CurrentUser() currentUser: UserDto,
+  ) {
     this.logger.info('Getting user by nationalId', { nationalId })
+
+    // Admins get any user, everyone else their own record
+    const isAdmin = currentUser.role.title === UserRoleEnum.Admin
+
+    if (!isAdmin && nationalId !== currentUser.nationalId) {
+      return ResultWrapper.unwrap(
+        ResultWrapper.err({ code: 404, message: 'User not found' }),
+      )
+    }
+
     // Unwrap keeps the service's own status, so an unknown user is a 404
     // (a refused sign-in in the web) rather than a 500 (an outage)
     return ResultWrapper.unwrap(
