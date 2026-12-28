@@ -1,3 +1,4 @@
+import { randomBytes } from 'crypto'
 import type { FastifyInstance } from 'fastify'
 import { fastify as fast } from 'fastify'
 import fs from 'fs'
@@ -5,6 +6,7 @@ import { get as httpGet } from 'http'
 import { gunzipSync } from 'zlib'
 
 import { getAllRegulations } from '../db/Regulations'
+import { REBUILD_TIMEOUT } from '../utils/storedList'
 import { regulationsRoutes } from './regulationsRoutes'
 
 import fastifyBasicAuth from '@fastify/basic-auth'
@@ -133,7 +135,12 @@ describe('stored regulation lists', () => {
 
   it.each(LISTS)('GET $url replaces an old file', async ({ url, file }) => {
     writeFile(file, ['old'], 7 * HOUR_MS)
-    mockGetAll.mockResolvedValue(['new'])
+    const close = jest.spyOn(fs, 'closeSync')
+    // `writeFileSync` closes its file too, so check before the list is stored.
+    mockGetAll.mockImplementation(async () => {
+      expect(close).toHaveBeenCalledTimes(1)
+      return ['new']
+    })
     expect((await get(url)).json()).toEqual(['new'])
     expect(JSON.parse(fs.readFileSync(file, 'utf8'))).toEqual(['new'])
   })
@@ -179,23 +186,87 @@ describe('stored regulation lists', () => {
     const res = await get(FULL)
     expect(res.statusCode).toBe(200)
     expect(res.json()).toEqual([{ title: 'T' }])
+    expect(maxAge(res.headers['cache-control'])).toBe((6 * HOUR_MS) / 1000)
     expect(fs.existsSync(FULL_FILE)).toBe(false)
   })
 
-  it('closes the file when the client disconnects', async () => {
-    writeFile(FULL_FILE, ['x'.repeat(20_000_000)])
-    const close = jest.spyOn(fs, 'close')
-    const base = await app.listen({ port: 0 })
-    await new Promise<void>((resolve, reject) => {
-      const request = httpGet(base + FULL, (res) => {
-        expect(res.statusCode).toBe(200)
-        expect(close).not.toHaveBeenCalled()
-        request.destroy()
-        resolve()
-      })
-      request.on('error', reject)
+  it('stops waiting for a rebuild that never finishes', async () => {
+    await app.ready()
+    jest.useFakeTimers({
+      doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask', 'Date'],
     })
-    await new Promise((resolve) => setTimeout(resolve, 200))
-    expect(close).toHaveBeenCalledTimes(1)
+    try {
+      let finish: (list: unknown) => void = () => undefined
+      mockGetAll.mockReturnValueOnce(
+        new Promise((resolve) => (finish = resolve)),
+      )
+      const stalled = [get(FULL), get(FULL)]
+      while (!mockGetAll.mock.calls.length) {
+        await new Promise((resolve) => setImmediate(resolve))
+      }
+      await jest.advanceTimersByTimeAsync(REBUILD_TIMEOUT)
+      for (const res of await Promise.all(stalled)) {
+        expect(res.statusCode).toBe(500)
+      }
+      expect(mockGetAll).toHaveBeenCalledTimes(1)
+
+      // The late result is still stored, so the next request can use it.
+      finish(['late'])
+      await new Promise((resolve) => setImmediate(resolve))
+      expect((await get(FULL)).json()).toEqual(['late'])
+
+      fs.rmSync(FULL_FILE)
+      mockGetAll.mockResolvedValueOnce(['new'])
+      expect((await get(FULL)).json()).toEqual(['new'])
+    } finally {
+      jest.useRealTimers()
+    }
   })
+
+  it('logs a stored file that cannot be read', async () => {
+    fs.mkdirSync(DIR, { recursive: true })
+    fs.symlinkSync(FULL_FILE, FULL_FILE)
+    const error = jest.fn()
+    app.addHook('onRequest', async (_req, res) => {
+      res.log.error = error
+    })
+    mockGetAll.mockResolvedValue([])
+    expect((await get(FULL)).statusCode).toBe(200)
+    expect(error).toHaveBeenCalledWith(
+      expect.objectContaining({ path: 'backup-json/all-current-full.json' }),
+      'unable to read stored regulation list',
+    )
+  })
+
+  it.each(['identity', 'gzip'])(
+    'closes the file when the client disconnects (%s)',
+    async (encoding) => {
+      writeFile(FULL_FILE, [randomBytes(10_000_000).toString('hex')])
+      const close = jest.spyOn(fs, 'close')
+      const base = await app.listen({ port: 0 })
+      const closed = new Promise<void>((resolve) => {
+        const original = fs.createReadStream
+        jest.spyOn(fs, 'createReadStream').mockImplementation((...args) => {
+          const stream = original(...args)
+          stream.on('close', resolve)
+          return stream
+        })
+      })
+      await new Promise<void>((resolve, reject) => {
+        const request = httpGet(
+          base + FULL,
+          { headers: { 'accept-encoding': encoding } },
+          (res) => {
+            expect(res.statusCode).toBe(200)
+            expect(close).not.toHaveBeenCalled()
+            request.destroy()
+            resolve()
+          },
+        )
+        request.on('error', reject)
+      })
+      await closed
+      expect(close).toHaveBeenCalledTimes(1)
+    },
+  )
 })

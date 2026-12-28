@@ -1,9 +1,9 @@
-import { FastifyReply } from 'fastify'
+import type { FastifyReply } from 'fastify'
 import fs from 'fs'
 
 import { JSONFILE_MAXAGE, storeData } from './misc'
 
-import { SECOND } from '@hugsmidjan/qj/time'
+import { MINUTE, SECOND } from '@hugsmidjan/qj/time'
 
 type StoredList = {
   /** Path of the stored JSON file, as given to `storeData` */
@@ -14,12 +14,15 @@ type StoredList = {
   publicCache?: boolean
 }
 
+/** How long requests wait for a rebuild before a later one can start another */
+export const REBUILD_TIMEOUT = 5 * MINUTE
+
 const rebuilds = new Map<string, Promise<unknown>>()
 
 /** Opens the stored file if it is fresh. The size and age are read from the
  * open file, so they still match the contents if the file is replaced.
  */
-const openFreshFile = (path: string) => {
+const openFreshFile = (path: string, log: FastifyReply['log']) => {
   let fd: number | undefined
   try {
     fd = fs.openSync(`/tmp/${path}`, 'r')
@@ -28,24 +31,38 @@ const openFreshFile = (path: string) => {
     if (msLeft >= 0) {
       return { fd, size, msLeft }
     }
-  } catch {
-    // Missing or unreadable: the caller rebuilds the list.
+  } catch (err) {
+    // The caller rebuilds the list. A missing file is expected.
+    if ((err as NodeJS.ErrnoException).code !== 'ENOENT') {
+      log.error({ err, path }, 'unable to read stored regulation list')
+    }
   }
   if (fd !== undefined) {
     fs.closeSync(fd)
   }
 }
 
-/** Builds and stores the list. Simultaneous callers share one rebuild. */
+/** Builds and stores the list. Simultaneous callers share one rebuild. A build
+ * that finishes after the time limit still stores its list.
+ */
 const rebuild = ({ path, build }: StoredList) => {
   let pending = rebuilds.get(path)
   if (!pending) {
-    pending = build()
-      .then((data) => {
-        storeData(data, path)
-        return data
-      })
-      .finally(() => rebuilds.delete(path))
+    let timer: NodeJS.Timeout
+    const timeout = new Promise<never>((_resolve, reject) => {
+      timer = setTimeout(
+        () => reject(new Error('Rebuild timed out')),
+        REBUILD_TIMEOUT,
+      )
+    })
+    const stored = build().then((data) => {
+      storeData(data, path)
+      return data
+    })
+    pending = Promise.race([stored, timeout]).finally(() => {
+      clearTimeout(timer)
+      rebuilds.delete(path)
+    })
     rebuilds.set(path, pending)
   }
   return pending
@@ -59,7 +76,7 @@ export const sendStoredList = async (res: FastifyReply, list: StoredList) => {
     }
   }
 
-  let file = openFreshFile(list.path)
+  let file = openFreshFile(list.path, res.log)
   if (!file) {
     let data: unknown
     try {
@@ -68,7 +85,7 @@ export const sendStoredList = async (res: FastifyReply, list: StoredList) => {
       res.log.error({ err, path: list.path }, 'unable to build regulation list')
       return res.status(500).send()
     }
-    file = openFreshFile(list.path)
+    file = openFreshFile(list.path, res.log)
     if (!file) {
       // The file could not be stored, so send the list from memory.
       setCache(JSONFILE_MAXAGE)
