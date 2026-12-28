@@ -276,6 +276,13 @@ jobs:
         id: login-ecr
         uses: aws-actions/amazon-ecr-login@v2
 
+      # The web apps build from public.ecr.aws. Without a login, the pull counts
+      # against a limit shared by everyone on the runner's IP address.
+      - name: Login to Amazon ECR Public
+        uses: aws-actions/amazon-ecr-login@v2
+        with:
+          registry-type: public
+
       - name: Docker Metadata
         uses: docker/metadata-action@v4
         id: meta
