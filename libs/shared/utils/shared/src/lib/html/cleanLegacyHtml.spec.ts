@@ -88,7 +88,7 @@ describe('simpleSanitize', () => {
     expect(
       simpleSanitize(
         '<table><tbody><tr><td>a</td></tr></tbody></table>' +
-          '<p class="advertSubSerial" style="; color:red ;">b</p>',
+          `<p class="advertSubSerial" style=";'border:1px solid #000';">b</p>`,
       ),
     ).toBe(
       '<table><tbody><tr><td>a</td></tr></tbody></table>' +

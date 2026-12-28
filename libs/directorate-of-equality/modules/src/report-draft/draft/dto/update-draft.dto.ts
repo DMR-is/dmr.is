@@ -91,7 +91,7 @@ export class UpdateDraftDto {
   @ApiOptionalHTML({
     nullable: true,
     description:
-      'Narrative gender-equality plan as base64-encoded HTML. Decoded server-side and persisted as `report.equality_report_content`. Mutually exclusive with `equalityReportPdf`. Max 4MB.',
+      'Narrative gender-equality plan as base64-encoded HTML. Decoded server-side and persisted as `report.equality_report_content`. Mutually exclusive with `equalityReportPdf`. Max 4MB decoded.',
   })
   equalityReportContent?: string | null
 
