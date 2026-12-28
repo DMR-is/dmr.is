@@ -210,12 +210,13 @@ export class AdvertPublicationModel extends ParanoidModel<
   @BelongsTo(() => AdvertModel)
   advert!: AdvertModelRef
 
-  getPublishedHtml(): string {
+  /** Pass the advert when the publication was loaded through it: `advert` is not set then. */
+  getPublishedHtml(advert: AdvertModelRef = this.advert): string {
     if (this.publishedHtml) {
       return this.publishedHtml
     }
 
-    return this.advert.htmlMarkup(this.versionLetter)
+    return advert.htmlMarkup(this.versionLetter)
   }
 
   @BeforeCreate
