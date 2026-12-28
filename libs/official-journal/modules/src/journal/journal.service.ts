@@ -252,6 +252,7 @@ export class JournalService implements IJournalService {
   async updateAdvert(
     advertId: string,
     body: UpdateAdvertBody,
+    transaction?: Transaction,
   ): Promise<ResultWrapper<GetAdvertResponse>> {
     if (!body) {
       return ResultWrapper.err({
@@ -264,10 +265,27 @@ export class JournalService implements IJournalService {
 
     await this.advertModel.update(updateParams, {
       where: { id: advertId },
+      transaction,
     })
 
-    await evictByTags(this.cacheManager, 'getAdvert', [advertId]) // Evict cache for getAdvert
-    const advert = await this.getAdvert(advertId)
+    if (transaction) {
+      // Cleared before the commit, a reader could cache the old advert again.
+      transaction.afterCommit(async () => {
+        try {
+          await evictByTags(this.cacheManager, 'getAdvert', [advertId])
+        } catch (error) {
+          this.logger.error('Failed to clear the cached advert', {
+            category: LOGGING_CATEGORY,
+            metadata: { advertId },
+            error,
+          })
+        }
+      })
+    } else {
+      await evictByTags(this.cacheManager, 'getAdvert', [advertId])
+    }
+
+    const advert = await this.getAdvert(advertId, transaction)
 
     if (!advert.result.ok) {
       this.logger.error('Failed to get updated advert', {
@@ -841,7 +859,10 @@ export class JournalService implements IJournalService {
   }
 
   @LogAndHandle()
-  async getAdvert(id: string): Promise<ResultWrapper<GetAdvertResponse>> {
+  async getAdvert(
+    id: string,
+    transaction?: Transaction,
+  ): Promise<ResultWrapper<GetAdvertResponse>> {
     if (!id) {
       throw new BadRequestException()
     }
@@ -860,6 +881,7 @@ export class JournalService implements IJournalService {
         AdvertCategoryModel,
         AdvertCorrectionModel,
       ],
+      transaction,
     })
 
     if (!advert) {
@@ -899,6 +921,7 @@ export class JournalService implements IJournalService {
           },
           {
             where: { id },
+            transaction,
           },
         )
       } catch (e) {

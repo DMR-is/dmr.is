@@ -30,7 +30,10 @@ import { ResultWrapper } from '@dmr.is/types'
 import 'multer'
 
 export interface IJournalService {
-  getAdvert(id: string): Promise<ResultWrapper<GetAdvertResponse>>
+  getAdvert(
+    id: string,
+    transaction?: Transaction,
+  ): Promise<ResultWrapper<GetAdvertResponse>>
   getAdverts(
     params?: GetAdvertsQueryParams,
   ): Promise<ResultWrapper<GetAdvertsResponse>>
@@ -45,6 +48,7 @@ export interface IJournalService {
   updateAdvert(
     advertId: string,
     body: UpdateAdvertBody,
+    transaction?: Transaction,
   ): Promise<ResultWrapper<GetAdvertResponse>>
 
   getDepartment(id: string): Promise<ResultWrapper<GetDepartmentResponse>>

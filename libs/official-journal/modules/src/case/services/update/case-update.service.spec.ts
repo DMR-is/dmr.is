@@ -221,3 +221,123 @@ describe('CaseUpdateService.updateCaseCategories write-back', () => {
     )
   })
 })
+
+describe('CaseUpdateService.updateAdvert', () => {
+  const HTML = '<p>Nýr texti</p>'
+  const APPLICATION_UPDATE = {
+    answers: { advert: { html: 'PHA+TsO9ciB0ZXh0aTwvcD4=' } },
+  }
+
+  const setupAdvert = async () => {
+    const context = await setup()
+    const afterCommit: Array<() => Promise<void>> = []
+    const transaction = Object.assign(outerTransaction(), {
+      afterCommit: (hook: () => Promise<void>) => {
+        afterCommit.push(hook)
+      },
+    })
+    const storedCase = {
+      id: CASE_ID,
+      applicationId: 'application-1' as string | null,
+      update: jest.fn().mockResolvedValue(undefined),
+    }
+    context.caseModel.findByPk.mockResolvedValue(storedCase)
+    context.applicationService.updateApplication.mockResolvedValue(
+      ResultWrapper.ok(),
+    )
+
+    return {
+      ...context,
+      transaction,
+      storedCase,
+      commit: async () => {
+        for (const hook of afterCommit) await hook()
+      },
+    }
+  }
+
+  it('saves the text in the caller transaction', async () => {
+    const { service, transaction, caseModel, storedCase } = await setupAdvert()
+
+    await service.updateAdvert(CASE_ID, { advertHtml: HTML }, transaction)
+
+    expect(caseModel.findByPk).toHaveBeenCalledWith(
+      CASE_ID,
+      expect.objectContaining({ transaction }),
+    )
+    expect(storedCase.update).toHaveBeenCalledWith(
+      { html: HTML },
+      { transaction },
+    )
+  })
+
+  it('updates the application once, after the text is committed', async () => {
+    const { service, transaction, applicationService, commit } =
+      await setupAdvert()
+
+    await service.updateAdvert(CASE_ID, { advertHtml: HTML }, transaction)
+    expect(applicationService.updateApplication).not.toHaveBeenCalled()
+
+    await commit()
+    expect(applicationService.updateApplication).toHaveBeenCalledTimes(1)
+    expect(applicationService.updateApplication).toHaveBeenCalledWith(
+      'application-1',
+      APPLICATION_UPDATE,
+    )
+  })
+
+  it('leaves the application alone when the text cannot be saved', async () => {
+    const { service, transaction, applicationService, storedCase, commit } =
+      await setupAdvert()
+    storedCase.update.mockRejectedValue(new Error('no database'))
+
+    const { result } = await service.updateAdvert(
+      CASE_ID,
+      { advertHtml: HTML },
+      transaction,
+    )
+    await commit()
+
+    expect(result.ok).toBe(false)
+    expect(applicationService.updateApplication).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['throws', () => Promise.reject(new Error('island.is down'))],
+    [
+      'returns an error',
+      async () => ResultWrapper.err({ code: 500, message: 'island.is down' }),
+    ],
+  ])(
+    'only logs when the application update %s',
+    async (_outcome, updateApplication) => {
+      const { service, transaction, applicationService, logger, commit } =
+        await setupAdvert()
+      applicationService.updateApplication.mockImplementation(updateApplication)
+
+      const { result } = await service.updateAdvert(
+        CASE_ID,
+        { advertHtml: HTML },
+        transaction,
+      )
+
+      await expect(commit()).resolves.toBeUndefined()
+      expect(result.ok).toBe(true)
+      expect(logger.warn).toHaveBeenCalledWith(
+        expect.stringContaining('Could not update application'),
+        expect.objectContaining({ applicationId: 'application-1' }),
+      )
+    },
+  )
+
+  it('has no application to update for a case without one', async () => {
+    const { service, transaction, applicationService, storedCase, commit } =
+      await setupAdvert()
+    storedCase.applicationId = null
+
+    await service.updateAdvert(CASE_ID, { advertHtml: HTML }, transaction)
+    await commit()
+
+    expect(applicationService.updateApplication).not.toHaveBeenCalled()
+  })
+})
