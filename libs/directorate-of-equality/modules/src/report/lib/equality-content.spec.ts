@@ -2,6 +2,7 @@ import { BadRequestException } from '@nestjs/common'
 
 import { EqualityContentTypeEnum } from '../models/report.enums'
 import {
+  MAX_EQUALITY_HTML_BYTES,
   MAX_EQUALITY_PDF_BYTES,
   resolveEqualityContent,
   resolveOptionalEqualityContent,
@@ -32,6 +33,19 @@ describe('resolveEqualityContent', () => {
       equalityReportContentFilename: null,
       equalityReportPdfKey: null,
     })
+  })
+
+  it('accepts HTML at the size cap and rejects it above, counted in bytes', () => {
+    // `á` is two bytes, so this is half as many characters as bytes
+    const atCap = 'á'.repeat(MAX_EQUALITY_HTML_BYTES / 2)
+
+    expect(
+      resolveEqualityContent({ equalityReportContent: atCap })
+        .equalityReportContent,
+    ).toHaveLength(MAX_EQUALITY_HTML_BYTES / 2)
+    expect(() =>
+      resolveEqualityContent({ equalityReportContent: `${atCap}a` }),
+    ).toThrow('The equality report content exceeds the 4MB limit')
   })
 
   it('stores the PDF base64 verbatim rather than re-encoding it', () => {

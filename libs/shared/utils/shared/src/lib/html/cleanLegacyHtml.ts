@@ -58,8 +58,11 @@ function normalizeStyle(val?: string): string {
     s = s.slice(1, -1).trim()
   }
 
-  s = s.replace(/\s*;\s*/g, '; ').replace(/;+\s*$/g, '')
   return s
+    .split(';')
+    .map((declaration) => declaration.trim())
+    .filter(Boolean)
+    .join('; ')
 }
 // Ensure text-align:center in a style string
 function ensureTextAlignCenter(style?: string): string {

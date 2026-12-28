@@ -26,6 +26,13 @@ export const MAX_EQUALITY_PDF_BYTES = 4 * 1024 * 1024
  */
 const MAX_EQUALITY_PDF_BASE64_LENGTH = Math.ceil(MAX_EQUALITY_PDF_BYTES / 3) * 4
 
+/**
+ * Largest plan a company may submit as HTML, in bytes: the same as for a PDF.
+ * The partner API converts Word documents to at most 4,000,000 bytes, which is
+ * just under this.
+ */
+export const MAX_EQUALITY_HTML_BYTES = MAX_EQUALITY_PDF_BYTES
+
 /** The PDF file signature. */
 const PDF_MAGIC = Buffer.from('%PDF-', 'ascii')
 
@@ -169,8 +176,16 @@ export function resolveEqualityContent(
   }
 
   if (hasHtml) {
+    const html = input.equalityReportContent as string
+
+    if (Buffer.byteLength(html, 'utf-8') > MAX_EQUALITY_HTML_BYTES) {
+      throw new BadRequestException(
+        `The equality report content exceeds the ${MEGABYTES(MAX_EQUALITY_HTML_BYTES)}MB limit`,
+      )
+    }
+
     return {
-      equalityReportContent: input.equalityReportContent as string,
+      equalityReportContent: html,
       equalityReportContentType: EqualityContentTypeEnum.HTML,
       equalityReportContentFilename: null,
       equalityReportPdfKey: null,
