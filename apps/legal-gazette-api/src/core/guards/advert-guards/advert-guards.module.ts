@@ -11,6 +11,7 @@ import { CanEditGuard } from './can-edit.guard'
 import { CanEditOrPublishGuard } from './can-edit-or-publish.guard'
 import { CanPublishGuard } from './can-publish.guard'
 import { CanPublishBulkGuard } from './can-publish-bulk.guard'
+import { CanReadPublicationGuard } from './can-read-publication.guard'
 
 /**
  * Module that provides advert-related guards for authorization.
@@ -20,8 +21,9 @@ import { CanPublishBulkGuard } from './can-publish-bulk.guard'
  * - CanPublishGuard: Validates if advert can be published (status-based)
  * - CanPublishBulkGuard: Validates multiple adverts can be published
  * - CanEditOrPublishGuard: Validates if user can edit OR advert can be published
+ * - CanReadPublicationGuard: Staff and the owner read any version, others a published one
  *
- * All guards support nested resource resolution (e.g., publicationId → advertId)
+ * The edit and publish guards support nested resource resolution (e.g., publicationId → advertId)
  *
  * Usage:
  * Import this module in your controller module to use these guards.
@@ -58,6 +60,7 @@ const advertGuardModels = SequelizeModule.forFeature([
     CanPublishGuard,
     CanPublishBulkGuard,
     CanEditOrPublishGuard,
+    CanReadPublicationGuard,
   ],
   exports: [
     // Re-export the imported instance so model providers reach consumers.
@@ -67,6 +70,7 @@ const advertGuardModels = SequelizeModule.forFeature([
     CanPublishGuard,
     CanPublishBulkGuard,
     CanEditOrPublishGuard,
+    CanReadPublicationGuard,
   ],
 })
 export class AdvertGuardsModule {}

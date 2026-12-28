@@ -171,9 +171,12 @@ export class ApplicationController {
     operationId: 'presignApplicationImportUpload',
     type: PresignUploadResponseDto,
   })
-  async presignImport(): Promise<PresignUploadResponseDto> {
+  async presignImport(
+    @CurrentCompany() company: CompanyDto,
+  ): Promise<PresignUploadResponseDto> {
     return this.importUploadService.createUpload(
       ImportUploadBoundary.APPLICATION,
+      { scope: company.id },
     )
   }
 
@@ -182,7 +185,17 @@ export class ApplicationController {
     operationId: 'importApplicationSalaryReportWorkbook',
     type: ParsedReportDto,
   })
-  async importWorkbook(@Body() body: ImportKeyDto): Promise<ParsedReportDto> {
+  async importWorkbook(
+    @CurrentCompany() company: CompanyDto,
+    @Body() body: ImportKeyDto,
+  ): Promise<ParsedReportDto> {
+    // The scope check goes before the try, see `assertKeyWithinBoundary`.
+    this.importUploadService.assertKeyWithinBoundary(
+      body.key,
+      ImportUploadBoundary.APPLICATION,
+      company.id,
+    )
+
     // Not a `finally`. The download happens inside `importWorkbook` now, so a
     // transient S3 failure reaches this scope — and deleting the staged object
     // there destroys the only copy of an upload the caller can still retry.

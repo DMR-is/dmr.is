@@ -31,14 +31,14 @@ import type { FastifyInstance } from 'fastify'
  *   Covers: the raw upload's key and byte-identical body, the pasted blob's
  *   `.jpg` location, the literal `undefined` folder segment, RegName
  *   slugification, MEDIA_BUCKET_FOLDER prefixing, the original-bytes content
- *   type on a transformed object, and large-file acceptance.
+ *   type on a transformed object, and large-file acceptance (up to 50MB).
  *
  *   SPECIFIED — the old implementation had no equivalent, so these state what
  *   the new code MUST do rather than what the old code did. Nobody should read
  *   them as historical contract. Covers 400 on a wrong field name and 400 on a
  *   non-multipart body, which are a deliberate behaviour CHANGE: the old
  *   handler's guard was dead code and returned 200 with a `location` ending in
- *   the literal string `undefined`.
+ *   the literal string `undefined`. Also covers the 50MB limit.
  *
  * Content-type detection was SPECIFIED until the old sniffing stack could be
  * measured from the yarn cache; it is now CHARACTERIZED. See that block.
@@ -463,7 +463,7 @@ describe('POST /api/v1/file-upload — folder and rootFolder in the returned URL
   })
 })
 
-/** SPECIFIED (the two 400s) and CHARACTERIZED (the large upload) — see the
+/** SPECIFIED (the 400s and the 50MB limit) and CHARACTERIZED (the large upload) — see the
  * per-test comments; this block deliberately mixes the two. */
 describe('POST /api/v1/file-upload — rejections and limits', () => {
   let app: FastifyInstance
@@ -519,9 +519,8 @@ describe('POST /api/v1/file-upload — rejections and limits', () => {
     // So the old path had no size limit at all.
     //
     // `@fastify/multipart` instead defaults `fileSize` to `bodyLimit`, so the
-    // explicit `limits: { fileSize: Infinity }` in file-upload.ts is what
-    // preserves this. Removing it makes exactly this test fail with 413 —
-    // checked, not assumed. Government regulation scans routinely exceed 1MB.
+    // explicit `fileSize` in file-upload.ts is what keeps files above 1MB
+    // accepted, up to 50MB. Removing it makes this test fail with 413. Government regulation scans routinely exceed 1MB.
     app = build()
 
     const big = Buffer.alloc(3 * 1024 * 1024, 7)
@@ -536,6 +535,25 @@ describe('POST /api/v1/file-upload — rejections and limits', () => {
       'https://files.reglugerd.is/admin-drafts/files/foo/big--1dc97192.bin',
     )
     expect(Buffer.compare(uploaded().Body, big)).toBe(0)
+  })
+
+  it('SPECIFIED: accepts a file of exactly 50MB and 413s one byte more', async () => {
+    app = build()
+    const limit = 50 * 1024 * 1024
+
+    const accepted = await upload(app, {
+      filename: 'big.bin',
+      content: Buffer.alloc(limit, 7),
+    })
+    expect(accepted.statusCode).toBe(200)
+    expect(mockUploadCalls).toHaveLength(1)
+
+    const rejected = await upload(app, {
+      filename: 'big.bin',
+      content: Buffer.alloc(limit + 1, 7),
+    })
+    expect(rejected.statusCode).toBe(413)
+    expect(mockUploadCalls).toHaveLength(1)
   })
 
   it('403s before reading the body when the API key is missing', async () => {

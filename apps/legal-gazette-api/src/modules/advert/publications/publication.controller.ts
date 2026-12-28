@@ -20,6 +20,7 @@ import { LGResponse } from '#src/core/decorators/lg-response.decorator'
 import { AdvertVersionEnum } from '#src/core/enums/advert-version.enum'
 import { CanEditGuard } from '#src/core/guards/advert-guards/can-edit.guard'
 import { CanEditOrPublishGuard } from '#src/core/guards/advert-guards/can-edit-or-publish.guard'
+import { CanReadPublicationGuard } from '#src/core/guards/advert-guards/can-read-publication.guard'
 import { AuthorizationGuard } from '#src/core/guards/authorization.guard'
 import {
   PublicOrApplicationWebScopes,
@@ -92,9 +93,10 @@ export class AdvertPublicationController {
   })
   @AdminAccess()
   @PublicOrApplicationWebScopes()
+  @UseGuards(CanReadPublicationGuard)
   async getPublicationById(
     @Param('publicationId', new UUIDValidationPipe()) publicationId: string,
-  ) {
+  ): Promise<AdvertPublicationDetailedDto> {
     return this.advertPublicationService.getPublicationById(publicationId)
   }
 

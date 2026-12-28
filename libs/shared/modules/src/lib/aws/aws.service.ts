@@ -276,7 +276,7 @@ export class AWSService implements IAWSService {
    * @param key The key of the object to generate a presigned URL for.
    * @returns A presigned URL.
    */
-  @LogAndHandle()
+  @LogAndHandle({ logArgs: false })
   async getPresignedUrl(
     key: string,
     s3Bucket?: string,
@@ -299,7 +299,7 @@ export class AWSService implements IAWSService {
    * Deletes an object from the S3 bucket.
    * @param key The key of the object to delete.
    */
-  @LogAndHandle()
+  @LogAndHandle({ logArgs: false })
   async deleteObject(key: string, s3Bucket?: string): Promise<ResultWrapper> {
     const command = new DeleteObjectCommand({
       Bucket: s3Bucket || getS3Bucket(),
@@ -374,7 +374,7 @@ export class AWSService implements IAWSService {
    * @param options optional size cap, see {@link GetObjectBufferOptions}
    * @returns Buffer of the object
    */
-  @LogAndHandle()
+  @LogAndHandle({ logArgs: false })
   async getObjectBuffer(
     key: string,
     s3Bucket?: string,

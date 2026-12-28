@@ -4501,7 +4501,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/GetNationalRegistryEntityDto"
+                  "$ref": "#/components/schemas/GetLGNationalRegistryEntityDto"
                 }
               }
             }
@@ -7131,13 +7131,48 @@
         },
         "required": ["publicationsHtml"]
       },
+      "PublicationPageVersionDto": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "pdfUrl": { "type": "string" },
+          "publishedAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-02-19T10:30:00.000Z"
+          },
+          "isLegacy": { "type": "boolean" },
+          "version": {
+            "allOf": [{ "$ref": "#/components/schemas/AdvertVersionEnum" }]
+          }
+        },
+        "required": ["id", "isLegacy", "version"]
+      },
+      "PublicationPageLabelDto": {
+        "type": "object",
+        "properties": { "title": { "type": "string" } },
+        "required": ["title"]
+      },
+      "PublicationPageAdvertDto": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "title": { "type": "string" },
+          "publicationNumber": { "type": "string" },
+          "category": {
+            "$ref": "#/components/schemas/PublicationPageLabelDto"
+          },
+          "type": { "$ref": "#/components/schemas/PublicationPageLabelDto" }
+        },
+        "required": ["id", "title", "category", "type"]
+      },
       "AdvertPublicationDetailedDto": {
         "type": "object",
         "properties": {
           "publication": {
-            "$ref": "#/components/schemas/AdvertPublicationDto"
+            "$ref": "#/components/schemas/PublicationPageVersionDto"
           },
-          "advert": { "$ref": "#/components/schemas/AdvertDto" },
+          "advert": { "$ref": "#/components/schemas/PublicationPageAdvertDto" },
           "html": { "type": "string" }
         },
         "required": ["publication", "advert", "html"]
@@ -7503,39 +7538,31 @@
           "phone": { "type": "string" }
         }
       },
-      "NationalRegistryEntityDto": {
+      "LGNationalRegistryEntityDto": {
         "type": "object",
         "properties": {
-          "stada": { "type": "string" },
           "kennitala": { "type": "string" },
           "nafn": { "type": "string" },
-          "loghHusk": { "type": "string" },
           "heimili": { "type": "string" },
           "postaritun": { "type": "string" },
-          "sveitarfelag": { "type": "string" },
-          "svfNr": { "type": "string" },
-          "kynkodi": { "type": "number" }
+          "sveitarfelag": { "type": "string" }
         },
         "required": [
-          "stada",
           "kennitala",
           "nafn",
-          "loghHusk",
           "heimili",
           "postaritun",
-          "sveitarfelag",
-          "svfNr",
-          "kynkodi"
+          "sveitarfelag"
         ]
       },
-      "GetNationalRegistryEntityDto": {
+      "GetLGNationalRegistryEntityDto": {
         "type": "object",
         "properties": {
           "entity": {
             "nullable": true,
             "type": "object",
             "allOf": [
-              { "$ref": "#/components/schemas/NationalRegistryEntityDto" }
+              { "$ref": "#/components/schemas/LGNationalRegistryEntityDto" }
             ]
           }
         },

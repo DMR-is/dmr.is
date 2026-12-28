@@ -1,5 +1,5 @@
 import * as jwt from 'jsonwebtoken'
-import jwksRsa, { JwksRateLimitError, SigningKeyNotFoundError } from 'jwks-rsa'
+import jwksRsa, { SigningKeyNotFoundError } from 'jwks-rsa'
 
 import {
   CanActivate,
@@ -14,6 +14,8 @@ import {
 import { LogMethod } from '@dmr.is/decorators'
 import { type Logger, LOGGER_PROVIDER } from '@dmr.is/logging'
 
+import { SigningKeyCache } from './signing-key-cache'
+
 type UserFromIdToken = {
   name: string
   actor?: {
@@ -21,14 +23,16 @@ type UserFromIdToken = {
   }
 }
 
+// Nest creates a guard per module, so the key set is shared between them
+const signingKeyCache = new SigningKeyCache(() =>
+  jwksRsa({
+    jwksUri: `https://${process.env.IDENTITY_SERVER_DOMAIN}/.well-known/openid-configuration/jwks`,
+  }).getSigningKeys(),
+)
+
 @Injectable()
 export class TokenJwtAuthGuard implements CanActivate {
   constructor(@Inject(LOGGER_PROVIDER) private readonly logger: Logger) {}
-  private jwksClient = jwksRsa({
-    jwksUri: `https://${process.env.IDENTITY_SERVER_DOMAIN}/.well-known/openid-configuration/jwks`,
-    cache: true,
-    rateLimit: true,
-  })
 
   private userInfoFromIdToken(
     idToken: string,
@@ -118,20 +122,15 @@ export class TokenJwtAuthGuard implements CanActivate {
   }
 
   // An unknown key means a bad token (401). Failing to fetch the keys is an
-  // outage (503) and must not read as a refusal. The rate limit is 503 too:
-  // once a cached key expires during an outage, valid tokens hit it as well
+  // outage (503) and must not read as a refusal
   private async getPublicKey(kid?: string): Promise<string> {
     try {
-      const key = await this.jwksClient.getSigningKey(kid)
+      const key = await signingKeyCache.getSigningKey(kid)
       return key.getPublicKey()
     } catch (error) {
       if (error instanceof SigningKeyNotFoundError) {
         this.logger.warn('Verification Error:', error)
         throw new UnauthorizedException('Invalid or expired token')
-      }
-      if (error instanceof JwksRateLimitError) {
-        this.logger.warn('JWKS rate limit reached:', error)
-        throw new ServiceUnavailableException('Could not verify token')
       }
       this.logger.error('Could not fetch signing keys:', error)
       throw new ServiceUnavailableException('Could not verify token')

@@ -1,7 +1,5 @@
 'use client'
 
-import { useSession } from 'next-auth/react'
-
 import { useEffect, useState } from 'react'
 import { useFormContext } from 'react-hook-form'
 
@@ -45,7 +43,6 @@ export const SummaryStep = () => {
   const { mutate: getPersonInfo, isPending } = useMutation(
     trpc.getEntityByNationalId.mutationOptions({}),
   )
-  const session = useSession()
   const [items, setItems] = useState<{ title: string; value: any }[]>([])
   const [loading, setLoading] = useState(true)
 
@@ -139,7 +136,7 @@ export const SummaryStep = () => {
 
     setItems(summaryItems)
     setLoading(false)
-  }, [session, application])
+  }, [application])
 
   useEffect(() => {
     setItems((prev) => [

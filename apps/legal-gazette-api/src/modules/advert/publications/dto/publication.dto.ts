@@ -4,28 +4,61 @@ import { ApiProperty, PickType } from '@nestjs/swagger'
 
 import {
   ApiDateTime,
+  ApiDto,
   ApiOptionalDateTime,
   ApiOptionalEnum,
   ApiOptionalString,
   ApiOptionalUuid,
+  ApiString,
+  ApiUUId,
 } from '@dmr.is/decorators'
 import { Paging, PagingQuery } from '@dmr.is/shared-dto'
 
 import { AdvertVersionEnum } from '#src/core/enums/advert-version.enum'
-import { AdvertDto } from '#src/models/advert.dto'
 import {
   AdvertPublicationDto,
   PublishedPublicationDto,
 } from '#src/models/advert-publication.model'
 
+export class PublicationPageVersionDto extends PickType(AdvertPublicationDto, [
+  'id',
+  'version',
+  'isLegacy',
+  'publishedAt',
+  'pdfUrl',
+] as const) {}
+
+export class PublicationPageLabelDto {
+  @ApiString()
+  title!: string
+}
+
+/** The advert fields that the publication pages show. */
+export class PublicationPageAdvertDto {
+  @ApiUUId()
+  id!: string
+
+  @ApiString()
+  title!: string
+
+  @ApiOptionalString()
+  publicationNumber?: string
+
+  @ApiDto(PublicationPageLabelDto)
+  category!: PublicationPageLabelDto
+
+  @ApiDto(PublicationPageLabelDto)
+  type!: PublicationPageLabelDto
+}
+
 export class AdvertPublicationDetailedDto {
-  @ApiProperty({ type: () => AdvertPublicationDto })
-  publication!: AdvertPublicationDto
+  @ApiDto(PublicationPageVersionDto)
+  publication!: PublicationPageVersionDto
 
-  @ApiProperty({ type: () => AdvertDto })
-  advert!: AdvertDto
+  @ApiDto(PublicationPageAdvertDto)
+  advert!: PublicationPageAdvertDto
 
-  @ApiProperty({ type: String })
+  @ApiString()
   html!: string
 }
 

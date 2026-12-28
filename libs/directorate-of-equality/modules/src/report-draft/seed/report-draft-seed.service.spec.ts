@@ -22,11 +22,12 @@ import { IReportDraftService } from '../draft/report-draft.service.interface'
 import { ReportDraftSeedService } from './report-draft-seed.service'
 
 const REPORT_ID = 'report-id-1'
-const KEY = 'doe-imports/application/abc.xlsx'
+const KEY =
+  'doe-imports/application/cccccccc-cccc-4ccc-8ccc-cccccccccccc/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.xlsx'
 const PROVIDER_ID = 'island-is-application-uuid-draft'
 
 const COMPANY = {
-  id: 'company-1',
+  id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
   nationalId: '5500000000',
   employeeCountCategory: CompanySizeEnum.LARGE,
   status: CompanyStatusEnum.ACTIVE,
@@ -102,6 +103,7 @@ describe('ReportDraftSeedService', () => {
   let importWorkbook: jest.Mock
   let fetchWorkbook: jest.Mock
   let cleanupAfter: jest.Mock
+  let assertKeyWithinBoundary: jest.Mock
 
   beforeEach(async () => {
     findOwnedDraft = jest
@@ -116,6 +118,7 @@ describe('ReportDraftSeedService', () => {
     importWorkbook = jest.fn().mockResolvedValue(validParsed())
     fetchWorkbook = jest.fn().mockResolvedValue(Buffer.from('x'))
     cleanupAfter = jest.fn().mockResolvedValue(undefined)
+    assertKeyWithinBoundary = jest.fn()
 
     const module = await Test.createTestingModule({
       providers: [
@@ -140,7 +143,7 @@ describe('ReportDraftSeedService', () => {
         { provide: IReportExcelService, useValue: { importWorkbook } },
         {
           provide: IImportUploadService,
-          useValue: { fetchWorkbook, cleanupAfter },
+          useValue: { fetchWorkbook, cleanupAfter, assertKeyWithinBoundary },
         },
       ],
     }).compile()
@@ -168,6 +171,16 @@ describe('ReportDraftSeedService', () => {
       REPORT_ID,
       expect.anything(),
       [null], // one employee → one null score
+    )
+  })
+
+  it('checks the key against the company', async () => {
+    await service.seedFromWorkbook(PROVIDER_ID, COMPANY, KEY)
+
+    expect(assertKeyWithinBoundary).toHaveBeenCalledWith(
+      KEY,
+      ImportUploadBoundary.APPLICATION,
+      COMPANY.id,
     )
   })
 

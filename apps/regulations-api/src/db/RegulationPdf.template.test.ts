@@ -6,7 +6,10 @@ import { asDiv } from '@dmr.is/regulations-tools/_cleanup/serverDOM'
 import { fetchModifiedDate, getRegulation } from './Regulation'
 import { makeDraftPdf, makePublishedPdf } from './RegulationPdf'
 
-jest.mock('child_process', () => ({ exec: jest.fn() }))
+jest.mock('child_process', () => ({
+  ...jest.requireActual('child_process'),
+  exec: jest.fn(),
+}))
 jest.mock('./Regulation', () => ({
   fetchModifiedDate: jest.fn(),
   getRegulation: jest.fn(),

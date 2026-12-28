@@ -1,6 +1,7 @@
 import { NotFoundException, ServiceUnavailableException } from '@nestjs/common'
 
 import type { CompanyDto } from '@dmr.is/doe-modules/company'
+import { ImportUploadBoundary } from '@dmr.is/doe-modules/import-upload'
 
 import { CompanyResourceGuard } from '#src/core/guards/company-resource/company-resource.guard'
 import { PartnerClientResourceGuard } from '#src/core/guards/partner-client-resource/partner-client-resource.guard'
@@ -22,7 +23,7 @@ const logger = {
 }
 
 const COMPANY = {
-  id: 'company-1',
+  id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
   name: 'Acme ehf.',
   nationalId: '5501234567',
 } as CompanyDto
@@ -122,6 +123,52 @@ describe('ApplicationController', () => {
         ).resolves.toBeUndefined()
       },
     )
+  })
+
+  describe('workbook upload', () => {
+    const KEY =
+      'doe-imports/application/cccccccc-cccc-4ccc-8ccc-cccccccccccc/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.xlsx'
+
+    const build = () => {
+      const excel = { importWorkbook: jest.fn().mockResolvedValue({}) }
+      const upload = {
+        createUpload: jest.fn().mockResolvedValue({ url: 'u', key: KEY }),
+        assertKeyWithinBoundary: jest.fn(),
+        cleanupAfter: jest.fn(),
+      }
+      const controller = new ApplicationController(
+        {} as never,
+        excel as never,
+        upload as never,
+        {} as never,
+        {} as never,
+        {} as never,
+      )
+      return { controller, excel, upload }
+    }
+
+    it('issues a key for the signed-in company', async () => {
+      const { controller, upload } = build()
+
+      await controller.presignImport(COMPANY)
+
+      expect(upload.createUpload).toHaveBeenCalledWith(
+        ImportUploadBoundary.APPLICATION,
+        { scope: COMPANY.id },
+      )
+    })
+
+    it('checks the key against the signed-in company', async () => {
+      const { controller, upload } = build()
+
+      await controller.importWorkbook(COMPANY, { key: KEY })
+
+      expect(upload.assertKeyWithinBoundary).toHaveBeenCalledWith(
+        KEY,
+        ImportUploadBoundary.APPLICATION,
+        COMPANY.id,
+      )
+    })
   })
 
   describe('generated report PDFs', () => {

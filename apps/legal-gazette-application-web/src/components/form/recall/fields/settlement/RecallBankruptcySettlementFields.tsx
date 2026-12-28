@@ -1,7 +1,3 @@
-import { useState } from 'react'
-import { useFormContext } from 'react-hook-form'
-
-import { RecallApplicationWebSchema } from '@dmr.is/legal-gazette-schemas'
 import { AlertMessage } from '@dmr.is/ui/components/island-is/AlertMessage'
 import { GridColumn } from '@dmr.is/ui/components/island-is/GridColumn'
 import { GridRow } from '@dmr.is/ui/components/island-is/GridRow'
@@ -9,100 +5,21 @@ import { toCalendarDateIso } from '@dmr.is/utils-shared/date/calendarDate'
 
 import { DatePickerController } from '#src/components/form/controllers/DatePickerController'
 import { InputController } from '#src/components/form/controllers/InputController'
-import {
-  NationalIdLookup,
-  NationalIdLookupResults,
-} from '#src/components/national-id-lookup/NationalIdLookup'
-import { useUpdateApplication } from '#src/hooks/useUpdateApplication'
+import { NationalIdLookup } from '#src/components/national-id-lookup/NationalIdLookup'
+import { useSettlementLookup } from '#src/hooks/useSettlementLookup'
 
-type ErrorState = {
-  title: string
-  message: string
-} | null
 export const RecallBankruptcySettlementFields = () => {
-  const { getValues, setValue } = useFormContext<RecallApplicationWebSchema>()
-  const { applicationId } = getValues('metadata')
-
-  const { updateLocalOnly } = useUpdateApplication({
-    id: applicationId,
-    type: 'RECALL',
-  })
-
-  const [onLookupError, setOnLookupError] = useState<ErrorState>(null)
-  const [kennitalaValue, setKennitalaValue] = useState<string | null>(null)
-
-  const onLookupErrorHandler = (error: ErrorState) => {
-    setOnLookupError(error)
-    if (!error) return
-
-    // update application with nationalId even though it was not found in
-    // national registry, so that user can proceed even if lookup fails
-    // Save to localStorage only - server sync happens on navigation
-    updateLocalOnly({
-      fields: {
-        settlementFields: {
-          nationalId: kennitalaValue,
-        },
-      },
-    })
-  }
-
-  const onSuccessfulLookup = ({
-    address,
-    name,
-    city,
-    nationalId,
-    zipCode,
-  }: NationalIdLookupResults) => {
-    setValue('fields.settlementFields.name', name)
-    setValue(
-      'fields.settlementFields.address',
-      `${address}, ${zipCode} ${city}`,
-    )
-    setValue('fields.settlementFields.nationalId', nationalId)
-    updateLocalOnly({
-      fields: {
-        settlementFields: {
-          name: name,
-          address: `${address}, ${zipCode} ${city}`,
-          nationalId: nationalId,
-        },
-      },
-    })
-  }
-
-  const resetLookupFields = () => {
-    setValue('fields.settlementFields.nationalId', '')
-    updateLocalOnly({
-      fields: {
-        settlementFields: {
-          name: '',
-          address: '',
-          nationalId: '',
-        },
-      },
-    })
-  }
+  const { lookupError, lookupProps, updateLocalOnly } = useSettlementLookup()
 
   return (
     <GridRow rowGap={[2, 3]}>
-      {onLookupError && (
+      {lookupError && (
         <GridColumn span="12/12">
-          <AlertMessage type="warning" {...onLookupError} />
+          <AlertMessage type="warning" {...lookupError} />
         </GridColumn>
       )}
       <GridColumn span={['12/12', '6/12']}>
-        <NationalIdLookup
-          defaultValue={getValues('fields.settlementFields.nationalId') ?? ''}
-          onSuccessfulLookup={onSuccessfulLookup}
-          onReset={resetLookupFields}
-          onError={(error: ErrorState) => {
-            onLookupErrorHandler(error)
-          }}
-          onChange={(val) => {
-            setKennitalaValue(val)
-          }}
-        />
+        <NationalIdLookup {...lookupProps} />
       </GridColumn>
       <GridColumn span={['12/12', '6/12']}>
         <DatePickerController
