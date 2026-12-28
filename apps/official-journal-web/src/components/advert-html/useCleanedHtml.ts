@@ -20,6 +20,17 @@ const cleaners = {
     ),
 }
 
+// The sanitizers read tags that overlap, as in `<i><p>a</i>b</p>`, differently
+// from a browser, and older adverts have many. So the browser puts them in
+// order first, in an inert document: nothing parsed here loads or runs.
+const closeTags = (html: string) => {
+  const root = document.implementation
+    .createHTMLDocument('')
+    .createElement('div')
+  root.innerHTML = html
+  return root.innerHTML
+}
+
 export type HtmlKind = keyof typeof cleaners
 
 /**
@@ -36,7 +47,8 @@ export const useCleanedHtml = (kind: HtmlKind, html: string, after = '') => {
     setFailed(false)
     cleaners[kind]()
       .then((clean) => {
-        if (current) setCleaned(clean(html) + clean(after))
+        if (current)
+          setCleaned(clean(closeTags(html)) + clean(closeTags(after)))
       })
       .catch((e) => {
         // Usually a tab left open across a release, whose chunks are gone

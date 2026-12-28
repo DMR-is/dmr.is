@@ -102,6 +102,14 @@ describe('AdvertHtml', () => {
     )
   })
 
+  it('reads overlapping tags as a browser does', async () => {
+    await render(<AdvertHtml html='<i><p align="center">a</i>b</p>' />)
+
+    expect(container.innerHTML).toBe(
+      '<div><i></i><p align="center"><i>a</i>b</p></div>',
+    )
+  })
+
   it('keeps the marks of a change to a regulation', async () => {
     const html =
       '<p><del class="diffmod">a</del><ins class="diffmod">b</ins></p>'
