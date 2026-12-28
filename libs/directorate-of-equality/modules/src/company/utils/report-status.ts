@@ -34,6 +34,17 @@ export function activeReportExists(type: ReportTypeEnum): string {
   )`
 }
 
+/** `activeReportExists`, counting only reports the company filed itself. */
+function ownActiveReportExists(type: ReportTypeEnum): string {
+  return `EXISTS (
+    SELECT 1 FROM "${DoeModels.COMPANY_REPORT}" cr
+    JOIN "${DoeModels.REPORT}" r ON r.id = cr.report_id
+    WHERE cr.company_id = "${COMPANY_QUERY_ALIAS}"."id"
+    AND cr.parent_company_id IS NULL
+    AND ${reportInForceSql(type)}
+  )`
+}
+
 /**
  * The in-force test on one `report r` row, shared by the coverage predicate
  * above and the public statistics, which read columns off that row.
@@ -267,6 +278,9 @@ export function activeActionPlanExistsSql(): string {
  * Whether the company has a salary report still in POSTPONED — i.e. with
  * pay-gap outliers whose explanations are deferred. This is the signal for an
  * outstanding úrbótaáætlun.
+ *
+ * A postponed group report counts for its subsidiaries too, except for one that
+ * holds an in-force salary report it filed itself.
  */
 function postponedSalaryExists(): string {
   return `EXISTS (
@@ -275,6 +289,9 @@ function postponedSalaryExists(): string {
     WHERE cr.company_id = "${COMPANY_QUERY_ALIAS}"."id"
     AND r.type = '${ReportTypeEnum.SALARY}'
     AND r.status = '${ReportStatusEnum.POSTPONED}'
+    AND (cr.parent_company_id IS NULL OR NOT ${ownActiveReportExists(
+      ReportTypeEnum.SALARY,
+    )})
   )`
 }
 

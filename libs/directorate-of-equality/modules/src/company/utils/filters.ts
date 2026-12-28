@@ -293,6 +293,9 @@ function maxExpiryInterval(values: CompanyExpiryFilterEnum[]): string {
  *
  * The legacy half is defined in `report-status.ts` beside the coverage test it
  * has to agree with; see `legacyCertificationExpiringSql`.
+ *
+ * A company can hold two in-force reports of one type, its own and a group
+ * report. Coverage then ends with the later one, so the earlier is left out.
  */
 export function buildCompanyExpiryWhere(
   values: CompanyExpiryFilterEnum[],
@@ -308,6 +311,14 @@ export function buildCompanyExpiryWhere(
         AND r.status = 'APPROVED'
         AND r.valid_until > NOW()
         AND r.valid_until <= NOW() + ${interval}
+        AND NOT EXISTS (
+          SELECT 1 FROM "${DoeModels.COMPANY_REPORT}" later_cr
+          JOIN "${DoeModels.REPORT}" later_r ON later_r.id = later_cr.report_id
+          WHERE later_cr.company_id = cr.company_id
+          AND later_r.type = r.type
+          AND later_r.status = 'APPROVED'
+          AND later_r.valid_until > r.valid_until
+        )
       ) OR ${legacyCertificationExpiringSql(interval)})`),
     ],
   }
