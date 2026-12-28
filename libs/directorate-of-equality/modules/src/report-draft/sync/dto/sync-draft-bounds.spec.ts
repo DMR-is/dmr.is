@@ -2,16 +2,13 @@ import { plainToInstance } from 'class-transformer'
 import { validateSync, ValidationError } from 'class-validator'
 import { randomUUID } from 'crypto'
 
+import { MAX_OUTLIER_TEXT_LENGTH } from '../../../constants'
 import { MAX_CELL_TEXT_LENGTH } from '../../../import-upload/load-workbook'
 import {
   MAX_TITLE_LENGTH,
   MAX_TOTAL_SUB_CRITERIA,
 } from '../../../report-excel/workbook.schema'
-import {
-  MAX_OUTLIER_TEXT_LENGTH,
-  MAX_STEP_COMMANDS,
-  MAX_SYNC_COMMANDS,
-} from '../../limits/draft-limits'
+import { MAX_STEP_COMMANDS, MAX_SYNC_COMMANDS } from '../../limits/draft-limits'
 import { SyncDraftDto } from './sync-draft.dto'
 
 const flatten = (errors: ValidationError[]): string[] =>

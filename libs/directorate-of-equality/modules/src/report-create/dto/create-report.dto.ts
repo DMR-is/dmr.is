@@ -1,4 +1,10 @@
-import { ArrayMinSize, IsEmail, IsInt, Min } from 'class-validator'
+import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  IsEmail,
+  IsInt,
+  Min,
+} from 'class-validator'
 
 import {
   ApiArray,
@@ -15,6 +21,7 @@ import {
   ApiUUID,
 } from '@dmr.is/decorators'
 
+import { MAX_OUTLIER_GROUPS, MAX_OUTLIER_TEXT_LENGTH } from '../../constants'
 import { TrimString } from '../../report/lib/trim-string'
 import {
   GenderEnum,
@@ -22,6 +29,7 @@ import {
   SalaryDataBasisEnum,
 } from '../../report/models/report.enums'
 import { ParsedReportDto } from '../../report-excel/dto/parsed-report.dto'
+import { MAX_TITLE_LENGTH } from '../../report-excel/workbook.schema'
 
 /**
  * One outlier group the company defined after the salary-analysis preview step
@@ -40,24 +48,25 @@ import { ParsedReportDto } from '../../report-excel/dto/parsed-report.dto'
  */
 export class CreateReportOutlierGroupDto {
   @ApiOptionalString({
+    maxLength: MAX_TITLE_LENGTH,
     description:
       'Applicant-supplied label for the group. Not required to be unique. When omitted (the implicit single-group case) the server assigns a default name.',
   })
   name?: string
 
-  @ApiString({ minLength: 1 })
+  @ApiString({ minLength: 1, maxLength: MAX_OUTLIER_TEXT_LENGTH })
   @TrimString()
   reason!: string
 
-  @ApiString({ minLength: 1 })
+  @ApiString({ minLength: 1, maxLength: MAX_OUTLIER_TEXT_LENGTH })
   @TrimString()
   action!: string
 
-  @ApiString({ minLength: 1 })
+  @ApiString({ minLength: 1, maxLength: MAX_TITLE_LENGTH })
   @TrimString()
   signatureName!: string
 
-  @ApiString({ minLength: 1 })
+  @ApiString({ minLength: 1, maxLength: MAX_TITLE_LENGTH })
   @TrimString()
   signatureRole!: string
 
@@ -241,6 +250,9 @@ export class CreateReportDto {
    * `CreateSalaryOptions`, which is not part of this body), omit to postpone
    * them.
    */
-  @ApiOptionalDtoArray(CreateReportOutlierGroupDto)
+  @ApiOptionalDtoArray(CreateReportOutlierGroupDto, {
+    maxItems: MAX_OUTLIER_GROUPS,
+  })
+  @ArrayMaxSize(MAX_OUTLIER_GROUPS)
   outlierGroups?: CreateReportOutlierGroupDto[]
 }

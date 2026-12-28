@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common'
 import { InjectModel } from '@nestjs/sequelize'
 
+import { MAX_OUTLIER_GROUPS } from '../../constants'
 import {
   collectCapacityIssues,
   collectCriterionCapacityIssues,
@@ -19,7 +20,7 @@ import { ReportEmployeeModel } from '../../report-employee/models/report-employe
 import { ReportEmployeeRoleModel } from '../../report-employee/models/report-employee-role.model'
 import { ReportOutlierGroupModel } from '../../report-employee/models/report-outlier-group.model'
 import { MAX_STEPS } from '../../report-excel/workbook.schema'
-import { MAX_DRAFT_CRITERIA, MAX_OUTLIER_GROUPS } from './draft-limits'
+import { MAX_DRAFT_CRITERIA } from './draft-limits'
 import {
   DraftSize,
   IReportDraftLimitsService,

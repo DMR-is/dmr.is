@@ -7705,12 +7705,21 @@
         "properties": {
           "name": {
             "type": "string",
+            "maxLength": 256,
             "description": "Applicant-supplied label for the group. Not required to be unique. When omitted (the implicit single-group case) the server assigns a default name."
           },
-          "reason": { "type": "string", "minLength": 1 },
-          "action": { "type": "string", "minLength": 1 },
-          "signatureName": { "type": "string", "minLength": 1 },
-          "signatureRole": { "type": "string", "minLength": 1 },
+          "reason": { "type": "string", "minLength": 1, "maxLength": 10000 },
+          "action": { "type": "string", "minLength": 1, "maxLength": 10000 },
+          "signatureName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "signatureRole": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
           "remedyDate": {
             "type": "string",
             "format": "date",
@@ -7778,6 +7787,7 @@
           },
           "postponed": { "type": "boolean" },
           "outlierGroups": {
+            "maxItems": 1000,
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/CreateReportOutlierGroupDto"

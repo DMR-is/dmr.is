@@ -2,6 +2,7 @@ import { BadRequestException } from '@nestjs/common'
 import { getModelToken } from '@nestjs/sequelize'
 import { Test } from '@nestjs/testing'
 
+import { MAX_OUTLIER_GROUPS } from '../../constants'
 import { ReportModel } from '../../report/models/report.model'
 import {
   ReportCriterionModel,
@@ -20,7 +21,7 @@ import {
   MAX_SUB_CRITERIA_PER_CRITERION,
   MAX_TOTAL_SUB_CRITERIA,
 } from '../../report-excel/workbook.schema'
-import { MAX_DRAFT_CRITERIA, MAX_OUTLIER_GROUPS } from './draft-limits'
+import { MAX_DRAFT_CRITERIA } from './draft-limits'
 import { ReportDraftLimitsService } from './report-draft-limits.service'
 import { DraftSize } from './report-draft-limits.service.interface'
 

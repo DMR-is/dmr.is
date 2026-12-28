@@ -5,8 +5,8 @@ import {
   ApiOptionalUUID,
 } from '@dmr.is/decorators'
 
+import { MAX_OUTLIER_TEXT_LENGTH } from '../../../constants'
 import { MAX_TITLE_LENGTH } from '../../../report-excel/workbook.schema'
-import { MAX_OUTLIER_TEXT_LENGTH } from '../../limits/draft-limits'
 import { SyncMethodEnum } from '../sync-method.enum'
 
 /**
