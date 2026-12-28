@@ -413,6 +413,7 @@ export class PdfService implements OnModuleDestroy, IPdfService {
       })
     }
 
+    // Drafts can be previewed before every field is filled in.
     const { answers } = application
     const signatureType =
       answers.misc?.signatureType === SignatureType.Committee
@@ -427,7 +428,7 @@ export class PdfService implements OnModuleDestroy, IPdfService {
 
     let additionHtml = ''
 
-    if (answers.advert.additions) {
+    if (answers.advert?.additions) {
       additionHtml = answers.advert.additions
         .map((addition) =>
           simpleSanitize(addition.content as HTMLText)
@@ -445,9 +446,9 @@ export class PdfService implements OnModuleDestroy, IPdfService {
     }
 
     let markup = advertPdfTemplate({
-      title: answers.advert.title,
-      type: answers.advert.type.title,
-      content: simpleSanitize(answers.advert.html as HTMLText),
+      title: answers.advert?.title,
+      type: answers.advert?.type?.title,
+      content: simpleSanitize(answers.advert?.html as HTMLText),
       additions: additionHtml,
       signature: signatureHtml,
       hiddenSignature: true,

@@ -45,7 +45,7 @@ const toDetailedDto = (
     category: { title: advert.category.title },
     type: { title: advert.type.title },
   },
-  html: publication.getPublishedHtml(),
+  html: publication.getPublishedHtml(advert),
   publication: {
     id: publication.id,
     version: publication.versionLetter,
@@ -119,7 +119,7 @@ export class PublicationService implements IPublicationService {
     advertId: string,
   ): Promise<AdvertPublicationDetailedDto[]> {
     const advert = await this.advertModel
-      .withScope('listview')
+      .withScope('detailed')
       .findByPkOrThrow(advertId, {
         include: [
           {

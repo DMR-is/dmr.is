@@ -51,6 +51,12 @@ jest.mock('@dmr.is/utils-shared/html/sanitizeAdvertForEditor', () => {
   }
 })
 
+// Loading the sanitizers is slow with an empty Jest cache, so no test waits for it
+beforeAll(async () => {
+  await import('@dmr.is/utils-shared/html/cleanLegacyHtml')
+  await import('@dmr.is/utils-shared/html/sanitizeAdvertForEditor')
+}, 30000)
+
 let container: HTMLDivElement
 let root: Root
 
