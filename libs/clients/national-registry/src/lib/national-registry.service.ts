@@ -45,6 +45,7 @@ const REQUIRED_ENV_VARS = [
 @Injectable()
 export class NationalRegistryService implements INationalRegistryService {
   private login: AuthResponse | null = null
+  private pendingLogin: Promise<AuthResponse> | null = null
 
   constructor(@Inject(LOGGER_PROVIDER) private readonly logger: Logger) {
     const missing = REQUIRED_ENV_VARS.filter((name) => !process.env[name])
@@ -94,6 +95,14 @@ export class NationalRegistryService implements INationalRegistryService {
       return this.login
     }
 
+    // Concurrent lookups share one login request.
+    this.pendingLogin ??= this.requestLogin().finally(() => {
+      this.pendingLogin = null
+    })
+    return this.pendingLogin
+  }
+
+  private async requestLogin(): Promise<AuthResponse> {
     this.logger.info('Authenticating with national registry', {
       context: LOGGING_CONTEXT,
     })

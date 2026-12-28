@@ -509,7 +509,7 @@ describe('NationalRegistryService', () => {
       expect(logins).toBe(3)
     })
 
-    it('lets two lookups refused at the same moment both succeed', async () => {
+    it('lets two lookups refused at the same moment share one new login', async () => {
       // Store the login first, so that both lookups start with the same one.
       answerLookup = () => answer(200, entity)
       await service.getEntityByNationalId('1234567890')
@@ -525,8 +525,14 @@ describe('NationalRegistryService', () => {
         ]),
       ).resolves.toEqual([{ entity }, { entity }])
 
-      expect(lookups).toHaveLength(5)
-      expect(lookups.map(({ token }) => token)).not.toContain('Bearer null')
+      expect(logins).toBe(2)
+      expect(lookups.map(({ token }) => token)).toEqual([
+        'Bearer token-1',
+        'Bearer token-1',
+        'Bearer token-1',
+        'Bearer token-2',
+        'Bearer token-2',
+      ])
       expect(mockLogger.error).not.toHaveBeenCalled()
     })
 
