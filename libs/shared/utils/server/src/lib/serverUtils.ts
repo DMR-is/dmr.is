@@ -622,9 +622,11 @@ const signatureRecordTemplate = (record: ApplicationSignatureRecord) => {
       })
     : ''
 
-  const institution = record.institution.endsWith(',')
-    ? record.institution
-    : record.institution + ','
+  // Empty in a draft where the institution is not filled in yet.
+  const institution =
+    !record.institution || record.institution.endsWith(',')
+      ? record.institution
+      : record.institution + ','
 
   const chairmanMarkup = record.chairman
     ? `<div style="margin-bottom: 1.5em;">${memberTemplate(

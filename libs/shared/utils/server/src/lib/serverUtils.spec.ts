@@ -192,4 +192,16 @@ describe('applicationSignatureTemplate', () => {
 
     expect(html).toContain('Ráðuneyti A &amp; B, <span')
   })
+
+  it.each([undefined, null, ''])(
+    'leaves the institution out when it is %p',
+    (institution) => {
+      const html = applicationSignatureTemplate([
+        { ...record, institution: institution as unknown as string },
+      ])
+
+      expect(html).toContain('<em> <span class="signature__date">')
+      expect(html).toContain('<strong>Jón &amp; Co.</strong>')
+    },
+  )
 })
