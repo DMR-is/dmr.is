@@ -71,9 +71,7 @@ export class ReportDraftStepService implements IReportDraftStepService {
       const { subCriterionId, order, description, score } = data
       if (
         !subCriterionId ||
-        order === undefined ||
-        description === undefined ||
-        score === undefined
+        [order, description, score].some((v) => v === undefined || v === null)
       ) {
         throw new BadRequestException(
           'Step CREATE requires subCriterionId, order, description and score',

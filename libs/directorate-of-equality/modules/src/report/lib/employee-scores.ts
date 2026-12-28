@@ -171,28 +171,55 @@ export function collectCapacityIssues(
   }
 }
 
+type CriterionSize = Pick<ParsedCriterionDto, 'title' | 'type'> & {
+  subCriteria: Sized
+}
+
 /** The limits on sub-criteria: per criterion, in total, and personal ones. */
 export function collectSubCriteriaCapacityIssues(
-  criteria: ReadonlyArray<
-    Pick<ParsedCriterionDto, 'title' | 'type'> & { subCriteria: Sized }
-  >,
+  criteria: ReadonlyArray<CriterionSize>,
   issues: PayloadIssueBag,
 ): void {
+  for (const criterion of criteria) {
+    collectCriterionCapacityIssues(criterion, issues)
+  }
+  collectSubCriteriaTotalIssues(countSubCriteria(criteria), issues)
+}
+
+/** The limit on the sub-criteria of one criterion. */
+export function collectCriterionCapacityIssues(
+  { title, subCriteria }: CriterionSize,
+  issues: PayloadIssueBag,
+): void {
+  if (subCriteria.length > MAX_SUB_CRITERIA_PER_CRITERION) {
+    issues.add(
+      PayloadIssueScope.SUB_CRITERIA,
+      `Viðmið „${title}“ er með ${subCriteria.length} undirviðmið; að hámarki ${MAX_SUB_CRITERIA_PER_CRITERION} eru leyfð á hvert viðmið`,
+    )
+  }
+}
+
+/** All the sub-criteria, and the personal ones among them. */
+export function countSubCriteria(criteria: ReadonlyArray<CriterionSize>): {
+  total: number
+  personal: number
+} {
   let total = 0
   let personal = 0
-  for (const { title, type, subCriteria } of criteria) {
-    if (subCriteria.length > MAX_SUB_CRITERIA_PER_CRITERION) {
-      issues.add(
-        PayloadIssueScope.SUB_CRITERIA,
-        `Viðmið „${title}“ er með ${subCriteria.length} undirviðmið; að hámarki ${MAX_SUB_CRITERIA_PER_CRITERION} eru leyfð á hvert viðmið`,
-      )
-    }
+  for (const { type, subCriteria } of criteria) {
     total += subCriteria.length
     if (type === ReportCriterionTypeEnum.PERSONAL) {
       personal += subCriteria.length
     }
   }
+  return { total, personal }
+}
 
+/** The limits on the counts from {@link countSubCriteria}. */
+export function collectSubCriteriaTotalIssues(
+  { total, personal }: { total: number; personal: number },
+  issues: PayloadIssueBag,
+): void {
   if (total > MAX_TOTAL_SUB_CRITERIA) {
     issues.add(
       PayloadIssueScope.SUB_CRITERIA,

@@ -1,4 +1,4 @@
-import { Op, UniqueConstraintError } from 'sequelize'
+import { Op, Transaction, UniqueConstraintError } from 'sequelize'
 import { Sequelize } from 'sequelize-typescript'
 
 import {
@@ -420,6 +420,32 @@ export class ReportDraftService implements IReportDraftService {
       report.companyNationalId !== company.nationalId
     ) {
       throw new NotFoundException(`Draft report "${providerId}" not found`)
+    }
+
+    return report
+  }
+
+  /**
+   * The lock joins the request's CLS transaction (`CLSMiddleware`). A second
+   * writer waits for the first to commit and then sees what it left behind: the
+   * draft as it is now, a submitted report (409) or no row (404).
+   */
+  async lockOwnedDraft(
+    providerId: string,
+    company: CompanyDto,
+  ): Promise<ReportModel> {
+    const { id } = await this.findOwnedDraft(providerId, company)
+    const report = await this.reportModel.findOne({
+      where: { id },
+      lock: Transaction.LOCK.UPDATE,
+    })
+    if (!report) {
+      throw new NotFoundException(`Draft report "${providerId}" not found`)
+    }
+    if (report.status !== ReportStatusEnum.DRAFT) {
+      throw new ConflictException(
+        `Draft report "${providerId}" has already been submitted`,
+      )
     }
 
     return report

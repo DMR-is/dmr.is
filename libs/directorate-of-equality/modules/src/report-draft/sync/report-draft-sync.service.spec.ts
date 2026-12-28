@@ -7,7 +7,6 @@ import { Test, TestingModule } from '@nestjs/testing'
 
 import { LOGGER_PROVIDER } from '@dmr.is/logging'
 
-import { ReportStatusEnum } from '../../report/models/report.enums'
 import { ReportModel } from '../../report/models/report.model'
 import { IReportDraftAssignmentService } from '../assignment/report-draft-assignment.service.interface'
 import { AssignmentOwnerEnum } from '../assignment/report-draft-assignment.service.interface'
@@ -23,17 +22,12 @@ import { ReportDraftSyncService } from './report-draft-sync.service'
 import { SyncMethodEnum } from './sync-method.enum'
 
 const COMPANY = { nationalId: '1234567890' } as never
-const reload = jest.fn()
-const REPORT = {
-  id: 'report-1',
-  status: ReportStatusEnum.DRAFT,
-  reload,
-} as unknown as ReportModel
+const REPORT = { id: 'report-1' } as ReportModel
 const SIZE_BEFORE = { employees: 3 }
 
 describe('ReportDraftSyncService', () => {
   let service: ReportDraftSyncService
-  let reportDraft: { findOwnedDraft: jest.Mock; touchDraft: jest.Mock }
+  let reportDraft: { lockOwnedDraft: jest.Mock; touchDraft: jest.Mock }
   let criterion: Record<string, jest.Mock>
   let subCriterion: Record<string, jest.Mock>
   let step: Record<string, jest.Mock>
@@ -45,7 +39,7 @@ describe('ReportDraftSyncService', () => {
 
   beforeEach(async () => {
     reportDraft = {
-      findOwnedDraft: jest.fn().mockResolvedValue(REPORT),
+      lockOwnedDraft: jest.fn().mockResolvedValue(REPORT),
       touchDraft: jest.fn().mockResolvedValue(undefined),
     }
     criterion = {
@@ -112,10 +106,10 @@ describe('ReportDraftSyncService', () => {
     service = module.get(ReportDraftSyncService)
   })
 
-  it('resolves and owns the draft once', async () => {
+  it('locks the draft once', async () => {
     await service.syncDraft('prov-1', COMPANY, {})
-    expect(reportDraft.findOwnedDraft).toHaveBeenCalledTimes(1)
-    expect(reportDraft.findOwnedDraft).toHaveBeenCalledWith('prov-1', COMPANY)
+    expect(reportDraft.lockOwnedDraft).toHaveBeenCalledTimes(1)
+    expect(reportDraft.lockOwnedDraft).toHaveBeenCalledWith('prov-1', COMPANY)
   })
 
   it('applies creates/updates through the appliers with the resolved report', async () => {
@@ -169,27 +163,6 @@ describe('ReportDraftSyncService', () => {
     ].map((mock) => mock.mock.invocationCallOrder[0])
     expect(measured).toBeLessThan(created)
     expect(removed).toBeLessThan(checked)
-  })
-
-  it('locks the draft before measuring it', async () => {
-    reload.mockClear()
-    await service.syncDraft('prov-1', COMPANY, {})
-
-    expect(reload).toHaveBeenCalledWith({ lock: 'UPDATE' })
-    expect(reload.mock.invocationCallOrder[0]).toBeLessThan(
-      limits.measure.mock.invocationCallOrder[0],
-    )
-  })
-
-  it('409s when the draft was submitted while waiting for the lock', async () => {
-    reportDraft.findOwnedDraft.mockResolvedValueOnce({
-      ...REPORT,
-      status: ReportStatusEnum.SUBMITTED,
-    })
-
-    await expect(service.syncDraft('prov-1', COMPANY, {})).rejects.toThrow(
-      ConflictException,
-    )
   })
 
   it('clears the personal steps of an employee sent with a null set', async () => {

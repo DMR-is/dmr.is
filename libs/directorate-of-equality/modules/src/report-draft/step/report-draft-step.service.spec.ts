@@ -178,10 +178,13 @@ describe('ReportDraftStepService', () => {
       ).rejects.toThrow(BadRequestException)
     })
 
-    it('400s when a required field is missing', async () => {
+    it.each([undefined, null])('400s when a field is %s', async (score) => {
       await expect(
-        service.createSteps(report, [create(STEP_ID, { score: undefined })]),
+        service.createSteps(report, [
+          create(STEP_ID, { score: score as undefined }),
+        ]),
       ).rejects.toThrow(BadRequestException)
+      expect(stepBulkCreate).not.toHaveBeenCalled()
     })
 
     it('400s when the parent sub-criterion is not in the draft', async () => {

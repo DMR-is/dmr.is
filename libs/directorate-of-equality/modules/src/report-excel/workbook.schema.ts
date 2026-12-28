@@ -84,7 +84,8 @@ export const MAX_STEPS = 8
  *
  * Enforced centrally in `assertParsedPayloadIntegrity` so both the Excel
  * import path and the application submit path share one source of truth, and by
- * `ReportDraftLimitsService` through the same functions for draft sync. The
+ * `ReportDraftLimitsService` through the same functions for draft sync, which
+ * allows more criteria (`MAX_DRAFT_CRITERIA`). The
  * DB itself stays unconstrained (see MIN_STEPS/MAX_STEPS note above).
  */
 export const MAX_SUB_CRITERIA_PER_CRITERION = 25

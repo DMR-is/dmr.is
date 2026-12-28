@@ -79,7 +79,7 @@ const salaryBody = (
 
 describe('ReportDraftSubmitService', () => {
   let service: ReportDraftSubmitService
-  let findOwnedDraft: jest.Mock
+  let lockOwnedDraft: jest.Mock
   let allocate: jest.Mock
   let reportUpdate: jest.Mock
   let persistScores: jest.Mock
@@ -120,12 +120,11 @@ describe('ReportDraftSubmitService', () => {
       salaryDataBasis: salaryData.salaryDataBasis ?? null,
       salaryDataPeriod: salaryData.salaryDataPeriod ?? null,
       update: reportUpdate,
-      reload: jest.fn().mockResolvedValue(undefined),
     }
   }
 
   beforeEach(async () => {
-    findOwnedDraft = jest.fn()
+    lockOwnedDraft = jest.fn()
     allocate = jest.fn().mockResolvedValue(IDENTIFIER)
     persistScores = jest.fn().mockResolvedValue(undefined)
     getDetectedOutlierEmployeeIds = jest.fn().mockResolvedValue(new Set())
@@ -153,7 +152,7 @@ describe('ReportDraftSubmitService', () => {
         },
         {
           provide: IReportDraftService,
-          useValue: { findOwnedDraft },
+          useValue: { lockOwnedDraft },
         },
         {
           provide: IReportIdentifierService,
@@ -206,7 +205,7 @@ describe('ReportDraftSubmitService', () => {
   // coverage server-side, which is the only way a company certified on the
   // retired register can submit at all — it has no report id to send.
   it('resolves the coverage itself when the salary submit names no equality report', async () => {
-    findOwnedDraft.mockResolvedValueOnce(makeReport(ReportTypeEnum.SALARY))
+    lockOwnedDraft.mockResolvedValueOnce(makeReport(ReportTypeEnum.SALARY))
     getDetectedOutlierEmployeeIds.mockResolvedValueOnce(new Set())
     resolveSalaryFilingBasis.mockResolvedValueOnce({
       source: EqualityCoverageSourceEnum.REPORT,
@@ -231,7 +230,7 @@ describe('ReportDraftSubmitService', () => {
   })
 
   it('records the legacy basis and expiry when the coverage is a legacy certificate', async () => {
-    findOwnedDraft.mockResolvedValueOnce(makeReport(ReportTypeEnum.SALARY))
+    lockOwnedDraft.mockResolvedValueOnce(makeReport(ReportTypeEnum.SALARY))
     getDetectedOutlierEmployeeIds.mockResolvedValueOnce(new Set())
     resolveSalaryFilingBasis.mockResolvedValueOnce({
       source: EqualityCoverageSourceEnum.LEGACY,
@@ -258,7 +257,7 @@ describe('ReportDraftSubmitService', () => {
   })
 
   it('records EXEMPT with no link and no date for a municipality with no plan in force', async () => {
-    findOwnedDraft.mockResolvedValueOnce(makeReport(ReportTypeEnum.SALARY))
+    lockOwnedDraft.mockResolvedValueOnce(makeReport(ReportTypeEnum.SALARY))
     getDetectedOutlierEmployeeIds.mockResolvedValueOnce(new Set())
     resolveSalaryFilingBasis.mockResolvedValueOnce({
       source: EqualityCoverageSourceEnum.EXEMPT,
@@ -283,7 +282,7 @@ describe('ReportDraftSubmitService', () => {
   })
 
   it('refuses the salary submit when nothing covers the company', async () => {
-    findOwnedDraft.mockResolvedValueOnce(makeReport(ReportTypeEnum.SALARY))
+    lockOwnedDraft.mockResolvedValueOnce(makeReport(ReportTypeEnum.SALARY))
     resolveSalaryFilingBasis.mockRejectedValueOnce(
       new NotFoundException('No approved equality report is in force'),
     )
@@ -300,7 +299,7 @@ describe('ReportDraftSubmitService', () => {
   })
 
   it('400s a salary submit when the salary-data basis was never declared', async () => {
-    findOwnedDraft.mockResolvedValueOnce(
+    lockOwnedDraft.mockResolvedValueOnce(
       makeReport(ReportTypeEnum.SALARY, {
         salaryDataBasis: null,
         salaryDataPeriod: null,
@@ -314,7 +313,7 @@ describe('ReportDraftSubmitService', () => {
   })
 
   it('400s a salary submit when the basis is MONTH but no month was stated', async () => {
-    findOwnedDraft.mockResolvedValueOnce(
+    lockOwnedDraft.mockResolvedValueOnce(
       makeReport(ReportTypeEnum.SALARY, {
         salaryDataBasis: SalaryDataBasisEnum.MONTH,
         salaryDataPeriod: null,
@@ -328,7 +327,7 @@ describe('ReportDraftSubmitService', () => {
   })
 
   it('submits a salary draft on a twelve-month average, which needs no month', async () => {
-    findOwnedDraft.mockResolvedValueOnce(
+    lockOwnedDraft.mockResolvedValueOnce(
       makeReport(ReportTypeEnum.SALARY, {
         salaryDataBasis: SalaryDataBasisEnum.AVERAGE,
         salaryDataPeriod: null,
@@ -348,7 +347,7 @@ describe('ReportDraftSubmitService', () => {
   })
 
   it('normalises a stored mid-month day when it persists the basis at submit', async () => {
-    findOwnedDraft.mockResolvedValueOnce(
+    lockOwnedDraft.mockResolvedValueOnce(
       makeReport(ReportTypeEnum.SALARY, {
         salaryDataBasis: SalaryDataBasisEnum.MONTH,
         salaryDataPeriod: PERIOD_INPUT,
@@ -375,7 +374,7 @@ describe('ReportDraftSubmitService', () => {
    * is protecting against.
    */
   it('snapshots the authenticated company’s kennitala, ignoring anything in the payload', async () => {
-    findOwnedDraft.mockResolvedValueOnce(makeReport(ReportTypeEnum.EQUALITY))
+    lockOwnedDraft.mockResolvedValueOnce(makeReport(ReportTypeEnum.EQUALITY))
 
     const body = {
       company: {
@@ -397,28 +396,8 @@ describe('ReportDraftSubmitService', () => {
     )
   })
 
-  // Two submits of one draft: the second waits on the row lock, then finds
-  // the first already committed.
-  it('locks the draft and 409s when it was submitted in the meantime', async () => {
-    const report = makeReport(ReportTypeEnum.EQUALITY)
-    report.reload.mockImplementation(async () => {
-      report.status = ReportStatusEnum.SUBMITTED
-    })
-    findOwnedDraft.mockResolvedValueOnce(report)
-
-    await expect(
-      service.submitDraft(PROVIDER_ID, COMPANY, {
-        company: salaryBody().company,
-      }),
-    ).rejects.toThrow(ConflictException)
-
-    expect(report.reload).toHaveBeenCalledWith({ lock: 'UPDATE' })
-    expect(createCompanyReportSnapshots).not.toHaveBeenCalled()
-    expect(reportUpdate).not.toHaveBeenCalled()
-  })
-
   it('submits an equality draft as SUBMITTED without touching scores/result', async () => {
-    findOwnedDraft.mockResolvedValueOnce(makeReport(ReportTypeEnum.EQUALITY))
+    lockOwnedDraft.mockResolvedValueOnce(makeReport(ReportTypeEnum.EQUALITY))
 
     const result = await service.submitDraft(PROVIDER_ID, COMPANY, {
       company: salaryBody().company,
@@ -444,7 +423,7 @@ describe('ReportDraftSubmitService', () => {
   })
 
   it('submits a salary draft with no outliers as SUBMITTED, freezing scores + result', async () => {
-    findOwnedDraft.mockResolvedValueOnce(makeReport(ReportTypeEnum.SALARY))
+    lockOwnedDraft.mockResolvedValueOnce(makeReport(ReportTypeEnum.SALARY))
     getDetectedOutlierEmployeeIds.mockResolvedValueOnce(new Set())
 
     await service.submitDraft(PROVIDER_ID, COMPANY, salaryBody())
@@ -476,7 +455,7 @@ describe('ReportDraftSubmitService', () => {
   // came out of a spreadsheet.
   it('leaves importedFromExcel alone, carrying the draft flag onto the submitted report', async () => {
     const report = makeReport(ReportTypeEnum.SALARY)
-    findOwnedDraft.mockResolvedValueOnce({ ...report, importedFromExcel: true })
+    lockOwnedDraft.mockResolvedValueOnce({ ...report, importedFromExcel: true })
     getDetectedOutlierEmployeeIds.mockResolvedValueOnce(new Set())
 
     await service.submitDraft(PROVIDER_ID, COMPANY, salaryBody())
@@ -490,7 +469,7 @@ describe('ReportDraftSubmitService', () => {
   // Reviewers search reports by identifier and it is printed on the PDF, so a
   // draft-born report that submits without one is effectively unfindable.
   it('mints an identifier server-side and freezes it onto the report', async () => {
-    findOwnedDraft.mockResolvedValueOnce(makeReport(ReportTypeEnum.EQUALITY))
+    lockOwnedDraft.mockResolvedValueOnce(makeReport(ReportTypeEnum.EQUALITY))
     allocate.mockResolvedValueOnce('XYZWVU')
 
     await service.submitDraft(PROVIDER_ID, COMPANY, salaryBody())
@@ -505,7 +484,7 @@ describe('ReportDraftSubmitService', () => {
     // The finding this whole path exists for: uncaught, the shared
     // SequelizeExceptionFilter turns the collision into a 400 and island.is
     // treats a good submission as unretryable, silently dropping it.
-    findOwnedDraft.mockResolvedValueOnce(makeReport(ReportTypeEnum.EQUALITY))
+    lockOwnedDraft.mockResolvedValueOnce(makeReport(ReportTypeEnum.EQUALITY))
     const collision = new UniqueConstraintError({})
     Object.defineProperty(collision, 'parent', {
       value: Object.assign(new Error('duplicate key'), {
@@ -520,7 +499,7 @@ describe('ReportDraftSubmitService', () => {
   })
 
   it('leaves an unrelated submit failure untouched', async () => {
-    findOwnedDraft.mockResolvedValueOnce(makeReport(ReportTypeEnum.EQUALITY))
+    lockOwnedDraft.mockResolvedValueOnce(makeReport(ReportTypeEnum.EQUALITY))
     reportUpdate.mockRejectedValueOnce(new Error('connection reset'))
 
     await expect(
@@ -529,7 +508,7 @@ describe('ReportDraftSubmitService', () => {
   })
 
   it('400s when a detected outlier is not assigned to a group', async () => {
-    findOwnedDraft.mockResolvedValueOnce(makeReport(ReportTypeEnum.SALARY))
+    lockOwnedDraft.mockResolvedValueOnce(makeReport(ReportTypeEnum.SALARY))
     getDetectedOutlierEmployeeIds.mockResolvedValueOnce(new Set(['emp-1']))
     employeeFindAll.mockResolvedValueOnce([{ id: 'emp-1' }])
     outlierFindAll.mockResolvedValueOnce([]) // no memberships
@@ -544,7 +523,7 @@ describe('ReportDraftSubmitService', () => {
   // grouping step no longer shows that employee — so submit drops it instead
   // of dead-ending on a 400.
   it('drops a membership for an employee who is no longer a detected outlier', async () => {
-    findOwnedDraft.mockResolvedValueOnce(makeReport(ReportTypeEnum.SALARY))
+    lockOwnedDraft.mockResolvedValueOnce(makeReport(ReportTypeEnum.SALARY))
     getDetectedOutlierEmployeeIds.mockResolvedValueOnce(new Set(['emp-1']))
     employeeFindAll.mockResolvedValueOnce([{ id: 'emp-1' }, { id: 'emp-2' }])
     outlierFindAll.mockResolvedValueOnce([
@@ -564,7 +543,7 @@ describe('ReportDraftSubmitService', () => {
   })
 
   it('leaves the memberships alone when every one is still detected', async () => {
-    findOwnedDraft.mockResolvedValueOnce(makeReport(ReportTypeEnum.SALARY))
+    lockOwnedDraft.mockResolvedValueOnce(makeReport(ReportTypeEnum.SALARY))
     getDetectedOutlierEmployeeIds.mockResolvedValueOnce(new Set(['emp-1']))
     employeeFindAll.mockResolvedValueOnce([{ id: 'emp-1' }])
     outlierFindAll.mockResolvedValueOnce([
@@ -580,7 +559,7 @@ describe('ReportDraftSubmitService', () => {
   // A draft whose outliers all disappeared: every membership is stale, so the
   // prune empties the grouping entirely and there is nothing left to explain.
   it('submits a draft whose detected set emptied out from under its groups', async () => {
-    findOwnedDraft.mockResolvedValueOnce(makeReport(ReportTypeEnum.SALARY))
+    lockOwnedDraft.mockResolvedValueOnce(makeReport(ReportTypeEnum.SALARY))
     getDetectedOutlierEmployeeIds.mockResolvedValueOnce(new Set<string>())
     employeeFindAll.mockResolvedValueOnce([{ id: 'emp-1' }])
     outlierFindAll.mockResolvedValueOnce([
@@ -598,7 +577,7 @@ describe('ReportDraftSubmitService', () => {
   })
 
   it('drops stale memberships on the postponed path too', async () => {
-    findOwnedDraft.mockResolvedValueOnce(makeReport(ReportTypeEnum.SALARY))
+    lockOwnedDraft.mockResolvedValueOnce(makeReport(ReportTypeEnum.SALARY))
     getDetectedOutlierEmployeeIds.mockResolvedValueOnce(new Set(['emp-1']))
     employeeFindAll.mockResolvedValueOnce([{ id: 'emp-1' }, { id: 'emp-2' }])
     outlierFindAll.mockResolvedValueOnce([
@@ -624,7 +603,7 @@ describe('ReportDraftSubmitService', () => {
   })
 
   it('lands POSTPONED when all detected outliers are assigned to unexplained groups', async () => {
-    findOwnedDraft.mockResolvedValueOnce(makeReport(ReportTypeEnum.SALARY))
+    lockOwnedDraft.mockResolvedValueOnce(makeReport(ReportTypeEnum.SALARY))
     getDetectedOutlierEmployeeIds.mockResolvedValueOnce(new Set(['emp-1']))
     employeeFindAll.mockResolvedValueOnce([{ id: 'emp-1' }])
     outlierFindAll.mockResolvedValueOnce([
@@ -640,7 +619,7 @@ describe('ReportDraftSubmitService', () => {
   })
 
   it('lands SUBMITTED when all detected outliers are in explained groups', async () => {
-    findOwnedDraft.mockResolvedValueOnce(makeReport(ReportTypeEnum.SALARY))
+    lockOwnedDraft.mockResolvedValueOnce(makeReport(ReportTypeEnum.SALARY))
     getDetectedOutlierEmployeeIds.mockResolvedValueOnce(new Set(['emp-1']))
     employeeFindAll.mockResolvedValueOnce([{ id: 'emp-1' }])
     outlierFindAll.mockResolvedValueOnce([
@@ -656,7 +635,7 @@ describe('ReportDraftSubmitService', () => {
   })
 
   it('400s a mixed explained/unexplained set when postponement was not requested', async () => {
-    findOwnedDraft.mockResolvedValueOnce(makeReport(ReportTypeEnum.SALARY))
+    lockOwnedDraft.mockResolvedValueOnce(makeReport(ReportTypeEnum.SALARY))
     getDetectedOutlierEmployeeIds.mockResolvedValueOnce(
       new Set(['emp-1', 'emp-2']),
     )
@@ -682,7 +661,7 @@ describe('ReportDraftSubmitService', () => {
     // the flag, so `whitelist: true` on the global ValidationPipe stripped it
     // silently.
     it('submits with nothing grouped, backfilling a default group (the reported failure)', async () => {
-      findOwnedDraft.mockResolvedValueOnce(makeReport(ReportTypeEnum.SALARY))
+      lockOwnedDraft.mockResolvedValueOnce(makeReport(ReportTypeEnum.SALARY))
       getDetectedOutlierEmployeeIds.mockResolvedValueOnce(
         new Set(['emp-1', 'emp-2']),
       )
@@ -724,7 +703,7 @@ describe('ReportDraftSubmitService', () => {
     })
 
     it('backfills only the outliers that are not already grouped', async () => {
-      findOwnedDraft.mockResolvedValueOnce(makeReport(ReportTypeEnum.SALARY))
+      lockOwnedDraft.mockResolvedValueOnce(makeReport(ReportTypeEnum.SALARY))
       getDetectedOutlierEmployeeIds.mockResolvedValueOnce(
         new Set(['emp-1', 'emp-2']),
       )
@@ -760,7 +739,7 @@ describe('ReportDraftSubmitService', () => {
     // flag literally would strand the report where a reviewer could only deny
     // it.
     it('lands SUBMITTED when every detected outlier is already explained', async () => {
-      findOwnedDraft.mockResolvedValueOnce(makeReport(ReportTypeEnum.SALARY))
+      lockOwnedDraft.mockResolvedValueOnce(makeReport(ReportTypeEnum.SALARY))
       getDetectedOutlierEmployeeIds.mockResolvedValueOnce(new Set(['emp-1']))
       employeeFindAll.mockResolvedValueOnce([{ id: 'emp-1' }])
       outlierFindAll.mockResolvedValueOnce([
@@ -784,7 +763,7 @@ describe('ReportDraftSubmitService', () => {
     // Same fixture as the "400s a mixed set" case above — the explicit flag is
     // what turns the ambiguity into a decision.
     it('lands POSTPONED on a mixed explained/unexplained set', async () => {
-      findOwnedDraft.mockResolvedValueOnce(makeReport(ReportTypeEnum.SALARY))
+      lockOwnedDraft.mockResolvedValueOnce(makeReport(ReportTypeEnum.SALARY))
       getDetectedOutlierEmployeeIds.mockResolvedValueOnce(
         new Set(['emp-1', 'emp-2']),
       )
@@ -811,7 +790,7 @@ describe('ReportDraftSubmitService', () => {
     })
 
     it('400s when there is nothing to postpone', async () => {
-      findOwnedDraft.mockResolvedValueOnce(makeReport(ReportTypeEnum.SALARY))
+      lockOwnedDraft.mockResolvedValueOnce(makeReport(ReportTypeEnum.SALARY))
       getDetectedOutlierEmployeeIds.mockResolvedValueOnce(new Set())
 
       await expect(
@@ -828,7 +807,7 @@ describe('ReportDraftSubmitService', () => {
     // re-pointed by the outliers edit endpoint and would block its group
     // cleanup on the NOT NULL group_id FK — so it is dropped, not rejected.
     it('drops a stale assignment and backfills the real outlier', async () => {
-      findOwnedDraft.mockResolvedValueOnce(makeReport(ReportTypeEnum.SALARY))
+      lockOwnedDraft.mockResolvedValueOnce(makeReport(ReportTypeEnum.SALARY))
       getDetectedOutlierEmployeeIds.mockResolvedValueOnce(new Set(['emp-1']))
       employeeFindAll.mockResolvedValueOnce([{ id: 'emp-1' }, { id: 'emp-2' }])
       outlierFindAll.mockResolvedValueOnce([
@@ -853,7 +832,7 @@ describe('ReportDraftSubmitService', () => {
     })
 
     it('400s on an equality draft, which has no outliers to defer', async () => {
-      findOwnedDraft.mockResolvedValueOnce(makeReport(ReportTypeEnum.EQUALITY))
+      lockOwnedDraft.mockResolvedValueOnce(makeReport(ReportTypeEnum.EQUALITY))
 
       await expect(
         service.submitDraft(PROVIDER_ID, COMPANY, {

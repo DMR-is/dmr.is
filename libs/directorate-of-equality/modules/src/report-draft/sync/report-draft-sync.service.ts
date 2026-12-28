@@ -1,16 +1,8 @@
-import { Transaction } from 'sequelize'
-
-import {
-  BadRequestException,
-  ConflictException,
-  Inject,
-  Injectable,
-} from '@nestjs/common'
+import { BadRequestException, Inject, Injectable } from '@nestjs/common'
 
 import { Logger, LOGGER_PROVIDER } from '@dmr.is/logging'
 
 import { CompanyDto } from '../../company/dto/company.dto'
-import { ReportStatusEnum } from '../../report/models/report.enums'
 import {
   AssignmentOwnerEnum,
   IReportDraftAssignmentService,
@@ -96,7 +88,7 @@ export class ReportDraftSyncService implements IReportDraftSyncService {
    *
    * Sync deliberately does NOT judge membership against the detected-outlier
    * set. Detection is derived from the whole draft and this endpoint is chunked
-   * (`MAX_EMPLOYEE_COMMANDS`), so mid-batch any answer it gave would be about a
+   * (`MAX_SYNC_COMMANDS`), so mid-batch any answer it gave would be about a
    * half-applied population — see `ReportDraftSubmitService.pruneStaleMemberships`,
    * which reconciles at submit, the one point where the draft is complete.
    */
@@ -105,19 +97,12 @@ export class ReportDraftSyncService implements IReportDraftSyncService {
     company: CompanyDto,
     input: SyncDraftDto,
   ): Promise<void> {
-    const report = await this.reportDraftService.findOwnedDraft(
+    // One batch at a time per draft, so the limits and the ordinals count rows
+    // that no other batch is changing.
+    const report = await this.reportDraftService.lockOwnedDraft(
       providerId,
       company,
     )
-
-    // One batch at a time per draft, so the limits and the ordinals count rows
-    // that no other batch is changing. Same lock and re-check as submit.
-    await report.reload({ lock: Transaction.LOCK.UPDATE })
-    if (report.status !== ReportStatusEnum.DRAFT) {
-      throw new ConflictException(
-        `Draft report "${providerId}" has already been submitted`,
-      )
-    }
 
     const criteria = this.partition(input.criteria ?? [], 'Criterion')
     const subCriteria = this.partition(input.subCriteria ?? [], 'Sub-criterion')

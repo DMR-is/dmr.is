@@ -13,13 +13,14 @@ import { ReportEmployeeModel } from '../../report-employee/models/report-employe
 import { ReportEmployeeRoleModel } from '../../report-employee/models/report-employee-role.model'
 import { ReportOutlierGroupModel } from '../../report-employee/models/report-outlier-group.model'
 import {
-  MAX_CRITERIA,
   MAX_EMPLOYEES,
+  MAX_PERSONAL_SUB_CRITERIA,
   MAX_ROLES,
   MAX_STEPS,
   MAX_SUB_CRITERIA_PER_CRITERION,
+  MAX_TOTAL_SUB_CRITERIA,
 } from '../../report-excel/workbook.schema'
-import { MAX_OUTLIER_GROUPS } from './draft-limits'
+import { MAX_DRAFT_CRITERIA, MAX_OUTLIER_GROUPS } from './draft-limits'
 import { ReportDraftLimitsService } from './report-draft-limits.service'
 import { DraftSize } from './report-draft-limits.service.interface'
 
@@ -40,11 +41,11 @@ const criterion = (id: string, subCriteria: number, type = STRAIN) => ({
   id,
   title: id,
   type,
-  subCriteria,
+  subCriteria: { length: subCriteria },
 })
 
-const criteria = (count: number, subCriteria = 0) =>
-  Array.from({ length: count }, (_, i) => criterion(`c${i}`, subCriteria))
+const criteria = (count: number, subCriteria = 0, type = STRAIN) =>
+  Array.from({ length: count }, (_, i) => criterion(`c${i}`, subCriteria, type))
 
 describe('ReportDraftLimitsService', () => {
   let service: ReportDraftLimitsService
@@ -94,7 +95,7 @@ describe('ReportDraftLimitsService', () => {
     criterionFindAll.mockResolvedValue(now.criteria)
     subFindAll.mockResolvedValue(
       now.criteria.flatMap(({ id, subCriteria }) =>
-        Array.from({ length: subCriteria }, (_, i) => ({
+        Array.from(subCriteria, (_, i) => ({
           id: `${id}-${i}`,
           reportCriterionId: id,
         })),
@@ -136,8 +137,8 @@ describe('ReportDraftLimitsService', () => {
   it.each<[string, DraftSize, DraftSize]>([
     [
       'criteria',
-      size({ criteria: criteria(MAX_CRITERIA) }),
-      size({ criteria: criteria(MAX_CRITERIA + 1) }),
+      size({ criteria: criteria(MAX_DRAFT_CRITERIA) }),
+      size({ criteria: criteria(MAX_DRAFT_CRITERIA + 1) }),
     ],
     ['roles', size({ roles: MAX_ROLES }), size({ roles: MAX_ROLES + 1 })],
     [
@@ -156,6 +157,26 @@ describe('ReportDraftLimitsService', () => {
       subs(MAX_SUB_CRITERIA_PER_CRITERION, MAX_SUB_CRITERIA_PER_CRITERION),
       subs(MAX_SUB_CRITERIA_PER_CRITERION, MAX_SUB_CRITERIA_PER_CRITERION + 1),
     ],
+    [
+      'sub-criteria in total',
+      size({ criteria: criteria(10, MAX_TOTAL_SUB_CRITERIA / 10) }),
+      size({
+        criteria: [
+          ...criteria(10, MAX_TOTAL_SUB_CRITERIA / 10),
+          criterion('last', 1),
+        ],
+      }),
+    ],
+    [
+      'personal sub-criteria',
+      size({ criteria: criteria(5, MAX_PERSONAL_SUB_CRITERIA / 5, PERSONAL) }),
+      size({
+        criteria: [
+          ...criteria(5, MAX_PERSONAL_SUB_CRITERIA / 5, PERSONAL),
+          criterion('last', 1, PERSONAL),
+        ],
+      }),
+    ],
   ])('allows a full set of %s and no more', async (_, full, over) => {
     await expect(check(full, size())).resolves.toBeUndefined()
     await expect(check(over, full)).rejects.toThrow(BadRequestException)
@@ -167,5 +188,13 @@ describe('ReportDraftLimitsService', () => {
     ['sub-criteria', subs(MAX_SUB_CRITERIA_PER_CRITERION + 5)],
   ])('allows a batch that does not add to the %s', async (_, unchanged) => {
     await expect(check(unchanged, unchanged)).resolves.toBeUndefined()
+  })
+
+  it('judges each criterion by its own sub-criteria', async () => {
+    const full = MAX_SUB_CRITERIA_PER_CRITERION
+
+    await expect(
+      check(subs(full + 5, 2), subs(full + 5, 1)),
+    ).resolves.toBeUndefined()
   })
 })

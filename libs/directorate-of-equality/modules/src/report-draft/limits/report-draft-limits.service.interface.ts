@@ -7,7 +7,7 @@ export interface DraftSize {
     id: string
     title: string
     type: ReportCriterionTypeEnum
-    subCriteria: number
+    subCriteria: { length: number }
   }[]
   stepsBySubCriterion: Map<string, number>
   roles: number

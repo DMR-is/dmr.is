@@ -655,6 +655,45 @@ describe('ReportDraftService', () => {
     })
   })
 
+  describe('lockOwnedDraft', () => {
+    const draft = {
+      id: REPORT_ID,
+      status: ReportStatusEnum.DRAFT,
+      companyNationalId: COMPANY_NATIONAL_ID,
+    }
+
+    it('returns the draft as read under the lock', async () => {
+      const locked = { ...draft }
+      reportFindOne.mockResolvedValueOnce(draft).mockResolvedValueOnce(locked)
+
+      await expect(service.lockOwnedDraft(PROVIDER_ID, COMPANY)).resolves.toBe(
+        locked,
+      )
+      expect(reportFindOne).toHaveBeenLastCalledWith({
+        where: { id: REPORT_ID },
+        lock: 'UPDATE',
+      })
+    })
+
+    it('409s when the draft was submitted in the meantime', async () => {
+      reportFindOne
+        .mockResolvedValueOnce(draft)
+        .mockResolvedValueOnce({ ...draft, status: ReportStatusEnum.SUBMITTED })
+
+      await expect(
+        service.lockOwnedDraft(PROVIDER_ID, COMPANY),
+      ).rejects.toThrow(ConflictException)
+    })
+
+    it('404s when the draft was deleted in the meantime', async () => {
+      reportFindOne.mockResolvedValueOnce(draft).mockResolvedValueOnce(null)
+
+      await expect(
+        service.lockOwnedDraft(PROVIDER_ID, COMPANY),
+      ).rejects.toThrow(NotFoundException)
+    })
+  })
+
   describe('pruneStaleDrafts', () => {
     it('hard-deletes every stale draft and returns the count', async () => {
       const cutoff = new Date('2026-01-01T00:00:00Z')

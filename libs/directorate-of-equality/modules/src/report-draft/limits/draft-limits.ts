@@ -4,6 +4,12 @@ import {
 } from '../../report-excel/workbook.schema'
 
 /**
+ * Criteria on one draft. More than the workbook's `MAX_CRITERIA`: the
+ * application form lets an employer add personal criteria as needed.
+ */
+export const MAX_DRAFT_CRITERIA = 20
+
+/**
  * Outlier groups on one draft. The workbook has no groups, so unlike the other
  * draft limits this one has no counterpart in `workbook.schema.ts`.
  */

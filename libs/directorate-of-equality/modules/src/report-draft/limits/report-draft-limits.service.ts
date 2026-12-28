@@ -3,24 +3,23 @@ import { InjectModel } from '@nestjs/sequelize'
 
 import {
   collectCapacityIssues,
-  collectSubCriteriaCapacityIssues,
+  collectCriterionCapacityIssues,
+  collectSubCriteriaTotalIssues,
+  countSubCriteria,
 } from '../../report/lib/employee-scores'
 import {
   PayloadIssueBag,
   PayloadIssueScope,
 } from '../../report/lib/parsed-payload-issues'
 import { ReportModel } from '../../report/models/report.model'
-import {
-  ReportCriterionModel,
-  ReportCriterionTypeEnum,
-} from '../../report-criterion/models/report-criterion.model'
+import { ReportCriterionModel } from '../../report-criterion/models/report-criterion.model'
 import { ReportSubCriterionModel } from '../../report-criterion/models/report-sub-criterion.model'
 import { ReportSubCriterionStepModel } from '../../report-criterion/models/report-sub-criterion-step.model'
 import { ReportEmployeeModel } from '../../report-employee/models/report-employee.model'
 import { ReportEmployeeRoleModel } from '../../report-employee/models/report-employee-role.model'
 import { ReportOutlierGroupModel } from '../../report-employee/models/report-outlier-group.model'
 import { MAX_STEPS } from '../../report-excel/workbook.schema'
-import { MAX_OUTLIER_GROUPS } from './draft-limits'
+import { MAX_DRAFT_CRITERIA, MAX_OUTLIER_GROUPS } from './draft-limits'
 import {
   DraftSize,
   IReportDraftLimitsService,
@@ -64,7 +63,7 @@ export class ReportDraftLimitsService implements IReportDraftLimitsService {
         id,
         title,
         type,
-        subCriteria: subsByCriterion.get(id) ?? 0,
+        subCriteria: { length: subsByCriterion.get(id) ?? 0 },
       })),
       stepsBySubCriterion: countBy(steps, (s) => s.reportSubCriterionId),
       roles: await this.roleModel.count({ where }),
@@ -81,28 +80,49 @@ export class ReportDraftLimitsService implements IReportDraftLimitsService {
     const issues = new PayloadIssueBag()
 
     // A count that has not grown is passed as 0, which is within every limit.
-    const grown = (now: number, then: number) => (now > then ? now : 0)
+    const grown = (now: number, then = 0) => (now > then ? now : 0)
     collectCapacityIssues(
       {
-        criteria: {
-          length: grown(after.criteria.length, before.criteria.length),
-        },
+        // Checked below: a draft may have more criteria than a workbook.
+        criteria: [],
         roles: { length: grown(after.roles, before.roles) },
         employees: { length: grown(after.employees, before.employees) },
       },
       issues,
     )
-    if (this.subCriteriaHaveGrown(after, before)) {
-      collectSubCriteriaCapacityIssues(
-        after.criteria.map((c) => ({
-          ...c,
-          subCriteria: { length: c.subCriteria },
-        })),
+    if (
+      grown(after.criteria.length, before.criteria.length) > MAX_DRAFT_CRITERIA
+    ) {
+      issues.add(
+        PayloadIssueScope.CRITERIA,
+        `Að hámarki ${MAX_DRAFT_CRITERIA} viðmið eru leyfð; fjöldi var ${after.criteria.length}`,
+      )
+    }
+
+    const subsBefore = new Map(
+      before.criteria.map((c) => [c.id, c.subCriteria.length]),
+    )
+    for (const criterion of after.criteria) {
+      const length = grown(
+        criterion.subCriteria.length,
+        subsBefore.get(criterion.id),
+      )
+      collectCriterionCapacityIssues(
+        { ...criterion, subCriteria: { length } },
         issues,
       )
     }
+    const subs = countSubCriteria(after.criteria)
+    const previousSubs = countSubCriteria(before.criteria)
+    collectSubCriteriaTotalIssues(
+      {
+        total: grown(subs.total, previousSubs.total),
+        personal: grown(subs.personal, previousSubs.personal),
+      },
+      issues,
+    )
     for (const [id, count] of after.stepsBySubCriterion) {
-      if (grown(count, before.stepsBySubCriterion.get(id) ?? 0) > MAX_STEPS) {
+      if (grown(count, before.stepsBySubCriterion.get(id)) > MAX_STEPS) {
         issues.add(
           PayloadIssueScope.SUB_CRITERIA,
           `Að hámarki ${MAX_STEPS} þrep eru leyfð á hvert undirviðmið; fjöldi var ${count}`,
@@ -119,22 +139,6 @@ export class ReportDraftLimitsService implements IReportDraftLimitsService {
     if (issues.hasIssues) {
       throw new BadRequestException(issues.messages)
     }
-  }
-
-  /** On any one criterion, in total, or among the personal ones. */
-  private subCriteriaHaveGrown(after: DraftSize, before: DraftSize): boolean {
-    const total = ({ criteria }: DraftSize, type?: ReportCriterionTypeEnum) =>
-      criteria
-        .filter((c) => type === undefined || c.type === type)
-        .reduce((sum, c) => sum + c.subCriteria, 0)
-    const previous = new Map(before.criteria.map((c) => [c.id, c.subCriteria]))
-    const { PERSONAL } = ReportCriterionTypeEnum
-
-    return (
-      total(after) > total(before) ||
-      total(after, PERSONAL) > total(before, PERSONAL) ||
-      after.criteria.some((c) => c.subCriteria > (previous.get(c.id) ?? 0))
-    )
   }
 }
 

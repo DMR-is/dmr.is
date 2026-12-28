@@ -1,11 +1,4 @@
-import { Transaction } from 'sequelize'
-
-import {
-  BadRequestException,
-  ConflictException,
-  Inject,
-  Injectable,
-} from '@nestjs/common'
+import { BadRequestException, Inject, Injectable } from '@nestjs/common'
 import { InjectModel } from '@nestjs/sequelize'
 
 import { Logger, LOGGER_PROVIDER } from '@dmr.is/logging'
@@ -64,26 +57,16 @@ export class ReportDraftSubmitService implements IReportDraftSubmitService {
     company: CompanyDto,
     input: SubmitDraftDto,
   ): Promise<CreateReportResponseDto> {
-    const report = await this.reportDraftService.findOwnedDraft(
+    /*
+     * ⚠️ Locked, not just found. Without the lock two submits of the same draft
+     * both ran the whole pipeline and the second failed late, on a unique
+     * constraint, as an error that read like a bad payload. Now it waits for
+     * the first to commit and answers 409.
+     */
+    const report = await this.reportDraftService.lockOwnedDraft(
       providerId,
       company,
     )
-
-    /*
-     * ⚠️ Lock the draft, then check it is still one. Two submits of the same
-     * draft both pass `findOwnedDraft`; without the lock both ran the whole
-     * pipeline and the second failed late, on a unique constraint, as an error
-     * that read like a bad payload. `FOR UPDATE` makes the second wait for the
-     * first to commit and then see it SUBMITTED, which is a 409. The lock
-     * joins the request's CLS transaction (`CLSMiddleware`), so it is held
-     * until the submit commits.
-     */
-    await report.reload({ lock: Transaction.LOCK.UPDATE })
-    if (report.status !== ReportStatusEnum.DRAFT) {
-      throw new ConflictException(
-        `Draft report "${providerId}" has already been submitted`,
-      )
-    }
 
     const isSalary = report.type === ReportTypeEnum.SALARY
 
@@ -314,7 +297,7 @@ export class ReportDraftSubmitService implements IReportDraftSubmitService {
    * shows that employee — so rejecting the submit would be a dead end.
    *
    * Reconciling HERE rather than in `syncDraft` is deliberate: sync is a
-   * chunked protocol (`MAX_EMPLOYEE_COMMANDS`), so any single batch may be one
+   * chunked protocol (`MAX_SYNC_COMMANDS`), so any single batch may be one
    * chunk of a larger edit and the population it would prune against is
    * half-applied. Submit is the one point where the draft is complete, so it is
    * the only place this delete is safe.
