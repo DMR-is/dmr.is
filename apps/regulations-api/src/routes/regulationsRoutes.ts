@@ -20,7 +20,8 @@ import {
   RegulationListItemFull,
 } from '../db/Regulations'
 import { get, set } from '../utils/cache'
-import { cacheControl, loadData, QStr, storeData } from '../utils/misc'
+import { cacheControl, QStr } from '../utils/misc'
+import { sendStoredList } from '../utils/storedList'
 
 import { DAY, SECOND } from '@hugsmidjan/qj/time'
 
@@ -101,22 +102,13 @@ export const regulationsRoutes: FastifyPluginCallback = (
 
   // Use-case: Fetch "gildandi stofnreglugerðir" full text
   // for Ísland.is's general-purpose site search index.
-  fastify.get('/regulations/all/current/full', opts, async (req, res) => {
-    let data = await loadData('backup-json/all-current-full.json')
-    if (!data) {
-      console.info('Fetching data from db')
-      try {
-        data = await getAllRegulations({ full: true })
-      } catch (e) {
-        console.error('unable to get all regulations full', e)
-        return res.status(500).send()
-      }
-      storeData(data, 'backup-json/all-current-full.json')
-    } else {
-      console.info('Returning all-current-full data from file')
-    }
-    return res.send(data)
-  })
+  fastify.get('/regulations/all/current/full', opts, (req, res) =>
+    sendStoredList(res, {
+      path: 'backup-json/all-current-full.json',
+      build: () => getAllRegulations({ full: true }),
+      publicCache: true,
+    }),
+  )
 
   // Use-case Fetch *all* regluations, full text to feed into
   // Reglugerðasafn's special purpose search-engine
@@ -125,46 +117,22 @@ export const regulationsRoutes: FastifyPluginCallback = (
     Object.assign({}, opts, {
       onRequest: fastify.basicAuth,
     }),
-    async function (req, res) {
-      let data = loadData('backup-json/all-extra.json')
-      if (!data) {
-        console.info('Fetching data from db')
-
-        try {
-          data = await getAllRegulations({
-            extra: true,
-            includeRepealed: true,
-          })
-          storeData(data, 'backup-json/all-extra.json')
-        } catch (e) {
-          console.error('unable to get all regulations extra', e)
-          return res.status(500).send()
-        }
-      } else {
-        console.info('Returning all-extra data from file')
-      }
-      return res.send(data)
-    },
+    (req, res) =>
+      sendStoredList(res, {
+        path: 'backup-json/all-extra.json',
+        build: () => getAllRegulations({ extra: true, includeRepealed: true }),
+      }),
   )
 
   // Use-case: Fetch all base regulations with minimal data
   // for Ísland.is's regulation admin editor impacts registration
-  fastify.get('/regulations/all/current/minimal', opts, async (req, res) => {
-    let data = loadData('backup-json/all-current-minimal.json')
-    if (!data) {
-      console.info('Fetching data from db')
-      try {
-        data = await getAllRegulations()
-        storeData(data, 'backup-json/all-current-minimal.json')
-      } catch (e) {
-        console.error('unable to get all regulations current minimal', e)
-        return res.status(500).send()
-      }
-    } else {
-      console.info('Returning all-current-minimal data from file')
-    }
-    return res.send(data)
-  })
+  fastify.get('/regulations/all/current/minimal', opts, (req, res) =>
+    sendStoredList(res, {
+      path: 'backup-json/all-current-minimal.json',
+      build: () => getAllRegulations(),
+      publicCache: true,
+    }),
+  )
 
   /**
    * Use-case: Fetch RegulationOption[] by list of regName[]
