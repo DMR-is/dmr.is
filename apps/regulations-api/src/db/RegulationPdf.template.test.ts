@@ -1,4 +1,4 @@
-import { exec } from 'child_process'
+import { execFile } from 'child_process'
 import { readFileSync, writeFileSync } from 'fs'
 
 import { asDiv } from '@dmr.is/regulations-tools/_cleanup/serverDOM'
@@ -8,7 +8,7 @@ import { makeDraftPdf, makePublishedPdf } from './RegulationPdf'
 
 jest.mock('child_process', () => ({
   ...jest.requireActual('child_process'),
-  exec: jest.fn(),
+  execFile: jest.fn(),
 }))
 jest.mock('./Regulation', () => ({
   fetchModifiedDate: jest.fn(),
@@ -22,7 +22,7 @@ jest.mock('@aws-sdk/client-s3', () => ({
   })),
 }))
 
-const mockExec = exec as unknown as jest.Mock
+const mockExecFile = execFile as unknown as jest.Mock
 const mockGetRegulation = getRegulation as jest.Mock
 const mockFetchModifiedDate = fetchModifiedDate as jest.Mock
 
@@ -59,12 +59,12 @@ describe('regulation PDF template', () => {
   beforeEach(() => {
     rendered = ''
     mockFetchModifiedDate.mockResolvedValue('2020-01-01T08:00:00')
-    mockExec.mockImplementation((command: string, _options, callback) => {
-      const input = /pagedjs-cli (\S+)/.exec(command)?.[1] ?? ''
-      const output = /--output (\S+)/.exec(command)?.[1] ?? ''
-      rendered = readFileSync(input, 'utf8')
-      writeFileSync(output, '%PDF')
-      callback(null, '', '')
+    mockExecFile.mockImplementation((file, args, ...rest) => {
+      if (file === 'pagedjs-cli') {
+        rendered = readFileSync(args[0], 'utf8')
+        writeFileSync(args[args.indexOf('--output') + 1], '%PDF')
+      }
+      rest.pop()(null, '', '')
     })
   })
 

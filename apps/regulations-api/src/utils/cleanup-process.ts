@@ -2,6 +2,8 @@ import { spawn } from 'child_process'
 
 import type { cleanupAllEditorOutputs } from '@dmr.is/regulations-tools/cleanupEditorOutput'
 
+import { createQueue } from './job-queue'
+
 import { SECOND } from '@hugsmidjan/qj/time'
 
 type CleanupInput = Parameters<typeof cleanupAllEditorOutputs>[0]
@@ -12,7 +14,7 @@ const LIMITS = {
   time: 15 * SECOND,
   memoryMb: 1024,
 }
-const MAX_JOBS = 10
+const cleanupQueue = createQueue({ running: 1, waiting: 9 })
 
 // Inline, so the bundle stays a single file and tests can run it from source.
 // The package is external to the bundle, so the process loads it by path.
@@ -80,26 +82,13 @@ const runProcess = (input: CleanupInput, limits: typeof LIMITS) =>
     )
   })
 
-let jobCount = 0
-let lastJob: Promise<unknown> = Promise.resolve()
-
 /**
  * Runs `cleanupAllEditorOutputs` in a separate process, one job at a time.
- * Rejects if the cleanup passes a limit or too many jobs are waiting.
+ * Rejects if the cleanup passes a limit, or with a `QueueFullError` if too many
+ * jobs are waiting.
  */
 export const cleanupInProcess = (
   input: CleanupInput,
   limits: Partial<typeof LIMITS> = {},
-): Promise<CleanupOutput> => {
-  if (jobCount >= MAX_JOBS) {
-    return Promise.reject(new Error('Too many regulation cleanups waiting'))
-  }
-  jobCount++
-  const job = lastJob
-    .then(() => runProcess(input, { ...LIMITS, ...limits }))
-    .finally(() => {
-      jobCount--
-    })
-  lastJob = job.catch(() => undefined)
-  return job
-}
+): Promise<CleanupOutput> =>
+  cleanupQueue(() => runProcess(input, { ...LIMITS, ...limits }))

@@ -13,6 +13,7 @@ import {
   makePublishedPdf,
 } from '../db/RegulationPdf'
 import { get, set } from '../utils/cache'
+import { QueueFullError } from '../utils/job-queue'
 import { cacheControl, Pms, QStr } from '../utils/misc'
 import {
   ISODate,
@@ -66,6 +67,24 @@ const ensureEarlierDate = (maybeEDate?: string): EarlierDate | undefined =>
 
 // ---------------------------------------------------------------------------
 
+/**
+ * The path of a regulation version, such as `0192-2016/d/2020-01-01/diff`. It is
+ * the same for its data and its PDF, and names both in the caches.
+ */
+const getRoutePath = (
+  req: FastifyRequest,
+  params: Pick<RegHandlerOpts<string>, 'name' | 'date' | 'earlierDate'>,
+) =>
+  (req.routeOptions.url ?? '')
+    .replace(/^.*\/regulation\//, '')
+    .replace(/\/pdf$/, '')
+    .replace(
+      /:(name|date|earlierDate)\b/g,
+      (_, param: keyof typeof params) => params[param] ?? '',
+    )
+
+// ---------------------------------------------------------------------------
+
 const handleRequest = async <N extends string = RegQueryName>(
   req: FastifyRequest,
   res: FastifyReply,
@@ -74,7 +93,7 @@ const handleRequest = async <N extends string = RegQueryName>(
     res: FastifyReply,
     opts: RefinedRegHandlerOpts<N>,
     routePath: string,
-  ) => Promise<{ success: boolean; error?: string }>,
+  ) => Promise<{ success: boolean; error?: string; status?: number }>,
 ) => {
   const { name, date, diff, onDate, earlierDate, current = false } = opts
   const dateMissing = 'date' in opts && !date
@@ -104,20 +123,17 @@ const handleRequest = async <N extends string = RegQueryName>(
       onDate,
     }
 
-    // NOTE: Is there a better/cleaner/more robust way to
-    // provide this info?
-    // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-    const routePath = req.url
-      .replace(/^\/api\/v[0-9]+\/regulation\//, '')
-      .split('?')[0]! // remove any potential query strings
-      .replace(/\/+$/, '') // normalize away trailing slashes (ignoreTrailingSlash)
-      .replace(/\/pdf$/, '') // and chop off pdf suffixes, if present
+    const routePath = getRoutePath(req, { name, date, earlierDate })
 
-    const { success, error } = await handler(res, handlerOpts, routePath)
+    const { success, error, status } = await handler(
+      res,
+      handlerOpts,
+      routePath,
+    )
 
     if (!success) {
       return res
-        .code(error ? 500 : 404)
+        .code(status ?? (error ? 500 : 404))
         .send({ error: error || 'Regulation not found!' })
     }
     // The handler has already called `send`. Returning the reply tells Fastify
@@ -227,7 +243,20 @@ const handlePdfRequest = (
 
     // TODO: return 304 when possible for conditional (If-Modified-Since:) request.
 
-    const { fileName, pdfContents, error } = (await job) || {}
+    let result: Awaited<typeof job>
+    try {
+      result = await job
+    } catch (err) {
+      if (err instanceof QueueFullError) {
+        return {
+          success: false,
+          error: 'Too many PDFs in progress',
+          status: 503,
+        }
+      }
+      throw err
+    }
+    const { fileName, pdfContents, error } = result || {}
 
     if (!fileName || !pdfContents) {
       return { success: false, error }
