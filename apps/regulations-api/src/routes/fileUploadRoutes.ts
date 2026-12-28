@@ -40,7 +40,8 @@ export const fileUploadRoutes: FastifyPluginCallback = (
       onRequest: (request, reply, done) => {
         try {
           const uploadType = ensureUploadTypeHeader(request)
-          if (!uploadType) {
+          // The presigned key only gives access to /file-presigned.
+          if (uploadType !== 'draft' && uploadType !== 'publish') {
             throw new Error('Authentication needed')
           }
           const scopeParam = request.query.scope

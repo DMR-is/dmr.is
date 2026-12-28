@@ -154,8 +154,8 @@ describe('POST /api/v1/file-presigned — rootFolder is decided by the ROUTE', (
   it("puts 'presigned' uploads under admin-drafts/ — where getKey would NOT", async () => {
     // THE DIVERGENCE. The route's `!== 'publish'` ternary sends presigned
     // uploads to admin-drafts/. `getKey`'s `=== 'draft'` ternary would send
-    // the identical upload to the bucket root. Both behaviours are live; this
-    // is the one that governs presigned media already in the bucket.
+    // the identical upload to the bucket root. /file-upload rejects the
+    // presigned key, so this is the only one that governs presigned media.
     app = build()
 
     const { res, statusCode } = await presignedKeyFor(

@@ -296,20 +296,6 @@ describe('getKey — rootFolder from the X-APIKey upload type', () => {
     ).toBe('files/foo/barchart.png')
   })
 
-  it("gives 'presigned' uploads no root folder", () => {
-    const getKey = loadGetKey()
-
-    expect(
-      getKey(
-        makeReq(
-          { folder: 'foo' },
-          { 'x-apikey': API_KEYS.FILE_UPLOAD_KEY_PRESIGNED },
-        ),
-        makeFile('barchart.png'),
-      ),
-    ).toBe('files/foo/barchart.png')
-  })
-
   it('gives an unknown API key no root folder', () => {
     const getKey = loadGetKey()
 

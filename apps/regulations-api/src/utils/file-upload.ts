@@ -128,10 +128,13 @@ const detectContentType = async (body: Buffer): Promise<string> => {
   return 'application/octet-stream'
 }
 
-/** multer imposed no size limit of its own. `@fastify/multipart` otherwise
- * defaults `fileSize` to Fastify's 1MB `bodyLimit`, which would start
- * rejecting perfectly ordinary regulation images. */
-const NO_FILE_SIZE_LIMIT = { limits: { fileSize: Infinity } }
+/** `@fastify/multipart` otherwise defaults `fileSize` to Fastify's 1MB
+ * `bodyLimit`, which rejects perfectly ordinary regulation images and scans.
+ * A file over the limit is answered with 413. Form fields other than the file
+ * are not used, so they only need a small `fieldSize`. */
+const MULTIPART_OPTIONS = {
+  limits: { fileSize: 50 * 1024 * 1024, fieldSize: 1024 },
+}
 
 /** The multipart field the upload must arrive under. */
 const FILE_FIELD = 'file'
@@ -155,13 +158,17 @@ export const uploadFileFromRequest = async (
     return undefined
   }
 
-  const part: MultipartFile | undefined = await request.file(NO_FILE_SIZE_LIMIT)
+  const part: MultipartFile | undefined = await request.file(MULTIPART_OPTIONS)
 
   if (!part || part.fieldname !== FILE_FIELD) {
     return undefined
   }
 
   const body = await part.toBuffer()
+  // Never store part of a file.
+  if (part.file.truncated) {
+    throw new request.server.multipartErrors.RequestFileTooLargeError()
+  }
 
   const hash = createHash('md5')
   // NOTE: hashing the latin1 *string* rather than the raw bytes is what the

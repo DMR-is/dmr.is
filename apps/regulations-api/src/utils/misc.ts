@@ -61,13 +61,18 @@ declare const _FileScopeToken__Brand: unique symbol
 /** String that's safe to use as a folder/file name */
 export type FileScopeToken = string & { [_FileScopeToken__Brand]: true }
 
+/** Longer than any scope in use: draft ids are UUIDs, and regulation slugs are
+ * nine characters. */
+const MAX_FILE_SCOPE_LENGTH = 128
+
 export const ensureFileScopeToken = (
   cand: unknown,
 ): FileScopeToken | undefined => {
   if (
     typeof cand === 'string' &&
     cand.length > 1 &&
-    /^[a-z0-9-](?:\.*[a-z0-9-]+)*$/i.test(cand)
+    cand.length <= MAX_FILE_SCOPE_LENGTH &&
+    /^[a-z0-9-]+(?:\.+[a-z0-9-]+)*$/i.test(cand)
   ) {
     return cand as FileScopeToken
   }
