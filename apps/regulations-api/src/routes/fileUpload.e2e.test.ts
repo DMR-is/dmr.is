@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify'
+import { Readable } from 'stream'
 
 /**
  * END-TO-END characterization of `POST /api/v1/file-upload`.
@@ -31,14 +32,15 @@ import type { FastifyInstance } from 'fastify'
  *   Covers: the raw upload's key and byte-identical body, the pasted blob's
  *   `.jpg` location, the literal `undefined` folder segment, RegName
  *   slugification, MEDIA_BUCKET_FOLDER prefixing, the original-bytes content
- *   type on a transformed object, and large-file acceptance.
+ *   type on a transformed object, and large-file acceptance (up to 50MB).
  *
  *   SPECIFIED — the old implementation had no equivalent, so these state what
  *   the new code MUST do rather than what the old code did. Nobody should read
  *   them as historical contract. Covers 400 on a wrong field name and 400 on a
  *   non-multipart body, which are a deliberate behaviour CHANGE: the old
  *   handler's guard was dead code and returned 200 with a `location` ending in
- *   the literal string `undefined`.
+ *   the literal string `undefined`. Also covers the 50MB limit and which keys
+ *   the route accepts.
  *
  * Content-type detection was SPECIFIED until the old sniffing stack could be
  * measured from the yarn cache; it is now CHARACTERIZED. See that block.
@@ -463,7 +465,7 @@ describe('POST /api/v1/file-upload — folder and rootFolder in the returned URL
   })
 })
 
-/** SPECIFIED (the two 400s) and CHARACTERIZED (the large upload) — see the
+/** SPECIFIED (the 400s, the 413s and the presigned key) and CHARACTERIZED (the large upload) — see the
  * per-test comments; this block deliberately mixes the two. */
 describe('POST /api/v1/file-upload — rejections and limits', () => {
   let app: FastifyInstance
@@ -519,9 +521,8 @@ describe('POST /api/v1/file-upload — rejections and limits', () => {
     // So the old path had no size limit at all.
     //
     // `@fastify/multipart` instead defaults `fileSize` to `bodyLimit`, so the
-    // explicit `limits: { fileSize: Infinity }` in file-upload.ts is what
-    // preserves this. Removing it makes exactly this test fail with 413 —
-    // checked, not assumed. Government regulation scans routinely exceed 1MB.
+    // explicit `fileSize` in file-upload.ts is what preserves this. Removing
+    // it makes this test fail with 413. Government regulation scans routinely exceed 1MB.
     app = build()
 
     const big = Buffer.alloc(3 * 1024 * 1024, 7)
@@ -536,6 +537,66 @@ describe('POST /api/v1/file-upload — rejections and limits', () => {
       'https://files.reglugerd.is/admin-drafts/files/foo/big--1dc97192.bin',
     )
     expect(Buffer.compare(uploaded().Body, big)).toBe(0)
+  })
+
+  it('SPECIFIED: accepts a file of exactly 50MB and 413s one byte more', async () => {
+    app = build()
+    const limit = 50 * 1024 * 1024
+
+    const accepted = await upload(app, {
+      filename: 'big.bin',
+      content: Buffer.alloc(limit, 7),
+    })
+    expect(accepted.statusCode).toBe(200)
+    expect(mockUploadCalls).toHaveLength(1)
+
+    const rejected = await upload(app, {
+      filename: 'big.bin',
+      content: Buffer.alloc(limit + 1, 7),
+    })
+    expect(rejected.statusCode).toBe(413)
+    expect(mockUploadCalls).toHaveLength(1)
+  })
+
+  it('SPECIFIED: 413s an oversized file when a chunk ends exactly on the limit', async () => {
+    // `toBuffer()` returns the first 50MB without an error in this case.
+    app = build()
+    const tail = Buffer.from(`\r\n--${BOUNDARY}--\r\n`)
+    const head = multipartBody('file', 'big.bin', Buffer.alloc(0)).subarray(
+      0,
+      -tail.length,
+    )
+
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/v1/file-upload?scope=foo',
+      headers: {
+        'x-apikey': BASE_ENV.FILE_UPLOAD_KEY_DRAFT,
+        'content-type': `multipart/form-data; boundary=${BOUNDARY}`,
+      },
+      payload: Readable.from([
+        head,
+        Buffer.alloc(50 * 1024 * 1024, 7),
+        Buffer.alloc(1024, 7),
+        tail,
+      ]),
+    })
+
+    expect(res.statusCode).toBe(413)
+    expect(mockUploadCalls).toHaveLength(0)
+  })
+
+  it('SPECIFIED: 403s the presigned key, which belongs to /file-presigned', async () => {
+    app = build()
+
+    const res = await upload(app, {
+      filename: 'barchart.png',
+      apiKey: BASE_ENV.FILE_UPLOAD_KEY_PRESIGNED,
+    })
+
+    expect(res.statusCode).toBe(403)
+    expect(res.json().message).toBe('Authentication needed')
+    expect(mockUploadCalls).toHaveLength(0)
   })
 
   it('403s before reading the body when the API key is missing', async () => {

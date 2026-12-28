@@ -169,7 +169,9 @@ download a PDF version.
   - Requires `FILE_UPLOAD_KEY_DRAFT` or `FILE_UPLOAD_KEY_PUBLISH` to be sent via
     a `X-APIKey` header to A) accept/deny upload requests (security) and B) to
     select the appropriate folder to upload the files into. (See
-    `assertUploadType(req)`)
+    `ensureUploadTypeHeader(req)`)
+
+  - Files can be up to 50 MB. Larger ones are answered with `413`.
 
   - `env.FILE_UPLOAD_KEY_DRAFT`  
     is the API key used by the Regulations-admin system on Ísland.is to upload

@@ -112,8 +112,7 @@ export function buildServer(): FastifyInstance {
   // Decorates the request with `file()`, which POST /file-upload calls directly.
   // No `prefix` — the plugin registers no routes of its own, so a prefix was
   // always inert here. No `limits` either: the upload route sets its own
-  // per-call `fileSize` (see `uploadFileFromRequest`), and adding a ceiling
-  // here would be a behaviour change rather than part of this upgrade.
+  // per call (see `uploadFileFromRequest`).
   fastify.register(fastifyMultipart)
   fastify.register(fileUploadRoutes, { prefix: '/api/v1' })
 
