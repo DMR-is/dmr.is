@@ -1,7 +1,7 @@
 import { lookup as dnsLookup } from 'dns'
 import { Agent as HttpAgent } from 'http'
 import { Agent as HttpsAgent } from 'https'
-import { BlockList, isIP, LookupFunction } from 'net'
+import { BlockList, isIP, type LookupFunction } from 'net'
 
 /** Says whether a file may be fetched from an IP address. */
 export type AddressCheck = (address: string) => boolean

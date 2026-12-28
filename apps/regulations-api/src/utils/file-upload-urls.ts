@@ -1,5 +1,6 @@
 /* eslint-disable no-console */
-import fetch, { FetchError, Response } from 'node-fetch'
+import fetch, { FetchError, type Response } from 'node-fetch'
+import type { Readable } from 'stream'
 
 import { RegName, URLString } from '@dmr.is/regulations-tools/types'
 
@@ -10,9 +11,9 @@ import {
   MEDIA_BUCKET_FOLDER,
   OLD_SERVER,
 } from '../constants'
-import { detectContentType, getS3Client } from './file-upload'
+import { detectContentType, getS3Client, MAX_FILE_SIZE } from './file-upload'
 import {
-  AddressCheck,
+  type AddressCheck,
   isAllowedHost,
   isPublicAddress,
   makeCheckedAgent,
@@ -24,16 +25,14 @@ const QUERY_REPLACEMENT = '__q__'
 
 // ---------------------------------------------------------------------------
 
-/** The same limit as `/file-upload` has. */
-const MAX_FILE_SIZE = 50 * 1024 * 1024
-
 const MAX_REDIRECTS = 5
 
 /** How long the copy of one file may take, from the first request until it is
  * stored. The wait for its turn is not counted. */
-const COPY_DEADLINE_MS = 60_000
+const COPY_TIMEOUT_MS = 60_000
 
-/** Each file is held in memory while it is copied. */
+/** For our own hosts, and as many for all other hosts together. Each file is
+ * held in memory while it is copied. */
 const MAX_COPIES_AT_ONCE = 3
 
 /** The file types that are copied from other hosts than our own. */
@@ -51,14 +50,26 @@ const TYPE_DETECTION_BYTES = 64 * 1024
 
 type CopyOptions = {
   isAllowedAddress: AddressCheck
-  /** In milliseconds */
-  deadline: number
+  timeoutMs: number
 }
 
 const DEFAULT_OPTIONS: CopyOptions = {
   isAllowedAddress: isPublicAddress,
-  deadline: COPY_DEADLINE_MS,
+  timeoutMs: COPY_TIMEOUT_MS,
 }
+
+// ---------------------------------------------------------------------------
+
+const hostOf = (url: string) => {
+  try {
+    return new URL(url).host
+  } catch {
+    return undefined
+  }
+}
+
+const logNotCopied = (url: string, reason: string) =>
+  console.error('⚠️  File not copied', { host: hostOf(url), reason })
 
 // ---------------------------------------------------------------------------
 
@@ -92,8 +103,8 @@ const _makeFileKey = (
       .replace(/^\//, '')
 
     return fileKey
-  } catch (error) {
-    !silent && console.error({ error })
+  } catch {
+    !silent && logNotCopied(urlStr, 'INVALID_URL')
     return undefined
   }
 }
@@ -121,17 +132,6 @@ const dedupeUrls = (urls: Array<FileUrlMapping>) => {
 }
 
 // ---------------------------------------------------------------------------
-
-const hostOf = (url: string) => {
-  try {
-    return new URL(url).host
-  } catch {
-    return undefined
-  }
-}
-
-const logNotCopied = (url: string, reason: string) =>
-  console.error('⚠️  File not copied', { host: hostOf(url), reason })
 
 /** Why a link can not be copied, as far as its text tells. */
 const findLinkProblem = (url: string, isAllowedAddress: AddressCheck) => {
@@ -210,74 +210,114 @@ const getReason = (error: unknown) => {
   return error instanceof Error ? error.message : String(error)
 }
 
+/** Follows redirects here and not in `node-fetch`, so that an address which it
+ * can not read is an error that the copy handles. */
+const fetchFile = async (
+  url: string,
+  { isAllowedAddress }: CopyOptions,
+  signal: AbortSignal,
+) => {
+  const agent = makeCheckedAgent(isAllowedAddress)
+  let nextUrl = url
+
+  for (let redirects = 0; redirects <= MAX_REDIRECTS; redirects++) {
+    const res = await fetch(nextUrl, {
+      agent,
+      redirect: 'manual',
+      size: MAX_FILE_SIZE,
+      signal,
+    })
+    // `node-fetch` stops the request, but not the decompression of what has
+    // already arrived.
+    signal.addEventListener('abort', () => (res.body as Readable).destroy())
+
+    const location = res.headers.get('location')
+    if (!location || !fetch.isRedirect(res.status)) {
+      return res
+    }
+    nextUrl = new URL(location, nextUrl).href
+  }
+  throw new Error('TOO_MANY_REDIRECTS')
+}
+
+const fetchAndStore = async (
+  { fileKey, oldUrlFull }: FileUrlMapping,
+  options: CopyOptions,
+  signal: AbortSignal,
+) => {
+  const res = await fetchFile(oldUrlFull, options, signal)
+  if (!res.ok) {
+    throw new Error(`HTTP_${res.status}`)
+  }
+  // The whole file is read before anything is sent, so that a file which is
+  // too large or stops halfway is never stored in part.
+  const Body = await res.buffer()
+  const ContentType = await getContentType(res, Body)
+
+  await getS3Client().send(
+    new PutObjectCommand({
+      Bucket: AWS_BUCKET_NAME,
+      Key: fileKey,
+      ContentType,
+      Body,
+    }),
+    { abortSignal: signal },
+  )
+}
+
 const copyFile = async (fileInfo: FileUrlMapping, options: CopyOptions) => {
   const { fileKey, oldUrlFull } = fileInfo
   const doLog = !!MEDIA_BUCKET_FOLDER || process.env.NODE_ENV !== 'production'
 
   const controller = new AbortController()
   const { signal } = controller
-  let isLate = false
-  const timer = setTimeout(() => {
-    isLate = true
-    controller.abort()
-  }, options.deadline)
+  const timer = setTimeout(() => controller.abort(), options.timeoutMs)
+  // `node-fetch` does not always end a request that is aborted, so the time
+  // limit does not depend on it.
+  const timeout = new Promise<never>((_, reject) => {
+    signal.addEventListener('abort', () => reject(new Error('TOO_SLOW')))
+  })
 
   try {
-    const res = await fetch(oldUrlFull, {
-      agent: makeCheckedAgent(options.isAllowedAddress),
-      follow: MAX_REDIRECTS,
-      size: MAX_FILE_SIZE,
-      signal,
-    })
-    if (!res.ok) {
-      throw new Error(`HTTP_${res.status}`)
-    }
-    // The whole file is read before anything is sent, so that a file which is
-    // too large or stops halfway is never stored in part.
-    const Body = await res.buffer()
-    const ContentType = await getContentType(res, Body)
-
-    await getS3Client().send(
-      new PutObjectCommand({
-        Bucket: AWS_BUCKET_NAME,
-        Key: fileKey,
-        ContentType,
-        Body,
-      }),
-      { abortSignal: signal },
-    )
+    await Promise.race([timeout, fetchAndStore(fileInfo, options, signal)])
     doLog && console.info('🆗 Uploaded', { oldUrl: oldUrlFull, key: fileKey })
   } catch (error) {
-    logNotCopied(oldUrlFull, isLate ? 'TOO_SLOW' : getReason(error))
+    logNotCopied(oldUrlFull, getReason(error))
   } finally {
     clearTimeout(timer)
-    // Closes the connection when the file was not read to the end.
+    // Closes what is still open when the file was not read to the end.
     controller.abort()
   }
 }
 
 // ---------------------------------------------------------------------------
 
-let copiesRunning = 0
-const waitingCopies: Array<() => void> = []
+/** Runs jobs in the order they come, a few at a time. A job must not reject. */
+const makeQueue = (maxRunning: number) => {
+  let running = 0
+  const waiting: Array<() => void> = []
 
-/** Runs the copy when it is its turn. The limit is shared by all requests. */
-const copyInTurn = async (fileInfo: FileUrlMapping, options: CopyOptions) => {
-  if (copiesRunning < MAX_COPIES_AT_ONCE) {
-    copiesRunning++
-  } else {
-    // The copy that finishes hands its place over.
-    await new Promise<void>((resolve) => waitingCopies.push(resolve))
-  }
-  await copyFile(fileInfo, options)
+  return async (job: () => Promise<void>) => {
+    if (running < maxRunning) {
+      running++
+    } else {
+      // The job that finishes hands its place over.
+      await new Promise<void>((resolve) => waiting.push(resolve))
+    }
+    await job()
 
-  const startNext = waitingCopies.shift()
-  if (startNext) {
-    startNext()
-  } else {
-    copiesRunning--
+    const startNext = waiting.shift()
+    if (startNext) {
+      startNext()
+    } else {
+      running--
+    }
   }
 }
+
+// Shared by all requests. Slow files on other hosts do not hold up our own.
+const ownHostQueue = makeQueue(MAX_COPIES_AT_ONCE)
+const otherHostsQueue = makeQueue(MAX_COPIES_AT_ONCE)
 
 /** Resolves when every file has been copied or given up on. Never rejects.
  *
@@ -285,7 +325,15 @@ const copyInTurn = async (fileInfo: FileUrlMapping, options: CopyOptions) => {
 export const _copyFiles = (
   files: ReadonlyArray<FileUrlMapping>,
   options: CopyOptions,
-) => Promise.all(files.map((file) => copyInTurn(file, options)))
+) =>
+  Promise.all(
+    files.map((file) => {
+      const queue = isOnOwnHost(file.oldUrlFull)
+        ? ownHostQueue
+        : otherHostsQueue
+      return queue(() => copyFile(file, options))
+    }),
+  )
 
 export const moveUrlsToFileServer = (
   links: ReadonlyArray<string>,

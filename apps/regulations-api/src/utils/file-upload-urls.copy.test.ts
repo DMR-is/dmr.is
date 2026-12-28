@@ -1,7 +1,7 @@
-import { createServer, RequestListener, Server } from 'http'
-import { AddressInfo } from 'net'
+import { createServer, type RequestListener, type Server } from 'http'
+import type { AddressInfo } from 'net'
 
-import { RegName } from '@dmr.is/regulations-tools/types'
+import type { RegName } from '@dmr.is/regulations-tools/types'
 
 import {
   _copyFiles,
@@ -69,8 +69,8 @@ const serveFile = (body: Buffer, contentType?: string) =>
     res.end(body)
   })
 
-const copy = (urls: Array<string>, deadline = 10_000) => {
-  const options = { isAllowedAddress: () => true, deadline }
+const copy = (urls: Array<string>, timeoutMs = 10_000) => {
+  const options = { isAllowedAddress: () => true, timeoutMs }
   return _copyFiles(
     _fileUrlsMapper(urls, regName, true, options.isAllowedAddress),
     options,
@@ -196,6 +196,28 @@ describe('copying a file from another host', () => {
   })
 })
 
+describe('when connections are reset', () => {
+  it('copies the files that come after', async () => {
+    const host = await serve((req, res) => {
+      if (req.url === '/a.png') {
+        res.end(PNG)
+        return
+      }
+      res.setHeader('content-length', PNG.length + 100)
+      res.write(PNG, () => setTimeout(() => req.socket.resetAndDestroy(), 20))
+    })
+
+    await copy(
+      [1, 2, 3].map((i) => `${host}/reset-${i}.png`),
+      300,
+    )
+    await copy([host + '/a.png'])
+
+    expect(stored).toHaveLength(1)
+    expect(stored[0]?.Key).toContain('/a.png')
+  })
+})
+
 describe('copying a file from our own hosts', () => {
   it.each([
     ['image', PNG, 'image/png'],
@@ -257,6 +279,20 @@ describe('copying many files', () => {
     expect(stored).toHaveLength(10)
   })
 
+  it('copies files from our own hosts while other hosts are slow', async () => {
+    const slow = await serve(() => undefined)
+    mockHosts.oldServer = await serveFile(PDF, 'application/pdf')
+
+    const slowCopies = copy(
+      Array.from({ length: 5 }, (_, i) => `${slow}/${i}.png`),
+      500,
+    )
+    await copy(['/media/a.pdf'])
+
+    expect(stored).toHaveLength(1)
+    await slowCopies
+  })
+
   it('copies the rest when one file is missing', async () => {
     const host = await serve((req, res) => {
       res.statusCode = req.url === '/missing.png' ? 404 : 200
@@ -273,7 +309,7 @@ describe('copying many files', () => {
 
     const mapping = moveUrlsToFileServer([host + '/a.png'], regName, {
       isAllowedAddress: () => true,
-      deadline: 10_000,
+      timeoutMs: 10_000,
     })
 
     expect(stored).toEqual([])

@@ -128,12 +128,15 @@ export const detectContentType = async (body: Buffer): Promise<string> => {
   return 'application/octet-stream'
 }
 
+/** The largest file that is stored, uploaded or copied. */
+export const MAX_FILE_SIZE = 50 * 1024 * 1024
+
 /** `@fastify/multipart` otherwise defaults `fileSize` to Fastify's 1MB
  * `bodyLimit`, which rejects perfectly ordinary regulation images and scans.
  * A file over the limit is answered with 413. Form fields other than the file
  * are not used, so they only need a small `fieldSize`. */
 const MULTIPART_OPTIONS = {
-  limits: { fileSize: 50 * 1024 * 1024, fieldSize: 1024 },
+  limits: { fileSize: MAX_FILE_SIZE, fieldSize: 1024 },
 }
 
 /** The multipart field the upload must arrive under. */
