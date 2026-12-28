@@ -516,24 +516,37 @@ const advertDisplayOptions: sanitizeHtml.IOptions = {
   },
 }
 
-// Pixels in the units that a negative value may have
-const PIXELS: Record<string, number> = {
-  '': 1,
-  px: 1,
-  pt: 1.34,
-  cm: 38,
-  mm: 3.8,
+const TEXT_SIZES = new Set([
+  ...['font', 'font-size', 'line-height', 'letter-spacing', 'word-spacing'],
+])
+
+// About how many pixels a unit is in an advert, which is some 800 pixels wide
+// prettier-ignore
+const PIXELS: Record<string, number | undefined> = {
+  '': 1, px: 1, pt: 4 / 3, pc: 16, in: 96, cm: 38, mm: 3.8,
+  em: 16, rem: 16, ex: 8, ch: 8, '%': 8, fr: 1,
 }
+// For text a percentage is of the font size, and a bare number a multiple
+const TEXT_PIXELS: typeof PIXELS = { ...PIXELS, '': 0, '%': 0.16 }
 
 /**
- * Whether a style value leaves its element about where it is: a hanging indent
- * is negative, but not by much, and no size has five digits.
+ * Whether a style value leaves its element about where it is. Hanging indents
+ * are negative, but not by much, and no text or element is enormous. Numbers
+ * are read as CSS reads them: `0-15px` is two.
  */
-const staysInPlace = (value: string) =>
-  !/(?:^|[\s(,])\d{5}/.test(value) &&
-  [...value.matchAll(/(?:^|\s)-([\d.]+)([a-z%]*)/gi)].every(
-    ([, amount, unit]) => Number(amount) * PIXELS[unit.toLowerCase()] <= 100,
-  )
+const staysInPlace = (property: string, value: string) => {
+  const isText = TEXT_SIZES.has(property)
+  const numbers = value
+    .replace(/#\w+|\w+\([^)]*\)/g, ' ')
+    .matchAll(/(?<![a-z_])([-+]?\d*\.?\d+)([a-z%]*)/gi)
+
+  return [...numbers].every(([, amount, unit]) => {
+    const pixels = (isText ? TEXT_PIXELS : PIXELS)[unit.toLowerCase()]
+    if (pixels === undefined) return false
+    const size = Number(amount) * pixels
+    return size >= -150 && size <= (isText ? 150 : 10000)
+  })
+}
 
 const advertAttributes = [
   ...['class', 'title', 'lang', 'dir', 'style'],

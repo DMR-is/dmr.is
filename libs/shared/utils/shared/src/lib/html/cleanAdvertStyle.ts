@@ -7,18 +7,19 @@ import { PLAIN_VALUE, STYLE_PROPERTIES } from './sanitizeAdvertPdfHtml'
  */
 export const cleanAdvertStyle = (
   style: string,
-  isAllowed: (value: string) => boolean = () => true,
+  isAllowed: (property: string, value: string) => boolean = () => true,
 ): string =>
   style
     .split(';')
     .map((declaration) => {
       const colon = declaration.indexOf(':')
-      const property = declaration.slice(0, colon).toLowerCase()
+      const name = declaration.slice(0, colon).toLowerCase()
+      const property = name.trim()
       const value = declaration.slice(colon + 1)
-      return STYLE_PROPERTIES.has(property.trim()) &&
+      return STYLE_PROPERTIES.has(property) &&
         PLAIN_VALUE.test(value.trim()) &&
-        isAllowed(value)
-        ? `${property}:${value}`
+        isAllowed(property, value)
+        ? `${name}:${value}`
         : ''
     })
     .filter(Boolean)
