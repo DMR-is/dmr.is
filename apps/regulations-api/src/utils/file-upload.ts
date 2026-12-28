@@ -95,7 +95,7 @@ export const toTransformedKey = (key: string) => key.replace(/\.png$/, '.jpg')
 
 let s3Client: S3Client | undefined
 
-const getS3Client = () => {
+export const getS3Client = () => {
   if (!s3Client) {
     s3Client = new S3Client({ region: AWS_REGION_NAME })
   }
@@ -117,7 +117,7 @@ const getS3Client = () => {
  * keeps non-SVG XML on the old stack's answer too. Verified against
  * `file-type@3.9.0` + `is-svg@2.1.0` from the Yarn cache: identical output on
  * every case tried. */
-const detectContentType = async (body: Buffer): Promise<string> => {
+export const detectContentType = async (body: Buffer): Promise<string> => {
   const type = await fileTypeFromBuffer(body)
   if (type && type.mime !== 'application/xml') {
     return type.mime
