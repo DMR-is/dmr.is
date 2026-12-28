@@ -10,9 +10,9 @@ export const dynamic = 'force-dynamic'
 export default async function RedirectToFirstPublication({
   params,
 }: {
-  params: { publicationNumber: string }
+  params: Promise<{ publicationNumber: string }>
 }) {
-  const { publicationNumber } = params
+  const { publicationNumber } = await params
 
   // If it's a UUID, look up the publication and redirect to publication number URL
   if (isUUID(publicationNumber)) {
@@ -25,6 +25,11 @@ export default async function RedirectToFirstPublication({
       )
     } catch (error) {
       // UUID format but publication not found
+      return notFound()
+    }
+
+    // Publication number is undefined if not published yet
+    if (!publication.advert.publicationNumber) {
       return notFound()
     }
 
