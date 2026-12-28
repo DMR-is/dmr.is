@@ -20,6 +20,7 @@ import {
   retryAsync,
 } from '@dmr.is/utils-server/serverUtils'
 import { simpleSanitize } from '@dmr.is/utils-shared/html/cleanLegacyHtml'
+import { escapeHtml } from '@dmr.is/utils-shared/html/escapeHtml'
 
 import {
   ApplicationCaller,
@@ -30,6 +31,11 @@ import { IUtilityService } from '../utility/utility.service.interface'
 import { pdfCss } from './pdf.css'
 import { IPdfService, IssuePdfAdvertInput } from './pdf.service.interface'
 import { advertPdfTemplate } from './pdf-advert-template'
+import {
+  getAdvertImageHosts,
+  getUrlHost,
+  isAdvertPdfRequest,
+} from './pdf-requests'
 import { getBrowser } from './puppetBrowser'
 
 const LOGGING_CATEGORY = 'pdf-service'
@@ -427,7 +433,7 @@ export class PdfService implements OnModuleDestroy, IPdfService {
           simpleSanitize(addition.content as HTMLText)
             ? `
             <section class="appendix">
-              <h2 class="appendix__title">${addition.title}</h2>
+              <h2 class="appendix__title">${escapeHtml(addition.title)}</h2>
               <div class="appendix__text">
                 ${simpleSanitize(addition.content as HTMLText)}
               </div>
@@ -456,6 +462,42 @@ export class PdfService implements OnModuleDestroy, IPdfService {
     return ResultWrapper.ok(pdf)
   }
 
+  /**
+   * An advert needs its own markup and its images, nothing else. The
+   * `page.evaluate` calls below still run with JavaScript off in the page.
+   */
+  private async limitPageToAdvert(page: Page): Promise<void> {
+    const imageHosts = getAdvertImageHosts()
+
+    await page.setJavaScriptEnabled(false)
+    await page.setRequestInterception(true)
+
+    // A redirect comes through here again, with its new address.
+    page.on('request', (request) => {
+      const url = request.url()
+      const resourceType = request.resourceType()
+      const allowed = isAdvertPdfRequest({ url, resourceType }, imageHosts)
+
+      if (!allowed) {
+        this.logger.warn('PDF page skipped a request', {
+          category: LOGGING_CATEGORY,
+          host: getUrlHost(url),
+          resourceType,
+        })
+      }
+
+      // The page can be gone by now. Nothing waits for this promise, so an
+      // error left here would stop the process.
+      const handled = allowed ? request.continue() : request.abort()
+      handled.catch((error) => {
+        this.logger.warn('Could not answer a request from a PDF page', {
+          category: LOGGING_CATEGORY,
+          error,
+        })
+      })
+    })
+  }
+
   @LogAndHandle({ logArgs: false })
   private async generatePdfFromHtml(
     htmlContent: string,
@@ -478,6 +520,7 @@ export class PdfService implements OnModuleDestroy, IPdfService {
         page.setDefaultTimeout(60000)
         page.setDefaultNavigationTimeout(60000)
         await page.setUserAgent(CHROME_USER_AGENT)
+        await this.limitPageToAdvert(page)
 
         await page.setContent(htmlContent, { waitUntil: 'networkidle0' })
         await page.addStyleTag({ content: pdfCss })
@@ -700,7 +743,7 @@ export class PdfService implements OnModuleDestroy, IPdfService {
       signature: activeCase.signature.html,
       subSignature:
         activeCase.publishedAt && activeCase.advertDepartment.title
-          ? `<div class="sub_signature">${activeCase.advertDepartment.title} - Útgáfudagur: ${formatAnyDate(activeCase.publishedAt)}</div>`
+          ? `<div class="sub_signature">${escapeHtml(activeCase.advertDepartment.title)} - Útgáfudagur: ${formatAnyDate(activeCase.publishedAt)}</div>`
           : undefined,
       correction: correctionDate
         ? `<div class="correction"><p>Leiðrétt skjal: ${formatAnyDate(correctionDate)}</p></div>`
@@ -719,7 +762,7 @@ export class PdfService implements OnModuleDestroy, IPdfService {
 
     const header =
       activeCase.publicationNumber && activeCase.signature.signatureDate
-        ? `<span style="font-family:'Times New Roman', serif;">Nr. ${activeCase.publicationNumber}</span>${activeCase.hideSignatureDate ? '' : `<span style="font-family:'Times New Roman', serif;">${formatAnyDate(newest)}</span>`}`
+        ? `<span style="font-family:'Times New Roman', serif;">Nr. ${escapeHtml(activeCase.publicationNumber)}</span>${activeCase.hideSignatureDate ? '' : `<span style="font-family:'Times New Roman', serif;">${formatAnyDate(newest)}</span>`}`
         : ''
 
     if (activeCase.hideSignatureDate) {

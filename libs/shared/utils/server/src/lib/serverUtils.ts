@@ -37,6 +37,7 @@ import {
 } from '@dmr.is/shared-dto'
 import { ResultWrapper } from '@dmr.is/types'
 import { simpleSanitize } from '@dmr.is/utils-shared/html/cleanLegacyHtml'
+import { escapeHtml } from '@dmr.is/utils-shared/html/escapeHtml'
 
 import {
   templateAuglysing,
@@ -510,7 +511,7 @@ export const handlePdfAdditions = (additionArray: CaseAddition[]) => {
       return cleanHtml
         ? `
         <section class="appendix">
-          <h2 class="appendix__title">${addition.title}</h2>
+          <h2 class="appendix__title">${escapeHtml(addition.title)}</h2>
           <div class="appendix__text">
             ${cleanHtml}
           </div>
@@ -581,10 +582,10 @@ const memberTemplate = (member: ApplicationSignatureMember) => {
     marginBottom: member?.below ? '0' : '1.5em',
   }
 
-  const name = member?.name ?? ''
-  const above = member?.above ?? ''
-  const after = member?.after ?? ''
-  const below = member?.below ?? ''
+  const name = escapeHtml(member?.name)
+  const above = escapeHtml(member?.above)
+  const after = escapeHtml(member?.after)
+  const below = escapeHtml(member?.below)
 
   const aboveMarkup = above
     ? `<p style="margin-bottom: 0;" align="center">${above}</p>`
@@ -621,6 +622,10 @@ const signatureRecordTemplate = (record: ApplicationSignatureRecord) => {
       })
     : ''
 
+  const institution = record.institution.endsWith(',')
+    ? record.institution
+    : record.institution + ','
+
   const chairmanMarkup = record.chairman
     ? `<div style="margin-bottom: 1.5em;">${memberTemplate(
         record.chairman,
@@ -632,11 +637,9 @@ const signatureRecordTemplate = (record: ApplicationSignatureRecord) => {
 
   return `
       <div class="signature" style="margin-bottom: 3em;">
-        <p align="center"><em>${
-          record.institution.endsWith(',')
-            ? record.institution
-            : record.institution + ','
-        } <span class="signature__date">${formattedDate}</span></em></p>
+        <p align="center"><em>${escapeHtml(
+          institution,
+        )} <span class="signature__date">${formattedDate}</span></em></p>
         ${chairmanMarkup}
         <div style="display: ${styleObject.display}; grid-template-columns: ${
           styleObject.gridTemplateColumns

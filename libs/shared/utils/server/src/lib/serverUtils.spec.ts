@@ -1,4 +1,8 @@
-import { getHtmlTextLength } from './serverUtils'
+import {
+  applicationSignatureTemplate,
+  getHtmlTextLength,
+  handlePdfAdditions,
+} from './serverUtils'
 
 /**
  * Characterization tests for `getHtmlTextLength`.
@@ -142,5 +146,50 @@ describe('getHtmlTextLength', () => {
     it('preserves a newline between blocks', () => {
       expect(getHtmlTextLength('<p>a</p>\n<p>b</p>')).toBe(3)
     })
+  })
+})
+
+describe('handlePdfAdditions', () => {
+  it('shows the title of an addition as text', () => {
+    const html = handlePdfAdditions([
+      {
+        id: '1',
+        title: 'Viðauki A & B < C',
+        html: '<p>Texti</p>',
+        order: 1,
+      },
+    ])
+
+    expect(html).toContain(
+      '<h2 class="appendix__title">Viðauki A &amp; B &lt; C</h2>',
+    )
+    expect(html).toContain('<p>Texti</p>')
+  })
+})
+
+describe('applicationSignatureTemplate', () => {
+  const record = {
+    institution: 'Mennta- & barnamálaráðuneytið',
+    signatureDate: '2026-03-02',
+    members: [
+      { name: 'Jón & Co.', above: 'F.h. A & B', after: '<1>', below: 'C & D' },
+    ],
+  }
+
+  it('shows every text of a signature as text', () => {
+    const html = applicationSignatureTemplate([record])
+
+    expect(html).toContain('Mennta- &amp; barnamálaráðuneytið, <span')
+    expect(html).toContain('F.h. A &amp; B')
+    expect(html).toContain('<strong>Jón &amp; Co.</strong> &lt;1&gt;')
+    expect(html).toContain('C &amp; D')
+  })
+
+  it('adds one comma after the institution', () => {
+    const html = applicationSignatureTemplate([
+      { ...record, institution: 'Ráðuneyti A & B,' },
+    ])
+
+    expect(html).toContain('Ráðuneyti A &amp; B, <span')
   })
 })
