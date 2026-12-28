@@ -14,7 +14,8 @@ const LIMITS = {
   time: 15 * SECOND,
   memoryMb: 1024,
 }
-const cleanupQueue = createQueue({ running: 1, waiting: 9 })
+// Holds as many drafts as the render queue does.
+const cleanupQueue = createQueue({ running: 1, waiting: 11 })
 
 // Inline, so the bundle stays a single file and tests can run it from source.
 // The package is external to the bundle, so the process loads it by path.

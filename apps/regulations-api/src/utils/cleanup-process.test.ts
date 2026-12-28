@@ -81,12 +81,12 @@ describe('cleanupInProcess', () => {
   }, 30_000)
 
   it('rejects when too many jobs are waiting, and recovers', async () => {
-    const jobs = Array.from({ length: 11 }, () =>
+    const jobs = Array.from({ length: 13 }, () =>
       cleanupInProcess(small, { time: 1 }),
     )
     const results = await Promise.allSettled(jobs)
 
-    expect(String((results[10] as PromiseRejectedResult).reason)).toContain(
+    expect(String((results[12] as PromiseRejectedResult).reason)).toContain(
       'Too many',
     )
     await expect(cleanupInProcess(small)).resolves.toBeDefined()
