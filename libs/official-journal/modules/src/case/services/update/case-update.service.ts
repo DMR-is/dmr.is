@@ -1127,10 +1127,16 @@ export class CaseUpdateService implements ICaseUpdateService {
     const { applicationId } = caseLookup
     if (applicationId) {
       // The application lives on island.is and cannot be rolled back, so it is
-      // updated only once the text is committed. Sequelize awaits this hook, and
-      // an error thrown here would fail a save that already stands.
+      // updated after the commit. Sequelize awaits this hook, and an error
+      // thrown here would fail a save that already stands.
       transaction?.afterCommit(async () => {
         try {
+          // The hook also runs when the commit fails. A newer save has its own.
+          const saved = await this.caseModel.findByPk(caseId, {
+            attributes: ['html'],
+          })
+          if (saved?.html !== body.advertHtml) return
+
           ResultWrapper.unwrap(
             await this.applicationService.updateApplication(applicationId, {
               answers: {

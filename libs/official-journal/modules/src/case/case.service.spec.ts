@@ -469,7 +469,7 @@ describe('CaseService', () => {
         description: 'Heiti lagfært',
       } as never)
 
-    it('runs every read and write in one transaction', async () => {
+    it('reads the case and saves all three in one transaction', async () => {
       const { result } = await correct()
 
       expect(result.ok).toBe(true)

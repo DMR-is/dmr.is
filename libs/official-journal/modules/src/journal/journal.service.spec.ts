@@ -64,6 +64,7 @@ describe('JournalService stored adverts', () => {
     error: jest.fn(),
     debug: jest.fn(),
   }
+  const sequelize = { transaction: jest.fn() }
   const cache = { stores: [], get: jest.fn(), set: jest.fn(), del: jest.fn() }
   const service = new (JournalService as unknown as new (
     ...args: Array<unknown>
@@ -81,6 +82,8 @@ describe('JournalService stored adverts', () => {
     {},
     {},
     { findOne: jest.fn().mockResolvedValue({ id: 'status-1' }) },
+    {},
+    sequelize,
   )
 
   beforeEach(() => {
@@ -158,6 +161,7 @@ describe('JournalService stored adverts', () => {
         afterCommit.push(hook)
       },
     }
+    const savepoint = { parent: transaction }
     const commit = async () => {
       for (const hook of afterCommit) await hook()
     }
@@ -167,6 +171,9 @@ describe('JournalService stored adverts', () => {
       afterCommit = []
       cache.get.mockResolvedValue(undefined)
       cache.del.mockResolvedValue(true)
+      sequelize.transaction.mockImplementation((_options, work) =>
+        work(savepoint),
+      )
       advertModel.update.mockResolvedValue([1])
     })
 
@@ -192,8 +199,9 @@ describe('JournalService stored adverts', () => {
       )
     })
 
-    it('rewrites a legacy advert in the given transaction', async () => {
-      // Another connection would wait for the row this transaction has locked.
+    it('rewrites a legacy advert in a savepoint of the given transaction', async () => {
+      // Another connection would wait for the row this transaction has locked,
+      // and an error outside a savepoint would fail the whole transaction.
       advertModel.findByPk.mockResolvedValue({
         ...storedAdvert,
         isLegacy: true,
@@ -208,7 +216,11 @@ describe('JournalService stored adverts', () => {
       expect(advertModel.update).toHaveBeenCalledTimes(2)
       expect(advertModel.update).toHaveBeenLastCalledWith(
         expect.objectContaining({ isLegacy: false }),
-        { where: { id: ADVERT_ID }, transaction },
+        { where: { id: ADVERT_ID }, transaction: savepoint },
+      )
+      expect(sequelize.transaction).toHaveBeenCalledWith(
+        { transaction },
+        expect.any(Function),
       )
     })
 

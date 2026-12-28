@@ -912,18 +912,27 @@ export class JournalService implements IJournalService {
         html = (await Promise.race([cleaningPromise, timeoutPromise])) as string
 
         const now = new Date()
-        await this.advertModel.update(
-          {
-            documentHtml: html,
-            documentHtmlLegacy: advert.documentHtml,
-            updatedAt: now.toISOString(),
-            isLegacy: false,
-          },
-          {
-            where: { id },
-            transaction,
-          },
-        )
+        const storeCleaned = (transaction?: Transaction) =>
+          this.advertModel.update(
+            {
+              documentHtml: html,
+              documentHtmlLegacy: advert.documentHtml,
+              updatedAt: now.toISOString(),
+              isLegacy: false,
+            },
+            {
+              where: { id },
+              transaction,
+            },
+          )
+
+        // A failure here is only logged, so it gets a savepoint: Postgres would
+        // otherwise refuse everything that follows in the caller's transaction.
+        if (transaction) {
+          await this.sequelize.transaction({ transaction }, storeCleaned)
+        } else {
+          await storeCleaned()
+        }
       } catch (e) {
         this.logger.error("Dirty clean failed for advert's HTML", {
           category: LOGGING_CATEGORY,

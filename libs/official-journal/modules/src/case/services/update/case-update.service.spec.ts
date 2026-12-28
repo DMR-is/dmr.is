@@ -239,7 +239,10 @@ describe('CaseUpdateService.updateAdvert', () => {
     const storedCase = {
       id: CASE_ID,
       applicationId: 'application-1' as string | null,
-      update: jest.fn().mockResolvedValue(undefined),
+      html: '<p>Eldri texti</p>',
+      update: jest.fn().mockImplementation(async ({ html }) => {
+        storedCase.html = html
+      }),
     }
     context.caseModel.findByPk.mockResolvedValue(storedCase)
     context.applicationService.updateApplication.mockResolvedValue(
@@ -284,6 +287,18 @@ describe('CaseUpdateService.updateAdvert', () => {
       'application-1',
       APPLICATION_UPDATE,
     )
+  })
+
+  it('leaves the application alone when the commit fails', async () => {
+    // Sequelize runs the hooks after a failed commit too.
+    const { service, transaction, applicationService, storedCase, commit } =
+      await setupAdvert()
+
+    await service.updateAdvert(CASE_ID, { advertHtml: HTML }, transaction)
+    storedCase.html = '<p>Eldri texti</p>'
+    await commit()
+
+    expect(applicationService.updateApplication).not.toHaveBeenCalled()
   })
 
   it('leaves the application alone when the text cannot be saved', async () => {
