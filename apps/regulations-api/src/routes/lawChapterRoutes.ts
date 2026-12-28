@@ -4,12 +4,13 @@ import { FastifyPluginCallback } from 'fastify'
 import { getLawChapterList, getLawChapterTree } from '../db/LawChapter'
 import { get, set } from '../utils/cache'
 import { cacheControl, QStr } from '../utils/misc'
-import { LawChapter, LawChapterSlug, LawChapterTree } from './types'
+import { LawChapter, LawChapterTree } from './types'
 
 import { DAY, SECOND } from '@hugsmidjan/qj/time'
 
 const LAWCHAPTER_TTL = 24
 const LAWCHAPTER_REDIS_TTL = 1 * (DAY / SECOND)
+const LAWCHAPTER_LIST_KEY = 'lawchapters:all'
 
 export const lawChapterRoutes: FastifyPluginCallback = (
   fastify,
@@ -25,29 +26,32 @@ export const lawChapterRoutes: FastifyPluginCallback = (
     const { redis } = fastify
 
     const slugs = req.query.slugs
-      ? (req.query.slugs.split(',') as Array<LawChapterSlug>)
+      ? new Set(req.query.slugs.split(','))
       : undefined
 
-    const cacheKey = `lawchapters-${req.query.slugs ?? 'noslugs'}`
+    const cached = await get<Array<LawChapter> | null>(
+      redis,
+      LAWCHAPTER_LIST_KEY,
+    )
 
-    const cached = await get<Array<LawChapter> | null>(redis, cacheKey)
-
-    let lawChapters
+    let lawChapters: Array<LawChapter>
 
     if (cached) {
       lawChapters = cached
     } else {
       try {
-        lawChapters = await getLawChapterList(slugs)
+        lawChapters = await getLawChapterList()
       } catch (e) {
-        console.error('unable to get law chapters', slugs, e)
+        console.error('unable to get law chapters', e)
         return res.status(500).send()
       }
-      set(redis, cacheKey, lawChapters, LAWCHAPTER_REDIS_TTL)
+      if (lawChapters.length > 0) {
+        set(redis, LAWCHAPTER_LIST_KEY, lawChapters, LAWCHAPTER_REDIS_TTL)
+      }
     }
 
     cacheControl(res, LAWCHAPTER_TTL)
-    return res.send(lawChapters)
+    return res.send(lawChapters.filter(({ slug }) => !slugs || slugs.has(slug)))
   })
 
   /**

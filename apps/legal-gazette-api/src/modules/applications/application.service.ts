@@ -13,6 +13,7 @@ import {
 import { InjectModel } from '@nestjs/sequelize'
 
 import { type DMRUser } from '@dmr.is/island-auth-nest/dmrUser'
+import { sanitizeLegalGazetteHtml } from '@dmr.is/legal-gazette-html/sanitize/sanitizeLegalGazetteHtml'
 import {
   ApplicationTypeEnum,
   commonApplicationAnswersRefined,
@@ -230,6 +231,17 @@ export class ApplicationService implements IApplicationService {
       type: application.applicationType,
       answers: mergedAnswers,
     })
+
+    // The form sends the advert text as HTML or as base64 of it. Both are stored
+    // as the same clean HTML that createAdvert stores.
+    if (
+      validatedMerged.type === ApplicationTypeEnum.COMMON &&
+      validatedMerged.answers?.fields?.html
+    ) {
+      validatedMerged.answers.fields.html = sanitizeLegalGazetteHtml(
+        validatedMerged.answers.fields.html,
+      )
+    }
 
     await application.update({
       currentStep: body.currentStep ?? application.currentStep,

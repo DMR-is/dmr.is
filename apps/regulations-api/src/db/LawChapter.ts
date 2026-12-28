@@ -1,7 +1,7 @@
-import { Op, QueryTypes } from 'sequelize'
+import { QueryTypes } from 'sequelize'
 
 import { DB_LawChapter } from '../models'
-import { LawChapter, LawChapterSlug, LawChapterTree } from '../routes/types'
+import { LawChapter, LawChapterTree } from '../routes/types'
 import { db } from '../utils/sequelize'
 
 export async function getLawChapterTree(): Promise<LawChapterTree> {
@@ -33,15 +33,8 @@ export async function getLawChapterTree(): Promise<LawChapterTree> {
   return Object.values(parents)
 }
 
-export async function getLawChapterList(
-  slugs?: Array<LawChapterSlug>,
-): Promise<Array<LawChapter>> {
+export async function getLawChapterList(): Promise<Array<LawChapter>> {
   const rawLawChapters = await DB_LawChapter.findAll({
-    where: slugs
-      ? {
-          slug: { [Op.in]: slugs },
-        }
-      : undefined,
     order: [['slug', 'ASC']],
   })
 

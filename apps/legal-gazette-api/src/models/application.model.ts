@@ -9,6 +9,7 @@ import {
   Scopes,
 } from 'sequelize-typescript'
 
+import { readStoredAdvertHtml } from '@dmr.is/legal-gazette-html/sanitize/readStoredAdvertHtml'
 import {
   ApplicationTypeEnum,
   CommonApplicationAnswers,
@@ -55,6 +56,20 @@ export type ApplicationAnswers<
   [ApplicationTypeEnum.RECALL_BANKRUPTCY]: RecallBankruptcyApplicationAnswers
   [ApplicationTypeEnum.RECALL_DECEASED]: RecallDeceasedApplicationAnswers
 }[T]
+
+/** The answers with the advert text of a common application as HTML. */
+const readStoredAnswers = (model: ApplicationModel): ApplicationAnswers => {
+  const answers = { ...model.answers }
+  if (model.applicationType !== ApplicationTypeEnum.COMMON) return answers
+
+  const { fields } = answers as CommonApplicationAnswers
+  if (!fields?.html) return answers
+
+  return {
+    ...answers,
+    fields: { ...fields, html: readStoredAdvertHtml(fields.html) },
+  } as CommonApplicationAnswers
+}
 
 type BaseApplicationAttributes = {
   caseId: string
@@ -272,7 +287,7 @@ export class ApplicationModel extends ParanoidModel<
   ): ApplicationDetailedDto {
     return {
       ...this.fromModel(model),
-      answers: { ...model.answers },
+      answers: readStoredAnswers(model),
     }
   }
 

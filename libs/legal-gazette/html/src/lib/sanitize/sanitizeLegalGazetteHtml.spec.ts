@@ -212,6 +212,32 @@ describe('sanitizeLegalGazetteHtml', () => {
     })
   })
 
+  describe('HTML sent as base64', () => {
+    const base64 = (text: string) => Buffer.from(text).toString('base64')
+
+    it.each(EDITOR_SAMPLES)('stores it as if sent plain: %s', (sample) => {
+      expect(sanitizeLegalGazetteHtml(base64(sample))).toBe(
+        sanitizeLegalGazetteHtml(sample),
+      )
+    })
+
+    it('keeps Icelandic letters', () => {
+      expect(
+        sanitizeLegalGazetteHtml(base64('<p>Þrotabú á Ísafirði</p>')),
+      ).toBe('<p>Þrotabú á Ísafirði</p>')
+    })
+
+    it.each([
+      ['a word that is also valid base64', 'Test'],
+      ['a longer word that is also valid base64', 'Uppbodid'],
+      ['digits', '12345678'],
+      ['base64 of text without markup', base64('Uppboð fer fram')],
+      ['base64 of something that is not text', '/9j/4AAQSkZJRgABPHA+'],
+    ])('keeps %s as typed', (_label, text) => {
+      expect(sanitizeLegalGazetteHtml(text)).toBe(text)
+    })
+  })
+
   describe('editor output', () => {
     it.each(EDITOR_SAMPLES)('keeps what the editor saves: %s', (sample) => {
       const saved = roundTrip(sample)

@@ -464,6 +464,19 @@ describe('PriceCalculatorService - getEstimatedPriceForApplication', () => {
     ).resolves.toBe(3000)
   })
 
+  it('estimates a body stored as base64 the same as one stored as HTML', async () => {
+    const body = '<p>Heiti eignar: A</p><p>Heiti eignar: B</p>'
+    givenApplication(
+      TypeIdEnum.FORECLOSURE,
+      Buffer.from(body).toString('base64'),
+      body,
+    )
+
+    await expect(
+      service.getEstimatedPriceForApplication('application-1'),
+    ).resolves.toBe(3000)
+  })
+
   it('estimates the flat fee for other types', async () => {
     givenApplication('type-123', '<p>Heiti eignar: A</p><p>Heiti eignar: B</p>')
 

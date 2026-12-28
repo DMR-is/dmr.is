@@ -427,6 +427,67 @@ describe('ApplicationService - Status Validation', () => {
     })
   })
 
+  describe('updateApplication - Advert HTML', () => {
+    const HTML = '<p align="center">Þrotabú</p>'
+    const STORED = '<p style="text-align:center">Þrotabú</p>'
+    const base64 = (text: string) => Buffer.from(text).toString('base64')
+
+    const saveDraft = async (
+      stored: Record<string, unknown>,
+      incoming: Record<string, unknown>,
+      applicationType = ApplicationTypeEnum.COMMON,
+    ) => {
+      const draft = createMockApplication({ applicationType, answers: stored })
+      applicationModel.findByPkOrThrow.mockResolvedValue(draft)
+      await service.updateApplication('app-123', { answers: incoming })
+      return (draft.update as jest.Mock).mock.calls[0][0].answers
+    }
+
+    it.each([
+      ['HTML', HTML],
+      ['base64 of HTML', base64(HTML)],
+    ])('stores %s as the same clean HTML', async (_label, html) => {
+      const answers = await saveDraft({}, { fields: { html } })
+
+      expect(answers.fields.html).toBe(STORED)
+    })
+
+    it('stores text that only looks like base64 as typed', async () => {
+      const answers = await saveDraft({}, { fields: { html: 'Test' } })
+
+      expect(answers.fields.html).toBe('Test')
+    })
+
+    it('stores HTML already in the draft as clean HTML when another field is saved', async () => {
+      const answers = await saveDraft(
+        { fields: { html: base64(HTML) } },
+        { fields: { caption: 'Yfirskrift' } },
+      )
+
+      expect(answers.fields).toEqual({ caption: 'Yfirskrift', html: STORED })
+    })
+
+    it('adds no HTML to a draft that has none', async () => {
+      expect(await saveDraft({}, { additionalText: 'Texti' })).toEqual({
+        additionalText: 'Texti',
+      })
+      expect(await saveDraft({}, { fields: { caption: 'A' } })).toEqual({
+        fields: { caption: 'A' },
+      })
+    })
+
+    it('leaves a recall draft as it is', async () => {
+      const incoming = {
+        additionalText: 'Texti',
+        fields: { settlementFields: { name: 'Þrotabú ehf.' } },
+      }
+
+      expect(
+        await saveDraft({}, incoming, ApplicationTypeEnum.RECALL_BANKRUPTCY),
+      ).toEqual(incoming)
+    })
+  })
+
   describe('deleteApplication', () => {
     const createApplication = (statusIds: Array<StatusIdEnum>) => ({
       id: 'app-123',

@@ -4,12 +4,14 @@ import { getAllMinistries } from '../db/Ministry'
 import { MinistryAttributes } from '../models'
 import { get, set } from '../utils/cache'
 import { cacheControl, QStr } from '../utils/misc'
-import { MinistryListItem, MinistrySlug } from './types'
+import { MinistryListItem } from './types'
 
 import { DAY, SECOND } from '@hugsmidjan/qj/time'
 
 const MINISTRY_TTL = 1
 const MINISTRY_REDIS_TTL = 1 * (DAY / SECOND)
+// DELETE /cache/ministries clears the keys that start with `ministries`.
+const MINISTRY_LIST_KEY = 'ministries:all'
 
 export const ministryRoutes: FastifyPluginCallback = (fastify, opts, done) => {
   /**
@@ -21,12 +23,13 @@ export const ministryRoutes: FastifyPluginCallback = (fastify, opts, done) => {
     const { redis } = fastify
 
     const slugs = req.query.slugs
-      ? (req.query.slugs.split(',') as Array<MinistrySlug>)
+      ? new Set(req.query.slugs.split(','))
       : undefined
 
-    const cacheKey = `ministries-${req.query.slugs ?? 'noslugs'}`
-
-    const cached = await get<Array<MinistryAttributes> | null>(redis, cacheKey)
+    const cached = await get<Array<MinistryAttributes> | null>(
+      redis,
+      MINISTRY_LIST_KEY,
+    )
 
     let data: Array<MinistryAttributes>
 
@@ -34,18 +37,22 @@ export const ministryRoutes: FastifyPluginCallback = (fastify, opts, done) => {
       data = cached
     } else {
       try {
-        data = await getAllMinistries(slugs)
-        set(redis, cacheKey, data, MINISTRY_REDIS_TTL)
+        data = await getAllMinistries()
       } catch (e) {
         // eslint-disable-next-line no-console
         console.error('unable to get all ministries', e)
         return res.status(500).send()
       }
+      if (data.length > 0) {
+        set(redis, MINISTRY_LIST_KEY, data, MINISTRY_REDIS_TTL)
+      }
     }
-    const ministries = data.map((m): MinistryListItem => {
-      const { id, ...ministry } = m
-      return ministry
-    })
+    const ministries = data
+      .filter(({ slug }) => !slugs || slugs.has(slug))
+      .map((m): MinistryListItem => {
+        const { id, ...ministry } = m
+        return ministry
+      })
     cacheControl(res, MINISTRY_TTL)
     return res.send(ministries)
   })
