@@ -1,15 +1,8 @@
-import { Op } from 'sequelize'
-
 import { DB_Ministry, DB_Regulation } from '../models'
-import { Ministry, MinistrySlug } from '../routes/types'
+import { Ministry } from '../routes/types'
 
-export async function getAllMinistries(slugs?: Array<MinistrySlug>) {
+export async function getAllMinistries() {
   const ministries = await DB_Ministry.findAll({
-    where: slugs
-      ? {
-          slug: { [Op.in]: slugs },
-        }
-      : undefined,
     order: [
       ['order', 'ASC'],
       ['name', 'ASC'],
