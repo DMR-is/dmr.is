@@ -44,8 +44,7 @@ const REQUIRED_ENV_VARS = [
 
 @Injectable()
 export class NationalRegistryService implements INationalRegistryService {
-  private audkenni: string | null = null
-  private token: string | null = null
+  private login: AuthResponse | null = null
 
   constructor(@Inject(LOGGER_PROVIDER) private readonly logger: Logger) {
     const missing = REQUIRED_ENV_VARS.filter((name) => !process.env[name])
@@ -85,14 +84,14 @@ export class NationalRegistryService implements INationalRegistryService {
     }
   }
 
-  private async authenticate() {
+  private async authenticate(): Promise<AuthResponse> {
     this.assertConfigured()
 
-    if (this.token && this.audkenni) {
+    if (this.login) {
       this.logger.info('Already authenticated with national registry', {
         context: LOGGING_CONTEXT,
       })
-      return
+      return this.login
     }
 
     this.logger.info('Authenticating with national registry', {
@@ -174,12 +173,13 @@ export class NationalRegistryService implements INationalRegistryService {
         )
       }
 
-      this.audkenni = data.audkenni
-      this.token = data.accessToken
+      this.login = data
 
       this.logger.info('Successfully authenticated with national registry', {
         context: LOGGING_CONTEXT,
       })
+
+      return data
     } catch (error) {
       this.logger.error(
         'Unexpected error during national registry authentication',
@@ -190,6 +190,16 @@ export class NationalRegistryService implements INationalRegistryService {
         },
       )
       throw error
+    }
+  }
+
+  /**
+   * Forgets a login the registry refused. Another lookup may have logged in
+   * again since `refused` was read, and that newer login must stay.
+   */
+  private forgetLogin(refused: AuthResponse): void {
+    if (this.login === refused) {
+      this.login = null
     }
   }
 
@@ -206,47 +216,75 @@ export class NationalRegistryService implements INationalRegistryService {
   }
 
   /**
+   * Sends one lookup with the given login. The login is passed in, not read
+   * from the service, because a concurrent lookup can replace the stored one.
+   */
+  private async requestEntity(nationalId: string, login: AuthResponse) {
+    this.logger.info('Fetching entity from national registry', {
+      context: LOGGING_CONTEXT,
+    })
+
+    const response = await fetchWithTimeout(
+      `${process.env.NATIONAL_REGISTRY_API_LOOKUP_PATH}`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${login.accessToken}`,
+        },
+        body: JSON.stringify({
+          audkenni: login.audkenni,
+          kennitala: nationalId,
+        }),
+      },
+    )
+
+    const responseText = await response.text()
+
+    this.logger.debug('National registry entity lookup response', {
+      context: LOGGING_CONTEXT,
+      statusCode: response.status,
+      statusText: response.statusText,
+      contentType: response.headers.get('content-type'),
+      bodyLength: responseText.length,
+    })
+
+    if (response.status === 401) {
+      this.forgetLogin(login)
+    }
+
+    return { response, responseText }
+  }
+
+  /**
    * The one lookup both public methods run. `notFoundAsNull` is the only
    * difference: the registry answers a kennitala it does not hold with a `404`
    * and a `skilabod` body (confirmed against the live registry), and
    * `findEntityByNationalId` reports that as `{ entity: null }` rather than a
    * 502. `getEntityByNationalId` keeps the 502 its existing callers rely on.
+   *
+   * A stored login expires without notice, so a `401` gets one new login and
+   * one more try. The second answer is final.
    */
   private async lookupEntity(
     nationalId: string,
     { notFoundAsNull }: { notFoundAsNull: boolean },
   ): Promise<GetNationalRegistryEntityDto> {
     try {
-      await this.authenticate()
-
-      this.logger.info('Fetching entity from national registry', {
-        context: LOGGING_CONTEXT,
-      })
-
-      const response = await fetchWithTimeout(
-        `${process.env.NATIONAL_REGISTRY_API_LOOKUP_PATH}`,
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${this.token}`,
-          },
-          body: JSON.stringify({
-            audkenni: this.audkenni,
-            kennitala: nationalId,
-          }),
-        },
+      let answer = await this.requestEntity(
+        nationalId,
+        await this.authenticate(),
       )
 
-      const responseText = await response.text()
+      if (answer.response.status === 401) {
+        this.logger.info(
+          'National registry refused the login, logging in again and retrying the lookup',
+          { context: LOGGING_CONTEXT },
+        )
+        answer = await this.requestEntity(nationalId, await this.authenticate())
+      }
 
-      this.logger.debug('National registry entity lookup response', {
-        context: LOGGING_CONTEXT,
-        statusCode: response.status,
-        statusText: response.statusText,
-        contentType: response.headers.get('content-type'),
-        bodyLength: responseText.length,
-      })
+      const { response, responseText } = answer
 
       if (!response.ok && notFoundAsNull && response.status === 404) {
         this.logger.info('National registry holds no entity for kennitala', {
@@ -271,15 +309,6 @@ export class NationalRegistryService implements INationalRegistryService {
             'entity lookup error response',
           )
         } catch (parseError) {
-          // If 401, token might be expired, reset auth
-          if (response.status === 401) {
-            this.logger.info('Received 401, resetting authentication tokens', {
-              context: LOGGING_CONTEXT,
-            })
-            this.token = null
-            this.audkenni = null
-          }
-
           throw new BadGatewayException(
             `National registry entity lookup failed with status ${response.status}: ${responseText.substring(0, 200)}`,
           )
