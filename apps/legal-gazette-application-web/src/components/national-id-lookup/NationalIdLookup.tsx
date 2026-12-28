@@ -60,7 +60,16 @@ export const NationalIdLookup = ({
           city: entity.sveitarfelag,
         })
       },
-      onError: (_err) => {
+      onError: (error) => {
+        if (error.data?.code === 'TOO_MANY_REQUESTS') {
+          setErrorMessage?.({
+            title: 'Of margar uppflettingar',
+            message:
+              'Hámarksfjölda uppflettinga á klukkustund er náð. Reyndu aftur síðar eða sláðu inn nafn og heimilisfang.',
+          })
+          return
+        }
+
         setErrorMessage?.({
           title: 'Ekki tókst að sækja upplýsingar fyrir kennitölu',
           message: 'Athugaðu hvort kennitala sé rétt.',

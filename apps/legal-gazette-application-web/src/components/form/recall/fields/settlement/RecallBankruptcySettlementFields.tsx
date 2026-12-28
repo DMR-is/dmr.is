@@ -36,7 +36,9 @@ export const RecallBankruptcySettlementFields = () => {
     if (!error) return
 
     // update application with nationalId even though it was not found in
-    // national registry, so that user can proceed even if lookup fails
+    // national registry, so that user can proceed even if lookup fails.
+    // The step is validated from the form values, so set it there too
+    setValue('fields.settlementFields.nationalId', kennitalaValue ?? '')
     // Save to localStorage only - server sync happens on navigation
     updateLocalOnly({
       fields: {
@@ -101,6 +103,11 @@ export const RecallBankruptcySettlementFields = () => {
           }}
           onChange={(val) => {
             setKennitalaValue(val)
+            // After a failed lookup the form holds the national id that failed.
+            // Clear it on edit, so retyping it starts a new lookup
+            if (onLookupError) {
+              setValue('fields.settlementFields.nationalId', '')
+            }
           }}
         />
       </GridColumn>
