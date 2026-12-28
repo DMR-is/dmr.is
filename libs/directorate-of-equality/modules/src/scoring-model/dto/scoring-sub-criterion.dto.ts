@@ -9,6 +9,10 @@ import {
   ApiUUId,
 } from '@dmr.is/decorators'
 
+import {
+  MAX_DESCRIPTION_LENGTH,
+  MAX_TITLE_LENGTH,
+} from '../../report-excel/workbook.schema'
 import { ApiExternalId, ApiOptionalExternalId } from './external-id.decorators'
 
 /**
@@ -70,10 +74,10 @@ export class ScoringSubCriterionDto {
 }
 
 export class CreateScoringSubCriterionDto {
-  @ApiString({ minLength: 1 })
+  @ApiString({ minLength: 1, maxLength: MAX_TITLE_LENGTH })
   title!: string
 
-  @ApiString({ minLength: 1 })
+  @ApiString({ minLength: 1, maxLength: MAX_DESCRIPTION_LENGTH })
   description!: string
 
   @ApiNumber({ minimum: 0, maximum: 100 })
@@ -91,10 +95,10 @@ export class CreateScoringSubCriterionDto {
  * relaxes the published document — class-validator still refuses the request.
  */
 export class UpdateScoringSubCriterionDto {
-  @ApiOptionalString({ minLength: 1 })
+  @ApiOptionalString({ minLength: 1, maxLength: MAX_TITLE_LENGTH })
   title?: string
 
-  @ApiOptionalString({ minLength: 1 })
+  @ApiOptionalString({ minLength: 1, maxLength: MAX_DESCRIPTION_LENGTH })
   description?: string
 
   @ApiOptionalNumber({ minimum: 0, maximum: 100 })

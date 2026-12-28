@@ -1,3 +1,5 @@
+import { Max, Min } from 'class-validator'
+
 import {
   ApiEnum,
   ApiOptionalDto,
@@ -7,9 +9,13 @@ import {
   ApiOptionalUUID,
 } from '@dmr.is/decorators'
 
-import { MAX_CELL_TEXT_LENGTH } from '../../../import-upload/load-workbook'
 import { ReportCriterionTypeEnum } from '../../../report-criterion/models/report-criterion.model'
-import { MAX_TITLE_LENGTH } from '../../../report-excel/workbook.schema'
+import {
+  MAX_DESCRIPTION_LENGTH,
+  MAX_TITLE_LENGTH,
+  MAX_WEIGHT,
+  MIN_WEIGHT,
+} from '../../../report-excel/workbook.schema'
 import { SyncMethodEnum } from '../sync-method.enum'
 
 /**
@@ -21,10 +27,16 @@ export class CriterionChangeDataDto {
   @ApiOptionalString({ minLength: 1, maxLength: MAX_TITLE_LENGTH })
   title?: string
 
-  @ApiOptionalNumber({ description: 'Relative weight of this criterion.' })
+  @ApiOptionalNumber({
+    description: 'Relative weight of this criterion.',
+    minimum: MIN_WEIGHT,
+    maximum: MAX_WEIGHT,
+  })
+  @Min(MIN_WEIGHT)
+  @Max(MAX_WEIGHT)
   weight?: number
 
-  @ApiOptionalString({ maxLength: MAX_CELL_TEXT_LENGTH })
+  @ApiOptionalString({ maxLength: MAX_DESCRIPTION_LENGTH })
   description?: string
 
   @ApiOptionalEnum(ReportCriterionTypeEnum, {

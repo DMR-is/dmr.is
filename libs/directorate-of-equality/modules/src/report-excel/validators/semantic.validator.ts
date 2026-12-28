@@ -16,6 +16,7 @@
 import {
   collectCapacityIssues,
   collectSubCriteriaCapacityIssues,
+  collectTitleLengthIssues,
 } from '../../report/lib/employee-scores'
 import {
   PayloadIssueBag,
@@ -68,6 +69,7 @@ export const validateCapacity = (
 ): boolean => {
   const issues = new PayloadIssueBag()
   collectCapacityIssues(report, issues)
+  collectTitleLengthIssues(report, issues)
   collectSubCriteriaCapacityIssues(report.criteria, issues)
   addToErrors(issues, errors)
   return !issues.hasIssues

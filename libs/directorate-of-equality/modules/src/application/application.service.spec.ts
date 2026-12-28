@@ -28,6 +28,7 @@ import { IConfigService } from '../config/config.service.interface'
 import { IEqualityPlanUploadService } from '../equality-plan-upload/equality-plan-upload.service.interface'
 import { computeReportValidUntil } from '../report/lib/day-boundaries'
 import {
+  makeSteps,
   padToSemanticValidity,
   personalCriterion,
 } from '../report/lib/parsed-payload.testing'
@@ -3126,29 +3127,20 @@ function makeRequest(): SalaryAnalysisRequestDto {
           type: ReportCriterionTypeEnum.RESPONSIBILITY,
           title: 'Abyrgd',
           description: 'Responsibility',
-          weight: 15,
+          weight: 0,
           subCriteria: [
             {
               title: 'Abyrgd a fólki',
               description: 'People responsibility',
-              weight: 5,
-              steps: [
-                { order: 1, description: 'score 100', score: 100 },
-                { order: 2, description: 'score 200', score: 200 },
-                { order: 3, description: 'score 300', score: 300 },
-                { order: 4, description: 'score 400', score: 400 },
-                { order: 5, description: 'score 500', score: 500 },
-                { order: 6, description: 'score 600', score: 600 },
-                { order: 7, description: 'score 700', score: 700 },
-                // The role's step. Scores 0, because in this fixture the score
-                // spread is per-employee and a role step applies to all of
-                // them equally — see PERSONAL_STEPS below.
-                { order: 8, description: 'none', score: 0 },
-              ],
+              // Weighs nothing: the score spread in this fixture is
+              // per-employee, and a role step applies to all of them equally.
+              weight: 0,
+              steps: makeSteps(8, 0),
             },
           ],
         },
-        personalCriterion(PERSONAL_STEPS),
+        // 100 to 700 stig in seven steps.
+        personalCriterion(70, 7),
       ],
       roles: [
         {
@@ -3253,17 +3245,6 @@ function makeEmployee({
     ],
   }
 }
-
-/** The same 100–700 scale the score spread has always used. */
-const PERSONAL_STEPS = [
-  { order: 1, description: 'score 100', score: 100 },
-  { order: 2, description: 'score 200', score: 200 },
-  { order: 3, description: 'score 300', score: 300 },
-  { order: 4, description: 'score 400', score: 400 },
-  { order: 5, description: 'score 500', score: 500 },
-  { order: 6, description: 'score 600', score: 600 },
-  { order: 7, description: 'score 700', score: 700 },
-]
 
 function makeCompanySnapshot(
   overrides: Partial<CreateReportCompanySnapshotDto> = {},

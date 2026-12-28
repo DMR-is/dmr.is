@@ -38,6 +38,7 @@ import { IConfigService } from '../config/config.service.interface'
 import { DEFAULT_OUTLIER_GROUP_NAME } from '../constants'
 import { INoticeOutboxService } from '../notice-outbox/notice-outbox.service.interface'
 import {
+  makeSteps,
   padToSemanticValidity,
   personalCriterion,
 } from '../report/lib/parsed-payload.testing'
@@ -369,12 +370,12 @@ describe('ReportCreateService', () => {
       }),
     ])
 
-    // Total score = 50 (role assignment, stepOrder=5) + 10 (personal
-    // assignment, stepOrder=1) = 60. Different keys, so dedup is a no-op.
+    // Total score = 50 (role, top step of a 5% sub-criterion) + 10 (personal,
+    // step 1 of 2 at 2%) + 465 (padding, step 1 of 2 at the remaining 93%).
     expect(employeeBulkCreate.mock.calls[0][0][0]).toMatchObject({
       reportId: REPORT_ID,
       reportEmployeeRoleId: 'role-0',
-      score: 60,
+      score: 525,
     })
 
     expect(reportResultCreateForReport).toHaveBeenCalledWith(REPORT_ID)
@@ -1895,20 +1896,12 @@ function makeInput(): CreateReportDto {
               title: 'Abyrgd a fólki',
               description: 'People responsibility',
               weight: 5,
-              steps: [
-                { order: 1, description: 'low', score: 10 },
-                { order: 5, description: 'high', score: 50 },
-              ],
+              steps: makeSteps(2, 5),
             },
           ],
         },
-        // Carries the 10 the employee below used to take off the job-based
-        // criterion, so the total score is unchanged: 50 from the role, 10
-        // from the person.
-        personalCriterion([
-          { order: 1, description: 'low', score: 10 },
-          { order: 5, description: 'high', score: 50 },
-        ]),
+        // The employee below sits on step 1, which scores 10.
+        personalCriterion(2, 2),
       ],
       roles: [
         {
@@ -1917,7 +1910,7 @@ function makeInput(): CreateReportDto {
             {
               criterionTitle: 'Abyrgd',
               subTitle: 'Abyrgd a fólki',
-              stepOrder: 5,
+              stepOrder: 2,
             },
           ],
         },
@@ -1959,28 +1952,20 @@ function makeInput(): CreateReportDto {
  */
 function makeInputWithDetectedOutlier(): CreateReportDto {
   const base = makeInput()
-  const spread = [
-    { order: 1, description: 'score 100', score: 100 },
-    { order: 2, description: 'score 200', score: 200 },
-    { order: 3, description: 'score 300', score: 300 },
-    { order: 4, description: 'score 400', score: 400 },
-    { order: 5, description: 'score 500', score: 500 },
-    { order: 6, description: 'score 600', score: 600 },
-    { order: 7, description: 'score 700', score: 700 },
-  ]
-  // The spread is per-employee, so it lives on the personal criterion. The
-  // job-based one keeps a step scoring 0 for the role to sit on: a role step
-  // would otherwise add the same points to everyone and say nothing about the
-  // differences this fixture exists to detect.
-  base.parsed.criteria[0].subCriteria[0].steps = [
-    { order: 1, description: 'none', score: 0 },
-    { order: 5, description: 'none', score: 0 },
-  ]
-  base.parsed.criteria = base.parsed.criteria.map((criterion) =>
-    criterion.type === ReportCriterionTypeEnum.PERSONAL
-      ? personalCriterion(spread)
-      : criterion,
-  )
+  // The spread is per-employee, so it lives on the personal criterion: 100 to 700
+  // in seven steps. The job-based criterion carries no weight, and the padding
+  // holds the other 30%, which every employee shares.
+  base.parsed.criteria = base.parsed.criteria.map((criterion) => {
+    if (criterion.type === ReportCriterionTypeEnum.PERSONAL) {
+      return personalCriterion(70, 7)
+    }
+    const weight = criterion.type === ReportCriterionTypeEnum.STRAIN ? 30 : 0
+    return {
+      ...criterion,
+      weight,
+      subCriteria: criterion.subCriteria.map((sub) => ({ ...sub, weight })),
+    }
+  })
   base.parsed.employees = [
     [1, GenderEnum.FEMALE, 850000],
     [2, GenderEnum.MALE, 1000000],

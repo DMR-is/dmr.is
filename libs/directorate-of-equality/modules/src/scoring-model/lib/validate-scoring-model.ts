@@ -1,8 +1,9 @@
 import { BadRequestException } from '@nestjs/common'
 
 import {
-  assertWithinCapacity,
+  collectCapacityIssues,
   collectParsedPayloadIntegrity,
+  collectTitleLengthIssues,
 } from '../../report/lib/employee-scores'
 import {
   PayloadIssueBag,
@@ -120,8 +121,8 @@ const MODEL_LEVEL_SCOPES: ReadonlySet<PayloadIssueScope> = new Set([
 /**
  * Which part of the model a gate message is about.
  *
- * `assertWithinCapacity` throws plain strings with no scope of their own, and
- * the expansion's refusals likewise — so both are classified by what they name.
+ * The expansion's refusals are plain strings with no scope of their own, so they
+ * are classified by what they name.
  * `scope` is documented as the field a caller routes its UI on, so filing a
  * jobs overflow under `CRITERIA` puts it in the wrong panel, which is the only
  * thing that field exists to prevent.
@@ -285,16 +286,11 @@ const runFilingGate = (
 
   // Capacity first, then the two halves of the gate — and all three run, since
   // a ceiling breach says nothing about whether the tree is also malformed.
-  try {
-    assertWithinCapacity(parsed)
-  } catch (error) {
-    if (!(error instanceof BadRequestException)) throw error
-    for (const message of messagesOf(error).map(withoutGateSuffix)) {
-      reasons.add(scopeForMessage(message), message)
-    }
-  }
-
+  // Collected rather than asserted, so each breach keeps its scope and all of
+  // them are listed.
   const issues = new PayloadIssueBag()
+  collectCapacityIssues(parsed, issues)
+  collectTitleLengthIssues(parsed, issues)
   collectParsedPayloadIntegrity(parsed, issues)
   collectParsedPayloadSemantics(parsed, issues)
 

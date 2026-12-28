@@ -516,7 +516,10 @@ employee:
 - `gender`, `field`, `department`, `startDate`, `paidHours`, `baseSalary`, and
   the viðbótarlaun / aukagreiðslur components.
 - `personalSteps[]` — `{ subCriterionId, stepId }` per personal sub-criterion in
-  the model.
+  the model, each named once.
+
+One extract holds at most 10 000 employees, and `identifier`, `field` and
+`department` at most 256 characters each.
 
 ⚠️ **`personalSteps` is the one part no system can derive.** It is the
 employer's assessment, carries roughly a tenth of the total weight, and has to

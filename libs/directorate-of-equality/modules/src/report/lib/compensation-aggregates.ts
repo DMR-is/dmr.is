@@ -238,45 +238,27 @@ export function computeSalaryScoreBucketSnapshots(
   rawSamples: SalaryScorePoint[],
   bucketWidth = 100,
 ): SalaryScoreBucketSnapshot[] {
-  // Filtered before the bucket range is derived, not just before averaging: an
-  // unusable sample would otherwise still stretch the score range and emit a
-  // bucket whose counts are all zero.
-  const samples = usableSalarySamples(rawSamples)
-
-  if (samples.length === 0) {
-    return []
+  // Filtered before grouping, not just before averaging: an unusable sample would
+  // otherwise emit a bucket whose counts are all zero.
+  const samplesByRangeFrom = new Map<number, SalaryScorePoint[]>()
+  for (const sample of usableSalarySamples(rawSamples)) {
+    const rangeFrom = Math.floor(sample.score / bucketWidth) * bucketWidth
+    const bucket = samplesByRangeFrom.get(rangeFrom)
+    if (bucket) {
+      bucket.push(sample)
+    } else {
+      samplesByRangeFrom.set(rangeFrom, [sample])
+    }
   }
 
-  const minScore = Math.min(...samples.map((sample) => sample.score))
-  const maxScore = Math.max(...samples.map((sample) => sample.score))
-  const bucketStart = Math.floor(minScore / bucketWidth) * bucketWidth
-  const bucketEnd =
-    Math.floor(maxScore / bucketWidth) * bucketWidth + bucketWidth
-  const buckets: SalaryScoreBucketSnapshot[] = []
-
-  for (
-    let rangeFrom = bucketStart;
-    rangeFrom < bucketEnd;
-    rangeFrom += bucketWidth
-  ) {
-    const rangeTo = rangeFrom + bucketWidth
-    const inBucket = samples.filter(
-      (sample) => sample.score >= rangeFrom && sample.score < rangeTo,
-    )
-
-    if (inBucket.length === 0) {
-      continue
-    }
-
-    buckets.push({
+  return [...samplesByRangeFrom.entries()]
+    .sort(([a], [b]) => a - b)
+    .map(([rangeFrom, inBucket]) => ({
       rangeFrom,
-      rangeTo,
+      rangeTo: rangeFrom + bucketWidth,
       totals: computeSalaryAggregateSnapshot(inBucket),
       counts: countSamplesByCohort(inBucket),
-    })
-  }
-
-  return buckets
+    }))
 }
 
 export function roundSalaryAggregateSnapshot(

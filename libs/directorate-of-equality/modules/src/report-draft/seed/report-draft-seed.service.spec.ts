@@ -40,8 +40,7 @@ const COMPANY = {
 // classified on every job-based sub-criterion. `padToSemanticValidity` supplies
 // the three types this fixture does not care about; the role's assignment on its
 // own sub-criterion is spelled out, because choosing a step means choosing a
-// score and that is the fixture's business (step 1 scores 0, so the employee
-// still totals 0 as before).
+// score and that is the fixture's business.
 const validParsed = () =>
   padToSemanticValidity({
     roles: [

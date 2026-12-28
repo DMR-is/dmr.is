@@ -1,4 +1,7 @@
-import { padToSemanticValidity } from '../../report/lib/parsed-payload.testing'
+import {
+  makeSteps,
+  padToSemanticValidity,
+} from '../../report/lib/parsed-payload.testing'
 import {
   computeWageGapDecomposition,
   PayStatusEnum,
@@ -248,9 +251,12 @@ describe('analyzeSalaryPayload', () => {
   })
 })
 
-/** Score per role: Manager reaches the 20-point step, Clerk the 10-point one. */
+/**
+ * Score per role: Manager reaches the 20-point step, Clerk the 10-point one, and
+ * the padding gives both 490 (step 1 of 2 at the remaining 98%).
+ */
 function expectedScoreFor(roleTitle: string): number {
-  return roleTitle === 'Manager' ? 20 : 10
+  return roleTitle === 'Manager' ? 510 : 500
 }
 
 function expectedHourlyWageFor(
@@ -277,7 +283,7 @@ function expectedHourlyWageFor(
  * MAX_PERSONAL_CRITERIA cap.
  */
 function makeMixedPayload(): ParsedReportDto {
-  // Padded to semantic validity, score-neutrally. The scoring here is already
+  // Padded to semantic validity, which moves everyone equally. The scoring here is already
   // role-owned, which is the shape the domain asks for; what the fixture
   // lacked was the other three mandatory criteria and the weight totals.
   return padToSemanticValidity({
@@ -286,16 +292,13 @@ function makeMixedPayload(): ParsedReportDto {
         type: ReportCriterionTypeEnum.RESPONSIBILITY,
         title: 'Responsibility',
         description: 'Responsibility',
-        weight: 15,
+        weight: 2,
         subCriteria: [
           {
             title: 'People responsibility',
             description: 'People responsibility',
-            weight: 5,
-            steps: [
-              { order: 1, description: 'low', score: 10 },
-              { order: 2, description: 'high', score: 20 },
-            ],
+            weight: 2,
+            steps: makeSteps(2, 2),
           },
         ],
       },

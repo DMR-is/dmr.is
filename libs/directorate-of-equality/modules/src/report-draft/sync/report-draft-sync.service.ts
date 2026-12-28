@@ -69,6 +69,7 @@ export class ReportDraftSyncService implements IReportDraftSyncService {
    *   4. create/update outlier groups
    *   5. clear folded outlier-group membership (`outlierGroupId: null`)
    *   6. removals, dependents first (employees → steps → sub → criteria → roles)
+   *      and re-derive the step scores from the tree that is left
    *   7. apply outlier-group membership, then remove groups
    *   8. re-home the assignments orphaned by step removals (step 0's snapshot)
    *   9. check that the batch has not taken the draft over its limits
@@ -225,6 +226,18 @@ export class ReportDraftSyncService implements IReportDraftSyncService {
     }
     for (const id of roles.removes) {
       await this.roleService.removeRole(report, id)
+    }
+
+    // Weights, orders and scale lengths all decide a score, so this waits until
+    // the tree is final. Employee-only chunks leave it alone.
+    if (input.subCriteria?.length || input.steps?.length) {
+      const submittedWeights = new Map<string, number>()
+      for (const c of [...subCriteria.creates, ...subCriteria.updates]) {
+        if (c.data.weight !== undefined) {
+          submittedWeights.set(c.id, c.data.weight)
+        }
+      }
+      await this.stepService.recomputeScores(report, submittedWeights)
     }
 
     // 7. Membership sets, then group removals — `removeGroup` refuses to orphan

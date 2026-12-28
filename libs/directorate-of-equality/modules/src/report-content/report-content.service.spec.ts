@@ -159,7 +159,7 @@ function makeParsed(): ParsedReportDto {
             weight: 5,
             steps: [
               { order: 1, description: 'low', score: 10 },
-              { order: 5, description: 'high', score: 50 },
+              { order: 2, description: 'high', score: 50 },
             ],
           },
         ],
@@ -172,7 +172,7 @@ function makeParsed(): ParsedReportDto {
           {
             criterionTitle: 'Abyrgd',
             subTitle: 'Abyrgd a fólki',
-            stepOrder: 5,
+            stepOrder: 2,
           },
         ],
       },

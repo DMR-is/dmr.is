@@ -9,6 +9,10 @@ import {
 } from '@dmr.is/decorators'
 
 import { ReportCriterionTypeEnum } from '../../report-criterion/models/report-criterion.model'
+import {
+  MAX_DESCRIPTION_LENGTH,
+  MAX_TITLE_LENGTH,
+} from '../../report-excel/workbook.schema'
 import { ApiExternalId, ApiOptionalExternalId } from './external-id.decorators'
 import { ScoringSubCriterionDto } from './scoring-sub-criterion.dto'
 
@@ -42,10 +46,10 @@ export class CreateScoringCriterionDto {
   @ApiEnum(ReportCriterionTypeEnum, { enumName: 'ReportCriterionTypeEnum' })
   type!: ReportCriterionTypeEnum
 
-  @ApiString({ minLength: 1 })
+  @ApiString({ minLength: 1, maxLength: MAX_TITLE_LENGTH })
   title!: string
 
-  @ApiString({ minLength: 1 })
+  @ApiString({ minLength: 1, maxLength: MAX_DESCRIPTION_LENGTH })
   description!: string
 
   @ApiOptionalExternalId('the scoring model’s criteria')
@@ -63,10 +67,10 @@ export class UpdateScoringCriterionDto {
   })
   type?: ReportCriterionTypeEnum
 
-  @ApiOptionalString({ minLength: 1 })
+  @ApiOptionalString({ minLength: 1, maxLength: MAX_TITLE_LENGTH })
   title?: string
 
-  @ApiOptionalString({ minLength: 1 })
+  @ApiOptionalString({ minLength: 1, maxLength: MAX_DESCRIPTION_LENGTH })
   description?: string
 
   @ApiOptionalExternalId('the scoring model’s criteria')

@@ -32,6 +32,17 @@ export interface IReportDraftStepService {
 
   /** Remove a scoring step from a sync REMOVE command. */
   removeStep(report: ReportModel, id: string): Promise<void>
+
+  /**
+   * Derives and stores the score of every step on the draft. Sync calls it once
+   * the batch's tree changes are applied. `submittedWeights` are the batch's own,
+   * by sub-criterion id: the column keeps four decimals of a weight, and the
+   * score is taken from the weight as it was entered.
+   */
+  recomputeScores(
+    report: ReportModel,
+    submittedWeights: ReadonlyMap<string, number>,
+  ): Promise<void>
 }
 
 export const IReportDraftStepService = Symbol('IReportDraftStepService')

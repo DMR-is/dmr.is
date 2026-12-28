@@ -14,7 +14,6 @@ import {
   ApiEnum,
   ApiNumber,
   ApiOptionalBoolean,
-  ApiOptionalDtoArray,
   ApiOptionalString,
   ApiOptionalUUID,
   ApiString,
@@ -22,6 +21,7 @@ import {
 } from '@dmr.is/decorators'
 
 import { MAX_OUTLIER_GROUPS, MAX_OUTLIER_TEXT_LENGTH } from '../../constants'
+import { ApiOptionalLimitedDtoArray } from '../../limited-dto-array.decorator'
 import { TrimString } from '../../report/lib/trim-string'
 import {
   GenderEnum,
@@ -29,7 +29,10 @@ import {
   SalaryDataBasisEnum,
 } from '../../report/models/report.enums'
 import { ParsedReportDto } from '../../report-excel/dto/parsed-report.dto'
-import { MAX_TITLE_LENGTH } from '../../report-excel/workbook.schema'
+import {
+  MAX_EMPLOYEES,
+  MAX_TITLE_LENGTH,
+} from '../../report-excel/workbook.schema'
 
 /**
  * One outlier group the company defined after the salary-analysis preview step
@@ -80,10 +83,12 @@ export class CreateReportOutlierGroupDto {
 
   @ApiArray({
     type: [Number],
+    maxItems: MAX_EMPLOYEES,
     description:
       'The `ordinal` of each employee this group covers, as sent in the filing.',
   })
   @ArrayMinSize(1)
+  @ArrayMaxSize(MAX_EMPLOYEES)
   @IsInt({ each: true })
   employeeOrdinals!: number[]
 }
@@ -250,9 +255,6 @@ export class CreateReportDto {
    * `CreateSalaryOptions`, which is not part of this body), omit to postpone
    * them.
    */
-  @ApiOptionalDtoArray(CreateReportOutlierGroupDto, {
-    maxItems: MAX_OUTLIER_GROUPS,
-  })
-  @ArrayMaxSize(MAX_OUTLIER_GROUPS)
+  @ApiOptionalLimitedDtoArray(CreateReportOutlierGroupDto, MAX_OUTLIER_GROUPS)
   outlierGroups?: CreateReportOutlierGroupDto[]
 }

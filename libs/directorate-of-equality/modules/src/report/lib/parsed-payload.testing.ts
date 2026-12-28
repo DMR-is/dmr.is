@@ -2,27 +2,23 @@ import { ReportCriterionTypeEnum } from '../../report-criterion/models/report-cr
 import {
   ParsedCriterionDto,
   ParsedReportDto,
+  ParsedSubCriterionStepDto,
 } from '../../report-excel/dto/parsed-report.dto'
 import {
+  computeStepScore,
   MANDATORY_JOB_BASED_CRITERIA,
   MAX_CRITERIA,
 } from '../../report-excel/workbook.schema'
 
 /**
- * Test-only. Pads a payload up to semantic validity **without moving a single
- * score.**
+ * Test-only. Pads a payload up to semantic validity, moving **every score by the
+ * same amount.**
  *
- * The fixtures in this repo were built to the structural gate, which accepted
- * one criterion and an unclassified role. They are not valid salary reports —
- * that is the point of `assertParsedPayloadValid` — but their numbers are
- * load-bearing: expected outlier sets and wage-gap figures are derived from the
- * scores they produce.
- *
- * So the padding is inert by construction. Added criteria carry one
- * sub-criterion whose steps all score **0**, and every role is assigned to one
- * of those steps, so `computeEmployeeScores` — a plain sum of assigned step
- * scores — returns exactly what it returned before. Rewriting the weights is
- * free: no scoring path reads a weight.
+ * A fixture states its own weights, because a step's score is derived from them.
+ * The padding adds the mandatory criterion types the fixture lacks and gives the
+ * first of them whatever weight is left of the 100%. Every role is assigned to
+ * step 1 of 2 on it, so everybody gains `5 × the weight left`, and no gap, fit or
+ * outlier set depends on the fixture being padded.
  *
  * It will not complete assignments on criteria the fixture brought itself.
  * Choosing a step there means choosing a score, which is the fixture's business
@@ -34,20 +30,28 @@ export const padToSemanticValidity = (
   const present = new Set(parsed.criteria.map((c) => c.type))
   const missing = MANDATORY_JOB_BASED_CRITERIA.filter((t) => !present.has(t))
 
-  const filler: ParsedCriterionDto[] = missing.map((type) => ({
+  const weightLeft =
+    100 -
+    parsed.criteria
+      .flatMap((criterion) => criterion.subCriteria)
+      .reduce((total, sub) => total + sub.weight, 0)
+  if (weightLeft < 0 || (weightLeft > 0 && missing.length === 0)) {
+    throw new Error(
+      `padToSemanticValidity cannot bring the fixture to 100%: ${weightLeft}% is left for ${missing.length} padded criteria`,
+    )
+  }
+
+  const filler: ParsedCriterionDto[] = missing.map((type, index) => ({
     type,
     title: `${type} (padding)`,
-    description: 'Score-neutral padding — see padToSemanticValidity',
-    weight: 0,
+    description: 'Padding — see padToSemanticValidity',
+    weight: index === 0 ? weightLeft : 0,
     subCriteria: [
       {
         title: `${type} sub`,
-        description: 'Score-neutral padding',
-        weight: 0,
-        steps: [
-          { order: 1, description: 'neutral', score: 0 },
-          { order: 2, description: 'neutral', score: 0 },
-        ],
+        description: 'Padding',
+        weight: index === 0 ? weightLeft : 0,
+        steps: makeSteps(2, index === 0 ? weightLeft : 0),
       },
     ],
   }))
@@ -64,16 +68,10 @@ export const padToSemanticValidity = (
     )
   }
 
-  // The whole 100% goes to the first criterion and the first sub-criterion,
-  // zero everywhere else. Arbitrary and legal: the rules ask that each list
-  // total 100, not how it is distributed.
-  const weighted = criteria.map((criterion, index) => ({
+  // A criterion weighs what its sub-criteria do.
+  const weighted = criteria.map((criterion) => ({
     ...criterion,
-    weight: index === 0 ? 100 : 0,
-    subCriteria: criterion.subCriteria.map((sub, subIndex) => ({
-      ...sub,
-      weight: index === 0 && subIndex === 0 ? 100 : 0,
-    })),
+    weight: criterion.subCriteria.reduce((total, sub) => total + sub.weight, 0),
   }))
 
   const fillerAssignments = filler.map((criterion) => ({
@@ -92,9 +90,20 @@ export const padToSemanticValidity = (
   }
 }
 
+/** Test-only. A scale of `count` steps, scored the way the server scores it. */
+export const makeSteps = (
+  count: number,
+  weight: number,
+): ParsedSubCriterionStepDto[] =>
+  Array.from({ length: count }, (_, index) => ({
+    order: index + 1,
+    description: `step ${index + 1}`,
+    score: computeStepScore(index + 1, count, weight),
+  }))
+
 /**
- * Test-only. A PERSONAL criterion carrying `steps`, for a fixture that needs
- * per-employee score variation.
+ * Test-only. A PERSONAL criterion with `stepCount` steps, for a fixture that
+ * needs per-employee score variation. Step n scores `n / stepCount × weight × 10`.
  *
  * Which is the only way to get it: a role owns the job-based criteria and an
  * employee owns only the personal ones, so two people in one role differ
@@ -103,20 +112,21 @@ export const padToSemanticValidity = (
  * sub-criterion are expressing something the domain does not allow.
  */
 export const personalCriterion = (
-  steps: readonly { order: number; description: string; score: number }[],
+  weight: number,
+  stepCount: number,
   title = 'Einstaklingsbundid',
   subTitle = 'Frammistada',
 ): ParsedCriterionDto => ({
   type: ReportCriterionTypeEnum.PERSONAL,
   title,
   description: 'Personal criterion',
-  weight: 0,
+  weight,
   subCriteria: [
     {
       title: subTitle,
       description: 'Personal sub-criterion',
-      weight: 0,
-      steps: [...steps],
+      weight,
+      steps: makeSteps(stepCount, weight),
     },
   ],
 })
