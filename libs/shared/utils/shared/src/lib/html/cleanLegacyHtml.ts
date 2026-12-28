@@ -516,6 +516,9 @@ const advertDisplayOptions: sanitizeHtml.IOptions = {
   },
 }
 
+// These would move the element that shows the advert, not only its text.
+const NEGATIVE_MARGIN = /(^|;)\s*margin(-top|-bottom)?\s*:[^;]*-[\d.][^;]*/gi
+
 const advertAttributes = [
   ...['class', 'title', 'lang', 'dir', 'style'],
   ...['align', 'valign', 'width', 'height', 'bgcolor'],
@@ -525,9 +528,9 @@ const advertAttributes = [
  * Adds to `advertDisplayOptions` what the signature template writes and what
  * published adverts use to look the way they do: signature columns, the class
  * that hides a signature date, and the styles that the PDF of an advert keeps.
- * Positioning, `url()`, `id`, `name` and other classes stay out. Sizes and
- * margins are kept as they are, so clip the element that shows the result, as
- * `AdvertHtml` in the Official Journal staff web does.
+ * Positioning, `url()`, `id`, `name` and other classes stay out. Sizes are
+ * kept as they are, so clip the element that shows the result, as `AdvertHtml`
+ * in the Official Journal staff web does.
  */
 const storedAdvertOptions: sanitizeHtml.IOptions = {
   ...advertDisplayOptions,
@@ -574,7 +577,9 @@ const storedAdvertOptions: sanitizeHtml.IOptions = {
     ...advertDisplayOptions.transformTags,
     '*': (tagName, attribs) => {
       const { style, ...others } = attribs
-      const cleaned = style && cleanAdvertStyle(normalizeStyle(style))
+      const cleaned =
+        style &&
+        cleanAdvertStyle(normalizeStyle(style).replace(NEGATIVE_MARGIN, '$1'))
       return {
         tagName,
         attribs: cleaned ? { ...attribs, style: cleaned } : others,
