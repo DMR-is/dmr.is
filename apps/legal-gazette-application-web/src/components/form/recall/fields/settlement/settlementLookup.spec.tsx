@@ -75,6 +75,15 @@ jest.mock('@dmr.is/ui/components/island-is/ToastContainer', () => ({
 }))
 
 const NATIONAL_ID = '0101302399'
+const ENTITY = {
+  kennitala: NATIONAL_ID,
+  nafn: 'Test Estate',
+  heimili: 'Prófgata 1',
+  postaritun: '101-Reykjavík',
+  sveitarfelag: 'Reykjavík',
+}
+const mockSucceed = (variables: Variables) =>
+  mockLookupOptions.onSuccess({ entity: ENTITY }, variables)
 
 describe.each([
   ['RecallSettlementDefault', RecallSettlementDefault],
@@ -84,18 +93,20 @@ describe.each([
   let container: HTMLElement
   let form: UseFormReturn<RecallApplicationWebSchema>
 
-  const Form = ({ nationalId }: { nationalId?: string }) => {
+  const Form = ({
+    nationalId,
+    showFields = true,
+  }: {
+    nationalId?: string
+    showFields?: boolean
+  }) => {
     form = useForm<RecallApplicationWebSchema>({
       defaultValues: {
         metadata: { applicationId: 'application-1' },
         fields: { settlementFields: { nationalId } },
       },
     })
-    return (
-      <FormProvider {...form}>
-        <Fields />
-      </FormProvider>
-    )
+    return <FormProvider {...form}>{showFields && <Fields />}</FormProvider>
   }
 
   const typeNationalId = (value: string) => {
@@ -186,22 +197,64 @@ describe.each([
     typeNationalId(NATIONAL_ID)
     clear()
 
-    act(() =>
-      mockLookupOptions.onSuccess(
-        {
-          entity: {
-            kennitala: NATIONAL_ID,
-            nafn: 'Test Estate',
-            heimili: 'Prófgata 1',
-            postaritun: '101-Reykjavík',
-            sveitarfelag: 'Reykjavík',
-          },
-        },
-        { nationalId: NATIONAL_ID },
-      ),
-    )
+    act(() => mockSucceed({ nationalId: NATIONAL_ID }))
 
     expect(form.getValues('fields.settlementFields.nationalId')).toBe('')
+  })
+
+  it('ignores an answer that arrives after the fields are gone', () => {
+    mockLookUp.mockImplementationOnce(() => undefined)
+    typeNationalId(NATIONAL_ID)
+    act(() => root.render(<Form showFields={false} />))
+
+    act(() => mockSucceed({ nationalId: NATIONAL_ID }))
+
+    expect(form.getValues('fields.settlementFields.nationalId')).toBe('')
+    expect(form.getValues('fields.settlementFields.name')).toBeUndefined()
+  })
+
+  it('clears the name and address of the last lookup when the national id is edited', () => {
+    mockLookUp.mockImplementationOnce(mockSucceed)
+    typeNationalId(NATIONAL_ID)
+    expect(form.getValues('fields.settlementFields')).toMatchObject({
+      name: 'Test Estate',
+      address: 'Prófgata 1, 101 Reykjavík',
+    })
+
+    typeNationalId(NATIONAL_ID.slice(0, -1))
+
+    const cleared = { nationalId: '', name: '', address: '' }
+    expect(form.getValues('fields.settlementFields')).toMatchObject(cleared)
+    expect(mockUpdateLocalOnly).toHaveBeenLastCalledWith({
+      fields: { settlementFields: cleared },
+    })
+  })
+
+  it('still clears them after the fields were closed and opened again', () => {
+    mockLookUp.mockImplementationOnce(mockSucceed)
+    typeNationalId(NATIONAL_ID)
+    act(() => root.render(<Form showFields={false} />))
+    act(() => root.render(<Form />))
+
+    typeNationalId(NATIONAL_ID.slice(0, -1))
+
+    expect(form.getValues('fields.settlementFields')).toMatchObject({
+      name: '',
+      address: '',
+    })
+  })
+
+  it('keeps a name the user typed when the national id is edited', () => {
+    mockLookUp.mockImplementationOnce(mockSucceed)
+    typeNationalId(NATIONAL_ID)
+    form.setValue('fields.settlementFields.name', 'Typed by hand')
+
+    typeNationalId(NATIONAL_ID.slice(0, -1))
+
+    expect(form.getValues('fields.settlementFields')).toMatchObject({
+      name: 'Typed by hand',
+      address: '',
+    })
   })
 
   it('clears name and address together with the national id', () => {

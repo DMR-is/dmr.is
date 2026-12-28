@@ -47,13 +47,25 @@ export const NationalIdLookup = ({
     setNationalIdState(val)
   }
 
+  // Callbacks of a pending lookup still run after the component is gone
+  const isMounted = useRef(false)
+  useEffect(() => {
+    isMounted.current = true
+    return () => {
+      isMounted.current = false
+    }
+  }, [])
+
+  const isCurrent = (lookedUp: string) =>
+    isMounted.current && lookedUp === currentNationalId.current
+
   const { mutate, isPending } = useMutation(
     trpc.getEntityByNationalId.mutationOptions({
       onMutate: () => {
         setErrorMessage?.(null)
       },
       onSuccess: ({ entity }, variables) => {
-        if (variables.nationalId !== currentNationalId.current) return
+        if (!isCurrent(variables.nationalId)) return
 
         if (entity === null) {
           toast.error('Ekkert fannst fyrir gefna kennitölu', {
@@ -72,7 +84,7 @@ export const NationalIdLookup = ({
         })
       },
       onError: (error, variables) => {
-        if (variables.nationalId !== currentNationalId.current) return
+        if (!isCurrent(variables.nationalId)) return
 
         if (error.data?.code === 'TOO_MANY_REQUESTS') {
           setErrorMessage?.({
