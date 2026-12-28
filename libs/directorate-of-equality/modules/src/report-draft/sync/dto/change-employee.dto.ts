@@ -1,4 +1,4 @@
-import { IsUUID, Max, Min } from 'class-validator'
+import { ArrayMaxSize, IsUUID, Max, Min } from 'class-validator'
 
 import {
   ApiEnum,
@@ -16,6 +16,10 @@ import {
 } from '../../../constants'
 import { IsStartDate } from '../../../report/lib/employee-field-rules'
 import { GenderEnum } from '../../../report/models/report.enums'
+import {
+  MAX_TITLE_LENGTH,
+  MAX_TOTAL_SUB_CRITERIA,
+} from '../../../report-excel/workbook.schema'
 import { SyncMethodEnum } from '../sync-method.enum'
 
 /**
@@ -36,10 +40,10 @@ export class EmployeeChangeDataDto {
   @ApiOptionalEnum(GenderEnum, { enumName: 'GenderEnum' })
   gender?: GenderEnum
 
-  @ApiOptionalString({ nullable: true })
+  @ApiOptionalString({ nullable: true, maxLength: MAX_TITLE_LENGTH })
   field?: string | null
 
-  @ApiOptionalString({ nullable: true })
+  @ApiOptionalString({ nullable: true, maxLength: MAX_TITLE_LENGTH })
   department?: string | null
 
   @ApiOptionalString({ description: 'Employment start date (YYYY-MM-DD).' })
@@ -89,9 +93,11 @@ export class EmployeeChangeDataDto {
 
   @ApiOptionalArray({
     type: [String],
+    maxItems: MAX_TOTAL_SUB_CRITERIA,
     description:
       'Full set of personal step ids assigned to this employee (replace-all). Every id must be a step on the same draft.',
   })
+  @ArrayMaxSize(MAX_TOTAL_SUB_CRITERIA)
   @IsUUID(undefined, { each: true })
   stepIds?: string[]
 

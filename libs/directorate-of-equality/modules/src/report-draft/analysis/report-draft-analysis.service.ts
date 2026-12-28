@@ -49,7 +49,7 @@ export type ScoredEmployee = {
   ordinal: number
   score: number
   gender: GenderEnum
-  /** Starf. Null when the row's role association was not loaded or is missing. */
+  /** Starf. Null when the role is missing. */
   roleTitle: string | null
   /** Aukagreiðslur (kr.) — not part of tímakaup; for the pay-components split. */
   bonusSalary: number
@@ -61,8 +61,6 @@ type ScorableEmployee = {
   ordinal: number
   gender: GenderEnum
   reportEmployeeRoleId: string
-  /** Loaded `role` association, when the caller eager-loaded it. */
-  role?: { title: string } | null
   /** Aukagreiðslur. Optional so callers that never read it need not supply it. */
   bonusSalary?: number | null
 } & RegularHourlyWageInput
@@ -79,15 +77,27 @@ export function deriveEmployeeScores(
   stepScoreById: Map<string, number>,
   stepIdsByRole: Map<string, string[]>,
   stepIdsByEmployee: Map<string, string[]>,
+  roleTitleById: Map<string, string>,
 ): ScoredEmployee[] {
+  // Summed once per role: employees far outnumber roles.
+  const roleScoring = new Map(
+    [...stepIdsByRole].map(([roleId, ids]) => {
+      const stepIds = new Set(ids)
+      let score = 0
+      for (const stepId of stepIds) {
+        score += stepScoreById.get(stepId) ?? 0
+      }
+      return [roleId, { stepIds, score }]
+    }),
+  )
+
   return employees.map((employee) => {
-    const applicable = new Set<string>([
-      ...(stepIdsByRole.get(employee.reportEmployeeRoleId) ?? []),
-      ...(stepIdsByEmployee.get(employee.id) ?? []),
-    ])
-    let score = 0
-    for (const stepId of applicable) {
-      score += stepScoreById.get(stepId) ?? 0
+    const role = roleScoring.get(employee.reportEmployeeRoleId)
+    let score = role?.score ?? 0
+    for (const stepId of new Set(stepIdsByEmployee.get(employee.id))) {
+      if (!role?.stepIds.has(stepId)) {
+        score += stepScoreById.get(stepId) ?? 0
+      }
     }
 
     return {
@@ -95,7 +105,7 @@ export function deriveEmployeeScores(
       ordinal: employee.ordinal,
       score,
       gender: employee.gender,
-      roleTitle: employee.role?.title ?? null,
+      roleTitle: roleTitleById.get(employee.reportEmployeeRoleId) ?? null,
       paidHours: employee.paidHours,
       baseSalary: employee.baseSalary,
       additionalSalary: employee.additionalSalary,
@@ -123,6 +133,8 @@ export class ReportDraftAnalysisService implements IReportDraftAnalysisService {
     private readonly roleStepModel: typeof ReportEmployeeRoleCriterionStepModel,
     @InjectModel(ReportEmployeePersonalCriterionStepModel)
     private readonly personalStepModel: typeof ReportEmployeePersonalCriterionStepModel,
+    @InjectModel(ReportEmployeeRoleModel)
+    private readonly roleModel: typeof ReportEmployeeRoleModel,
   ) {}
 
   async analyzeDraft(
@@ -216,13 +228,19 @@ export class ReportDraftAnalysisService implements IReportDraftAnalysisService {
   async persistScores(reportId: string): Promise<void> {
     const scored = await this.deriveScoredEmployees(reportId)
 
-    // Freeze each derived score onto the employee row. Bounded by employee
-    // count and only runs once, at submit; runs in the CLS request transaction.
-    for (const employee of scored) {
-      await this.employeeModel.update(
-        { score: employee.score },
-        { where: { id: employee.employeeId } },
-      )
+    // Freeze each derived score onto the employee rows, one write per distinct
+    // score. Only runs once, at submit, in the CLS request transaction.
+    const idsByScore = new Map<number, string[]>()
+    for (const { employeeId, score } of scored) {
+      const ids = idsByScore.get(score)
+      if (ids) {
+        ids.push(employeeId)
+      } else {
+        idsByScore.set(score, [employeeId])
+      }
+    }
+    for (const [score, ids] of idsByScore) {
+      await this.employeeModel.update({ score }, { where: { id: ids } })
     }
 
     this.logger.info(`Persisted ${scored.length} employee score(s)`, {
@@ -279,18 +297,6 @@ export class ReportDraftAnalysisService implements IReportDraftAnalysisService {
     const employees = await this.employeeModel.findAll({
       where: { reportId },
       order: [['ordinal', 'ASC']],
-      // Starf, for the `roleTitle` denormalised onto each outlier row. Eager-
-      // loaded here rather than fetched by the client from `/draft/roles`,
-      // because the report states that surface this analysis are not all
-      // granted the draft role/employee reads.
-      include: [
-        {
-          model: ReportEmployeeRoleModel,
-          as: 'role',
-          attributes: ['id', 'title'],
-          required: false,
-        },
-      ],
     })
     if (employees.length === 0) {
       return []
@@ -316,6 +322,16 @@ export class ReportDraftAnalysisService implements IReportDraftAnalysisService {
         })
       : []
     const stepScoreById = new Map(steps.map((s) => [s.id, s.score]))
+
+    // role id → Starf, for the `roleTitle` denormalised onto each outlier row.
+    // Read here rather than fetched by the client from `/draft/roles`, because
+    // the report states that surface this analysis are not all granted the
+    // draft role/employee reads.
+    const roles = await this.roleModel.findAll({
+      where: { reportId },
+      attributes: ['id', 'title'],
+    })
+    const roleTitleById = new Map(roles.map((r) => [r.id, r.title]))
 
     // role id → assigned step ids
     const roleIds = [...new Set(employees.map((e) => e.reportEmployeeRoleId))]
@@ -346,6 +362,7 @@ export class ReportDraftAnalysisService implements IReportDraftAnalysisService {
       stepScoreById,
       stepsByRole,
       stepsByEmployee,
+      roleTitleById,
     )
   }
 }

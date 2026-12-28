@@ -30,12 +30,14 @@ export interface IReportDraftEmployeeService {
   /** Highest ordinal currently in the report (0 if empty). */
   getMaxOrdinal(report: ReportModel): Promise<number>
 
-  /** Upsert an employee from a sync CREATE command (client-minted id + ordinal). */
-  createEmployee(
+  /**
+   * Upsert employees from a batch's sync CREATE commands (client-minted ids).
+   * Ordinals count up from `lastOrdinal`, one per command.
+   */
+  createEmployees(
     report: ReportModel,
-    id: string,
-    data: EmployeeChangeDataDto,
-    ordinal: number,
+    commands: { id: string; data: EmployeeChangeDataDto }[],
+    lastOrdinal: number,
   ): Promise<void>
 
   /** Patch an employee from a sync UPDATE command. */

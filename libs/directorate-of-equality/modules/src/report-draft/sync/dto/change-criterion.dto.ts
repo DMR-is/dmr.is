@@ -7,7 +7,9 @@ import {
   ApiOptionalUUID,
 } from '@dmr.is/decorators'
 
+import { MAX_CELL_TEXT_LENGTH } from '../../../import-upload/load-workbook'
 import { ReportCriterionTypeEnum } from '../../../report-criterion/models/report-criterion.model'
+import { MAX_TITLE_LENGTH } from '../../../report-excel/workbook.schema'
 import { SyncMethodEnum } from '../sync-method.enum'
 
 /**
@@ -16,13 +18,13 @@ import { SyncMethodEnum } from '../sync-method.enum'
  * (validated server-side).
  */
 export class CriterionChangeDataDto {
-  @ApiOptionalString({ minLength: 1 })
+  @ApiOptionalString({ minLength: 1, maxLength: MAX_TITLE_LENGTH })
   title?: string
 
   @ApiOptionalNumber({ description: 'Relative weight of this criterion.' })
   weight?: number
 
-  @ApiOptionalString()
+  @ApiOptionalString({ maxLength: MAX_CELL_TEXT_LENGTH })
   description?: string
 
   @ApiOptionalEnum(ReportCriterionTypeEnum, {

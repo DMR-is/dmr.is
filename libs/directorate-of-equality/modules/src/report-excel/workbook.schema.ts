@@ -44,9 +44,9 @@ export const computeStepScore = (
 
 /**
  * Inclusive bounds on the number of steps (þrep) a sub-criterion may define.
- * Enforced in two places against a single source of truth: the Excel parser
- * (on `Fjöldi þrepa`) and the service-side pre-flight guard
- * (`assertParsedPayloadIntegrity`). The DB itself is intentionally
+ * Enforced against a single source of truth by the Excel parser (on `Fjöldi
+ * þrepa`) and the service-side pre-flight guard
+ * (`assertParsedPayloadIntegrity`); draft sync applies the maximum. The DB itself is intentionally
  * unconstrained so extreme edge cases can still be persisted manually.
  */
 export const MIN_STEPS = 2
@@ -83,7 +83,8 @@ export const MAX_STEPS = 8
  * count is provisioning, never capacity. See `classifications.parser.ts`.
  *
  * Enforced centrally in `assertParsedPayloadIntegrity` so both the Excel
- * import path and the application submit path share one source of truth. The
+ * import path and the application submit path share one source of truth, and by
+ * `ReportDraftLimitsService` through the same functions for draft sync. The
  * DB itself stays unconstrained (see MIN_STEPS/MAX_STEPS note above).
  */
 export const MAX_SUB_CRITERIA_PER_CRITERION = 25
@@ -95,8 +96,8 @@ export const MAX_PERSONAL_SUB_CRITERIA = 100
 export const MAX_EMPLOYEES = 10000
 
 /**
- * Longest title an import accepts: criteria, sub-criteria, jobs, fields and
- * departments. Descriptions may be `MAX_CELL_TEXT_LENGTH` long.
+ * Longest title an import or a draft sync accepts: criteria, sub-criteria,
+ * jobs, fields and departments, and in a draft outlier groups and signatures. Descriptions may be `MAX_CELL_TEXT_LENGTH` long.
  */
 export const MAX_TITLE_LENGTH = 256
 

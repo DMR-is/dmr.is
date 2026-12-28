@@ -6,6 +6,7 @@ import {
   ApiOptionalUUID,
 } from '@dmr.is/decorators'
 
+import { MAX_CELL_TEXT_LENGTH } from '../../../import-upload/load-workbook'
 import { SyncMethodEnum } from '../sync-method.enum'
 
 /**
@@ -24,7 +25,7 @@ export class StepChangeDataDto {
   })
   order?: number
 
-  @ApiOptionalString()
+  @ApiOptionalString({ maxLength: MAX_CELL_TEXT_LENGTH })
   description?: string
 
   @ApiOptionalNumber({ description: 'Score awarded when this step applies.' })

@@ -60,10 +60,9 @@ describe('ReportDraftEmployeeService', () => {
   let findOwnedDraft: jest.Mock
   let employeeFindAndCountAll: jest.Mock
   let employeeFindOne: jest.Mock
-  let employeeFindByPk: jest.Mock
-  let employeeBuild: jest.Mock
+  let employeeFindAll: jest.Mock
+  let employeeBulkCreate: jest.Mock
   let employeeMax: jest.Mock
-  let roleFindOne: jest.Mock
   let roleFindAll: jest.Mock
   let personalStepDestroy: jest.Mock
   let personalStepFindAll: jest.Mock
@@ -75,10 +74,9 @@ describe('ReportDraftEmployeeService', () => {
       .fn()
       .mockResolvedValue({ rows: [], count: 0 })
     employeeFindOne = jest.fn().mockResolvedValue(null)
-    employeeFindByPk = jest.fn().mockResolvedValue(null)
-    employeeBuild = jest.fn()
+    employeeFindAll = jest.fn().mockResolvedValue([])
+    employeeBulkCreate = jest.fn()
     employeeMax = jest.fn().mockResolvedValue(null)
-    roleFindOne = jest.fn().mockResolvedValue({ id: ROLE_ID })
     roleFindAll = jest
       .fn()
       .mockResolvedValue([{ id: ROLE_ID, title: 'Sérfræðingur' }])
@@ -96,14 +94,14 @@ describe('ReportDraftEmployeeService', () => {
           useValue: {
             findAndCountAll: employeeFindAndCountAll,
             findOne: employeeFindOne,
-            findByPk: employeeFindByPk,
-            build: employeeBuild,
+            findAll: employeeFindAll,
+            bulkCreate: employeeBulkCreate,
             max: employeeMax,
           },
         },
         {
           provide: getModelToken(ReportEmployeeRoleModel),
-          useValue: { findOne: roleFindOne, findAll: roleFindAll },
+          useValue: { findAll: roleFindAll },
         },
         {
           provide: getModelToken(ReportEmployeePersonalCriterionStepModel),
@@ -322,68 +320,91 @@ describe('ReportDraftEmployeeService', () => {
     })
   })
 
-  describe('createEmployee', () => {
-    it('rejects a create missing a required field (400)', async () => {
-      const data = changeData({ baseSalary: undefined })
+  describe('createEmployees', () => {
+    const create = (data = changeData(), id = EMPLOYEE_ID) => ({ id, data })
 
+    it('rejects a create missing a required field (400)', async () => {
       await expect(
-        service.createEmployee(report, EMPLOYEE_ID, data, 1),
+        service.createEmployees(
+          report,
+          [create(), create(changeData({ baseSalary: undefined }), 'emp-2')],
+          0,
+        ),
       ).rejects.toThrow(BadRequestException)
-      expect(roleFindOne).not.toHaveBeenCalled()
-      expect(employeeBuild).not.toHaveBeenCalled()
+      expect(employeeBulkCreate).not.toHaveBeenCalled()
     })
 
     it('rejects a role that does not belong to the report (400)', async () => {
-      roleFindOne.mockResolvedValueOnce(null)
+      roleFindAll.mockResolvedValueOnce([])
 
       await expect(
-        service.createEmployee(report, EMPLOYEE_ID, changeData(), 1),
+        service.createEmployees(report, [create()], 0),
       ).rejects.toThrow(BadRequestException)
-      expect(employeeBuild).not.toHaveBeenCalled()
+      expect(employeeBulkCreate).not.toHaveBeenCalled()
     })
 
-    it('builds and saves a new employee with the client id, ordinal and NULL score', async () => {
-      employeeFindByPk.mockResolvedValueOnce(null)
-      const row: Record<string, unknown> = { save: jest.fn() }
-      employeeBuild.mockReturnValueOnce(row)
+    it('inserts the new employees together, numbered from the last ordinal', async () => {
+      employeeFindAll.mockResolvedValueOnce([])
 
-      await service.createEmployee(report, EMPLOYEE_ID, changeData(), 5)
+      await service.createEmployees(
+        report,
+        [create(), create(changeData(), 'emp-2')],
+        5,
+      )
 
-      expect(roleFindOne).toHaveBeenCalledWith({
-        where: { id: ROLE_ID, reportId: REPORT_ID },
+      expect(roleFindAll).toHaveBeenCalledWith({
+        where: { id: [ROLE_ID], reportId: REPORT_ID },
         attributes: ['id'],
       })
-      expect(employeeBuild).toHaveBeenCalledWith(
+      expect(employeeBulkCreate).toHaveBeenCalledTimes(1)
+      expect(employeeBulkCreate).toHaveBeenCalledWith([
         expect.objectContaining({
           id: EMPLOYEE_ID,
           reportId: REPORT_ID,
-          ordinal: 5,
+          ordinal: 6,
           score: null,
           reportEmployeeRoleId: ROLE_ID,
         }),
-      )
-      expect(row.save).toHaveBeenCalled()
+        expect.objectContaining({ id: 'emp-2', ordinal: 7 }),
+      ])
     })
 
-    it('upserts in place when the id already exists on this report', async () => {
+    it('updates in place when the id already exists on this report', async () => {
       const existing = {
         id: EMPLOYEE_ID,
         reportId: REPORT_ID,
         update: jest.fn(),
       }
-      employeeFindByPk.mockResolvedValueOnce(existing)
+      employeeFindAll.mockResolvedValueOnce([existing])
 
-      await service.createEmployee(
+      await service.createEmployees(
         report,
-        EMPLOYEE_ID,
-        changeData({ baseSalary: 900000 }),
+        [create(changeData({ baseSalary: 900000 }))],
         5,
       )
 
       expect(existing.update).toHaveBeenCalledWith(
         expect.objectContaining({ baseSalary: 900000 }),
       )
-      expect(employeeBuild).not.toHaveBeenCalled()
+      expect(employeeBulkCreate).not.toHaveBeenCalled()
+    })
+
+    it('inserts an id sent twice once, with the later values', async () => {
+      employeeFindAll.mockResolvedValueOnce([])
+
+      await service.createEmployees(
+        report,
+        [create(), create(changeData({ baseSalary: 900000 }))],
+        0,
+      )
+
+      expect(employeeBulkCreate).toHaveBeenCalledWith([
+        expect.objectContaining({
+          id: EMPLOYEE_ID,
+          ordinal: 1,
+          baseSalary: 900000,
+        }),
+      ])
     })
 
     it('rejects a create whose id belongs to a different report (400)', async () => {
@@ -392,13 +413,13 @@ describe('ReportDraftEmployeeService', () => {
         reportId: 'other-report',
         update: jest.fn(),
       }
-      employeeFindByPk.mockResolvedValueOnce(existing)
+      employeeFindAll.mockResolvedValueOnce([existing])
 
       await expect(
-        service.createEmployee(report, EMPLOYEE_ID, changeData(), 5),
+        service.createEmployees(report, [create()], 5),
       ).rejects.toThrow(BadRequestException)
       expect(existing.update).not.toHaveBeenCalled()
-      expect(employeeBuild).not.toHaveBeenCalled()
+      expect(employeeBulkCreate).not.toHaveBeenCalled()
     })
   })
 
@@ -427,7 +448,7 @@ describe('ReportDraftEmployeeService', () => {
         reportId: REPORT_ID,
         update: jest.fn(),
       })
-      roleFindOne.mockResolvedValueOnce(null)
+      roleFindAll.mockResolvedValueOnce([])
 
       await expect(
         service.updateEmployee(report, EMPLOYEE_ID, {

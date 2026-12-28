@@ -141,9 +141,14 @@ export function assertWithinCapacity(parsed: ParsedReportDto): void {
   }
 }
 
+/** An array, or a count standing in for one the caller did not load. */
+interface Sized {
+  readonly length: number
+}
+
 /** The limits behind {@link assertWithinCapacity}, for a caller with a list. */
 export function collectCapacityIssues(
-  parsed: ParsedReportDto,
+  parsed: Record<'criteria' | 'roles' | 'employees', Sized>,
   issues: PayloadIssueBag,
 ): void {
   if (parsed.criteria.length > MAX_CRITERIA) {
@@ -168,7 +173,9 @@ export function collectCapacityIssues(
 
 /** The limits on sub-criteria: per criterion, in total, and personal ones. */
 export function collectSubCriteriaCapacityIssues(
-  criteria: ReadonlyArray<ParsedCriterionDto>,
+  criteria: ReadonlyArray<
+    Pick<ParsedCriterionDto, 'title' | 'type'> & { subCriteria: Sized }
+  >,
   issues: PayloadIssueBag,
 ): void {
   let total = 0

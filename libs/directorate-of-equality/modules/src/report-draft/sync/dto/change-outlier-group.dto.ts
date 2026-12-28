@@ -5,6 +5,8 @@ import {
   ApiOptionalUUID,
 } from '@dmr.is/decorators'
 
+import { MAX_TITLE_LENGTH } from '../../../report-excel/workbook.schema'
+import { MAX_OUTLIER_TEXT_LENGTH } from '../../limits/draft-limits'
 import { SyncMethodEnum } from '../sync-method.enum'
 
 /**
@@ -14,19 +16,19 @@ import { SyncMethodEnum } from '../sync-method.enum'
  * (not-yet-explained).
  */
 export class OutlierGroupChangeDataDto {
-  @ApiOptionalString({ minLength: 1 })
+  @ApiOptionalString({ minLength: 1, maxLength: MAX_TITLE_LENGTH })
   name?: string
 
-  @ApiOptionalString({ nullable: true })
+  @ApiOptionalString({ nullable: true, maxLength: MAX_OUTLIER_TEXT_LENGTH })
   reason?: string | null
 
-  @ApiOptionalString({ nullable: true })
+  @ApiOptionalString({ nullable: true, maxLength: MAX_OUTLIER_TEXT_LENGTH })
   action?: string | null
 
-  @ApiOptionalString({ nullable: true })
+  @ApiOptionalString({ nullable: true, maxLength: MAX_TITLE_LENGTH })
   signatureName?: string | null
 
-  @ApiOptionalString({ nullable: true })
+  @ApiOptionalString({ nullable: true, maxLength: MAX_TITLE_LENGTH })
   signatureRole?: string | null
 
   @ApiOptionalString({

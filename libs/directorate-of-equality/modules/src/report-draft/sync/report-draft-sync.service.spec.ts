@@ -7,12 +7,14 @@ import { Test, TestingModule } from '@nestjs/testing'
 
 import { LOGGER_PROVIDER } from '@dmr.is/logging'
 
+import { ReportStatusEnum } from '../../report/models/report.enums'
 import { ReportModel } from '../../report/models/report.model'
 import { IReportDraftAssignmentService } from '../assignment/report-draft-assignment.service.interface'
 import { AssignmentOwnerEnum } from '../assignment/report-draft-assignment.service.interface'
 import { IReportDraftCriterionService } from '../criterion/report-draft-criterion.service.interface'
 import { IReportDraftService } from '../draft/report-draft.service.interface'
 import { IReportDraftEmployeeService } from '../employee/report-draft-employee.service.interface'
+import { IReportDraftLimitsService } from '../limits/report-draft-limits.service.interface'
 import { IReportDraftOutlierGroupService } from '../outlier-group/report-draft-outlier-group.service.interface'
 import { IReportDraftRoleService } from '../role/report-draft-role.service.interface'
 import { IReportDraftStepService } from '../step/report-draft-step.service.interface'
@@ -21,7 +23,13 @@ import { ReportDraftSyncService } from './report-draft-sync.service'
 import { SyncMethodEnum } from './sync-method.enum'
 
 const COMPANY = { nationalId: '1234567890' } as never
-const REPORT = { id: 'report-1' } as ReportModel
+const reload = jest.fn()
+const REPORT = {
+  id: 'report-1',
+  status: ReportStatusEnum.DRAFT,
+  reload,
+} as unknown as ReportModel
+const SIZE_BEFORE = { employees: 3 }
 
 describe('ReportDraftSyncService', () => {
   let service: ReportDraftSyncService
@@ -33,6 +41,7 @@ describe('ReportDraftSyncService', () => {
   let employee: Record<string, jest.Mock>
   let assignment: Record<string, jest.Mock>
   let outlierGroup: Record<string, jest.Mock>
+  let limits: { measure: jest.Mock; assertWithinLimits: jest.Mock }
 
   beforeEach(async () => {
     reportDraft = {
@@ -50,7 +59,7 @@ describe('ReportDraftSyncService', () => {
       removeSubCriterion: jest.fn(),
     }
     step = {
-      createStep: jest.fn(),
+      createSteps: jest.fn(),
       updateStep: jest.fn(),
       removeStep: jest.fn(),
     }
@@ -61,7 +70,7 @@ describe('ReportDraftSyncService', () => {
     }
     employee = {
       getMaxOrdinal: jest.fn().mockResolvedValue(0),
-      createEmployee: jest.fn(),
+      createEmployees: jest.fn(),
       updateEmployee: jest.fn(),
       removeEmployee: jest.fn(),
     }
@@ -79,6 +88,11 @@ describe('ReportDraftSyncService', () => {
       clearEmployeeGroup: jest.fn(),
     }
 
+    limits = {
+      measure: jest.fn().mockResolvedValue(SIZE_BEFORE),
+      assertWithinLimits: jest.fn().mockResolvedValue(undefined),
+    }
+
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         ReportDraftSyncService,
@@ -91,6 +105,7 @@ describe('ReportDraftSyncService', () => {
         { provide: IReportDraftEmployeeService, useValue: employee },
         { provide: IReportDraftAssignmentService, useValue: assignment },
         { provide: IReportDraftOutlierGroupService, useValue: outlierGroup },
+        { provide: IReportDraftLimitsService, useValue: limits },
       ],
     }).compile()
 
@@ -118,7 +133,7 @@ describe('ReportDraftSyncService', () => {
     expect(role.createRole).toHaveBeenCalledWith(REPORT, 'r1', { title: 'R' })
   })
 
-  it('hands out incrementing ordinals from the current max for employee creates', async () => {
+  it('creates the employees of a batch in one call, from the current max ordinal', async () => {
     employee.getMaxOrdinal.mockResolvedValue(5)
     await service.syncDraft('prov-1', COMPANY, {
       employees: [
@@ -126,19 +141,71 @@ describe('ReportDraftSyncService', () => {
         { method: SyncMethodEnum.CREATE, id: 'e2', data: {} },
       ],
     })
-    expect(employee.createEmployee).toHaveBeenNthCalledWith(
-      1,
+    expect(employee.createEmployees).toHaveBeenCalledTimes(1)
+    expect(employee.createEmployees).toHaveBeenCalledWith(
       REPORT,
-      'e1',
-      {},
-      6,
+      [
+        { id: 'e1', data: {} },
+        { id: 'e2', data: {} },
+      ],
+      5,
     )
-    expect(employee.createEmployee).toHaveBeenNthCalledWith(
-      2,
+  })
+
+  it('measures the draft before the batch and checks it after the removals', async () => {
+    await service.syncDraft('prov-1', COMPANY, {
+      roles: [
+        { method: SyncMethodEnum.CREATE, id: 'r1', data: { title: 'R' } },
+        { method: SyncMethodEnum.REMOVE, id: 'r2' },
+      ],
+    })
+
+    expect(limits.assertWithinLimits).toHaveBeenCalledWith(REPORT, SIZE_BEFORE)
+    const [measured, created, removed, checked] = [
+      limits.measure,
+      role.createRole,
+      role.removeRole,
+      limits.assertWithinLimits,
+    ].map((mock) => mock.mock.invocationCallOrder[0])
+    expect(measured).toBeLessThan(created)
+    expect(removed).toBeLessThan(checked)
+  })
+
+  it('locks the draft before measuring it', async () => {
+    reload.mockClear()
+    await service.syncDraft('prov-1', COMPANY, {})
+
+    expect(reload).toHaveBeenCalledWith({ lock: 'UPDATE' })
+    expect(reload.mock.invocationCallOrder[0]).toBeLessThan(
+      limits.measure.mock.invocationCallOrder[0],
+    )
+  })
+
+  it('409s when the draft was submitted while waiting for the lock', async () => {
+    reportDraft.findOwnedDraft.mockResolvedValueOnce({
+      ...REPORT,
+      status: ReportStatusEnum.SUBMITTED,
+    })
+
+    await expect(service.syncDraft('prov-1', COMPANY, {})).rejects.toThrow(
+      ConflictException,
+    )
+  })
+
+  it('clears the personal steps of an employee sent with a null set', async () => {
+    await service.syncDraft('prov-1', COMPANY, {
+      employees: [
+        {
+          method: SyncMethodEnum.UPDATE,
+          id: 'E1',
+          data: { stepIds: null as never },
+        },
+      ],
+    })
+
+    expect(assignment.setEmployeeSteps).toHaveBeenCalledWith(
       REPORT,
-      'e2',
-      {},
-      7,
+      new Map([['e1', []]]),
     )
   })
 
@@ -160,10 +227,10 @@ describe('ReportDraftSyncService', () => {
       ],
     })
     expect(assignment.setRoleSteps).toHaveBeenCalledWith(REPORT, 'r1', ['s1'])
-    expect(assignment.setEmployeeSteps).toHaveBeenCalledWith(REPORT, 'e1', [
-      's1',
-      's2',
-    ])
+    expect(assignment.setEmployeeSteps).toHaveBeenCalledWith(
+      REPORT,
+      new Map([['e1', ['s1', 's2']]]),
+    )
   })
 
   it('routes a null membership to the clear applier and a group id to the set applier', async () => {
@@ -335,18 +402,6 @@ describe('ReportDraftSyncService', () => {
         roles: [{ method: SyncMethodEnum.REMOVE }],
       }),
     ).rejects.toBeInstanceOf(BadRequestException)
-  })
-
-  it('rejects more than 1000 employee commands', async () => {
-    const employees = Array.from({ length: 1001 }, (_, i) => ({
-      method: SyncMethodEnum.CREATE,
-      id: `e${i}`,
-      data: {},
-    }))
-    await expect(
-      service.syncDraft('prov-1', COMPANY, { employees }),
-    ).rejects.toBeInstanceOf(BadRequestException)
-    expect(employee.createEmployee).not.toHaveBeenCalled()
   })
 
   describe('step-removal clamping', () => {

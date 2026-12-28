@@ -49,7 +49,7 @@ export class ReportDraftStepService implements IReportDraftStepService {
       providerId,
       company,
     )
-    await this.assertSubCriterionInReport(report.id, subCriterionId)
+    await this.assertSubCriteriaInReport(report.id, [subCriterionId])
 
     const rows = await this.stepModel.findAll({
       where: { reportSubCriterionId: subCriterionId },
@@ -59,53 +59,69 @@ export class ReportDraftStepService implements IReportDraftStepService {
     return rows.map((row) => ReportSubCriterionStepModel.fromModel(row))
   }
 
-  /** Upserts a scoring step from a sync CREATE command under its parent. */
-  async createStep(
+  /**
+   * Upserts scoring steps from sync CREATE commands, each under its parent. A
+   * repeated CREATE updates the row in place.
+   */
+  async createSteps(
     report: ReportModel,
-    id: string,
-    data: StepChangeDataDto,
+    commands: { id: string; data: StepChangeDataDto }[],
   ): Promise<void> {
-    if (
-      !data.subCriterionId ||
-      data.order === undefined ||
-      data.description === undefined ||
-      data.score === undefined
-    ) {
-      throw new BadRequestException(
-        'Step CREATE requires subCriterionId, order, description and score',
-      )
-    }
-    await this.assertSubCriterionInReport(report.id, data.subCriterionId)
+    const steps = commands.map(({ id, data }) => {
+      const { subCriterionId, order, description, score } = data
+      if (
+        !subCriterionId ||
+        order === undefined ||
+        description === undefined ||
+        score === undefined
+      ) {
+        throw new BadRequestException(
+          'Step CREATE requires subCriterionId, order, description and score',
+        )
+      }
+      return {
+        id,
+        reportSubCriterionId: subCriterionId.toLowerCase(),
+        values: { order, description, score },
+      }
+    })
+    await this.assertSubCriteriaInReport(
+      report.id,
+      steps.map((step) => step.reportSubCriterionId),
+    )
 
-    const existing = await this.stepModel.findByPk(id)
-    if (existing) {
-      if (existing.reportSubCriterionId !== data.subCriterionId) {
+    const existingRows = await this.stepModel.findAll({
+      where: { id: steps.map((step) => step.id) },
+    })
+    const existingById = new Map(existingRows.map((row) => [row.id, row]))
+    const newRows = new Map<string, Record<string, unknown>>()
+    for (const { id, reportSubCriterionId, values } of steps) {
+      const existing = existingById.get(id)
+      const pending = newRows.get(id)
+      const parentId =
+        existing?.reportSubCriterionId ?? pending?.reportSubCriterionId
+      if (parentId !== undefined && parentId !== reportSubCriterionId) {
         throw new BadRequestException(
           `Step "${id}" belongs to a different sub-criterion`,
         )
       }
-      await existing.update({
-        order: data.order,
-        description: data.description,
-        score: data.score,
-      })
-      return
+      if (existing) {
+        await existing.update(values)
+      } else {
+        newRows.set(id, { id, reportSubCriterionId, ...values })
+      }
+    }
+    if (newRows.size > 0) {
+      await this.stepModel.bulkCreate(
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        [...newRows.values()] as any,
+      )
     }
 
-    const row = this.stepModel.build({
-      id,
-      reportSubCriterionId: data.subCriterionId,
-      order: data.order,
-      description: data.description,
-      score: data.score,
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    } as any)
-    await row.save()
-
-    this.logger.info(`Synced draft step "${id}" (create)`, {
-      context: LOGGING_CONTEXT,
-      reportId: report.id,
-    })
+    this.logger.info(
+      `Synced ${steps.length} draft step(s) (create, ${newRows.size} new)`,
+      { context: LOGGING_CONTEXT, reportId: report.id },
+    )
   }
 
   /** Patches a scoring step from a sync UPDATE command (PATCH semantics). */
@@ -149,26 +165,33 @@ export class ReportDraftStepService implements IReportDraftStepService {
     await row.destroy()
   }
 
-  /** Asserts the sub-criterion resolves, via its criterion, to the draft. */
-  private async assertSubCriterionInReport(
+  /** Asserts the sub-criteria resolve, via their criteria, to the draft. */
+  private async assertSubCriteriaInReport(
     reportId: string,
-    subCriterionId: string,
+    subCriterionIds: string[],
   ): Promise<void> {
-    const sub = await this.subCriterionModel.findByPk(subCriterionId, {
+    const unique = [...new Set(subCriterionIds)]
+    const subs = await this.subCriterionModel.findAll({
+      where: { id: unique },
       attributes: ['id', 'reportCriterionId'],
     })
-    if (!sub) {
-      throw new BadRequestException(
-        `Sub-criterion "${subCriterionId}" does not belong to this report`,
-      )
-    }
-    const criterion = await this.criterionModel.findOne({
-      where: { id: sub.reportCriterionId, reportId },
+    const criteria = await this.criterionModel.findAll({
+      where: {
+        id: [...new Set(subs.map((sub) => sub.reportCriterionId))],
+        reportId,
+      },
       attributes: ['id'],
     })
-    if (!criterion) {
+    const criterionIds = new Set(criteria.map((criterion) => criterion.id))
+    const found = new Set(
+      subs
+        .filter((sub) => criterionIds.has(sub.reportCriterionId))
+        .map((sub) => sub.id),
+    )
+    const missing = unique.find((id) => !found.has(id.toLowerCase()))
+    if (missing !== undefined) {
       throw new BadRequestException(
-        `Sub-criterion "${subCriterionId}" does not belong to this report`,
+        `Sub-criterion "${missing}" does not belong to this report`,
       )
     }
   }
@@ -182,7 +205,7 @@ export class ReportDraftStepService implements IReportDraftStepService {
     if (!row) {
       throw new NotFoundException(`Step "${stepId}" not found`)
     }
-    await this.assertSubCriterionInReport(reportId, row.reportSubCriterionId)
+    await this.assertSubCriteriaInReport(reportId, [row.reportSubCriterionId])
     return row
   }
 }
