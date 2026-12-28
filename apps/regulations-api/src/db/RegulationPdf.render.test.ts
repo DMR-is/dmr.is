@@ -44,8 +44,9 @@ const [htmlFile] = process.argv.slice(2)
 const option = (name) => process.argv[process.argv.indexOf(name) + 1]
 const html = fs.readFileSync(htmlFile, 'utf8')
 const profile = option('--browserArgs').split(',').find((arg) => arg.includes('user-data-dir'))
+const browser = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { detached: true, stdio: 'ignore' })
 fs.mkdirSync(profile.split('=')[1])
-const browser = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)', '--', profile], { detached: true, stdio: 'ignore' })
+fs.symlinkSync('some-host-' + browser.pid, profile.split('=')[1] + '/SingletonLock')
 fs.writeFileSync(option('--output'), '%PDF')
 if (html.includes('hangs')) {
   fs.writeFileSync(__dirname + '/pids', process.pid + ' ' + browser.pid)
@@ -86,8 +87,7 @@ describe('rendering a PDF', () => {
   /** Milliseconds a render may take. The real limit is used when not set. */
   let deadline: number | undefined
 
-  const renders = () =>
-    mockExecFile.mock.calls.filter(([file]) => file === 'pagedjs-cli')
+  const renders = () => mockExecFile.mock.calls
   const filesLeft = () =>
     readdirSync(PDF_DIR).filter((file) =>
       renders().some(([, [htmlFile]]) =>
@@ -106,14 +106,12 @@ describe('rendering a PDF', () => {
     chmodSync(join(dir, 'pagedjs-cli'), 0o755)
     deadline = undefined
     mockExecFile.mockImplementation((file, args, options, callback) =>
-      file === 'pagedjs-cli'
-        ? actualExecFile(
-            join(dir, file),
-            args,
-            { ...options, timeout: deadline ?? options.timeout },
-            callback,
-          )
-        : actualExecFile(file, args, options, callback),
+      actualExecFile(
+        join(dir, file),
+        args,
+        { ...options, timeout: deadline ?? options.timeout },
+        callback,
+      ),
     )
     mockSend.mockRejectedValue({ name: 'NoSuchKey' })
     consoleError = jest.spyOn(console, 'error').mockImplementation()

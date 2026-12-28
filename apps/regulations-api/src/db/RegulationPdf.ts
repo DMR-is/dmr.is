@@ -2,7 +2,7 @@
 import { exec, execFile } from 'child_process'
 import { randomUUID } from 'crypto'
 import fs from 'fs'
-import { mkdir, readFile, rm, writeFile } from 'fs/promises'
+import { mkdir, readFile, readlink, rm, writeFile } from 'fs/promises'
 import os from 'os'
 import path from 'path'
 
@@ -415,22 +415,28 @@ const runPagedjs = (htmlFile: string, outFile: string, userDataDir: string) =>
   })
 
 /**
- * Kills the Chromium that belongs to a profile, if it is still running.
+ * Kills the Chromium that uses a profile, if it is still running.
  *
  * Puppeteer starts Chromium in a process group of its own, so it outlives a
- * pagedjs-cli that was killed. Its command line has the profile dir, which is
- * unique to the render.
+ * pagedjs-cli that was killed. The lock in the profile is a link to
+ * `<hostname>-<pid>`, and that pid is also the id of the group.
  */
-const killChromium = (userDataDir: string) =>
-  new Promise<void>((resolve) => {
-    execFile('pkill', ['-KILL', '-f', userDataDir], (err) => {
-      // Exit code 1 means that nothing was left to kill.
-      if (err && err.code !== 1) {
-        console.error('Unable to look for a leftover Chromium', err)
-      }
-      resolve()
-    })
-  })
+const killChromium = async (userDataDir: string) => {
+  try {
+    const lock = await readlink(path.join(userDataDir, 'SingletonLock'))
+    const pid = Number(lock.split('-').pop())
+    // 0 and 1 would reach processes outside the group.
+    if (pid > 1) {
+      process.kill(-pid, 'SIGKILL')
+    }
+  } catch (err) {
+    // There is no lock, or Chromium has already ended.
+    const { code } = err as NodeJS.ErrnoException
+    if (code !== 'ENOENT' && code !== 'ESRCH') {
+      console.error('Unable to end Chromium', err)
+    }
+  }
+}
 
 const renderPdf = async (html: string): Promise<Buffer> => {
   const outFile = path.join(PDF_TMP_DIR, randomUUID())

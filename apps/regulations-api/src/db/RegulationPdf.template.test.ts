@@ -59,12 +59,10 @@ describe('regulation PDF template', () => {
   beforeEach(() => {
     rendered = ''
     mockFetchModifiedDate.mockResolvedValue('2020-01-01T08:00:00')
-    mockExecFile.mockImplementation((file, args, ...rest) => {
-      if (file === 'pagedjs-cli') {
-        rendered = readFileSync(args[0], 'utf8')
-        writeFileSync(args[args.indexOf('--output') + 1], '%PDF')
-      }
-      rest.pop()(null, '', '')
+    mockExecFile.mockImplementation((_file, args, _options, callback) => {
+      rendered = readFileSync(args[0], 'utf8')
+      writeFileSync(args[args.indexOf('--output') + 1], '%PDF')
+      callback(null, '', '')
     })
   })
 
