@@ -1361,17 +1361,11 @@
         },
         "required": ["publicationsHtml"]
       },
-      "AdvertPublicationDto": {
+      "PublicationPageVersionDto": {
         "type": "object",
         "properties": {
           "id": { "type": "string" },
-          "advertId": { "type": "string" },
           "pdfUrl": { "type": "string" },
-          "scheduledAt": {
-            "type": "string",
-            "format": "date-time",
-            "example": "2026-02-19T10:30:00.000Z"
-          },
           "publishedAt": {
             "type": "string",
             "format": "date-time",
@@ -1382,112 +1376,33 @@
             "allOf": [{ "$ref": "#/components/schemas/AdvertVersionEnum" }]
           }
         },
-        "required": ["id", "advertId", "scheduledAt", "isLegacy", "version"]
+        "required": ["id", "isLegacy", "version"]
       },
-      "StatusDto": {
+      "PublicationPageLabelDto": {
+        "type": "object",
+        "properties": { "title": { "type": "string" } },
+        "required": ["title"]
+      },
+      "PublicationPageAdvertDto": {
         "type": "object",
         "properties": {
-          "id": {
-            "type": "string",
-            "description": "UUIDV4 of the entity",
-            "example": "182391f7-d355-46f0-bcee-4d8baa68b55d"
-          },
-          "title": {
-            "type": "string",
-            "description": "Title of the entity",
-            "example": "Base entity"
-          },
-          "slug": {
-            "type": "string",
-            "description": "Slug of the entity",
-            "example": "base-entity"
-          }
-        },
-        "required": ["id", "title", "slug"]
-      },
-      "UserDto": {
-        "type": "object",
-        "properties": {
-          "id": { "type": "string" },
-          "nationalId": { "type": "string" },
-          "email": { "type": "string" },
-          "phone": { "type": "string" },
-          "name": { "type": "string" },
-          "isActive": { "type": "boolean" }
-        },
-        "required": ["id", "nationalId", "email", "name", "isActive"]
-      },
-      "AdvertDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "Unique identifier",
-            "example": "550e8400-e29b-41d4-a716-446655440000",
-            "format": "uuid"
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time",
-            "example": "2021-08-31T12:00:00.000Z",
-            "description": "ISO representation of the creation date"
-          },
-          "updatedAt": {
-            "type": "string",
-            "format": "date-time",
-            "example": "2021-08-31T12:00:00.000Z",
-            "description": "ISO representation of the updated date"
-          },
-          "deletedAt": {
-            "type": "string",
-            "format": "date-time",
-            "example": "2021-08-31T12:00:00.000Z",
-            "description": "ISO representation of the deletion date",
-            "nullable": true
-          },
+          "id": { "type": "string", "format": "uuid" },
           "title": { "type": "string" },
-          "createdBy": { "type": "string" },
           "publicationNumber": { "type": "string" },
-          "publications": {
-            "type": "array",
-            "items": { "$ref": "#/components/schemas/AdvertPublicationDto" }
+          "category": {
+            "$ref": "#/components/schemas/PublicationPageLabelDto"
           },
-          "category": { "$ref": "#/components/schemas/CategoryDto" },
-          "type": { "$ref": "#/components/schemas/TypeDto" },
-          "status": { "$ref": "#/components/schemas/StatusDto" },
-          "scheduledAt": {
-            "type": "string",
-            "format": "date-time",
-            "example": "2026-02-19T10:30:00.000Z"
-          },
-          "assignedUser": { "$ref": "#/components/schemas/UserDto" },
-          "hasInternalComments": { "type": "boolean" },
-          "lastPublishedAt": {
-            "type": "string",
-            "format": "date-time",
-            "example": "2026-02-19T10:30:00.000Z"
-          }
+          "type": { "$ref": "#/components/schemas/PublicationPageLabelDto" }
         },
-        "required": [
-          "id",
-          "createdAt",
-          "updatedAt",
-          "title",
-          "createdBy",
-          "publications",
-          "category",
-          "type",
-          "status",
-          "hasInternalComments"
-        ]
+        "required": ["id", "title", "category", "type"]
       },
       "AdvertPublicationDetailedDto": {
         "type": "object",
         "properties": {
           "publication": {
-            "$ref": "#/components/schemas/AdvertPublicationDto"
+            "$ref": "#/components/schemas/PublicationPageVersionDto"
           },
-          "advert": { "$ref": "#/components/schemas/AdvertDto" },
+          "advert": { "$ref": "#/components/schemas/PublicationPageAdvertDto" },
           "html": { "type": "string" }
         },
         "required": ["publication", "advert", "html"]

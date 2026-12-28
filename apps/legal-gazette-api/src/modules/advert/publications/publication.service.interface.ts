@@ -19,6 +19,7 @@ export interface IPublicationService {
 
   deletePublication(publicationId: string): Promise<void>
 
+  /** Which versions a user may read is decided by CanReadPublicationGuard. */
   getPublicationById(
     publicationId: string,
   ): Promise<AdvertPublicationDetailedDto>
