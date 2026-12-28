@@ -47,6 +47,13 @@ export class ReportDraftSeedService implements IReportDraftSeedService {
       )
     }
 
+    // The scope check goes before the try, see `assertKeyWithinBoundary`.
+    this.importUploadService.assertKeyWithinBoundary(
+      key,
+      ImportUploadBoundary.APPLICATION,
+      company.id,
+    )
+
     // Parse the staged workbook, then drop the object. The download happens
     // inside `importWorkbook`, under the parse gate — this path shares that
     // gate with every other importer, so it must not hold the buffer while it
