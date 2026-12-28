@@ -44,6 +44,12 @@ const EDITOR_SAMPLES = [
   '<p>Lína<br>önnur lína</p>',
 ]
 
+// Table sizing the editor keeps when it opens stored content, though its
+// toolbar does not write it: column widths and cell alignment.
+const STORED_TABLE =
+  '<table><colgroup><col style="width: 30%;"><col style="width: 70%;"></colgroup>' +
+  '<tbody><tr><td style="vertical-align: top; width: 30%;">a</td><td>b</td></tr></tbody></table>'
+
 describe('sanitizeLegalGazetteHtml', () => {
   it('passes null, undefined and empty strings through', () => {
     expect(sanitizeLegalGazetteHtml(null)).toBeNull()
@@ -78,7 +84,7 @@ describe('sanitizeLegalGazetteHtml', () => {
       expect(clean).toContain('<b>Innköllun</b>')
       expect(clean).toContain('<p style="text-align:center">Miðjað</p>')
       expect(clean.replace(/\s+/g, '')).toContain(
-        '<table><tr><td>A</td></tr></table>',
+        '<table><tr><tdstyle="width:150pt;vertical-align:top">A</td></tr></table>',
       )
       expect(clean).not.toMatch(/<p>\s*<p>/)
     })
@@ -135,15 +141,62 @@ describe('sanitizeLegalGazetteHtml', () => {
       )
     })
 
-    it('drops every inline style except alignment', () => {
+    it('drops every inline style except alignment and table widths', () => {
       expect(
         sanitizeLegalGazetteHtml(
-          '<p style="color: red; text-align: center; margin-left: 2em">x</p>' +
+          '<p style="color: red; text-align: center; margin-left: 2em; width: 50%">x</p>' +
             '<td style="width: 50%; text-align: left; border: 1px solid">y</td>',
         ),
       ).toBe(
-        '<p style="text-align:center">x</p><td style="text-align:left">y</td>',
+        '<p style="text-align:center">x</p><td style="width:50%;text-align:left">y</td>',
       )
+    })
+
+    it('keeps vertical alignment from a legacy valign attribute', () => {
+      expect(sanitizeLegalGazetteHtml('<td valign="TOP">x</td>')).toBe(
+        '<td style="vertical-align:top">x</td>',
+      )
+      expect(sanitizeLegalGazetteHtml('<th valign="baseline">x</th>')).toBe(
+        '<th>x</th>',
+      )
+    })
+
+    it('keeps a cell width from a legacy width attribute', () => {
+      expect(sanitizeLegalGazetteHtml('<td width="200">x</td>')).toBe(
+        '<td style="width:200px">x</td>',
+      )
+      expect(sanitizeLegalGazetteHtml('<td width="25%">x</td>')).toBe(
+        '<td style="width:25%">x</td>',
+      )
+      expect(sanitizeLegalGazetteHtml('<td width="wide">x</td>')).toBe(
+        '<td>x</td>',
+      )
+    })
+
+    it('lets an inline style win over the legacy attribute', () => {
+      expect(
+        sanitizeLegalGazetteHtml(
+          '<td width="200" valign="bottom" style="width: 40%; vertical-align: top">x</td>',
+        ),
+      ).toBe('<td style="width:40%;vertical-align:top">x</td>')
+    })
+
+    it('keeps column widths and drops anything else on a column', () => {
+      expect(
+        sanitizeLegalGazetteHtml(
+          '<table><colgroup span="2"><col span="1" width="120" style="background: red"><col style="width: 70%; color: red" class="x"></colgroup><tr><td>a</td></tr></table>',
+        ),
+      ).toBe(
+        '<table><colgroup span="2"><col span="1" style="width:120px" /><col style="width:70%" /></colgroup><tr><td>a</td></tr></table>',
+      )
+    })
+
+    it('drops a width that is not a plain length', () => {
+      expect(
+        sanitizeLegalGazetteHtml(
+          '<td style="width: calc(100% - 1px)">x</td><td style="width: expression(alert(1))">y</td>',
+        ),
+      ).toBe('<td>x</td><td>y</td>')
     })
   })
 
@@ -219,8 +272,19 @@ describe('sanitizeLegalGazetteHtml', () => {
       expect(roundTrip(sanitizeLegalGazetteHtml(saved))).toBe(saved)
     })
 
+    it('keeps the table sizing the editor holds for stored content', () => {
+      const saved = roundTrip(STORED_TABLE)
+
+      expect(roundTrip(sanitizeLegalGazetteHtml(saved))).toBe(saved)
+    })
+
     it('is idempotent', () => {
-      for (const input of [PASTED_SPANS, WORD_PASTE, ...EDITOR_SAMPLES]) {
+      for (const input of [
+        PASTED_SPANS,
+        WORD_PASTE,
+        STORED_TABLE,
+        ...EDITOR_SAMPLES,
+      ]) {
         const once = sanitizeLegalGazetteHtml(input)
         expect(sanitizeLegalGazetteHtml(once)).toBe(once)
       }
