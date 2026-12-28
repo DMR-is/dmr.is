@@ -60,6 +60,15 @@ describe('SigningKeyCache', () => {
     expect(fetchKeys).toHaveBeenCalledTimes(3)
   })
 
+  it('keeps the held set when a refresh fails', async () => {
+    await cache.getSigningKey('a')
+    jest.advanceTimersByTime(UNKNOWN_KEY_COOLDOWN_MS)
+    fetchKeys.mockRejectedValue(new Error('connect ECONNRESET'))
+
+    await expect(cache.getSigningKey('c')).rejects.toThrow('ECONNRESET')
+    await expect(cache.getSigningKey('a')).resolves.toEqual(key('a'))
+  })
+
   it('does not wait for a background refresh that hangs', async () => {
     await cache.getSigningKey('a')
     jest.advanceTimersByTime(KEY_SET_REFRESH_AGE_MS)
