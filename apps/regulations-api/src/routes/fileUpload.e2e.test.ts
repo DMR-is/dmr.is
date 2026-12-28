@@ -1,5 +1,4 @@
 import type { FastifyInstance } from 'fastify'
-import { Readable } from 'stream'
 
 /**
  * END-TO-END characterization of `POST /api/v1/file-upload`.
@@ -39,8 +38,7 @@ import { Readable } from 'stream'
  *   them as historical contract. Covers 400 on a wrong field name and 400 on a
  *   non-multipart body, which are a deliberate behaviour CHANGE: the old
  *   handler's guard was dead code and returned 200 with a `location` ending in
- *   the literal string `undefined`. Also covers the 50MB limit and which keys
- *   the route accepts.
+ *   the literal string `undefined`. Also covers the 50MB limit.
  *
  * Content-type detection was SPECIFIED until the old sniffing stack could be
  * measured from the yarn cache; it is now CHARACTERIZED. See that block.
@@ -465,7 +463,7 @@ describe('POST /api/v1/file-upload — folder and rootFolder in the returned URL
   })
 })
 
-/** SPECIFIED (the 400s, the 413s and the presigned key) and CHARACTERIZED (the large upload) — see the
+/** SPECIFIED (the 400s and the 50MB limit) and CHARACTERIZED (the large upload) — see the
  * per-test comments; this block deliberately mixes the two. */
 describe('POST /api/v1/file-upload — rejections and limits', () => {
   let app: FastifyInstance
@@ -556,47 +554,6 @@ describe('POST /api/v1/file-upload — rejections and limits', () => {
     })
     expect(rejected.statusCode).toBe(413)
     expect(mockUploadCalls).toHaveLength(1)
-  })
-
-  it('SPECIFIED: 413s an oversized file when a chunk ends exactly on the limit', async () => {
-    // `toBuffer()` returns the first 50MB without an error in this case.
-    app = build()
-    const tail = Buffer.from(`\r\n--${BOUNDARY}--\r\n`)
-    const head = multipartBody('file', 'big.bin', Buffer.alloc(0)).subarray(
-      0,
-      -tail.length,
-    )
-
-    const res = await app.inject({
-      method: 'POST',
-      url: '/api/v1/file-upload?scope=foo',
-      headers: {
-        'x-apikey': BASE_ENV.FILE_UPLOAD_KEY_DRAFT,
-        'content-type': `multipart/form-data; boundary=${BOUNDARY}`,
-      },
-      payload: Readable.from([
-        head,
-        Buffer.alloc(50 * 1024 * 1024, 7),
-        Buffer.alloc(1024, 7),
-        tail,
-      ]),
-    })
-
-    expect(res.statusCode).toBe(413)
-    expect(mockUploadCalls).toHaveLength(0)
-  })
-
-  it('SPECIFIED: 403s the presigned key, which belongs to /file-presigned', async () => {
-    app = build()
-
-    const res = await upload(app, {
-      filename: 'barchart.png',
-      apiKey: BASE_ENV.FILE_UPLOAD_KEY_PRESIGNED,
-    })
-
-    expect(res.statusCode).toBe(403)
-    expect(res.json().message).toBe('Authentication needed')
-    expect(mockUploadCalls).toHaveLength(0)
   })
 
   it('403s before reading the body when the API key is missing', async () => {

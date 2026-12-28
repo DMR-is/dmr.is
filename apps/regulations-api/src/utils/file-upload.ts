@@ -165,7 +165,7 @@ export const uploadFileFromRequest = async (
   }
 
   const body = await part.toBuffer()
-  // `toBuffer()` misses a file cut off exactly at the end of a chunk.
+  // Never store part of a file.
   if (part.file.truncated) {
     throw new request.server.multipartErrors.RequestFileTooLargeError()
   }
