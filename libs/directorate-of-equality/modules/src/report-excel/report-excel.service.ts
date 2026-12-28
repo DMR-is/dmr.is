@@ -6,13 +6,13 @@ import {
 } from '@nestjs/common'
 
 import { Logger, LOGGER_PROVIDER } from '@dmr.is/logging'
+import { SemaphoreQueueFullError } from '@dmr.is/utils-server/semaphore'
 
 import {
   IImportUploadService,
   ImportUploadBoundary,
 } from '../import-upload/import-upload.service.interface'
 import { PARSE_GATE, ParseGate } from '../parse-gate/parse-gate.token'
-import { SemaphoreQueueFullError } from '../parse-gate/semaphore'
 import { ImportErrorDto } from './dto/import-error.dto'
 import { ParsedReportDto } from './dto/parsed-report.dto'
 import { parseWorkbook } from './parser/workbook.parser'

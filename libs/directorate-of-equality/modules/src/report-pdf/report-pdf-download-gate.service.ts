@@ -1,10 +1,11 @@
 import { Inject, Injectable, ServiceUnavailableException } from '@nestjs/common'
 
 import { type Logger, LOGGER_PROVIDER } from '@dmr.is/logging'
+import {
+  Semaphore,
+  SemaphoreQueueFullError,
+} from '@dmr.is/utils-server/semaphore'
 
-// By relative path: the parse-gate barrel does not publish `Semaphore`. This is
-// a deliberately separate gate with its own budget, not a second parse gate.
-import { Semaphore, SemaphoreQueueFullError } from '../parse-gate/semaphore'
 import { IReportPdfDownloadGate } from './report-pdf-download-gate.service.interface'
 
 const LOGGING_CONTEXT = 'ReportPdfDownloadGate'
@@ -17,6 +18,7 @@ export const MAX_CONCURRENT_PDF_DOWNLOADS = 2
 
 export const MAX_QUEUED_PDF_DOWNLOADS = 10
 
+// Deliberately separate from the parse gate, with its own budget
 @Injectable()
 export class ReportPdfDownloadGate implements IReportPdfDownloadGate {
   private readonly semaphore = new Semaphore(

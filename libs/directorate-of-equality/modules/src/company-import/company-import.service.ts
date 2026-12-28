@@ -5,6 +5,7 @@ import { Inject, Injectable, ServiceUnavailableException } from '@nestjs/common'
 import { InjectConnection, InjectModel } from '@nestjs/sequelize'
 
 import { Logger, LOGGER_PROVIDER } from '@dmr.is/logging'
+import { SemaphoreQueueFullError } from '@dmr.is/utils-server/semaphore'
 
 import {
   CompanySizeEnum,
@@ -19,7 +20,6 @@ import {
 } from '../import-upload/import-upload.service.interface'
 import { PostcodeModel } from '../location/models/postcode.model'
 import { PARSE_GATE, ParseGate } from '../parse-gate/parse-gate.token'
-import { SemaphoreQueueFullError } from '../parse-gate/semaphore'
 import {
   CompanyImportErrorDto,
   CompanyImportFieldChangeDto,
