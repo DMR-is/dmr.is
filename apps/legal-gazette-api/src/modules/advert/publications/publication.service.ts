@@ -2,11 +2,17 @@ import addDays from 'date-fns/addDays'
 import { Op } from 'sequelize'
 
 import { Cache, CACHE_MANAGER } from '@nestjs/cache-manager'
-import { BadRequestException, Inject, Injectable } from '@nestjs/common'
+import {
+  BadRequestException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common'
 import { EventEmitter2 } from '@nestjs/event-emitter'
 import { InjectModel } from '@nestjs/sequelize'
 
 import { Cacheable } from '@dmr.is/decorators'
+import { type DMRUser } from '@dmr.is/island-auth-nest/dmrUser'
 import { type Logger, LOGGER_PROVIDER } from '@dmr.is/logging'
 import {
   generatePaging,
@@ -33,6 +39,28 @@ import {
 import { IPublicationService } from './publication.service.interface'
 
 const LOGGING_CONTEXT = 'PublicationService'
+
+const toDetailedDto = (
+  publication: AdvertPublicationModel,
+  advert: AdvertModel,
+): AdvertPublicationDetailedDto => ({
+  advert: {
+    id: advert.id,
+    title: advert.title,
+    publicationNumber: advert.publicationNumber ?? undefined,
+    category: { title: advert.category.title },
+    type: { title: advert.type.title },
+  },
+  html: publication.getPublishedHtml(),
+  publication: {
+    id: publication.id,
+    version: publication.versionLetter,
+    isLegacy: !!advert.legacyId,
+    publishedAt: publication.publishedAt ?? undefined,
+    pdfUrl: publication.pdfUrl,
+  },
+})
+
 @Injectable()
 export class PublicationService implements IPublicationService {
   constructor(
@@ -78,6 +106,7 @@ export class PublicationService implements IPublicationService {
   ): Promise<AdvertPublicationDetailedDto> {
     const pub = await this.publicationModel.findOneOrThrow({
       where: {
+        publishedAt: { [Op.ne]: null },
         versionNumber: mapVersionToIndex(version),
       },
       include: [
@@ -89,11 +118,7 @@ export class PublicationService implements IPublicationService {
       ],
     })
 
-    return {
-      advert: pub.advert.fromModel(),
-      html: await pub.getPublishedHtml(),
-      publication: pub.fromModel(),
-    }
+    return toDetailedDto(pub, pub.advert)
   }
 
   async getPublishedPublicationsByAdvertId(
@@ -111,16 +136,9 @@ export class PublicationService implements IPublicationService {
         ],
       })
 
-    const results: AdvertPublicationDetailedDto[] = []
-    for (const publication of advert.publications) {
-      const html = await publication.getPublishedHtml()
-      results.push({
-        advert: advert.fromModel(),
-        html,
-        publication: publication.fromModel(),
-      })
-    }
-    return results
+    return advert.publications.map((publication) =>
+      toDetailedDto(publication, advert),
+    )
   }
 
   @Cacheable({ tagBy: [0], topic: 'advert-publications-all', service: 'lg' })
@@ -417,16 +435,22 @@ export class PublicationService implements IPublicationService {
 
   async getPublicationById(
     publicationId: string,
+    user: DMRUser,
   ): Promise<AdvertPublicationDetailedDto> {
     const pub = await this.publicationModel.findByPkOrThrow(publicationId, {
       include: [{ model: AdvertModel.scope('detailed'), as: 'advert' }],
     })
 
-    return {
-      advert: pub.advert.fromModel(),
-      html: await pub.getPublishedHtml(),
-      publication: pub.fromModel(),
+    // Only the admin check sets adminUserId, so it is what identifies staff
+    const canReadAnyVersion =
+      !!user.adminUserId || pub.advert.createdByNationalId === user.nationalId
+
+    if (!pub.publishedAt && !canReadAnyVersion) {
+      // The same answer as findByPkOrThrow gives for an unknown id
+      throw new NotFoundException('Entity not found')
     }
+
+    return toDetailedDto(pub, pub.advert)
   }
 
   private validatePublicationSchedule(

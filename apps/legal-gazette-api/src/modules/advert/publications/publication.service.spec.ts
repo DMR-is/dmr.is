@@ -7,6 +7,7 @@ import { EventEmitter2 } from '@nestjs/event-emitter'
 import { getModelToken } from '@nestjs/sequelize'
 import { Test, TestingModule } from '@nestjs/testing'
 
+import { type DMRUser } from '@dmr.is/island-auth-nest/dmrUser'
 import { LOGGER_PROVIDER } from '@dmr.is/logging'
 
 import { UserContext } from '#src/core/context/user/user.context'
@@ -398,5 +399,149 @@ describe('PublicationService - updatePublication', () => {
 
     expect(advertModel.findByPk).toHaveBeenCalled()
     expect(publication.update).not.toHaveBeenCalled()
+  })
+})
+
+describe('PublicationService - one publication with its advert', () => {
+  const OWNER_NATIONAL_ID = '1122334455'
+  const READER_NATIONAL_ID = '0987654321'
+  const publishedAt = new Date('2030-01-10T09:00:00.000Z')
+
+  const owner = { nationalId: OWNER_NATIONAL_ID } as DMRUser
+  const reader = { nationalId: READER_NATIONAL_ID } as DMRUser
+  const staff = {
+    nationalId: '1234567890',
+    adminUserId: 'admin-1',
+  } as DMRUser
+
+  let service: IPublicationService
+  const publicationModel = {
+    findByPkOrThrow: jest.fn(),
+    findOneOrThrow: jest.fn(),
+  }
+  const advertModel = {
+    withScope: jest.fn(),
+    findByPkOrThrow: jest.fn(),
+  }
+
+  const buildAdvert = () => ({
+    id: 'advert-1',
+    legacyId: null,
+    title: 'Innköllun þrotabús',
+    publicationNumber: '20300110001',
+    createdBy: 'Fyrirtæki ehf.',
+    createdByNationalId: OWNER_NATIONAL_ID,
+    category: { id: 'category-1', title: 'Innkallanir', slug: 'innkallanir' },
+    type: { id: 'type-1', title: 'Innköllun', slug: 'innkollun' },
+    status: { id: 'status-1', title: 'Í birtingu', slug: 'i-birtingu' },
+  })
+
+  const buildPublication = (overrides: object = {}) => ({
+    id: 'pub-1',
+    advertId: 'advert-1',
+    scheduledAt: publishedAt,
+    publishedAt,
+    versionNumber: 1,
+    versionLetter: 'A',
+    pdfUrl: 'https://files.test/advert-1.pdf',
+    getPublishedHtml: () => '<p>Auglýsing</p>',
+    advert: buildAdvert(),
+    ...overrides,
+  })
+
+  const expected = {
+    advert: {
+      id: 'advert-1',
+      title: 'Innköllun þrotabús',
+      publicationNumber: '20300110001',
+      category: { title: 'Innkallanir' },
+      type: { title: 'Innköllun' },
+    },
+    html: '<p>Auglýsing</p>',
+    publication: {
+      id: 'pub-1',
+      version: 'A',
+      isLegacy: false,
+      publishedAt,
+      pdfUrl: 'https://files.test/advert-1.pdf',
+    },
+  }
+
+  beforeEach(async () => {
+    advertModel.withScope.mockReturnThis()
+    jest.spyOn(AdvertModel, 'scope').mockReturnValue(AdvertModel)
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        PublicationService,
+        { provide: getModelToken(AdvertModel), useValue: advertModel },
+        {
+          provide: getModelToken(AdvertPublicationModel),
+          useValue: publicationModel,
+        },
+        { provide: CACHE_MANAGER, useValue: mockCacheManager },
+        { provide: LOGGER_PROVIDER, useValue: mockLogger },
+        { provide: EventEmitter2, useValue: { emit: jest.fn() } },
+        { provide: UserContext, useValue: { user: undefined } },
+      ],
+    }).compile()
+    service = module.get<IPublicationService>(PublicationService)
+  })
+
+  it('returns the page fields by number and version', async () => {
+    publicationModel.findOneOrThrow.mockResolvedValue(buildPublication())
+
+    await expect(
+      service.getPublicationByNumberAndVersion('20300110001', 'A'),
+    ).resolves.toStrictEqual(expected)
+  })
+
+  it.each([
+    ['staff', staff],
+    ['the owner', owner],
+    ['another reader', reader],
+  ])(
+    'returns the page fields of a published version to %s',
+    async (_, user) => {
+      publicationModel.findByPkOrThrow.mockResolvedValue(buildPublication())
+
+      await expect(
+        service.getPublicationById('pub-1', user),
+      ).resolves.toStrictEqual(expected)
+    },
+  )
+
+  it.each([
+    ['staff', staff],
+    ['its owner', owner],
+  ])('returns a scheduled version to %s', async (_, user) => {
+    publicationModel.findByPkOrThrow.mockResolvedValue(
+      buildPublication({ publishedAt: null }),
+    )
+
+    await expect(
+      service.getPublicationById('pub-1', user),
+    ).resolves.toStrictEqual({
+      ...expected,
+      publication: { ...expected.publication, publishedAt: undefined },
+    })
+  })
+
+  it('returns what the PDF route needs for each published version', async () => {
+    const { advert: _advert, ...first } = buildPublication()
+    const second = { ...first, id: 'pub-2', versionLetter: 'B' }
+    advertModel.findByPkOrThrow.mockResolvedValue({
+      ...buildAdvert(),
+      publications: [first, second],
+    })
+
+    await expect(
+      service.getPublishedPublicationsByAdvertId('advert-1'),
+    ).resolves.toStrictEqual([
+      expected,
+      {
+        ...expected,
+        publication: { ...expected.publication, id: 'pub-2', version: 'B' },
+      },
+    ])
   })
 })

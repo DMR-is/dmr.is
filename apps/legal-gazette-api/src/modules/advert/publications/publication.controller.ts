@@ -12,6 +12,8 @@ import {
 } from '@nestjs/common'
 import { ApiBearerAuth, ApiParam } from '@nestjs/swagger'
 
+import { CurrentUser } from '@dmr.is/decorators'
+import { type DMRUser } from '@dmr.is/island-auth-nest/dmrUser'
 import { EnumValidationPipe, UUIDValidationPipe } from '@dmr.is/pipelines'
 import { TokenJwtAuthGuard } from '@dmr.is/shared-modules/guards/auth'
 
@@ -94,8 +96,9 @@ export class AdvertPublicationController {
   @PublicOrApplicationWebScopes()
   async getPublicationById(
     @Param('publicationId', new UUIDValidationPipe()) publicationId: string,
-  ) {
-    return this.advertPublicationService.getPublicationById(publicationId)
+    @CurrentUser() user: DMRUser,
+  ): Promise<AdvertPublicationDetailedDto> {
+    return this.advertPublicationService.getPublicationById(publicationId, user)
   }
 
   @Get('/:publicationNumber/:version')
