@@ -14,7 +14,7 @@ import { toast } from '@dmr.is/ui/components/island-is/ToastContainer'
 import { useCaseContext } from '../../hooks/useCaseContext'
 import { useTRPC } from '../../lib/trpc/client/trpc'
 import { useFileUploader } from '../../lib/utils'
-import { HTMLEditor } from '../editor/Editor'
+import { StoredHtmlEditor } from '../editor/StoredHtmlEditor'
 import { OJOIInput } from '../select/OJOIInput'
 import * as styles from './AdvertFields.css'
 
@@ -142,7 +142,7 @@ export const AppendixFields = ({ toggle, onToggle }: Props) => {
                     })
                   }}
                 />
-                <HTMLEditor
+                <StoredHtmlEditor
                   readonly={!canEdit}
                   defaultValue={addition.html}
                   onBlur={(val) =>

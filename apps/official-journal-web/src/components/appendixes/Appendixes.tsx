@@ -6,6 +6,7 @@ import { AccordionItem } from '@dmr.is/ui/components/island-is/AccordionItem'
 import { Box } from '@dmr.is/ui/components/island-is/Box'
 
 import * as s from '../advert-display/AdvertDisplay.css'
+import { AdvertHtml } from '../advert-html/AdvertHtml'
 
 export type AppendixesProps = {
   additions?: CaseAddition[]
@@ -32,10 +33,7 @@ export const Appendixes = memo((props: AppendixesProps) => {
                   labelUse="h3"
                   label={appendix.title}
                 >
-                  <Box
-                    className={s.bodyText}
-                    dangerouslySetInnerHTML={{ __html: appendix.html }}
-                  />
+                  <AdvertHtml className={s.bodyText} html={appendix.html} />
                 </AccordionItem>
               </div>
             )

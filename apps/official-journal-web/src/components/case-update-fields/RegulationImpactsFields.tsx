@@ -1,8 +1,5 @@
-import dynamic from 'next/dynamic'
-
 import { useCallback, useState } from 'react'
 
-import type { HTMLText } from '@dmr.is/regulations-tools/types'
 import { AccordionItem } from '@dmr.is/ui/components/island-is/AccordionItem'
 import { AlertMessage } from '@dmr.is/ui/components/island-is/AlertMessage'
 import { Box } from '@dmr.is/ui/components/island-is/Box'
@@ -19,17 +16,13 @@ import { RegulationImpact } from '../../gen/fetch'
 import { useCaseContext } from '../../hooks/useCaseContext'
 import { useTRPC } from '../../lib/trpc/client/trpc'
 import { formatDate } from '../../lib/utils'
+import { AdvertHtml } from '../advert-html/AdvertHtml'
 import { AmendingMismatchesAlert } from './AmendingMismatchesAlert'
 import { EditCancellationModal } from './EditCancellationModal'
 import { EditChangeModal } from './EditChangeModal'
 import * as styles from './EditChangeModal.css'
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-
-const DynamicHTMLDump = dynamic(
-  () => import('@dmr.is/regulations-tools/html').then((m) => m.HTMLDump),
-  { ssr: false },
-)
 
 type Props = {
   toggle: boolean
@@ -348,9 +341,10 @@ const ImpactCard = ({
             </Box>
             {showDiff && (
               <Box background="white" borderRadius="standard" padding={2}>
-                <DynamicHTMLDump
+                <AdvertHtml
                   className={styles.referenceTextBody}
-                  html={impact.diff as HTMLText}
+                  html={impact.diff}
+                  kind="regulationDiff"
                 />
               </Box>
             )}

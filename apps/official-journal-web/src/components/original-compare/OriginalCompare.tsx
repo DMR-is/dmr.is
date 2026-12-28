@@ -10,6 +10,7 @@ import { Drawer } from '@dmr.is/ui/components/island-is/Drawer'
 import { SkeletonLoader } from '@dmr.is/ui/components/island-is/SkeletonLoader'
 
 import { useCaseContext } from '../../hooks/useCaseContext'
+import { AdvertHtml } from '../advert-html/AdvertHtml'
 import * as s from './OriginalCompare.css'
 
 const logger = getLogger('OriginalCompare')
@@ -72,9 +73,6 @@ export const OriginalCompare = ({ disclosure }: Props) => {
 
   const diffShowing = activeText === 'diff'
   const diffPending = diffShowing && !diffFailed && diffHtml === null
-  const html = diffShowing
-    ? (diffHtml ?? ('' as HTMLText))
-    : (orignal as HTMLText)
 
   return (
     <>
@@ -115,14 +113,14 @@ export const OriginalCompare = ({ disclosure }: Props) => {
           />
         ) : diffPending ? (
           <SkeletonLoader repeat={4} height={24} space={2} />
+        ) : isValidating ? null : diffShowing ? (
+          <HTMLDump
+            key={lastFetched}
+            className={cn(s.editor, s.diff)}
+            html={diffHtml ?? ('' as HTMLText)}
+          />
         ) : (
-          !isValidating && (
-            <HTMLDump
-              key={lastFetched}
-              className={cn(s.editor, s.diff)}
-              html={html}
-            />
-          )
+          <AdvertHtml className={cn(s.editor, s.diff)} html={orignal} />
         )}
       </Drawer>
     </>
