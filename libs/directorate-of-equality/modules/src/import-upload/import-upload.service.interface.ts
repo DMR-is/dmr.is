@@ -7,6 +7,10 @@ import { PresignUploadResponseDto } from './dto/presign-upload-response.dto'
  */
 export enum ImportUploadBoundary {
   ADMIN = 'admin',
+  /**
+   * Salary report workbooks from the application portal. Keys are scoped to the
+   * company: `doe-imports/application/<companyId>/<uuid>.xlsx`.
+   */
   APPLICATION = 'application',
   /**
    * Files an admin attaches to a custom email. Staging only — the object moves
@@ -43,8 +47,8 @@ export interface IImportUploadService {
    * up in the key, so this is the boundary that decides what may be staged at
    * all.
    *
-   * `scope` is required for a scoped boundary (EQUALITY_PLAN) and refused for
-   * any other: the id of the record the upload is for, written into the key so
+   * `scope` is required for a scoped boundary (APPLICATION, EQUALITY_PLAN) and
+   * refused for any other: the id of the record the upload is for, written into the key so
    * that only that record can register it.
    */
   createUpload(
@@ -55,6 +59,9 @@ export interface IImportUploadService {
   /**
    * Throw unless `key` sits inside `boundary`'s own prefix — and, given a
    * `scope`, inside that record's own segment of it.
+   *
+   * For a scoped boundary, call this with the scope before any `try` that ends
+   * in {@link cleanupAfter}.
    *
    * Exposed separately from {@link fetchWorkbook} because the parse gate is
    * acquired before the download — a bad key must be rejectable without first

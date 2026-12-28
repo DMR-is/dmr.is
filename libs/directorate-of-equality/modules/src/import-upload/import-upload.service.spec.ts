@@ -33,8 +33,9 @@ const MAX_UPLOAD_BYTES = ONE_MB * 20
 
 // doe-imports/<boundary>/<uuid>.xlsx
 const ADMIN_KEY = 'doe-imports/admin/11111111-2222-3333-4444-555555555555.xlsx'
-const APP_KEY =
-  'doe-imports/application/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.xlsx'
+// doe-imports/application/<companyId>/<uuid>.xlsx
+const COMPANY = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc'
+const APP_KEY = `doe-imports/application/${COMPANY}/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.xlsx`
 
 /** Mirrors the staging dir and key flattening in ImportUploadService. */
 const { readFile: mockReadFile } = jest.requireMock('fs/promises') as {
@@ -108,9 +109,13 @@ describe('ImportUploadService', () => {
         ResultWrapper.ok({ url: 'https://s3/presigned' }),
       )
 
-      const res = await service.createUpload(ImportUploadBoundary.APPLICATION)
+      const res = await service.createUpload(ImportUploadBoundary.APPLICATION, {
+        scope: COMPANY,
+      })
 
-      expect(res.key.startsWith('doe-imports/application/')).toBe(true)
+      expect(res.key).toMatch(
+        new RegExp(`^doe-imports/application/${COMPANY}/[0-9a-f-]{36}\\.xlsx$`),
+      )
     })
 
     it('defaults to xlsx, so the import path is unaffected by the extension option', async () => {
@@ -453,10 +458,7 @@ describe('ImportUploadService', () => {
 
     /** Cross-boundary too: an admin route may not delete an application upload. */
     it('refuses a well-formed key from a different boundary', async () => {
-      await service.cleanupAfter(
-        'doe-imports/application/11111111-2222-3333-4444-555555555555.xlsx',
-        ImportUploadBoundary.ADMIN,
-      )
+      await service.cleanupAfter(APP_KEY, ImportUploadBoundary.ADMIN)
 
       expect(aws.deleteObject).not.toHaveBeenCalled()
     })

@@ -59,7 +59,8 @@ const IMPORT_CLEANUP_KEY_REFUSED = 'IMPORT_CLEANUP_KEY_REFUSED'
  *
  * `BAD_REQUEST` covers both an unreadable workbook and a key that failed
  * validation. The second is safe to have in this set only because `cleanup`
- * re-checks the key and refuses — do not collapse the two guards.
+ * re-checks the key and refuses — do not collapse the two guards. A scoped
+ * boundary's scope is checked by the caller first, see `assertKeyWithinBoundary`.
  */
 const TERMINAL_STATUSES: ReadonlySet<number> = new Set([
   HttpStatus.BAD_REQUEST,
@@ -117,13 +118,13 @@ const extensionGroup = (boundary: ImportUploadBoundary) =>
  * `doe-imports/<boundary>/<scope>/<uuid>.<ext>`.
  *
  * A key is a bearer credential for its object until the object is consumed or
- * expires, and keys reach logs (the shared AWS service logs its arguments).
- * Where the object can be read back by whoever registers it — the plan PDF is
- * served on `GET equality-content/pdf` — the key has to be useless to anyone
- * but the record it was minted for, so the scope is in the key and the
- * consumer checks it against the record it is writing to.
+ * expires. Where the object can be read back by whoever registers it — the plan
+ * PDF is served on `GET equality-content/pdf`, and a workbook comes back
+ * parsed — the key has to be useless to anyone but the record it was minted
+ * for, so the scope is in the key and the consumer checks it.
  */
 const SCOPED_BOUNDARIES: ReadonlySet<ImportUploadBoundary> = new Set([
+  ImportUploadBoundary.APPLICATION,
   ImportUploadBoundary.EQUALITY_PLAN,
 ])
 
