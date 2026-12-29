@@ -214,4 +214,14 @@ describe('getOsBody', () => {
       expect(mustOf('')).toEqual([{ match_all: {} }])
     })
   })
+
+  describe('page size', () => {
+    it.each([
+      { pageSize: undefined, size: 20 },
+      { pageSize: 100, size: 100 },
+      { pageSize: 101, size: 100 },
+    ])('uses $size for page size $pageSize', ({ pageSize, size }) => {
+      expect(getOsBody({ pageSize }).size).toBe(size)
+    })
+  })
 })

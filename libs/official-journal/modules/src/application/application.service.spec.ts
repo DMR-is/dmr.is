@@ -82,6 +82,8 @@ const setup = async () => {
       .mockResolvedValue(ResultWrapper.ok({ price: 1 })),
   }
 
+  const advertModel = { findAndCountAll: jest.fn() }
+
   const app = await Test.createTestingModule({
     providers: [
       ApplicationService,
@@ -103,7 +105,7 @@ const setup = async () => {
       { provide: IPriceService, useValue: priceService },
       { provide: IAWSService, useValue: {} },
       { provide: AdditionalPartiesService, useValue: additionalPartiesService },
-      { provide: getModelToken(AdvertModel), useValue: {} },
+      { provide: getModelToken(AdvertModel), useValue: advertModel },
       {
         provide: Sequelize,
         useValue: { transaction: jest.fn().mockResolvedValue(ownTransaction) },
@@ -113,6 +115,7 @@ const setup = async () => {
 
   return {
     service: app.get(ApplicationService),
+    advertModel,
     ownTransaction,
     utilityService,
     caseService,
@@ -295,5 +298,49 @@ describe('ApplicationService.getPrice', () => {
     expect(priceService.getFeeForApplication).toHaveBeenCalledWith(APPLICATION)
     expect(authService.xroadFetch).not.toHaveBeenCalled()
     expect(result.result.ok).toBe(true)
+  })
+})
+
+describe('ApplicationService.getApplicationAdverts', () => {
+  const TOTAL = 250
+  const LABEL = { id: 'id-1', title: 'Titill', slug: 'titill' }
+
+  const getAdverts = async (query: { page: number; pageSize: number }) => {
+    const { service, advertModel } = await setup()
+    advertModel.findAndCountAll.mockImplementation(
+      async ({ limit, offset }: { limit: number; offset: number }) => ({
+        rows: Array.from({ length: TOTAL }, (_, index) => ({
+          id: `advert-${index + 1}`,
+          subject: 'um gjaldskrá',
+          documentHtml: '<p>Texti</p>',
+          department: LABEL,
+          type: LABEL,
+        })).slice(offset, offset + limit),
+        count: TOTAL,
+      }),
+    )
+
+    return ResultWrapper.unwrap(await service.getApplicationAdverts(query))
+  }
+
+  it.each([
+    { pageSize: 10, rows: 10, totalPages: 25 },
+    { pageSize: 100, rows: 100, totalPages: 3 },
+    { pageSize: 101, rows: 100, totalPages: 3 },
+  ])(
+    'returns $rows adverts for page size $pageSize',
+    async ({ pageSize, rows, totalPages }) => {
+      const { adverts, paging } = await getAdverts({ page: 1, pageSize })
+
+      expect(adverts).toHaveLength(rows)
+      expect(adverts[0].html).toBe('<p>Texti</p>')
+      expect(paging).toMatchObject({ pageSize: rows, totalPages })
+    },
+  )
+
+  it('starts page 2 at the advert after the last one on page 1', async () => {
+    const { adverts } = await getAdverts({ page: 2, pageSize: 101 })
+
+    expect(adverts[0].id).toBe('advert-101')
   })
 })

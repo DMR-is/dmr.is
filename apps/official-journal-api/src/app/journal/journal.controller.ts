@@ -27,6 +27,7 @@ import {
   ICaseListService,
   IJournalService,
   IReindexRunnerService,
+  limitPageSize,
   searchLeanAdverts,
 } from '@dmr.is/ojoi-modules'
 import { UUIDValidationPipe } from '@dmr.is/pipelines'
@@ -193,7 +194,7 @@ export class JournalController {
         sortBy: DEFAULT_CASE_SORT_BY,
         direction: DEFAULT_CASE_SORT_DIRECTION,
         page: params?.page ?? DEFAULT_PAGE_NUMBER,
-        pageSize: params?.pageSize ?? DEFAULT_PAGE_SIZE,
+        pageSize: limitPageSize(params?.pageSize ?? DEFAULT_PAGE_SIZE),
         status: statuses,
       }),
     )

@@ -3,6 +3,7 @@ import startOfDay from 'date-fns/startOfDay'
 
 import { GetAdvertsQueryParams, Paging } from '@dmr.is/shared-dto'
 
+import { limitPageSize } from '../../paging/limit-page-size'
 import { extractPhrase } from './phrase'
 import {
   matchPublicationNumber,
@@ -244,7 +245,7 @@ export const getOsBody = (
   const q = qp?.search?.trim() ?? ''
   const phrase = extractPhrase(q)
 
-  const pageSize = Math.min(Math.max(1, qp?.pageSize ?? 20), 100)
+  const pageSize = limitPageSize(qp?.pageSize ?? 20)
   // OpenSearch rejects from + size > index.max_result_window (default 10000).
   // Clamp page so deep pagination degrades gracefully instead of throwing.
   const MAX_RESULT_WINDOW = 10000
