@@ -15,6 +15,10 @@ import { Inline } from '@dmr.is/ui/components/island-is/Inline'
 import { Select } from '@dmr.is/ui/components/island-is/Select'
 import { Text } from '@dmr.is/ui/components/island-is/Text'
 import { toast } from '@dmr.is/ui/components/island-is/ToastContainer'
+import {
+  bytesToBase64,
+  textToBase64,
+} from '@dmr.is/utils-shared/encoding/base64'
 
 import { GenderEnum } from '#src/gen/fetch/types.gen'
 import { useAllCompanies } from '#src/hooks/useAllCompanies'
@@ -65,24 +69,9 @@ type ContentMode = 'TEXT' | 'PDF'
 
 type SelectedPdf = { filename: string; base64: string }
 
-/**
- * Reads a File into base64 without the data-URI prefix `readAsDataURL` adds.
- *
- * Chunked rather than `String.fromCharCode(...bytes)`: spreading a multi-megabyte
- * array into an argument list overflows the call stack, and 4MB is comfortably
- * past where that starts failing.
- */
-const fileToBase64 = async (file: File): Promise<string> => {
-  const bytes = new Uint8Array(await file.arrayBuffer())
-  const CHUNK = 0x8000
-  let binary = ''
-
-  for (let i = 0; i < bytes.length; i += CHUNK) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + CHUNK))
-  }
-
-  return btoa(binary)
-}
+/** Reads a File into base64 without the data-URI prefix `readAsDataURL` adds. */
+const fileToBase64 = async (file: File): Promise<string> =>
+  bytesToBase64(new Uint8Array(await file.arrayBuffer()))
 
 export const CreateEqualityReportDrawer = () => {
   const trpc = useTRPC()
@@ -201,7 +190,10 @@ export const CreateEqualityReportDrawer = () => {
               equalityReportPdf: pdf?.base64,
               equalityReportPdfFilename: pdf?.filename,
             }
-          : { equalityReportContent: form.equalityReportContent }),
+          : {
+              // The API documents this field as base64-encoded HTML.
+              equalityReportContent: textToBase64(form.equalityReportContent),
+            }),
         averageEmployeeMaleCount: form.averageEmployeeMaleCount
           ? Number(form.averageEmployeeMaleCount)
           : undefined,
