@@ -111,7 +111,7 @@ export const ensureUploadTypeHeader = (
 
 // ---------------------------------------------------------------------------
 
-const JSONFILE_MAXAGE = 6 * HOUR
+export const JSONFILE_MAXAGE = 6 * HOUR
 
 /* write json data to disk */
 export const storeData = (data: unknown, path: string) => {
@@ -126,7 +126,11 @@ export const storeData = (data: unknown, path: string) => {
       fs.mkdirSync(dirName, { recursive: true })
     }
     console.info('writing file', safePath)
-    fs.writeFileSync(safePath, JSON.stringify(data))
+    // Readers stream this file as it is, so replace it in one step. The fixed
+    // temporary name means an interrupted write leaves at most one extra file.
+    const tempPath = `${safePath}.tmp`
+    fs.writeFileSync(tempPath, JSON.stringify(data))
+    fs.renameSync(tempPath, safePath)
     console.info('wrote file', safePath)
   } catch (err) {
     console.info('Failed to store data to', path)
