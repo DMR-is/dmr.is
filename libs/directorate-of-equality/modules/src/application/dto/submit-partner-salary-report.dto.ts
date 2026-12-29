@@ -71,7 +71,7 @@ export class SubmitPartnerSalaryReportDto extends IntersectionType(
    */
   @ApiOptionalDtoArray(CreateReportOutlierGroupDto, {
     description:
-      'The explanations (úrbótaáætlun) for the detected outliers, one group per shared explanation. Leave it out on a first submission unless the outliers are already known from `POST /reports/salary-analysis`: if any are detected the report is filed as `POSTPONED`, and the response lists the ordinals to explain. When sent, the groups must cover the detected outliers exactly — none missing, no extras, none in two groups — or the submission is refused with a 400.',
+      'The explanations (úrbótaáætlun) for the detected outliers, one group per shared explanation. Leave it out, or send an empty array, on a first submission unless the outliers are already known from `POST /reports/salary-analysis`: if any are detected the report is filed as `POSTPONED`, and the response lists the ordinals to explain. When it contains groups, they must cover the detected outliers exactly — none missing, no extras, none in two groups — or the submission is refused with a 400.',
   })
   outlierGroups?: CreateReportOutlierGroupDto[]
 }

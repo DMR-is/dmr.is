@@ -17,7 +17,7 @@ export class ReportEmployeeOutlierDto {
   @ApiOptionalNumber({
     nullable: true,
     description:
-      "1-indexed ordinal of the outlier employee in the report's parsed employee list. Mirrors `report_employee.ordinal` — used to cross-reference the canonical detected set on `report_result.wage_gap_decomposition_snapshot.employees`.",
+      'The outlier employee’s `ordinal`, as sent in the filing. Mirrors `report_employee.ordinal` — used to cross-reference the canonical detected set on `report_result.wage_gap_decomposition_snapshot.employees`.',
   })
   employeeOrdinal!: number | null
 

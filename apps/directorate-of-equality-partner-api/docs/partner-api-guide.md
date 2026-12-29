@@ -419,7 +419,8 @@ are not expected to. There are two ways to file:
 on island.is for it, and the employer cannot complete it there. Your system has
 to tell the employer that explanations are needed, collect them, and send them
 with B9. Until then no reviewer can pick the report up. The explanations are due
-within **three months** of filing the report.
+within **three months** of filing the report. No response carries that date, so
+work it out from the day you filed.
 
 ### What you send, and what you do not
 
@@ -846,8 +847,11 @@ and enters the reviewer queue.
   exactly: no extras, none missing, and none in two groups. A partial answer is
   refused rather than half-applied.
 - **The detected set does not move under you.** It was frozen when the report
-  was filed, so the ordinals from B6 are still the right ones however long the
-  employer takes. B8 serves the same set if you no longer hold them.
+  was filed, so the ordinals from B6 stay valid while the employer prepares the
+  explanations. B8 serves the same set if you no longer hold them, or if a retry
+  answered `POSTPONED` without them.
+- **Due within three months of filing the report.** Keep track of the date
+  yourself; no response carries it.
 - Each group needs the complete explanation — `reason`, `action`,
   `signatureName`, `signatureRole` and a `remedyDate` in the future and within
   three years.
@@ -902,8 +906,8 @@ returns the full model, so you rarely need an extra read after a change.
   **provided their titles differ**, and a model holds at most 5 criteria in
   total — four mandatory types plus one `PERSONAL` is already the ceiling, so
   splitting one in two means dropping another.
-- Criterion titles are unique within a model, and so are job titles. Both are
-  how a filing resolves what an employee is scored against.
+- Criterion titles are unique within a model, and so are job titles. You refer to
+  a job by its id, but the filed report tells both apart by title.
 - At most one `PERSONAL` criterion.
 - **Every sub-criterion weight in the model sums to 100.** Not per criterion —
   across the whole model. A criterion's own weight is the sum of its

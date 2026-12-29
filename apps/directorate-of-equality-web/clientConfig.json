@@ -7718,7 +7718,7 @@
             "description": "Date the company commits to having this group’s improvements completed by (\"Dagsetning úrbóta\"), as `YYYY-MM-DD`. Required alongside the rest of the explanation. Must be in the future and no more than three years out — the next reporting cycle, beyond which the date belongs to a period this report cannot speak for."
           },
           "employeeOrdinals": {
-            "description": "Ordinals of the employees in `parsed.employees[]` this group covers.",
+            "description": "The `ordinal` of each employee this group covers, as sent in the filing.",
             "type": "array",
             "items": { "type": "number" }
           }
@@ -11117,7 +11117,7 @@
           "employeeOrdinal": {
             "type": "number",
             "nullable": true,
-            "description": "1-indexed ordinal of the outlier employee in the report's parsed employee list. Mirrors `report_employee.ordinal` — used to cross-reference the canonical detected set on `report_result.wage_gap_decomposition_snapshot.employees`."
+            "description": "The outlier employee’s `ordinal`, as sent in the filing. Mirrors `report_employee.ordinal` — used to cross-reference the canonical detected set on `report_result.wage_gap_decomposition_snapshot.employees`."
           },
           "gender": {
             "nullable": true,

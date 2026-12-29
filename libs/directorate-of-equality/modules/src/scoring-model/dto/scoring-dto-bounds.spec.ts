@@ -1,10 +1,7 @@
 import { plainToInstance } from 'class-transformer'
 import { validateSync, ValidationError } from 'class-validator'
 
-import {
-  MAX_EMPLOYEE_ORDINAL,
-  PartnerEmployeeDto,
-} from './partner-salary-payload.dto'
+import { PartnerEmployeeDto } from './partner-salary-payload.dto'
 import {
   SetScoringRoleStepAssignmentsDto,
   UpdateScoringRoleDto,
@@ -140,7 +137,7 @@ describe('employee ordinal', () => {
     personalSteps: [],
   }
 
-  it.each([1, 1042, MAX_EMPLOYEE_ORDINAL])('accepts %p', (ordinal) => {
+  it.each([1, 1042, 99_999_999])('accepts %p', (ordinal) => {
     ok(PartnerEmployeeDto, { ...employee, ordinal })
   })
 
@@ -148,7 +145,7 @@ describe('employee ordinal', () => {
     expect(
       errorsFor(PartnerEmployeeDto, {
         ...employee,
-        ordinal: MAX_EMPLOYEE_ORDINAL + 1,
+        ordinal: 100_000_000,
       }).join(' '),
     ).toMatch(/must not be greater than/)
   })
