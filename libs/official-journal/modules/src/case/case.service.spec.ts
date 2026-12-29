@@ -320,8 +320,13 @@ describe('CaseService', () => {
       id: 'case-1',
       advertId,
       advertTitle: 'Nýtt heiti auglýsingar',
-      requestedPublicationDate: '2026-01-01T00:00:00.000Z',
-      advert: { id: advertId, documentPdfUrl: 'https://cdn.test/a.pdf' },
+      requestedPublicationDate: '2027-01-08T00:00:00.000Z',
+      publishedAt: '2026-12-29T10:00:00.000Z',
+      advert: {
+        id: advertId,
+        documentPdfUrl: 'https://cdn.test/a.pdf',
+        publicationDate: new Date('2026-12-28T10:00:00.000Z'),
+      },
       signature: { html: '<p>undirritun</p>' },
       department: { title: 'A deild' },
       additions: [],
@@ -468,6 +473,47 @@ describe('CaseService', () => {
         title: 'Leiðrétting á villu',
         description: 'Heiti lagfært',
       } as never)
+
+    it('keeps the day the advert was published, not the requested one', async () => {
+      await correct()
+
+      const [, body] = updatePublishedAdvert.mock.calls[0]
+      expect(body.publicationDate).toEqual(new Date('2026-12-29T10:00:00.000Z'))
+      expect(body.documentHtml).toContain('Útgáfudagur: 29. desember 2026')
+    })
+
+    it.each([null, ''])(
+      'keeps the date of the advert when the case has none (%p)',
+      async (publishedAt) => {
+        jest
+          .spyOn(caseModel as unknown as typeof CaseModel, 'findByPk')
+          .mockResolvedValue({ ...activeCase, publishedAt } as never)
+
+        await correct()
+
+        const [, body] = updatePublishedAdvert.mock.calls[0]
+        expect(body.publicationDate).toEqual(
+          new Date('2026-12-28T10:00:00.000Z'),
+        )
+        expect(body.documentHtml).toContain('Útgáfudagur: 28. desember 2026')
+      },
+    )
+
+    it('leaves the published adverts alone when the case has none', async () => {
+      jest
+        .spyOn(caseModel as unknown as typeof CaseModel, 'findByPk')
+        .mockResolvedValue({
+          ...activeCase,
+          advertId: null,
+          advert: null,
+          publishedAt: null,
+        } as never)
+
+      await correct()
+
+      expect(caseService.updateAdvertByHtml).toHaveBeenCalled()
+      expect(updatePublishedAdvert).not.toHaveBeenCalled()
+    })
 
     it('reads the case and saves all three in one transaction', async () => {
       const { result } = await correct()
