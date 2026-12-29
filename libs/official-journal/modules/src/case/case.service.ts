@@ -868,7 +868,7 @@ export class CaseService implements ICaseService {
         CaseChannelModel,
         {
           model: AdvertModel,
-          attributes: ['documentPdfUrl', 'id'],
+          attributes: ['documentPdfUrl', 'id', 'publicationDate'],
         },
         {
           model: SignatureModel,
@@ -964,10 +964,13 @@ export class CaseService implements ICaseService {
       (activeCase.attachments && activeCase.attachments.length > 0)
         ? `<p align="center" style="margin-top: 1.5em;">VIÐAUKI<br>(sjá PDF-skjal)</p>`
         : ''
-    const publicationHtml = getPublicationTemplate(
-      activeCase.department.title,
-      activeCase.requestedPublicationDate,
-    )
+    // A correction keeps the day the advert was published, which can differ
+    // from the day that was requested.
+    const publishedAt =
+      activeCase.publishedAt || activeCase.advert?.publicationDate
+    const publicationHtml = publishedAt
+      ? getPublicationTemplate(activeCase.department.title, publishedAt)
+      : ''
     const publishHtml =
       advertHtml +
       signatureHtml +
@@ -992,9 +995,7 @@ export class CaseService implements ICaseService {
           // The case title may have been edited since publication. The
           // correction's `title` describes the correction, not the advert.
           subject: activeCase.advertTitle,
-          ...(activeCase?.requestedPublicationDate && {
-            publicationDate: new Date(activeCase.requestedPublicationDate),
-          }),
+          ...(publishedAt && { publicationDate: new Date(publishedAt) }),
         },
         transaction,
       ),
