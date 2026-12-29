@@ -9,7 +9,7 @@ import {
 } from '../../report/lib/equality-content'
 import { AdminEqualityReportDto } from './admin-equality-report.dto'
 
-/** The content that is stored when the web form submits `html`. */
+/** The content that is stored for `html` sent as `textToBase64(html)`. */
 const storedContent = (html: string) => {
   const dto = plainToInstance(AdminEqualityReportDto, {
     equalityReportContent: textToBase64(html),
@@ -23,7 +23,7 @@ const storedContent = (html: string) => {
 }
 
 describe('AdminEqualityReportDto equalityReportContent', () => {
-  it('stores the HTML that the web form encoded', () => {
+  it('stores the HTML that textToBase64 encoded', () => {
     const html =
       '<p>Jafnréttisáætlun – það er öllum í hag 😀</p>' +
       '<ul><li>Æðstu stjórnendur</li></ul>' +
@@ -33,6 +33,7 @@ describe('AdminEqualityReportDto equalityReportContent', () => {
   })
 
   it('stores a plan just under the size limit', () => {
+    // `<p></p>` is 7 bytes and `á` is 2, so this is one byte under the limit
     const html = `<p>${'á'.repeat((MAX_EQUALITY_HTML_BYTES - 8) / 2)}</p>`
 
     // Compared as a boolean: a failing `toBe` would print both texts
