@@ -974,14 +974,19 @@ export class CaseService implements ICaseService {
       additionsOrAttachmentInfoHtml +
       publicationHtml
 
-    const [updateAdvertCheck, updatePublishedCheck, postCaseCorrectionCheck] =
-      await Promise.all([
-        this.updateAdvertByHtml(
-          caseId,
-          { advertHtml, documentPdfUrl: pdfUrl },
-          transaction,
-        ),
-        this.updatePublishedAdvertByHtml(caseId, {
+    // One at a time, so nothing is still writing when a failure rolls back.
+    ResultWrapper.unwrap(
+      await this.updateAdvertByHtml(
+        caseId,
+        { advertHtml, documentPdfUrl: pdfUrl },
+        transaction,
+      ),
+    )
+
+    ResultWrapper.unwrap(
+      await this.updatePublishedAdvertByHtml(
+        caseId,
+        {
           advertHtml: publishHtml,
           documentPdfUrl: pdfUrl,
           // The case title may have been edited since publication. The
@@ -990,22 +995,23 @@ export class CaseService implements ICaseService {
           ...(activeCase?.requestedPublicationDate && {
             publicationDate: new Date(activeCase.requestedPublicationDate),
           }),
-        }),
-        this.postCaseCorrection(
-          caseId,
-          {
-            ...rest,
-            documentHtml: advertHtml,
-            documentPdfUrl: pdfUrl,
-            title,
-          },
-          transaction,
-        ),
-      ])
+        },
+        transaction,
+      ),
+    )
 
-    ResultWrapper.unwrap(updateAdvertCheck)
-    ResultWrapper.unwrap(updatePublishedCheck)
-    ResultWrapper.unwrap(postCaseCorrectionCheck)
+    ResultWrapper.unwrap(
+      await this.postCaseCorrection(
+        caseId,
+        {
+          ...rest,
+          documentHtml: advertHtml,
+          documentPdfUrl: pdfUrl,
+          title,
+        },
+        transaction,
+      ),
+    )
 
     const advertId = activeCase.advertId
     if (advertId) {
@@ -1031,8 +1037,9 @@ export class CaseService implements ICaseService {
   private async updatePublishedAdvertByHtml(
     caseId: string,
     body: UpdateAdvertHtmlBody,
+    transaction?: Transaction,
   ): Promise<ResultWrapper> {
-    const [advertResult] = await Promise.all([this.caseModel.findByPk(caseId)])
+    const advertResult = await this.caseModel.findByPk(caseId, { transaction })
 
     if (!advertResult?.advertId) {
       return ResultWrapper.ok()
@@ -1045,6 +1052,7 @@ export class CaseService implements ICaseService {
         ...(body.subject && { subject: body.subject }),
         ...(body.publicationDate && { publicationDate: body.publicationDate }),
       },
+      transaction,
     )
 
     if (!updateResult.result.ok) {
@@ -1920,6 +1928,7 @@ export class CaseService implements ICaseService {
   ): Promise<ResultWrapper> {
     const caseLookup = await this.caseModel.findByPk(caseId, {
       attributes: ['advertId'],
+      transaction,
     })
 
     if (!caseLookup) {

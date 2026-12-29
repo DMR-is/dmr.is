@@ -58,11 +58,19 @@ describe('JournalService stored adverts', () => {
     findByPk: jest.fn(),
     scope: () => advertModel,
   }
+  const logger = {
+    log: jest.fn(),
+    info: jest.fn(),
+    error: jest.fn(),
+    debug: jest.fn(),
+  }
+  const sequelize = { transaction: jest.fn() }
+  const cache = { stores: [], get: jest.fn(), set: jest.fn(), del: jest.fn() }
   const service = new (JournalService as unknown as new (
     ...args: Array<unknown>
   ) => JournalService)(
-    { log: jest.fn(), info: jest.fn(), error: jest.fn(), debug: jest.fn() },
-    { stores: [], get: jest.fn(), set: jest.fn(), del: jest.fn() },
+    logger,
+    cache,
     advertModel,
     {},
     {},
@@ -74,6 +82,8 @@ describe('JournalService stored adverts', () => {
     {},
     {},
     { findOne: jest.fn().mockResolvedValue({ id: 'status-1' }) },
+    {},
+    sequelize,
   )
 
   beforeEach(() => {
@@ -141,5 +151,111 @@ describe('JournalService stored adverts', () => {
 
     const text = advert.document.html?.replace(/<[^>]*>/g, '')
     expect(text).toBe(ADVERT_HTML.replace(/<[^>]*>/g, ''))
+  })
+
+  describe('in a transaction', () => {
+    const cacheEnabled = process.env.ENABLE_REDIS
+    let afterCommit: Array<() => Promise<void>>
+    const transaction = {
+      afterCommit: (hook: () => Promise<void>) => {
+        afterCommit.push(hook)
+      },
+    }
+    const savepoint = { parent: transaction }
+    const commit = async () => {
+      for (const hook of afterCommit) await hook()
+    }
+
+    beforeEach(() => {
+      process.env.ENABLE_REDIS = 'true'
+      afterCommit = []
+      cache.get.mockResolvedValue(undefined)
+      cache.del.mockResolvedValue(true)
+      sequelize.transaction.mockImplementation((_options, work) =>
+        work(savepoint),
+      )
+      advertModel.update.mockResolvedValue([1])
+    })
+
+    afterEach(() => {
+      if (cacheEnabled === undefined) delete process.env.ENABLE_REDIS
+      else process.env.ENABLE_REDIS = cacheEnabled
+    })
+
+    it('writes the advert and reads it back in the given transaction', async () => {
+      await service.updateAdvert(
+        ADVERT_ID,
+        { documentHtml: ADVERT_HTML } as never,
+        transaction as never,
+      )
+
+      expect(advertModel.update).toHaveBeenCalledWith(
+        { documentHtml: ADVERT_HTML },
+        { where: { id: ADVERT_ID }, transaction },
+      )
+      expect(advertModel.findByPk).toHaveBeenCalledWith(
+        ADVERT_ID,
+        expect.objectContaining({ transaction }),
+      )
+    })
+
+    it('rewrites a legacy advert in a savepoint of the given transaction', async () => {
+      // Another connection would wait for the row this transaction has locked,
+      // and an error outside a savepoint would fail the whole transaction.
+      advertModel.findByPk.mockResolvedValue({
+        ...storedAdvert,
+        isLegacy: true,
+      })
+
+      await service.updateAdvert(
+        ADVERT_ID,
+        { documentHtml: ADVERT_HTML } as never,
+        transaction as never,
+      )
+
+      expect(advertModel.update).toHaveBeenCalledTimes(2)
+      expect(advertModel.update).toHaveBeenLastCalledWith(
+        expect.objectContaining({ isLegacy: false }),
+        { where: { id: ADVERT_ID }, transaction: savepoint },
+      )
+      expect(sequelize.transaction).toHaveBeenCalledWith(
+        { transaction },
+        expect.any(Function),
+      )
+    })
+
+    it('clears the cached advert only after the commit', async () => {
+      await service.updateAdvert(
+        ADVERT_ID,
+        { subject: 'um annað' } as never,
+        transaction as never,
+      )
+      expect(cache.del).not.toHaveBeenCalled()
+
+      await commit()
+      expect(cache.del).toHaveBeenCalled()
+    })
+
+    it('logs when the cache cannot be cleared after the commit', async () => {
+      cache.del.mockRejectedValue(new Error('redis down'))
+
+      await service.updateAdvert(
+        ADVERT_ID,
+        { subject: 'um annað' } as never,
+        transaction as never,
+      )
+
+      await expect(commit()).resolves.toBeUndefined()
+      expect(logger.error).toHaveBeenCalledWith(
+        'Failed to clear the cached advert',
+        expect.objectContaining({ metadata: { advertId: ADVERT_ID } }),
+      )
+    })
+
+    it('clears the cached advert at once without a transaction', async () => {
+      await service.updateAdvert(ADVERT_ID, { subject: 'um annað' } as never)
+
+      expect(cache.del).toHaveBeenCalled()
+    })
   })
 })

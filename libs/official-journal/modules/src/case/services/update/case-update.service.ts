@@ -1122,36 +1122,42 @@ export class CaseUpdateService implements ICaseUpdateService {
       throw new BadRequestException('Case not found')
     }
 
-    await caseLookup.update({
-      html: body.advertHtml,
-      transaction,
-    })
+    await caseLookup.update({ html: body.advertHtml }, { transaction })
 
-    if (caseLookup.applicationId) {
-      try {
-        ResultWrapper.unwrap(
-          await this.applicationService.updateApplication(
-            caseLookup.applicationId,
-            {
+    const { applicationId } = caseLookup
+    if (applicationId) {
+      // The application lives on island.is and cannot be rolled back, so it is
+      // updated after the commit. Sequelize awaits this hook, and an error
+      // thrown here would fail a save that already stands.
+      transaction?.afterCommit(async () => {
+        try {
+          // The hook also runs when the commit fails. A newer save has its own.
+          const saved = await this.caseModel.findByPk(caseId, {
+            attributes: ['html'],
+          })
+          if (saved?.html !== body.advertHtml) return
+
+          ResultWrapper.unwrap(
+            await this.applicationService.updateApplication(applicationId, {
               answers: {
                 advert: {
                   html: Buffer.from(body.advertHtml).toString('base64'),
                 },
               },
+            }),
+          )
+        } catch (error) {
+          this.logger.warn(
+            `Could not update application<${applicationId}> advert html`,
+            {
+              context: LOGGING_CONTEXT,
+              category: LOGGING_CATEGORY,
+              applicationId,
+              error: error,
             },
-          ),
-        )
-      } catch (error) {
-        this.logger.warn(
-          `Could not update application<${caseLookup.applicationId}> advert html`,
-          {
-            context: LOGGING_CONTEXT,
-            category: LOGGING_CATEGORY,
-            applicationId: caseLookup.applicationId,
-            error: error,
-          },
-        )
-      }
+          )
+        }
+      })
     }
 
     return ResultWrapper.ok()

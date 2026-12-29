@@ -1,5 +1,6 @@
 /* eslint-disable unused-imports/no-unused-vars */
 /* eslint-disable @typescript-eslint/no-unused-vars */
+import { Transaction } from 'sequelize'
 import { Sequelize } from 'sequelize-typescript'
 
 import { CACHE_MANAGER } from '@nestjs/cache-manager'
@@ -73,6 +74,7 @@ describe('CaseService', () => {
   let runner: IReindexRunnerService
   let utilityService: IUtilityService
   let casePublishedAdvertsModel: typeof CasePublishedAdvertsModel
+  let advertCorrectionModel: typeof AdvertCorrectionModel
   let caseAdditionsModel: typeof CaseAdditionsModel
   beforeAll(async () => {
     const app = await Test.createTestingModule({
@@ -296,6 +298,7 @@ describe('CaseService', () => {
     sequelize = app.get<Sequelize>(Sequelize)
     utilityService = app.get<IUtilityService>(IUtilityService)
     caseAdditionsModel = app.get(getModelToken(CaseAdditionsModel))
+    advertCorrectionModel = app.get(getModelToken(AdvertCorrectionModel))
     casePublishedAdvertsModel = app.get(
       getModelToken(CasePublishedAdvertsModel),
     )
@@ -328,19 +331,23 @@ describe('CaseService', () => {
     let updatePublishedAdvert: jest.SpyInstance
     let updateItemInIndex: jest.SpyInstance
     let afterCommitCallbacks: Array<() => Promise<void>>
+    let transaction: Transaction
+    let createCorrection: jest.Mock
 
     const runAfterCommit = () =>
       Promise.all(afterCommitCallbacks.map((cb) => cb()))
 
     beforeEach(() => {
       afterCommitCallbacks = []
-      jest.spyOn(sequelize, 'transaction').mockResolvedValue({
+      // Passes `instanceof Transaction`, so the inner calls join it.
+      transaction = Object.assign(Object.create(Transaction.prototype), {
         commit: jest.fn(),
         rollback: jest.fn(),
         afterCommit: (cb: () => Promise<void>) => {
           afterCommitCallbacks.push(cb)
         },
-      } as never)
+      })
+      jest.spyOn(sequelize, 'transaction').mockResolvedValue(transaction)
       updateItemInIndex = jest
         .spyOn(runner, 'updateItemInIndex')
         .mockResolvedValue({ advertId, success: true })
@@ -357,9 +364,9 @@ describe('CaseService', () => {
       jest
         .spyOn(caseService as CaseService, 'updateAdvertByHtml')
         .mockResolvedValue(ResultWrapper.ok())
-      jest
-        .spyOn(caseService as CaseService, 'postCaseCorrection')
-        .mockResolvedValue(ResultWrapper.ok())
+      createCorrection = jest.fn().mockResolvedValue({})
+      Object.assign(advertCorrectionModel, { create: createCorrection })
+      jest.spyOn(caseService as CaseService, 'postCaseCorrection')
     })
 
     afterEach(() => {
@@ -376,6 +383,7 @@ describe('CaseService', () => {
       expect(updatePublishedAdvert).toHaveBeenCalledWith(
         advertId,
         expect.objectContaining({ subject: activeCase.advertTitle }),
+        transaction,
       )
     })
 
@@ -419,6 +427,7 @@ describe('CaseService', () => {
             /^<p style="text-align: center;">leiðrétt<\/p><p>undirritun<\/p>.*Útgáfudagur/,
           ),
         }),
+        transaction,
       )
       expect(
         (caseService as CaseService).postCaseCorrection,
@@ -451,6 +460,79 @@ describe('CaseService', () => {
       } as never)
 
       await expect(runAfterCommit()).resolves.toBeDefined()
+    })
+
+    const correct = () =>
+      caseService.updateAdvert('case-1', {
+        advertHtml: '<p>leiðrétt</p>',
+        title: 'Leiðrétting á villu',
+        description: 'Heiti lagfært',
+      } as never)
+
+    it('reads the case and saves all three in one transaction', async () => {
+      const { result } = await correct()
+
+      expect(result.ok).toBe(true)
+      expect(sequelize.transaction).toHaveBeenCalledTimes(1)
+      const reads = (caseModel as unknown as typeof CaseModel)
+        .findByPk as jest.Mock
+      expect(reads.mock.calls).toHaveLength(3)
+      for (const [, options] of reads.mock.calls) {
+        expect(options).toEqual(expect.objectContaining({ transaction }))
+      }
+      expect(caseService.updateAdvertByHtml).toHaveBeenCalledWith(
+        'case-1',
+        expect.anything(),
+        transaction,
+      )
+      expect(updatePublishedAdvert).toHaveBeenCalledWith(
+        advertId,
+        expect.anything(),
+        transaction,
+      )
+      expect(createCorrection).toHaveBeenCalledWith(
+        expect.objectContaining({ advertId, title: 'Leiðrétting á villu' }),
+        { transaction },
+      )
+      expect(transaction.commit).toHaveBeenCalledTimes(1)
+    })
+
+    it('stops and rolls back when the case cannot be saved', async () => {
+      jest
+        .spyOn(caseService as CaseService, 'updateAdvertByHtml')
+        .mockResolvedValue(ResultWrapper.err({ code: 500, message: 'failed' }))
+
+      const { result } = await correct()
+
+      expect(result.ok).toBe(false)
+      expect(updatePublishedAdvert).not.toHaveBeenCalled()
+      expect(createCorrection).not.toHaveBeenCalled()
+      expect(transaction.rollback).toHaveBeenCalledTimes(1)
+      expect(transaction.commit).not.toHaveBeenCalled()
+    })
+
+    it('stops and rolls back when the published advert cannot be saved', async () => {
+      updatePublishedAdvert.mockResolvedValue(
+        ResultWrapper.err({ code: 500, message: 'failed' }),
+      )
+
+      const { result } = await correct()
+
+      expect(result.ok).toBe(false)
+      expect(createCorrection).not.toHaveBeenCalled()
+      expect(transaction.rollback).toHaveBeenCalledTimes(1)
+      expect(transaction.commit).not.toHaveBeenCalled()
+    })
+
+    it('rolls back when the correction cannot be saved', async () => {
+      createCorrection.mockRejectedValue(new Error('no database'))
+
+      const { result } = await correct()
+
+      expect(result.ok).toBe(false)
+      expect(transaction.rollback).toHaveBeenCalledTimes(1)
+      expect(transaction.commit).not.toHaveBeenCalled()
+      expect(updateItemInIndex).not.toHaveBeenCalled()
     })
   })
 
