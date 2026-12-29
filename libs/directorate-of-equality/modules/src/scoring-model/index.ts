@@ -1,3 +1,4 @@
+export * from './dto/external-id.decorators'
 export * from './dto/partner-salary-payload.dto'
 export * from './dto/scoring-criterion.dto'
 export * from './dto/submit-partner-salary.dto'

@@ -3,6 +3,7 @@ import { ArrayMaxSize, ArrayMinSize } from 'class-validator'
 import { ApiDtoArray, ApiString } from '@dmr.is/decorators'
 
 import { MAX_STEPS, MIN_STEPS } from '../../report-excel/workbook.schema'
+import { ApiOptionalExternalId } from './external-id.decorators'
 
 export class SetScoringStepDto {
   @ApiString({
@@ -12,6 +13,9 @@ export class SetScoringStepDto {
     example: '1–5 undirmenn',
   })
   description!: string
+
+  @ApiOptionalExternalId('this scale')
+  externalId?: string | null
 }
 
 /**
@@ -42,7 +46,7 @@ export class SetScoringStepsDto {
     description: [
       `The complete scale, in order, from step 1. Between ${MIN_STEPS} and ${MAX_STEPS} entries — the same bounds a filing enforces, so a scale that is accepted here cannot be refused there for its length.`,
       '',
-      'Replaces whatever the sub-criterion had. **Any role step assignment onto the old scale goes with it**, and the model then reports that job as missing an assignment until it is set again — dropped visibly rather than silently re-homed onto a step the caller did not choose.',
+      'Replaces whatever the sub-criterion had. **Any role step assignment onto the old scale goes with it**, and the model then reports that job as missing an assignment until it is set again — dropped visibly rather than silently re-homed onto a step the caller did not choose. That holds for steps sent again with the same `externalId` too.',
     ].join('\n'),
     example: [
       { description: 'Enginn mannaforráð' },

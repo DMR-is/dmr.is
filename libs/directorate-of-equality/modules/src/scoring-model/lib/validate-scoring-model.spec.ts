@@ -16,11 +16,13 @@ type SubSpec = {
 
 const sub = ({ id, title, weight, stepOrders = [1, 2, 3] }: SubSpec) => ({
   id,
+  externalId: null,
   title: title ?? `sub-${id}`,
   description: 'd',
   weight,
   steps: stepOrders.map((stepOrder) => ({
     id: `${id}-step-${stepOrder}`,
+    externalId: null,
     stepOrder,
     description: 'þrep',
   })),
@@ -31,6 +33,7 @@ const criterion = (
   subCriteria: ReturnType<typeof sub>[],
 ): ScoringCriterionDto => ({
   id: `criterion-${type}`,
+  externalId: null,
   type,
   title: String(type),
   description: 'd',
@@ -61,6 +64,7 @@ const validModel = () => {
   const roles: ScoringRoleDto[] = [
     {
       id: 'role-1',
+      externalId: null,
       title: 'Sérfræðingur',
       stepAssignments: Object.values(subs).map((s) => ({
         subCriterionId: s.id,
@@ -164,6 +168,7 @@ describe('validateScoringModel', () => {
       model.roles.push({
         ...model.roles[0],
         id: 'role-2',
+        externalId: null,
       })
 
       expect(validateScoringModel(model).status).toBe(
@@ -232,7 +237,12 @@ describe('validateScoringModel', () => {
       const model = validModel()
       model.criteria = model.criteria.map((c) => ({ ...c, subCriteria: [] }))
       model.roles = [
-        { id: 'role-1', title: 'Sérfræðingur', stepAssignments: [] },
+        {
+          id: 'role-1',
+          externalId: null,
+          title: 'Sérfræðingur',
+          stepAssignments: [],
+        },
       ]
 
       expect(scopesOf(model)).toContain(ScoringValidationScopeEnum.SUB_CRITERIA)
@@ -381,6 +391,7 @@ describe('validateScoringModel', () => {
       const model = validModel()
       model.roles.push({
         id: 'role-2',
+        externalId: null,
         title: 'Deildarstjóri',
         stepAssignments: [],
       })
@@ -451,6 +462,7 @@ describe('validateScoringModel', () => {
     model.criteria[0].subCriteria.push({
       ...model.criteria[0].subCriteria[0],
       id: 'duplicate',
+      externalId: null,
       weight: 0,
     })
 
@@ -467,8 +479,16 @@ describe('validateScoringModel', () => {
     const duplicate = {
       ...model.criteria[0].subCriteria[0],
       id: 'duplicate',
+      externalId: null,
       weight: 1.2345,
-      steps: [{ id: 'duplicate-step-1', stepOrder: 1, description: 'þrep' }],
+      steps: [
+        {
+          id: 'duplicate-step-1',
+          externalId: null,
+          stepOrder: 1,
+          description: 'þrep',
+        },
+      ],
     }
     model.criteria[0].subCriteria.push(duplicate)
     model.criteria[0].weight += duplicate.weight
@@ -494,8 +514,14 @@ describe('validateScoringModel', () => {
     const model = validModel()
     const [original] = model.criteria[0].subCriteria
     model.criteria[0].subCriteria.push(
-      { ...original, id: 'duplicate', weight: 0, steps: [] },
-      { ...original, id: 'real', title: `${original.title} (2)`, weight: 0 },
+      { ...original, id: 'duplicate', externalId: null, weight: 0, steps: [] },
+      {
+        ...original,
+        id: 'real',
+        externalId: null,
+        title: `${original.title} (2)`,
+        weight: 0,
+      },
     )
 
     const messages = messagesOf(model)
@@ -538,6 +564,7 @@ describe('validateScoringModel', () => {
 
       model.roles = Array.from({ length: 60 }, (_, i) => ({
         id: `role-${i}`,
+        externalId: null,
         title: `Starf ${i}`,
         stepAssignments: [],
       }))

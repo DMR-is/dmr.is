@@ -3,6 +3,7 @@ import { validateSync, ValidationError } from 'class-validator'
 
 import { PartnerEmployeeDto } from './partner-salary-payload.dto'
 import {
+  CreateScoringRoleDto,
   SetScoringRoleStepAssignmentsDto,
   UpdateScoringRoleDto,
 } from './scoring-role.dto'
@@ -117,10 +118,15 @@ describe('role DTOs', () => {
     ok(SetScoringRoleStepAssignmentsDto, { assignments: [] })
   })
 
-  it('refuses an assignment whose ids are not uuids', () => {
+  // Either id form, so any text is accepted here. Whether it names something in
+  // the model is the service's question.
+  it('takes an assignment by externalId, but not an empty or missing one', () => {
+    ok(SetScoringRoleStepAssignmentsDto, {
+      assignments: [{ subCriterionId: 'my-sub', stepId: '1' }],
+    })
     expect(
       errorsFor(SetScoringRoleStepAssignmentsDto, {
-        assignments: [{ subCriterionId: 'nope', stepId: 'nope' }],
+        assignments: [{ subCriterionId: '' }],
       }),
     ).not.toEqual([])
   })
@@ -156,5 +162,40 @@ describe('employee ordinal', () => {
         ' ',
       ),
     ).toMatch(/identifier should not exist/)
+  })
+})
+
+describe('externalId', () => {
+  it.each(['42', 'job-one', 'Sérfræðingur 1', '2026.Q1'])(
+    'accepts %p',
+    (externalId) => {
+      ok(CreateScoringRoleDto, { title: 't', externalId })
+    },
+  )
+
+  it('is optional, and null means none', () => {
+    ok(CreateScoringRoleDto, { title: 't' })
+    ok(UpdateScoringRoleDto, { externalId: null })
+  })
+
+  it.each(['', '   ', 'a/b', 'a\\b', '.', '..', 'a\tb', 'x'.repeat(257)])(
+    'refuses %j',
+    (externalId) => {
+      expect(
+        errorsFor(CreateScoringRoleDto, { title: 't', externalId }),
+      ).not.toEqual([])
+    },
+  )
+
+  it('is trimmed, and so is a reference to it', () => {
+    expect(
+      plainToInstance(CreateScoringRoleDto, { title: 't', externalId: ' 42 ' })
+        .externalId,
+    ).toBe('42')
+    expect(
+      plainToInstance(SetScoringRoleStepAssignmentsDto, {
+        assignments: [{ subCriterionId: ' 42 ', stepId: '1' }],
+      }).assignments[0].subCriterionId,
+    ).toBe('42')
   })
 })

@@ -208,7 +208,7 @@ function scoringModelSql() {
   // the whole model, not per criterion.
   const subRows = CRITERIA.map(
     (c, i) =>
-      `  (${escStr(subIds[i])}, ${escStr(criterionIds[i])}, ${escStr(
+      `  (${escStr(subIds[i])}, ${escStr(criterionIds[i])}, ${escStr(SCORING_MODEL_ID)}, ${escStr(
         c.sub,
       )}, ${escStr(`${c.sub} — mat á ${c.title.toLowerCase()}`)}, 25)`,
   ).join(',\n')
@@ -258,7 +258,7 @@ VALUES
 ${criterionRows}
 ON CONFLICT (id) DO NOTHING;
 
-INSERT INTO scoring_sub_criterion (id, scoring_criterion_id, title, description, weight)
+INSERT INTO scoring_sub_criterion (id, scoring_criterion_id, scoring_model_id, title, description, weight)
 VALUES
 ${subRows}
 ON CONFLICT (id) DO NOTHING;

@@ -281,6 +281,7 @@ erDiagram
         uuid id PK
         uuid company_id FK
         text name
+        text external_id
     }
     scoring_criterion {
         uuid id PK
@@ -288,23 +289,28 @@ erDiagram
         report_criterion_type_enum type
         text title
         text description
+        text external_id
     }
     scoring_sub_criterion {
         uuid id PK
         uuid scoring_criterion_id FK
+        uuid scoring_model_id FK
         text title
         numeric weight
+        text external_id
     }
     scoring_sub_criterion_step {
         uuid id PK
         uuid scoring_sub_criterion_id FK
         integer step_order
         text description
+        text external_id
     }
     scoring_role {
         uuid id PK
         uuid scoring_model_id FK
         text title
+        text external_id
     }
     scoring_role_step {
         uuid id PK

@@ -7,13 +7,12 @@ import {
   HttpStatus,
   Inject,
   Param,
-  ParseUUIDPipe,
   Patch,
   Post,
   Put,
   UseGuards,
 } from '@nestjs/common'
-import { ApiParam, ApiSecurity, ApiTags } from '@nestjs/swagger'
+import { ApiSecurity, ApiTags } from '@nestjs/swagger'
 
 import { CompanyDto } from '@dmr.is/doe-modules/company'
 import {
@@ -43,6 +42,11 @@ import { RequireApiScope } from '#src/core/guards/api-key-scope/require-api-scop
 import { RequireApiScopeGuard } from '#src/core/guards/api-key-scope/require-api-scope.guard'
 import { ApiKeyThrottlerGuard } from '#src/core/guards/api-key-throttler/api-key-throttler.guard'
 import { PartnerCompanyGuard } from '#src/core/guards/partner-company/partner-company.guard'
+
+import {
+  ApiScoringHandleParam,
+  ScoringHandleParamPipe,
+} from './scoring-handle-param.pipe'
 
 /**
  * The company's scoring model (starfsmat), authored once and referenced by a
@@ -96,7 +100,7 @@ export class ScoringModelController {
     status: HttpStatus.CREATED,
     type: ScoringModelSummaryDto,
     description:
-      'Creates an empty scoring model for the company this request acts for. It starts invalid — no criteria, no weights — and becomes fit to file as criteria and sub-criteria are added. Keep the returned `id`: the salary submission names it as `scoringModelId`. Read the model back with `GET /scoring-models/{modelId}`, or make any write, to see what is still missing.',
+      'Creates an empty scoring model for the company this request acts for. It starts invalid — no criteria, no weights — and becomes fit to file as criteria and sub-criteria are added. Keep the returned `id`, or send an `externalId` of your own: the salary submission names either as `scoringModelId`. Read the model back with `GET /scoring-models/{modelId}`, or make any write, to see what is still missing.',
   })
   createModel(
     @CurrentCompany() company: CompanyDto,
@@ -111,7 +115,7 @@ export class ScoringModelController {
     operationId: 'getScoringModels',
     type: GetScoringModelsResponseDto,
     description:
-      'Every scoring model belonging to the company this request acts for. Summaries only (`id` and `name`) — fetch one with `GET /scoring-models/{modelId}` for its criteria, sub-criteria, steps and jobs.',
+      'Every scoring model belonging to the company this request acts for. Summaries only (`id`, `externalId` and `name`) — fetch one with `GET /scoring-models/{modelId}` for its criteria, sub-criteria, steps and jobs.',
   })
   listModels(
     @CurrentCompany() company: CompanyDto,
@@ -121,17 +125,17 @@ export class ScoringModelController {
 
   @Get(':modelId')
   @RequireApiScope(ApiKeyScopeEnum.REPORT_READ)
-  @ApiParam({ name: 'modelId', type: String, format: 'uuid' })
+  @ApiScoringHandleParam('modelId')
   @PartnerResponse({
     include404: true,
     operationId: 'getScoringModel',
     type: ScoringModelDto,
     description:
-      '**This is how to read back everything you have created**, with its ids: there is no separate GET for a single criterion, sub-criterion, step or job, because this one returns them all. It returns the whole model: every criterion with its sub-criteria and their steps, every role with its step assignments, and the model’s current validity. A criterion’s `weight` is derived — the sum of its own sub-criteria — and is not stored or accepted on write.',
+      '**This is how to read back everything you have created**, with our `id` and your `externalId`: there is no separate GET for a single criterion, sub-criterion, step or job, because this one returns them all. It returns the whole model: every criterion with its sub-criteria and their steps, every role with its step assignments, and the model’s current validity. A criterion’s `weight` is derived — the sum of its own sub-criteria — and is not stored or accepted on write.',
   })
   getModel(
     @CurrentCompany() company: CompanyDto,
-    @Param('modelId', ParseUUIDPipe) modelId: string,
+    @Param('modelId', ScoringHandleParamPipe) modelId: string,
   ): Promise<ScoringModelDto> {
     return this.scoringModelService.getModel(company, modelId)
   }
@@ -141,7 +145,7 @@ export class ScoringModelController {
   @Delete(':modelId')
   @HttpCode(HttpStatus.NO_CONTENT)
   @RequireApiScope(ApiKeyScopeEnum.SCORING_WRITE)
-  @ApiParam({ name: 'modelId', type: String, format: 'uuid' })
+  @ApiScoringHandleParam('modelId')
   @PartnerResponse({
     include404: true,
     status: HttpStatus.NO_CONTENT,
@@ -151,14 +155,14 @@ export class ScoringModelController {
   })
   async deleteModel(
     @CurrentCompany() company: CompanyDto,
-    @Param('modelId', ParseUUIDPipe) modelId: string,
+    @Param('modelId', ScoringHandleParamPipe) modelId: string,
   ): Promise<void> {
     await this.scoringModelService.deleteModel(company, modelId)
   }
 
   @Post(':modelId/criteria')
   @RequireApiScope(ApiKeyScopeEnum.SCORING_WRITE)
-  @ApiParam({ name: 'modelId', type: String, format: 'uuid' })
+  @ApiScoringHandleParam('modelId')
   @PartnerResponse({
     include404: true,
     operationId: 'createScoringCriterion',
@@ -169,7 +173,7 @@ export class ScoringModelController {
   })
   createCriterion(
     @CurrentCompany() company: CompanyDto,
-    @Param('modelId', ParseUUIDPipe) modelId: string,
+    @Param('modelId', ScoringHandleParamPipe) modelId: string,
     @Body() body: CreateScoringCriterionDto,
   ): Promise<ScoringModelDto> {
     return this.scoringModelService.createCriterion(company, modelId, body)
@@ -177,8 +181,8 @@ export class ScoringModelController {
 
   @Patch(':modelId/criteria/:criterionId')
   @RequireApiScope(ApiKeyScopeEnum.SCORING_WRITE)
-  @ApiParam({ name: 'modelId', type: String, format: 'uuid' })
-  @ApiParam({ name: 'criterionId', type: String, format: 'uuid' })
+  @ApiScoringHandleParam('modelId')
+  @ApiScoringHandleParam('criterionId')
   @PartnerResponse({
     include404: true,
     operationId: 'updateScoringCriterion',
@@ -188,8 +192,8 @@ export class ScoringModelController {
   })
   updateCriterion(
     @CurrentCompany() company: CompanyDto,
-    @Param('modelId', ParseUUIDPipe) modelId: string,
-    @Param('criterionId', ParseUUIDPipe) criterionId: string,
+    @Param('modelId', ScoringHandleParamPipe) modelId: string,
+    @Param('criterionId', ScoringHandleParamPipe) criterionId: string,
     @Body() body: UpdateScoringCriterionDto,
   ): Promise<ScoringModelDto> {
     return this.scoringModelService.updateCriterion(
@@ -202,8 +206,8 @@ export class ScoringModelController {
 
   @Delete(':modelId/criteria/:criterionId')
   @RequireApiScope(ApiKeyScopeEnum.SCORING_WRITE)
-  @ApiParam({ name: 'modelId', type: String, format: 'uuid' })
-  @ApiParam({ name: 'criterionId', type: String, format: 'uuid' })
+  @ApiScoringHandleParam('modelId')
+  @ApiScoringHandleParam('criterionId')
   @PartnerResponse({
     include404: true,
     operationId: 'deleteScoringCriterion',
@@ -213,8 +217,8 @@ export class ScoringModelController {
   })
   deleteCriterion(
     @CurrentCompany() company: CompanyDto,
-    @Param('modelId', ParseUUIDPipe) modelId: string,
-    @Param('criterionId', ParseUUIDPipe) criterionId: string,
+    @Param('modelId', ScoringHandleParamPipe) modelId: string,
+    @Param('criterionId', ScoringHandleParamPipe) criterionId: string,
   ): Promise<ScoringModelDto> {
     return this.scoringModelService.deleteCriterion(
       company,
@@ -225,8 +229,8 @@ export class ScoringModelController {
 
   @Post(':modelId/criteria/:criterionId/sub-criteria')
   @RequireApiScope(ApiKeyScopeEnum.SCORING_WRITE)
-  @ApiParam({ name: 'modelId', type: String, format: 'uuid' })
-  @ApiParam({ name: 'criterionId', type: String, format: 'uuid' })
+  @ApiScoringHandleParam('modelId')
+  @ApiScoringHandleParam('criterionId')
   @PartnerResponse({
     include404: true,
     operationId: 'createScoringSubCriterion',
@@ -237,8 +241,8 @@ export class ScoringModelController {
   })
   createSubCriterion(
     @CurrentCompany() company: CompanyDto,
-    @Param('modelId', ParseUUIDPipe) modelId: string,
-    @Param('criterionId', ParseUUIDPipe) criterionId: string,
+    @Param('modelId', ScoringHandleParamPipe) modelId: string,
+    @Param('criterionId', ScoringHandleParamPipe) criterionId: string,
     @Body() body: CreateScoringSubCriterionDto,
   ): Promise<ScoringModelDto> {
     return this.scoringModelService.createSubCriterion(
@@ -251,9 +255,9 @@ export class ScoringModelController {
 
   @Patch(':modelId/criteria/:criterionId/sub-criteria/:subCriterionId')
   @RequireApiScope(ApiKeyScopeEnum.SCORING_WRITE)
-  @ApiParam({ name: 'modelId', type: String, format: 'uuid' })
-  @ApiParam({ name: 'criterionId', type: String, format: 'uuid' })
-  @ApiParam({ name: 'subCriterionId', type: String, format: 'uuid' })
+  @ApiScoringHandleParam('modelId')
+  @ApiScoringHandleParam('criterionId')
+  @ApiScoringHandleParam('subCriterionId')
   @PartnerResponse({
     include404: true,
     operationId: 'updateScoringSubCriterion',
@@ -263,9 +267,9 @@ export class ScoringModelController {
   })
   updateSubCriterion(
     @CurrentCompany() company: CompanyDto,
-    @Param('modelId', ParseUUIDPipe) modelId: string,
-    @Param('criterionId', ParseUUIDPipe) criterionId: string,
-    @Param('subCriterionId', ParseUUIDPipe) subCriterionId: string,
+    @Param('modelId', ScoringHandleParamPipe) modelId: string,
+    @Param('criterionId', ScoringHandleParamPipe) criterionId: string,
+    @Param('subCriterionId', ScoringHandleParamPipe) subCriterionId: string,
     @Body() body: UpdateScoringSubCriterionDto,
   ): Promise<ScoringModelDto> {
     return this.scoringModelService.updateSubCriterion(
@@ -279,9 +283,9 @@ export class ScoringModelController {
 
   @Delete(':modelId/criteria/:criterionId/sub-criteria/:subCriterionId')
   @RequireApiScope(ApiKeyScopeEnum.SCORING_WRITE)
-  @ApiParam({ name: 'modelId', type: String, format: 'uuid' })
-  @ApiParam({ name: 'criterionId', type: String, format: 'uuid' })
-  @ApiParam({ name: 'subCriterionId', type: String, format: 'uuid' })
+  @ApiScoringHandleParam('modelId')
+  @ApiScoringHandleParam('criterionId')
+  @ApiScoringHandleParam('subCriterionId')
   @PartnerResponse({
     include404: true,
     operationId: 'deleteScoringSubCriterion',
@@ -291,9 +295,9 @@ export class ScoringModelController {
   })
   deleteSubCriterion(
     @CurrentCompany() company: CompanyDto,
-    @Param('modelId', ParseUUIDPipe) modelId: string,
-    @Param('criterionId', ParseUUIDPipe) criterionId: string,
-    @Param('subCriterionId', ParseUUIDPipe) subCriterionId: string,
+    @Param('modelId', ScoringHandleParamPipe) modelId: string,
+    @Param('criterionId', ScoringHandleParamPipe) criterionId: string,
+    @Param('subCriterionId', ScoringHandleParamPipe) subCriterionId: string,
   ): Promise<ScoringModelDto> {
     return this.scoringModelService.deleteSubCriterion(
       company,
@@ -305,21 +309,21 @@ export class ScoringModelController {
 
   @Put(':modelId/criteria/:criterionId/sub-criteria/:subCriterionId/steps')
   @RequireApiScope(ApiKeyScopeEnum.SCORING_WRITE)
-  @ApiParam({ name: 'modelId', type: String, format: 'uuid' })
-  @ApiParam({ name: 'criterionId', type: String, format: 'uuid' })
-  @ApiParam({ name: 'subCriterionId', type: String, format: 'uuid' })
+  @ApiScoringHandleParam('modelId')
+  @ApiScoringHandleParam('criterionId')
+  @ApiScoringHandleParam('subCriterionId')
   @PartnerResponse({
     include404: true,
     operationId: 'setScoringSubCriterionSteps',
     type: ScoringModelDto,
     description:
-      'Replaces a sub-criterion’s whole scale (þrep). A `PUT` of the complete array rather than one step at a time: a þrep’s score is derived from its position over the scale’s length, so the orders must run 1..n with no gaps, and building them one call at a time would pass through states with no single call able to repair them. Position in the array is the þrep number — there is no order to send. Any role step assignment onto the old scale is dropped with it, and the model then reports that job as missing an assignment.',
+      'Replaces a sub-criterion’s whole scale (þrep). A `PUT` of the complete array rather than one step at a time: a þrep’s score is derived from its position over the scale’s length, so the orders must run 1..n with no gaps, and building them one call at a time would pass through states with no single call able to repair them. Position in the array is the þrep number — there is no order to send. Any role step assignment onto the old scale is dropped with it, also when the new steps carry the same `externalId`, and the model then reports that job as missing an assignment.',
   })
   setSteps(
     @CurrentCompany() company: CompanyDto,
-    @Param('modelId', ParseUUIDPipe) modelId: string,
-    @Param('criterionId', ParseUUIDPipe) criterionId: string,
-    @Param('subCriterionId', ParseUUIDPipe) subCriterionId: string,
+    @Param('modelId', ScoringHandleParamPipe) modelId: string,
+    @Param('criterionId', ScoringHandleParamPipe) criterionId: string,
+    @Param('subCriterionId', ScoringHandleParamPipe) subCriterionId: string,
     @Body() body: SetScoringStepsDto,
   ): Promise<ScoringModelDto> {
     return this.scoringModelService.setSteps(
@@ -333,7 +337,7 @@ export class ScoringModelController {
 
   @Post(':modelId/roles')
   @RequireApiScope(ApiKeyScopeEnum.SCORING_WRITE)
-  @ApiParam({ name: 'modelId', type: String, format: 'uuid' })
+  @ApiScoringHandleParam('modelId')
   @PartnerResponse({
     include404: true,
     operationId: 'createScoringRole',
@@ -344,7 +348,7 @@ export class ScoringModelController {
   })
   createRole(
     @CurrentCompany() company: CompanyDto,
-    @Param('modelId', ParseUUIDPipe) modelId: string,
+    @Param('modelId', ScoringHandleParamPipe) modelId: string,
     @Body() body: CreateScoringRoleDto,
   ): Promise<ScoringModelDto> {
     return this.scoringModelService.createRole(company, modelId, body)
@@ -352,19 +356,19 @@ export class ScoringModelController {
 
   @Patch(':modelId/roles/:roleId')
   @RequireApiScope(ApiKeyScopeEnum.SCORING_WRITE)
-  @ApiParam({ name: 'modelId', type: String, format: 'uuid' })
-  @ApiParam({ name: 'roleId', type: String, format: 'uuid' })
+  @ApiScoringHandleParam('modelId')
+  @ApiScoringHandleParam('roleId')
   @PartnerResponse({
     include404: true,
     operationId: 'updateScoringRole',
     type: ScoringModelDto,
     description:
-      'Renames a job. Its step assignments are untouched — they are held by id, not by title.',
+      'Renames a job or changes its `externalId`. Its step assignments are untouched — they are held by id, not by title.',
   })
   updateRole(
     @CurrentCompany() company: CompanyDto,
-    @Param('modelId', ParseUUIDPipe) modelId: string,
-    @Param('roleId', ParseUUIDPipe) roleId: string,
+    @Param('modelId', ScoringHandleParamPipe) modelId: string,
+    @Param('roleId', ScoringHandleParamPipe) roleId: string,
     @Body() body: UpdateScoringRoleDto,
   ): Promise<ScoringModelDto> {
     return this.scoringModelService.updateRole(company, modelId, roleId, body)
@@ -372,8 +376,8 @@ export class ScoringModelController {
 
   @Delete(':modelId/roles/:roleId')
   @RequireApiScope(ApiKeyScopeEnum.SCORING_WRITE)
-  @ApiParam({ name: 'modelId', type: String, format: 'uuid' })
-  @ApiParam({ name: 'roleId', type: String, format: 'uuid' })
+  @ApiScoringHandleParam('modelId')
+  @ApiScoringHandleParam('roleId')
   @PartnerResponse({
     include404: true,
     operationId: 'deleteScoringRole',
@@ -383,16 +387,16 @@ export class ScoringModelController {
   })
   deleteRole(
     @CurrentCompany() company: CompanyDto,
-    @Param('modelId', ParseUUIDPipe) modelId: string,
-    @Param('roleId', ParseUUIDPipe) roleId: string,
+    @Param('modelId', ScoringHandleParamPipe) modelId: string,
+    @Param('roleId', ScoringHandleParamPipe) roleId: string,
   ): Promise<ScoringModelDto> {
     return this.scoringModelService.deleteRole(company, modelId, roleId)
   }
 
   @Put(':modelId/roles/:roleId/step-assignments')
   @RequireApiScope(ApiKeyScopeEnum.SCORING_WRITE)
-  @ApiParam({ name: 'modelId', type: String, format: 'uuid' })
-  @ApiParam({ name: 'roleId', type: String, format: 'uuid' })
+  @ApiScoringHandleParam('modelId')
+  @ApiScoringHandleParam('roleId')
   @PartnerResponse({
     include404: true,
     operationId: 'setScoringRoleStepAssignments',
@@ -402,8 +406,8 @@ export class ScoringModelController {
   })
   setRoleStepAssignments(
     @CurrentCompany() company: CompanyDto,
-    @Param('modelId', ParseUUIDPipe) modelId: string,
-    @Param('roleId', ParseUUIDPipe) roleId: string,
+    @Param('modelId', ScoringHandleParamPipe) modelId: string,
+    @Param('roleId', ScoringHandleParamPipe) roleId: string,
     @Body() body: SetScoringRoleStepAssignmentsDto,
   ): Promise<ScoringModelDto> {
     return this.scoringModelService.setRoleStepAssignments(

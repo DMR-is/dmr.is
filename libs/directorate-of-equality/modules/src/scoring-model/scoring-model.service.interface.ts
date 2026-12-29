@@ -31,8 +31,10 @@ import {
  * the filing is what refuses an incomplete one.
  *
  * Ownership is by company on every call: a model is resolved by
- * `(id, companyId)` or it is a 404, so a key for one company cannot reach
+ * its id within the company or it is a 404, so a key for one company cannot reach
  * another's model even with its id.
+ *
+ * Every id parameter takes either our id or the caller's own `externalId`.
  */
 export interface IScoringModelService {
   createModel(

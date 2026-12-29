@@ -10,9 +10,14 @@ type ScoringSubCriterionStepAttributes = {
   scoringSubCriterionId: string
   stepOrder: number
   description: string
+  externalId: string | null
 }
 
-type ScoringSubCriterionStepCreateAttributes = ScoringSubCriterionStepAttributes
+type ScoringSubCriterionStepCreateAttributes = Omit<
+  ScoringSubCriterionStepAttributes,
+  'externalId'
+> &
+  Partial<Pick<ScoringSubCriterionStepAttributes, 'externalId'>>
 
 /**
  * One step (þrep) on a sub-criterion's scale.
@@ -40,6 +45,10 @@ export class ScoringSubCriterionStepModel extends MutableModel<
 
   @Column({ type: DataType.TEXT, allowNull: false })
   description!: string
+
+  /** The caller's own id for this row. Unique within its scale. */
+  @Column({ type: DataType.TEXT, allowNull: true, field: 'external_id' })
+  externalId!: string | null
 
   @BelongsTo(() => ScoringSubCriterionModel, {
     foreignKey: 'scoringSubCriterionId',

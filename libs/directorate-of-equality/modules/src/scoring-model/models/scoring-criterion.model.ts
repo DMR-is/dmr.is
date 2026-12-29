@@ -19,9 +19,14 @@ type ScoringCriterionAttributes = {
   type: ReportCriterionTypeEnum
   title: string
   description: string
+  externalId: string | null
 }
 
-type ScoringCriterionCreateAttributes = ScoringCriterionAttributes
+type ScoringCriterionCreateAttributes = Omit<
+  ScoringCriterionAttributes,
+  'externalId'
+> &
+  Partial<Pick<ScoringCriterionAttributes, 'externalId'>>
 
 /**
  * One criterion (viðmið) in a company's scoring model.
@@ -55,6 +60,10 @@ export class ScoringCriterionModel extends MutableModel<
 
   @Column({ type: DataType.TEXT, allowNull: false })
   description!: string
+
+  /** The caller's own id for this row. Unique within the model. */
+  @Column({ type: DataType.TEXT, allowNull: true, field: 'external_id' })
+  externalId!: string | null
 
   @BelongsTo(() => ScoringModelModel, {
     foreignKey: 'scoringModelId',

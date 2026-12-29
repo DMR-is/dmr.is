@@ -15,12 +15,18 @@ import { ScoringSubCriterionStepModel } from './scoring-sub-criterion-step.model
 
 type ScoringSubCriterionAttributes = {
   scoringCriterionId: string
+  scoringModelId: string
   title: string
   description: string
   weight: number
+  externalId: string | null
 }
 
-type ScoringSubCriterionCreateAttributes = ScoringSubCriterionAttributes
+type ScoringSubCriterionCreateAttributes = Omit<
+  ScoringSubCriterionAttributes,
+  'externalId'
+> &
+  Partial<Pick<ScoringSubCriterionAttributes, 'externalId'>>
 
 /**
  * One sub-criterion (undirviðmið) — and the only place a weight is stored.
@@ -43,6 +49,13 @@ export class ScoringSubCriterionModel extends MutableModel<
   })
   scoringCriterionId!: string
 
+  /**
+   * Copied from the criterion, so that `externalId` can be unique across the
+   * model. A composite foreign key keeps the two in agreement.
+   */
+  @Column({ type: DataType.UUID, allowNull: false, field: 'scoring_model_id' })
+  scoringModelId!: string
+
   @Column({ type: DataType.TEXT, allowNull: false })
   title!: string
 
@@ -60,6 +73,10 @@ export class ScoringSubCriterionModel extends MutableModel<
     },
   })
   weight!: number
+
+  /** The caller's own id for this row. Unique within the model. */
+  @Column({ type: DataType.TEXT, allowNull: true, field: 'external_id' })
+  externalId!: string | null
 
   @BelongsTo(() => ScoringCriterionModel, {
     foreignKey: 'scoringCriterionId',

@@ -1,5 +1,6 @@
 import { ApiDto, ApiDtoArray, ApiString, ApiUUId } from '@dmr.is/decorators'
 
+import { ApiExternalId, ApiOptionalExternalId } from './external-id.decorators'
 import { ScoringCriterionDto } from './scoring-criterion.dto'
 import { ScoringModelValidationDto } from './scoring-validation.dto'
 
@@ -15,6 +16,9 @@ export class ScoringRoleDto {
   @ApiUUId()
   id!: string
 
+  @ApiExternalId()
+  externalId!: string | null
+
   @ApiString()
   title!: string
 
@@ -26,6 +30,9 @@ export class ScoringModelSummaryDto {
   @ApiUUId()
   id!: string
 
+  @ApiExternalId()
+  externalId!: string | null
+
   @ApiString()
   name!: string
 }
@@ -33,6 +40,9 @@ export class ScoringModelSummaryDto {
 export class ScoringModelDto {
   @ApiUUId()
   id!: string
+
+  @ApiExternalId()
+  externalId!: string | null
 
   @ApiString()
   name!: string
@@ -58,4 +68,7 @@ export class GetScoringModelsResponseDto {
 export class CreateScoringModelDto {
   @ApiString({ minLength: 1 })
   name!: string
+
+  @ApiOptionalExternalId('the company’s scoring models')
+  externalId?: string | null
 }
