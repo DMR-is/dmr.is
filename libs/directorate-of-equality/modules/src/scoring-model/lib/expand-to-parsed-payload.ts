@@ -166,7 +166,9 @@ export const expandToParsedPayload = (
 
     return {
       ordinal: employee.ordinal,
-      identifier: employee.identifier,
+      // Required by the shared payload and stored by no channel. This one takes
+      // only the ordinal, so it stands in.
+      identifier: String(employee.ordinal),
       // The pipeline resolves an employee's job by title; the id is what the
       // caller sent, and it has just been proved to name a job in this model.
       roleTitle: role.title,

@@ -13,7 +13,7 @@ export class CreateScoringRoleDto {
   @ApiString({
     minLength: 1,
     description:
-      'The job title (starfsheiti) as the employer knows it. This is what an employee’s `roleTitle` maps onto when a report is filed.',
+      'The job title (starfsheiti) as the employer knows it. An employee is matched to the job by its `id` when a report is filed, not by this title.',
     example: 'Sérfræðingur',
   })
   title!: string

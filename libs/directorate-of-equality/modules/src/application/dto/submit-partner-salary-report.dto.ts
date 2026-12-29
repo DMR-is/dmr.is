@@ -1,5 +1,8 @@
 import { IntersectionType, OmitType } from '@nestjs/swagger'
 
+import { ApiOptionalDtoArray } from '@dmr.is/decorators'
+
+import { CreateReportOutlierGroupDto } from '../../report-create/dto/create-report.dto'
 import { ParsedReportDto } from '../../report-excel/dto/parsed-report.dto'
 import { PartnerSalaryPayloadFields } from '../../scoring-model/dto/submit-partner-salary.dto'
 import { SubmitSalaryReportDto } from './submit-salary-report.dto'
@@ -61,7 +64,17 @@ export class SubmitPartnerSalaryReportDto extends IntersectionType(
     'outliersPostponed',
   ] as const),
   PartnerSalaryPayloadFields,
-) {}
+) {
+  /**
+   * Same field as island.is submits, redeclared only for its description: what
+   * leaving it out means is specific to this channel.
+   */
+  @ApiOptionalDtoArray(CreateReportOutlierGroupDto, {
+    description:
+      'The explanations (úrbótaáætlun) for the detected outliers, one group per shared explanation. Leave it out, or send an empty array, on a first submission unless the outliers are already known from `POST /reports/salary-analysis`: if any are detected the report is filed as `POSTPONED`, and the response lists the ordinals to explain. When it contains groups, they must cover the detected outliers exactly — none missing, no extras, none in two groups — or the submission is refused with a 400.',
+  })
+  outlierGroups?: CreateReportOutlierGroupDto[]
+}
 
 /**
  * What `submitSalary` actually needs, which is neither wire contract exactly:

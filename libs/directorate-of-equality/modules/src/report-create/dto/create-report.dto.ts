@@ -72,7 +72,7 @@ export class CreateReportOutlierGroupDto {
   @ApiArray({
     type: [Number],
     description:
-      'Ordinals of the employees in `parsed.employees[]` this group covers.',
+      'The `ordinal` of each employee this group covers, as sent in the filing.',
   })
   @ArrayMinSize(1)
   @IsInt({ each: true })

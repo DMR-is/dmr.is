@@ -402,6 +402,26 @@ workbook is the reason this API exists: you build the payload from payroll data
 and the submission tells you whether it is accepted. Nothing here reads,
 writes, or accepts an `.xlsx` file.
 
+### Filing when you do not know about outliers
+
+You cannot know whether a payroll has outliers until it has been scored, and you
+are not expected to. There are two ways to file:
+
+1. **File first, explain later** — the normal flow. Submit without
+   `outlierGroups` (B6). `SUBMITTED` means there was nothing to explain.
+   `POSTPONED` means there was: collect the explanations from the employer for
+   the ordinals in the response, then send them with B9.
+2. **Check first, file once** — optional. Run the dry run (B4), collect the
+   explanations, then submit the same payroll with `outlierGroups` filled in. It
+   goes straight to `SUBMITTED`.
+
+**A postponed report is finished through this API.** No application is created
+on island.is for it, and the employer cannot complete it there. Your system has
+to tell the employer that explanations are needed, collect them, and send them
+with B9. Until then no reviewer can pick the report up. The explanations are due
+within **three months** of filing the report. No response carries that date, so
+work it out from the day you filed.
+
 ### What you send, and what you do not
 
 A filing names a **scoring model** and sends a **payroll extract**. That is all.
@@ -412,7 +432,7 @@ It is authored once and reused, so it is **not part of a filing** — you send i
 id. A company's model rarely changes between filings, and re-transmitting a
 hundred step descriptions and a job-assignment matrix every year served nobody.
 
-What you send per filing is one row per employee: fourteen payroll fields, the id
+What you send per filing is one row per employee: thirteen payroll fields, the id
 of the job they hold, and their personal-criterion assessment. Everything but
 that last part is data your payroll system already holds.
 
@@ -478,11 +498,8 @@ or you will quietly spend months they still had.
 Not a call — the work, and it is smaller than it used to be. One row per
 employee:
 
-- `ordinal` — this employee's identity for the whole submission. The analysis
-  returns ordinals and the outlier groups reference them. Assign once, keep
-  stable.
-- `identifier` — a pseudonymous handle of the employer's own, **never a
-  kennitala**. Reviewers see it, so a flagged row can be traced back internally.
+- `ordinal` — your own number for the employee, standing in for the person. See
+  "Matching an `ordinal` back to a person" below.
 - `roleId` — the job they hold, from the scoring model. Not a title: a job that
   is not in the model is a `400`, where a mismatched title used to be a silently
   unmatched row.
@@ -503,6 +520,31 @@ unusable hours fails the payload gate rather than scoring oddly.
 **You do not send the criteria tree, the þrep, or the job step assignments.**
 They live in the scoring model you named, and the server expands them. If a þrep
 description or a weight is wrong, fix the _model_ (section C) — not the filing.
+
+#### Matching an `ordinal` back to a person
+
+You never send a name or a kennitala. The `ordinal` stands in for the employee,
+and only you and the employer can tell who it is. **Keep a record of which
+employee each number belongs to**, because everything we say about an employee
+uses it:
+
+1. You file employee `1042` in the payroll extract.
+2. The response lists `1042` in `unexplainedOutlierOrdinals`: this employee's pay
+   needs explaining.
+3. You look up `1042` in your own records, and the employer explains the
+   difference.
+4. You send the explanation in a group with `"employeeOrdinals": [1042]`.
+
+The dry run (B4) and the outlier list (B8) use the same number, as
+`employeeOrdinal`. Reviewers see it as well, so a question about a report will
+refer to it.
+
+- Any whole number from 1 to 99999999, unique within the filing. It does not
+  have to start at 1 or be consecutive, so an internal employee number works. A
+  number made for this purpose is better: colleagues may recognise a real one.
+- **Never a kennitala.**
+- Use the same number for the same employee in the dry run, the submission and
+  the explanations.
 
 ### B4. `POST /partner/reports/salary-analysis` — the dry run _(optional)_
 
@@ -805,8 +847,11 @@ and enters the reviewer queue.
   exactly: no extras, none missing, and none in two groups. A partial answer is
   refused rather than half-applied.
 - **The detected set does not move under you.** It was frozen when the report
-  was filed, so the ordinals from B6 are still the right ones however long the
-  employer takes. B8 serves the same set if you no longer hold them.
+  was filed, so the ordinals from B6 stay valid while the employer prepares the
+  explanations. B8 serves the same set if you no longer hold them, or if a retry
+  answered `POSTPONED` without them.
+- **Due within three months of filing the report.** Keep track of the date
+  yourself; no response carries it.
 - Each group needs the complete explanation — `reason`, `action`,
   `signatureName`, `signatureRole` and a `remedyDate` in the future and within
   three years.
@@ -840,6 +885,19 @@ a menu you must pick from: nothing validates a model against it, it carries no
 weights, and its personal entries ship with step 1 only. Copy from it freely and
 edit whatever you copy.
 
+### Reading a model back
+
+Everything you create can be fetched again, by the same company:
+
+- `GET /partner/scoring-models` lists the company's models, with `id` and `name`.
+- `GET /partner/scoring-models/{modelId}` returns one model in full: every
+  criterion, sub-criterion, þrep and job with its `id`, each job's step
+  assignments, and the model's `validation`.
+
+There is no separate `GET` for a single criterion, sub-criterion, þrep or job.
+Read the model and pick it out by `id`. Every write under `{modelId}` also
+returns the full model, so you rarely need an extra read after a change.
+
 ### The rules a model must satisfy
 
 - At least one criterion of each of the four job-based **types**
@@ -848,8 +906,8 @@ edit whatever you copy.
   **provided their titles differ**, and a model holds at most 5 criteria in
   total — four mandatory types plus one `PERSONAL` is already the ceiling, so
   splitting one in two means dropping another.
-- Criterion titles are unique within a model, and so are job titles. Both are
-  how a filing resolves what an employee is scored against.
+- Criterion titles are unique within a model, and so are job titles. You refer to
+  a job by its id, but the filed report tells both apart by title.
 - At most one `PERSONAL` criterion.
 - **Every sub-criterion weight in the model sums to 100.** Not per criterion —
   across the whole model. A criterion's own weight is the sum of its

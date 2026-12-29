@@ -62,7 +62,6 @@ const employee = (
 ): PartnerEmployeeDto =>
   ({
     ordinal: 1,
-    identifier: 'ABC-001',
     roleId: 'role-1',
     gender: GenderEnum.FEMALE,
     field: null,
@@ -195,7 +194,6 @@ describe('expandToParsedPayload', () => {
 
     expect(parsed.employees[0]).toMatchObject({
       ordinal: 1,
-      identifier: 'ABC-001',
       baseSalary: 950000,
       paidHours: 160,
       additionalFixedOvertime: null,

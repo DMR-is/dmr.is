@@ -1,6 +1,7 @@
 import { plainToInstance } from 'class-transformer'
 import { validateSync, ValidationError } from 'class-validator'
 
+import { PartnerEmployeeDto } from './partner-salary-payload.dto'
 import {
   SetScoringRoleStepAssignmentsDto,
   UpdateScoringRoleDto,
@@ -122,5 +123,38 @@ describe('role DTOs', () => {
         assignments: [{ subCriterionId: 'nope', stepId: 'nope' }],
       }),
     ).not.toEqual([])
+  })
+})
+
+describe('employee ordinal', () => {
+  const employee = {
+    ordinal: 1042,
+    roleId: '6ad46057-912c-471d-b66a-bc70da17080d',
+    gender: 'FEMALE',
+    startDate: '2020-01-01',
+    paidHours: 173,
+    baseSalary: 900000,
+    personalSteps: [],
+  }
+
+  it.each([1, 1042, 99_999_999])('accepts %p', (ordinal) => {
+    ok(PartnerEmployeeDto, { ...employee, ordinal })
+  })
+
+  it('refuses a number longer than eight digits', () => {
+    expect(
+      errorsFor(PartnerEmployeeDto, {
+        ...employee,
+        ordinal: 100_000_000,
+      }).join(' '),
+    ).toMatch(/must not be greater than/)
+  })
+
+  it('takes no identifier beside it', () => {
+    expect(
+      errorsFor(PartnerEmployeeDto, { ...employee, identifier: 'A-1' }).join(
+        ' ',
+      ),
+    ).toMatch(/identifier should not exist/)
   })
 })

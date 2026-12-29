@@ -53,6 +53,17 @@ describe('SubmitPartnerSalaryReportDto — the outlier contract', () => {
     )
   })
 
+  /** `ordinal` is the only field that identifies an employee on this channel. */
+  it('refuses identifier on an employee inside a full submission', () => {
+    const employees = errorsFor({
+      employees: [{ ordinal: 1, identifier: 'E001' }],
+    }).find((error) => error.property === 'employees')
+
+    expect(
+      employees?.children?.[0]?.children?.map((error) => error.property),
+    ).toContain('identifier')
+  })
+
   /**
    * Neither option is a field on this contract, and a review found they were
    * fields on the *shared* `CreateReportDto` — which is the body of the
