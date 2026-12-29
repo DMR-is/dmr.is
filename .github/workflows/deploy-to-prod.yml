@@ -27,6 +27,12 @@ jobs:
     steps:
       - name: 📁 Checkout
         uses: actions/checkout@v4
+        # Git never gives up on a stalled download by default. End one that stays
+        # under 1000 bytes/s for 30 seconds; actions/checkout then tries again.
+        # Only on the checkout: the deploy's own git calls keep git's defaults.
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: 1000
+          GIT_HTTP_LOW_SPEED_TIME: 30
       - name: 🚀 Deploy to Prod
         uses: ./.github/actions/deploy/deploy
         with:
@@ -42,6 +48,9 @@ jobs:
     steps:
       - name: 📁 Checkout
         uses: actions/checkout@v4
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: 1000
+          GIT_HTTP_LOW_SPEED_TIME: 30
       - name: ⏳ Wait for services
         uses: ./.github/actions/deploy/wait-for-services
         with:
@@ -56,6 +65,9 @@ jobs:
     steps:
       - name: 📁 Checkout
         uses: actions/checkout@v4
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: 1000
+          GIT_HTTP_LOW_SPEED_TIME: 30
       - name: 🚀 Deploy to Prod
         uses: ./.github/actions/deploy/update-terragrunt-jafnrettisstofa
         with:
@@ -71,6 +83,9 @@ jobs:
     steps:
       - name: 📁 Checkout
         uses: actions/checkout@v4
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: 1000
+          GIT_HTTP_LOW_SPEED_TIME: 30
       - name: ⏳ Wait for services
         uses: ./.github/actions/deploy/wait-for-services
         with:
