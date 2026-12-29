@@ -248,11 +248,21 @@ jobs:
       fail-fast: false
     name: 'Build: ${{ matrix.container.name }}'
     runs-on: ubuntu-latest
+    # The deploy waits for every build, so one stuck job stops all of it.
+    timeout-minutes: 10
+    env:
+      # Git never gives up on a stalled download by default. End one that stays
+      # under 1000 bytes/s for 30 seconds. actions/checkout then tries again,
+      # and git repeats the submodule clone once. The fetch of the pinned commit
+      # after that clone is not repeated: the job fails and can be rerun.
+      GIT_HTTP_LOW_SPEED_LIMIT: 1000
+      GIT_HTTP_LOW_SPEED_TIME: 30
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-          submodules: 'true'
+          # No `submodules: true`, same reason as in quality.yml: it clones
+          # island.is in full. The step below fetches only the pinned commit.
 
       - name: Apply submodule sparse-checkout
         run: ./.gitscripts/checkout-submodules.sh
