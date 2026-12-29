@@ -1,6 +1,5 @@
-import { EventEmitter } from 'node:events'
 import type { Browser } from 'puppeteer'
-import { TimeoutError } from 'puppeteer'
+import { EventEmitter, TimeoutError } from 'puppeteer'
 
 import { ServiceUnavailableException } from '@nestjs/common'
 
@@ -26,9 +25,10 @@ type Print = () => Promise<Buffer>
 
 /**
  * Stands in for Chromium. `print` decides how each page's PDF comes out, and
- * closing a page or the browser fails whatever that page is doing.
+ * closing a page or the browser fails whatever that page is doing. It uses
+ * puppeteer's own emitter, whose `off` does not remove a `once` listener.
  */
-class FakeBrowser extends EventEmitter {
+class FakeBrowser extends EventEmitter<{ disconnected: undefined }> {
   connected = true
   opened = 0
   readonly openPages = new Set<() => void>()
@@ -71,7 +71,7 @@ class FakeBrowser extends EventEmitter {
     this.connected = false
     setTimeout(() => {
       this.openPages.forEach((close) => close())
-      this.emit('disconnected')
+      this.emit('disconnected', undefined)
     }, this.closeDelay)
   }
 
@@ -183,6 +183,15 @@ describe('PdfService renders', () => {
       expect(res.unwrap()).toBe(PDF)
       expect(openedPages()).toBe(1)
       expect(openPages()).toBe(0)
+    })
+
+    it('leaves no listener on the shared browser after a render', async () => {
+      const service = build()
+      await service.getPdfByApplicationId('id', APPLICANT)
+      await service.getPdfByApplicationId('id', APPLICANT)
+
+      expect(browsers).toHaveLength(1)
+      expect(browsers[0].listenerCount('disconnected')).toBe(0)
     })
 
     it('stops a render after 60 seconds and gives its place to the next one', async () => {

@@ -568,7 +568,8 @@ export class PdfService implements OnModuleDestroy, IPdfService {
         onDisconnected = () => reject(new Error('Connection closed'))
       })
       disconnected.catch(() => undefined)
-      browser.once('disconnected', onDisconnected)
+      // `on`, not `once`: puppeteer's `off` does not remove a `once` listener.
+      browser.on('disconnected', onDisconnected)
 
       const closePage = () =>
         (closing ??=
