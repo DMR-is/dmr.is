@@ -435,6 +435,7 @@ export const retryAsync = async <T>(
   asyncFn: () => Promise<T>,
   retries: number | undefined = PDF_RETRY_ATTEMPTS,
   delay: number | undefined = PDF_RETRY_DELAY,
+  canRetry: (error: unknown) => boolean = () => true,
 ): Promise<T> => {
   let attempt = 0
 
@@ -443,7 +444,7 @@ export const retryAsync = async <T>(
       return await asyncFn()
     } catch (error) {
       attempt++
-      if (attempt >= retries) {
+      if (attempt >= retries || !canRetry(error)) {
         throw error
       }
       await new Promise((resolve) => setTimeout(resolve, delay))

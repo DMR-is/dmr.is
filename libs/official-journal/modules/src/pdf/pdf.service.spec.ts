@@ -5,8 +5,12 @@ import { IAWSService } from '@dmr.is/shared-modules'
 import { ResultWrapper } from '@dmr.is/types'
 
 import { IUtilityService } from '../utility/utility.service.interface'
+import { IApplicationPdfGate } from './application-pdf-gate.service.interface'
 import { PdfService } from './pdf.service'
 import { IPdfService } from './pdf.service.interface'
+
+const passThroughGate: IApplicationPdfGate = { run: (render) => render() }
+
 describe('PdfService', () => {
   let service: IPdfService
   beforeAll(async () => {
@@ -30,6 +34,10 @@ describe('PdfService', () => {
           useValue: () => ({}),
         },
         {
+          provide: IApplicationPdfGate,
+          useValue: passThroughGate,
+        },
+        {
           provide: IAWSService,
           useValue: () => ({}),
         },
@@ -46,10 +54,11 @@ describe('PdfService', () => {
 
 describe('PdfService.getPdfByApplicationId access', () => {
   const build = (applicationLookup: jest.Mock) =>
-    new PdfService(
-      { applicationLookup } as never,
-      { info: jest.fn(), warn: jest.fn(), error: jest.fn() } as never,
-    )
+    new PdfService({ applicationLookup } as never, passThroughGate, {
+      info: jest.fn(),
+      warn: jest.fn(),
+      error: jest.fn(),
+    } as never)
 
   it('returns 404 for a caller who is not a party', async () => {
     const service = build(
@@ -102,6 +111,7 @@ describe('PdfService.getPdfByApplicationId drafts', () => {
           },
         }),
       } as never,
+      passThroughGate,
       { info: jest.fn(), warn: jest.fn(), error: jest.fn() } as never,
     )
     const generatePdf = jest
