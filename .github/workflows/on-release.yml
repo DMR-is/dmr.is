@@ -37,7 +37,7 @@ jobs:
           ]
     steps:
       - name: 📁 Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         # Git never gives up on a stalled download by default. End one that stays
         # under 1000 bytes/s for 30 seconds; actions/checkout then tries again.
         # Only on the checkout: the deploy's own git calls keep git's defaults.
@@ -75,7 +75,7 @@ jobs:
     needs: approve-prod
     steps:
       - name: 📁 Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         env:
           GIT_HTTP_LOW_SPEED_LIMIT: 1000
           GIT_HTTP_LOW_SPEED_TIME: 30
@@ -96,7 +96,7 @@ jobs:
     needs: deploy-jafnrettisstofa
     steps:
       - name: 📁 Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         env:
           GIT_HTTP_LOW_SPEED_LIMIT: 1000
           GIT_HTTP_LOW_SPEED_TIME: 30
@@ -126,7 +126,7 @@ jobs:
     if: ${{ !cancelled() && needs.approve-prod.result == 'success' }}
     steps:
       - name: 📁 Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         env:
           GIT_HTTP_LOW_SPEED_LIMIT: 1000
           GIT_HTTP_LOW_SPEED_TIME: 30
@@ -144,7 +144,7 @@ jobs:
     needs: deploy
     steps:
       - name: 📁 Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         env:
           GIT_HTTP_LOW_SPEED_LIMIT: 1000
           GIT_HTTP_LOW_SPEED_TIME: 30
