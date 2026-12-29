@@ -252,8 +252,9 @@ jobs:
     timeout-minutes: 10
     env:
       # Git never gives up on a stalled download by default. End one that stays
-      # under 1000 bytes/s for 30 seconds, so that actions/checkout and
-      # `git submodule update` try it again.
+      # under 1000 bytes/s for 30 seconds. actions/checkout then tries again,
+      # and git repeats the submodule clone once. The fetch of the pinned commit
+      # after that clone is not repeated: the job fails and can be rerun.
       GIT_HTTP_LOW_SPEED_LIMIT: 1000
       GIT_HTTP_LOW_SPEED_TIME: 30
     steps:
