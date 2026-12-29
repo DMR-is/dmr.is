@@ -1,7 +1,8 @@
 import { slugToName } from '@dmr.is/regulations-tools/utils'
 
-import { fetchModifiedDate } from './Regulation'
-import { makePublishedPdf } from './RegulationPdf'
+import { QueueFullError } from '../utils/job-queue'
+import { fetchModifiedDate, getRegulation } from './Regulation'
+import { makeDraftPdf, makePublishedPdf } from './RegulationPdf'
 
 jest.mock('@dmr.is/regulations-tools/utils', () => {
   const actual = jest.requireActual('@dmr.is/regulations-tools/utils')
@@ -11,6 +12,17 @@ jest.mock('@dmr.is/regulations-tools/utils', () => {
 jest.mock('./Regulation', () => ({
   fetchModifiedDate: jest.fn().mockResolvedValue(undefined),
   getRegulation: jest.fn(),
+}))
+// Nothing renders here, so the render queue can be full in every test.
+jest.mock('../utils/job-queue', () => {
+  const { QueueFullError } = jest.requireActual('../utils/job-queue')
+  return {
+    QueueFullError,
+    createQueue: () => () => Promise.reject(new QueueFullError()),
+  }
+})
+jest.mock('../utils/cleanup-process', () => ({
+  cleanupInProcess: jest.fn(async (input) => input),
 }))
 jest.mock('@aws-sdk/client-s3', () => ({
   GetObjectCommand: jest.fn(),
@@ -48,5 +60,23 @@ describe('makePublishedPdf jobs', () => {
     })
     await expect(makePublishedPdf('failed', opts)).rejects.toThrow('failed job')
     await expect(makePublishedPdf('failed', opts)).resolves.toEqual({})
+  })
+})
+
+describe('a full render queue', () => {
+  it('is passed on for a published PDF', async () => {
+    mockFetchModifiedDate.mockResolvedValueOnce('2020-01-01T08:00:00')
+    jest.mocked(getRegulation).mockResolvedValue({
+      regulation: { title: 'T', text: '', appendixes: [] } as never,
+    })
+    await expect(makePublishedPdf('full', opts)).rejects.toBeInstanceOf(
+      QueueFullError,
+    )
+  })
+
+  it('is passed on for a draft PDF', async () => {
+    await expect(
+      makeDraftPdf({ title: 'T', text: '<p>x</p>' }),
+    ).rejects.toBeInstanceOf(QueueFullError)
   })
 })

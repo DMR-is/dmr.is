@@ -131,6 +131,10 @@ nx lint regulations-api
 You can add `/pdf` to the end of all of the above regulation endpoints, to
 download a PDF version.
 
+PDFs are rendered two at a time and up to ten more wait their turn. When that
+queue is full the response is `503`. A PDF that is already stored is served
+without a render.
+
 ## Search
 
 - `GET /api/v1/search?q=query&year=YYYY&yearTo=YYYY&rn=ministrySlug&ch=lawChapterSlug&iA=bool&iR=bool`  

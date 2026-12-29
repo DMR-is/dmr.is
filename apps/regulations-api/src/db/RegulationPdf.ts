@@ -1,7 +1,8 @@
 /* eslint-disable no-console */
-import { exec } from 'child_process'
+import { exec, execFile } from 'child_process'
+import { randomUUID } from 'crypto'
 import fs from 'fs'
-import { mkdir, readFile, rm, unlink, writeFile } from 'fs/promises'
+import { mkdir, readFile, readlink, rm, writeFile } from 'fs/promises'
 import os from 'os'
 import path from 'path'
 
@@ -36,6 +37,7 @@ import {
 } from '../routes/types'
 import { cleanupInProcess } from '../utils/cleanup-process'
 import { escapeHtml } from '../utils/escapeHtml'
+import { createQueue, QueueFullError } from '../utils/job-queue'
 import { formatDate as fmt } from '../utils/misc'
 import { sanitizeRegulationHtml } from '../utils/sanitizeRegulationHtml'
 import { fetchModifiedDate, getRegulation } from './Regulation'
@@ -309,9 +311,6 @@ const pdfTmplate = (
 
 // ===========================================================================
 
-let guid = 1
-const guid_prefix = 'temp_' + Date.now() + '_'
-
 // All transient PDF artifacts (HTML input, PDF output, and the per-render
 // Chromium user-data dir) live under a single dedicated directory so they can
 // be reliably cleaned up — both per render and via a startup sweep.
@@ -363,7 +362,110 @@ export const logRenderToolchain = () => {
   version('pagedjs-cli', 'npm ls -g --depth=0 pagedjs-cli')
 }
 
-const makeRegulationPdf = (
+/** pagedjs-cli's own limit, which it applies to each of its steps. */
+const RENDER_STEP_LIMIT = 90 * SECOND
+/** The limit on a whole render. Afterwards its processes are killed. */
+const RENDER_DEADLINE = RENDER_STEP_LIMIT + 10 * SECOND
+
+/** Every render starts its own Chromium, so drafts and published PDFs share this. */
+const renderQueue = createQueue({ running: 2, waiting: 10 })
+
+const runPagedjs = (htmlFile: string, outFile: string, userDataDir: string) =>
+  new Promise<void>((resolve, reject) => {
+    execFile(
+      'pagedjs-cli',
+      [
+        htmlFile,
+        '--browserArgs',
+        `--no-sandbox,--font-render-hinting=none,--user-data-dir=${userDataDir}`,
+        '--timeout',
+        String(RENDER_STEP_LIMIT),
+        '--output',
+        outFile,
+      ],
+      {
+        // pagedjs-cli reports render progress and Chromium reports crashes on
+        // stdout/stderr. `execFile` buffers both and drops them unless the
+        // callback asks for them — without this a failed render logs only the
+        // command line, which is what made the July 2026 outage undiagnosable.
+        // 1MB (the default) is not enough for a chatty render, and overflowing
+        // it would itself fail the render.
+        maxBuffer: 10 * 1024 * 1024,
+        timeout: RENDER_DEADLINE,
+        killSignal: 'SIGKILL',
+      },
+      (err, stdout, stderr) => {
+        if (err) {
+          console.error('pagedjs-cli failed', {
+            // `signal` distinguishes a Chromium/Node abort (SIGABRT) from
+            // a kernel OOM kill (SIGKILL) from a clean non-zero exit.
+            // `killed` is true when the deadline ended the render.
+            code: err.code,
+            signal: err.signal,
+            killed: err.killed,
+            stdout,
+            stderr,
+          })
+          reject(err)
+        } else {
+          resolve()
+        }
+      },
+    )
+  })
+
+/**
+ * Kills the Chromium that uses a profile, if it is still running.
+ *
+ * Puppeteer starts Chromium in a process group of its own, so it outlives a
+ * pagedjs-cli that was killed. The lock in the profile is a link to
+ * `<hostname>-<pid>`, and that pid is also the id of the group.
+ */
+const killChromium = async (userDataDir: string) => {
+  try {
+    const lock = await readlink(path.join(userDataDir, 'SingletonLock'))
+    const pid = Number(lock.split('-').pop())
+    // 0 and 1 would reach processes outside the group.
+    if (pid > 1) {
+      process.kill(-pid, 'SIGKILL')
+    }
+  } catch (err) {
+    // There is no lock, or Chromium has already ended.
+    const { code } = err as NodeJS.ErrnoException
+    if (code !== 'ENOENT' && code !== 'ESRCH') {
+      console.error('Unable to end Chromium', err)
+    }
+  }
+}
+
+const renderPdf = async (html: string): Promise<Buffer> => {
+  const outFile = path.join(PDF_TMP_DIR, randomUUID())
+  const htmlFile = outFile + '.html'
+  // Give Chromium a user-data dir we own, so we can delete it ourselves.
+  // Puppeteer only auto-cleans a profile dir it created itself, so on a
+  // timed-out or OOM-killed render the default dir leaks. Owning it lets us
+  // guarantee cleanup below.
+  const userDataDir = outFile + '-chrome'
+
+  try {
+    await writeFile(htmlFile, html)
+    await runPagedjs(htmlFile, outFile, userDataDir)
+    return await readFile(outFile)
+  } finally {
+    await killChromium(userDataDir)
+    await Promise.all(
+      [htmlFile, outFile, userDataDir].map((file) =>
+        // A killed process may still be writing, which is what `maxRetries` is for.
+        rm(file, { recursive: true, force: true, maxRetries: 3 }).catch(() => {
+          /* best-effort cleanup. */
+        }),
+      ),
+    )
+  }
+}
+
+/** Rejects with a `QueueFullError` when too many renders are waiting. */
+const makeRegulationPdf = async (
   regulation?:
     | InputRegulation
     | Regulation
@@ -372,82 +474,20 @@ const makeRegulationPdf = (
   draft?: boolean,
 ): Promise<Buffer | false> => {
   if (!regulation || 'redirectUrl' in regulation) {
-    return Promise.resolve(false)
+    return false
   }
 
-  const tmpFileName = guid_prefix + guid++
+  const html = pdfTmplate(regulation, draft)
 
-  const outFile = path.join(PDF_TMP_DIR, tmpFileName)
-  const htmlFile = outFile + '.html'
-  // Give Chromium a user-data dir we own, so we can delete it ourselves.
-  // Puppeteer only auto-cleans a profile dir it created itself, so on a
-  // timed-out or OOM-killed render the default dir leaks. Owning it lets us
-  // guarantee cleanup below.
-  const userDataDir = outFile + '-chrome'
-
-  // Ignore cleanup errors — the file/dir may not have been created.
-  const tryUnlink = (file: string) =>
-    unlink(file).catch(() => {
-      /* best-effort cleanup. */
-    })
-  const tryRmDir = (dir: string) =>
-    rm(dir, { recursive: true, force: true }).catch(() => {
-      /* best-effort cleanup. */
-    })
-
-  return writeFile(htmlFile, pdfTmplate(regulation, draft))
-    .then(
-      () =>
-        new Promise<Buffer>((resolve, reject) => {
-          exec(
-            // Increasing context to 5 lines (effectively: words) seems reasonable
-            // since each line is so short (contains so little actual context)
-            `pagedjs-cli ${htmlFile}` +
-              `  --browserArgs --no-sandbox,--font-render-hinting=none,--user-data-dir=${userDataDir}` +
-              `  --timeout ${90 * SECOND}` +
-              `  --output ${outFile}`,
-            // pagedjs-cli reports render progress and Chromium reports crashes
-            // on stdout/stderr. `exec` buffers both and drops them unless the
-            // callback asks for them — without this a failed render logs only
-            // the command line, which is what made the July 2026 outage
-            // undiagnosable. 1MB (the default) is not enough for a chatty
-            // render, and overflowing it would itself fail the render.
-            { maxBuffer: 10 * 1024 * 1024 },
-            (err, stdout, stderr) => {
-              // Always clean up the HTML input and the Chromium profile dir,
-              // regardless of success/failure.
-              tryUnlink(htmlFile)
-              tryRmDir(userDataDir)
-              if (err) {
-                console.error('pagedjs-cli failed', {
-                  // `signal` distinguishes a Chromium/Node abort (SIGABRT) from
-                  // a kernel OOM kill (SIGKILL) from a clean non-zero exit.
-                  code: err.code,
-                  signal: err.signal,
-                  killed: err.killed,
-                  stdout,
-                  stderr,
-                })
-                // pagedjs-cli may have written a partial/complete output file
-                // before failing; clean it up so it doesn't leak to disk.
-                tryUnlink(outFile)
-                reject(err)
-              } else {
-                resolve(
-                  readFile(outFile).then((file) => {
-                    tryUnlink(outFile)
-                    return file
-                  }),
-                )
-              }
-            },
-          )
-        }),
-    )
-    .catch((err: unknown) => {
-      console.error('Unable to create PDF', err)
-      return false
-    })
+  try {
+    return await renderQueue(() => renderPdf(html))
+  } catch (err) {
+    if (err instanceof QueueFullError) {
+      throw err
+    }
+    console.error('Unable to create PDF', err)
+    return false
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -741,6 +781,9 @@ const _makePublishedPdf = async (
       return { fileName, pdfContents }
     }
   } catch (error) {
+    if (error instanceof QueueFullError) {
+      throw error
+    }
     console.info(error)
   }
 

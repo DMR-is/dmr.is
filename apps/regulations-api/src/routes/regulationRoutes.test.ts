@@ -4,6 +4,7 @@ import { gunzipSync } from 'zlib'
 
 import { getRegulation } from '../db/Regulation'
 import { makeDraftPdf, makePublishedPdf } from '../db/RegulationPdf'
+import { QueueFullError } from '../utils/job-queue'
 import { DRAFT_PDF_BODY_LIMIT, regulationRoutes } from './regulationRoutes'
 
 import fastifyCompress from '@fastify/compress'
@@ -114,6 +115,16 @@ describe('regulationRoutes', () => {
     },
   )
 
+  it.each(PDF_URLS)(
+    'GET %s answers 503 when the queue is full',
+    async (url) => {
+      mockPublishedPdf.mockRejectedValue(new QueueFullError())
+      const res = await app.inject(url)
+      expect(res.statusCode).toBe(503)
+      expect(res.json()).toEqual({ error: 'Too many PDFs in progress' })
+    },
+  )
+
   describe('draft PDF', () => {
     const post = (payload: object) =>
       app.inject({ method: 'POST', url: DRAFT_URL, payload })
@@ -155,6 +166,13 @@ describe('regulationRoutes', () => {
     it('answers 500 when the render throws', async () => {
       mockDraftPdf.mockRejectedValue(new Error('render'))
       expect((await post({ title: 't', text: 'x' })).statusCode).toBe(500)
+    })
+
+    it('answers 503 when the queue is full', async () => {
+      mockDraftPdf.mockRejectedValue(new QueueFullError())
+      const res = await post({ title: 't', text: 'x' })
+      expect(res.statusCode).toBe(503)
+      expect(res.json()).toEqual({ error: 'Too many PDFs in progress' })
     })
 
     it.each([
