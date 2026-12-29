@@ -180,7 +180,8 @@ All three return `429` when exceeded.
 ### `providerId` — read this before you build anything
 
 Both submissions require a `providerId`: **your own** identifier for the
-submission. Rules that matter:
+submission. You choose it; we do not issue it. Despite the name, it does not
+identify you as a provider. Rules that matter:
 
 - **It is yours to shape.** Any non-empty string up to 256 characters — a
   UUID, `2026-Q1-042`, whatever your system already mints. The format carries
@@ -208,6 +209,12 @@ submission. Rules that matter:
 - It is namespaced server-side as `<companyNationalId>:<yourProviderId>` from
   the authenticated key, so you cannot collide with another employer, and you
   always quote your own bare id — never the stored form.
+- It is **shared by everyone filing for one company**. If the employer files with
+  its own key and you file with yours, the two must not use the same ids.
+
+It is not the same as `externalId`, which is your own id for a scoring model or a
+part of one (section C). `externalId` is optional, and creating something with one
+already in use is a `409` rather than a replay.
 
 #### ⚠️ Re-filing a corrected report needs a NEW `providerId`
 

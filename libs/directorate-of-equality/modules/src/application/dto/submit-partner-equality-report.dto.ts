@@ -1,5 +1,8 @@
 import { OmitType } from '@nestjs/swagger'
 
+import { ApiProviderId } from '@dmr.is/decorators'
+
+import { PARTNER_PROVIDER_ID_DESCRIPTION } from './partner-provider-id'
 import { SubmitEqualityReportDto } from './submit-equality-report.dto'
 
 /**
@@ -36,4 +39,8 @@ export class SubmitPartnerEqualityReportDto extends OmitType(
     'equalityReportPdf',
     'equalityReportPdfFilename',
   ] as const,
-) {}
+) {
+  /** Same field as island.is submits, redeclared only for its description. */
+  @ApiProviderId({ description: PARTNER_PROVIDER_ID_DESCRIPTION })
+  providerId!: string
+}
