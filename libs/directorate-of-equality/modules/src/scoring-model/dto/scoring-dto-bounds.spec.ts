@@ -178,14 +178,21 @@ describe('externalId', () => {
     ok(UpdateScoringRoleDto, { externalId: null })
   })
 
-  it.each(['', '   ', 'a/b', 'a\\b', '.', '..', 'a\tb', 'x'.repeat(257)])(
-    'refuses %j',
-    (externalId) => {
-      expect(
-        errorsFor(CreateScoringRoleDto, { title: 't', externalId }),
-      ).not.toEqual([])
-    },
-  )
+  it.each([
+    '',
+    '   ',
+    'a/b',
+    'a\\b',
+    '.',
+    '..',
+    'a\tb',
+    'a\u0085b',
+    'x'.repeat(257),
+  ])('refuses %j', (externalId) => {
+    expect(
+      errorsFor(CreateScoringRoleDto, { title: 't', externalId }),
+    ).not.toEqual([])
+  })
 
   it('is trimmed, and so is a reference to it', () => {
     expect(

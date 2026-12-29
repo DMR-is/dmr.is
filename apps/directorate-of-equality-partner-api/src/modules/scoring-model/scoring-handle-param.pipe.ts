@@ -1,3 +1,5 @@
+import { maxLength } from 'class-validator'
+
 import { BadRequestException, Injectable, PipeTransform } from '@nestjs/common'
 import { ApiParam } from '@nestjs/swagger'
 
@@ -20,7 +22,8 @@ export class ScoringHandleParamPipe implements PipeTransform<unknown, string> {
 
     if (
       typeof handle !== 'string' ||
-      handle.length > MAX_EXTERNAL_ID_LENGTH ||
+      // The write's own check: it counts an emoji as one character, `.length` as two.
+      !maxLength(handle, MAX_EXTERNAL_ID_LENGTH) ||
       !EXTERNAL_ID_PATTERN.test(handle)
     ) {
       throw new BadRequestException(

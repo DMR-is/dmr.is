@@ -16,7 +16,7 @@ export const SWAGGER_CONFIG: SetupSwaggerOptions[] = [
       '| Field | Names | Required | Sent again |\n' +
       '| --- | --- | --- | --- |\n' +
       '| `providerId` | one report submission | yes | returns the report already filed |\n' +
-      '| `externalId` | a scoring model, or a criterion, sub-criterion, step or job in it | no, our `id` always works | `409` when creating |\n' +
+      '| `externalId` | a scoring model, or a criterion, sub-criterion, step or job in it | no, our `id` always works | `409` when creating, `400` for a step repeated within one scale |\n' +
       '| `ordinal` | one employee within a filing | yes | `400` if two employees share one |\n\n' +
       'Despite its name, `providerId` does not identify you as a provider. It is the id you give each submission, and the one you use to read the report back.',
     tag: 'Partner API',

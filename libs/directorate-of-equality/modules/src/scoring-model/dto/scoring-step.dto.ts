@@ -14,7 +14,10 @@ export class SetScoringStepDto {
   })
   description!: string
 
-  @ApiOptionalExternalId('this scale')
+  @ApiOptionalExternalId(
+    'this scale',
+    'the same value twice is a **400**. The values already on the scale can be sent again, since the whole scale is replaced',
+  )
   externalId?: string | null
 }
 

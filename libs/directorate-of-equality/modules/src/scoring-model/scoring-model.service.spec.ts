@@ -1,6 +1,10 @@
-import { Transaction } from 'sequelize'
+import { Transaction, UniqueConstraintError } from 'sequelize'
 
-import { BadRequestException, NotFoundException } from '@nestjs/common'
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common'
 import { getModelToken } from '@nestjs/sequelize'
 import { Test } from '@nestjs/testing'
 
@@ -242,6 +246,142 @@ describe('ScoringModelService', () => {
       })
 
       expect(update).toHaveBeenCalledWith({ externalId: null })
+    })
+
+    describe('answers 409 when the externalId is already in use', () => {
+      const taken = (table: string) =>
+        jest.fn().mockRejectedValue(
+          new UniqueConstraintError({
+            parent: Object.assign(new Error(), {
+              constraint: `${table}_external_id_idx`,
+              sql: '',
+            }),
+          }),
+        )
+      const sub = { title: 't', description: 'd', weight: 5 }
+      const criterion = {
+        type: ReportCriterionTypeEnum.STRAIN,
+        title: 't',
+        description: 'd',
+      }
+
+      beforeEach(() => {
+        modelCreate.mockImplementation(taken('scoring_model'))
+        criterionCreate.mockImplementation(taken('scoring_criterion'))
+        subCreate.mockImplementation(taken('scoring_sub_criterion'))
+        roleCreate.mockImplementation(taken('scoring_role'))
+        modelFindOne.mockResolvedValue(
+          loadedModel({ roles: [{ id: 'role-1', title: 'Starf' }] }),
+        )
+        criterionFindOne.mockResolvedValue({
+          id: CRITERION_ID,
+          update: taken('scoring_criterion'),
+        })
+        subFindOne.mockResolvedValue({
+          id: SUB_ID,
+          update: taken('scoring_sub_criterion'),
+        })
+        roleFindOne.mockResolvedValue({
+          id: 'role-1',
+          update: taken('scoring_role'),
+        })
+      })
+
+      const externalId = 'x'
+
+      it.each<[string, () => Promise<unknown>]>([
+        [
+          'createModel',
+          () => service.createModel(COMPANY, { name: 'n', externalId }),
+        ],
+        [
+          'createCriterion',
+          () =>
+            service.createCriterion(COMPANY, MODEL_ID, {
+              ...criterion,
+              externalId,
+            }),
+        ],
+        [
+          'updateCriterion',
+          () =>
+            service.updateCriterion(COMPANY, MODEL_ID, CRITERION_ID, {
+              externalId,
+            }),
+        ],
+        [
+          'createSubCriterion',
+          () =>
+            service.createSubCriterion(COMPANY, MODEL_ID, CRITERION_ID, {
+              ...sub,
+              externalId,
+            }),
+        ],
+        [
+          'updateSubCriterion',
+          () =>
+            service.updateSubCriterion(
+              COMPANY,
+              MODEL_ID,
+              CRITERION_ID,
+              SUB_ID,
+              { externalId },
+            ),
+        ],
+        [
+          'createRole',
+          () =>
+            service.createRole(COMPANY, MODEL_ID, { title: 't', externalId }),
+        ],
+        [
+          'updateRole',
+          () => service.updateRole(COMPANY, MODEL_ID, 'role-1', { externalId }),
+        ],
+      ])('%s', async (_name, call) => {
+        await expect(call()).rejects.toThrow(ConflictException)
+      })
+    })
+
+    it('clears it on a sub-criterion and a job as well', async () => {
+      const updateSub = jest.fn()
+      const updateRole = jest.fn()
+      modelFindOne.mockResolvedValue(
+        loadedModel({ roles: [{ id: 'role-1', title: 'Starf' }] }),
+      )
+      criterionFindOne.mockResolvedValue({ id: CRITERION_ID })
+      subFindOne.mockResolvedValue({ id: SUB_ID, update: updateSub })
+      roleFindOne.mockResolvedValue({ id: 'role-1', update: updateRole })
+
+      await service.updateSubCriterion(
+        COMPANY,
+        MODEL_ID,
+        CRITERION_ID,
+        SUB_ID,
+        { externalId: null },
+      )
+      await service.updateRole(COMPANY, MODEL_ID, 'role-1', {
+        externalId: null,
+      })
+
+      expect(updateSub).toHaveBeenCalledWith({ externalId: null })
+      expect(updateRole).toHaveBeenCalledWith({ externalId: null })
+    })
+
+    it('stores the externalId sent with each step', async () => {
+      criterionFindOne.mockResolvedValue({ id: CRITERION_ID })
+      subFindOne.mockResolvedValue({ id: SUB_ID })
+
+      await service.setSteps(COMPANY, MODEL_ID, CRITERION_ID, SUB_ID, {
+        steps: [
+          { description: 'a', externalId: '1' },
+          { description: 'b', externalId: '2' },
+        ],
+      })
+
+      expect(stepBulkCreate).toHaveBeenCalledWith([
+        expect.objectContaining({ stepOrder: 1, externalId: '1' }),
+        expect.objectContaining({ stepOrder: 2, externalId: '2' }),
+      ])
     })
 
     it('refuses the same externalId twice in one scale', async () => {
