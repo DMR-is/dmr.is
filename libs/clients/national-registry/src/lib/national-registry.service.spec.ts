@@ -335,22 +335,6 @@ describe('NationalRegistryService', () => {
       ).rejects.toThrow(BadGatewayException)
     })
 
-    it('should reset tokens and throw BadGatewayException on 401 error', async () => {
-      mockFetchWithTimeout.mockResolvedValueOnce({
-        ok: false,
-        status: 401,
-        statusText: 'Unauthorized',
-        text: jest.fn().mockResolvedValue('Invalid token'),
-        headers: { get: () => 'text/plain' },
-      } as unknown as Response)
-      await expect(service.getEntityByNationalId('1234567890')).rejects.toThrow(
-        BadGatewayException,
-      )
-      expect(mockLogger.info).toHaveBeenCalledWith(
-        'Received 401, resetting authentication tokens',
-        { context: 'NationalRegistryClientService' },
-      )
-    })
     it('should throw BadGatewayException on entity lookup JSON parse failure', async () => {
       mockFetchWithTimeout.mockResolvedValueOnce({
         ok: true,
@@ -408,6 +392,235 @@ describe('NationalRegistryService', () => {
           error: 'Network connection failed',
         }),
       )
+    })
+  })
+  describe('when the registry refuses the stored login', () => {
+    const entity = { kennitala: '1234567890', nafn: 'Test Entity' }
+
+    const answer = (status: number, body: unknown) =>
+      ({
+        ok: status >= 200 && status < 300,
+        status,
+        statusText: `Status ${status}`,
+        text: async () =>
+          typeof body === 'string' ? body : JSON.stringify(body),
+        headers: { get: () => null },
+      }) as unknown as Response
+
+    type Lookup = { token: string; audkenni: string }
+    let logins: number
+    let lookups: Array<Lookup>
+    let answerLogin: () => Response | Promise<Response>
+    let answerLookup: (lookup: Lookup) => Response | Promise<Response>
+
+    // Login number N hands out `token-N` and `auth-N`. By default the registry
+    // accepts every login except the first, which has expired.
+    beforeEach(() => {
+      logins = 0
+      lookups = []
+      answerLogin = () =>
+        answer(200, {
+          audkenni: `auth-${logins}`,
+          accessToken: `token-${logins}`,
+        })
+      answerLookup = ({ token }) =>
+        token === 'Bearer token-1'
+          ? answer(401, 'Expired')
+          : answer(200, entity)
+
+      mockFetchWithTimeout.mockReset()
+      mockFetchWithTimeout.mockImplementation(async (url, options) => {
+        if (url === mockEnv.NATIONAL_REGISTRY_API_LOGIN_PATH) {
+          logins += 1
+          return answerLogin()
+        }
+        const lookup = {
+          token: (options?.headers as Record<string, string>).Authorization,
+          audkenni: JSON.parse(options?.body as string).audkenni,
+        }
+        lookups.push(lookup)
+        return answerLookup(lookup)
+      })
+    })
+
+    afterEach(() => {
+      mockFetchWithTimeout.mockReset()
+    })
+
+    it.each([
+      ['plain text', 'Expired'],
+      ['JSON', { title: 'Unauthorized' }],
+    ])(
+      'logs in again and repeats the lookup once when the 401 body is %s',
+      async (_, body) => {
+        answerLookup = ({ token }) =>
+          token === 'Bearer token-1' ? answer(401, body) : answer(200, entity)
+
+        await expect(
+          service.getEntityByNationalId('1234567890'),
+        ).resolves.toEqual({ entity })
+
+        expect(logins).toBe(2)
+        expect(lookups).toEqual([
+          { token: 'Bearer token-1', audkenni: 'auth-1' },
+          { token: 'Bearer token-2', audkenni: 'auth-2' },
+        ])
+        expect(mockLogger.error).not.toHaveBeenCalled()
+      },
+    )
+
+    it('should reset the login and throw BadGatewayException on a second 401 error', async () => {
+      answerLookup = ({ token }) =>
+        token === 'Bearer token-3'
+          ? answer(200, entity)
+          : answer(401, 'Invalid token')
+
+      await expect(service.getEntityByNationalId('1234567890')).rejects.toThrow(
+        new BadGatewayException(
+          'National registry entity lookup failed with status 401: Invalid token',
+        ),
+      )
+      expect(logins).toBe(2)
+      expect(lookups).toHaveLength(2)
+
+      await expect(
+        service.getEntityByNationalId('1234567890'),
+      ).resolves.toEqual({ entity })
+      expect(logins).toBe(3)
+      expect(lookups).toHaveLength(3)
+    })
+
+    it('gives the message from a second 401 with a JSON body, and the next lookup logs in again', async () => {
+      answerLookup = ({ token }) =>
+        token === 'Bearer token-3'
+          ? answer(200, entity)
+          : answer(401, { title: 'Unauthorized' })
+
+      await expect(service.getEntityByNationalId('1234567890')).rejects.toThrow(
+        new BadGatewayException(
+          'National registry entity lookup failed: Unauthorized',
+        ),
+      )
+      expect(lookups).toHaveLength(2)
+
+      await expect(
+        service.getEntityByNationalId('1234567890'),
+      ).resolves.toEqual({ entity })
+      expect(logins).toBe(3)
+    })
+
+    it('lets two lookups refused at the same moment share one new login', async () => {
+      // Store the login first, so that both lookups start with the same one.
+      answerLookup = () => answer(200, entity)
+      await service.getEntityByNationalId('1234567890')
+      answerLookup = ({ token }) =>
+        token === 'Bearer token-1'
+          ? answer(401, 'Expired')
+          : answer(200, entity)
+
+      await expect(
+        Promise.all([
+          service.getEntityByNationalId('1234567890'),
+          service.getEntityByNationalId('1234567890'),
+        ]),
+      ).resolves.toEqual([{ entity }, { entity }])
+
+      expect(logins).toBe(2)
+      expect(lookups.map(({ token }) => token)).toEqual([
+        'Bearer token-1',
+        'Bearer token-1',
+        'Bearer token-1',
+        'Bearer token-2',
+        'Bearer token-2',
+      ])
+      expect(mockLogger.error).not.toHaveBeenCalled()
+    })
+
+    it('keeps the new login when a late 401 refuses the old one', async () => {
+      answerLookup = () => answer(200, entity)
+      await service.getEntityByNationalId('1234567890')
+
+      // The first lookup's 401 is held back until the second has logged in again.
+      let sendLate401: (response: Response) => void = () => undefined
+      const late401 = new Promise<Response>((resolve) => {
+        sendLate401 = resolve
+      })
+      answerLookup = () => late401
+      const lateLookup = service.getEntityByNationalId('1234567890')
+      await new Promise(setImmediate)
+
+      answerLookup = ({ token }) =>
+        token === 'Bearer token-1'
+          ? answer(401, 'Expired')
+          : answer(200, entity)
+      await service.getEntityByNationalId('1234567890')
+      expect(logins).toBe(2)
+
+      sendLate401(answer(401, 'Expired'))
+      await expect(lateLookup).resolves.toEqual({ entity })
+
+      expect(logins).toBe(2)
+      expect(lookups).toHaveLength(5)
+      expect(lookups[4]).toEqual({
+        token: 'Bearer token-2',
+        audkenni: 'auth-2',
+      })
+    })
+
+    it('handles a 404 after the new login like any other 404', async () => {
+      const notFoundAfterLogin = ({ token }: Lookup) =>
+        token === 'Bearer token-1'
+          ? answer(401, 'Expired')
+          : answer(404, { skilabod: 'Kennitala fannst ekki' })
+
+      answerLookup = notFoundAfterLogin
+      await expect(
+        service.findEntityByNationalId('9999999999'),
+      ).resolves.toEqual({ entity: null })
+      expect(lookups).toHaveLength(2)
+
+      await expect(service.getEntityByNationalId('9999999999')).rejects.toThrow(
+        BadGatewayException,
+      )
+    })
+
+    it.each([403, 404, 500, 503])(
+      'does not log in again or repeat the lookup after a %i',
+      async (status) => {
+        answerLookup = () => answer(status, 'No')
+
+        await expect(
+          service.getEntityByNationalId('1234567890'),
+        ).rejects.toThrow(BadGatewayException)
+
+        expect(logins).toBe(1)
+        expect(lookups).toHaveLength(1)
+      },
+    )
+
+    it('does not log in again or repeat the lookup after a timeout', async () => {
+      answerLookup = () => Promise.reject(new Error('Timed out'))
+
+      await expect(service.getEntityByNationalId('1234567890')).rejects.toThrow(
+        'Timed out',
+      )
+
+      expect(logins).toBe(1)
+      expect(lookups).toHaveLength(1)
+    })
+
+    it('gives the login error when the new login fails, without another try', async () => {
+      answerLogin = () =>
+        logins === 1
+          ? answer(200, { audkenni: 'auth-1', accessToken: 'token-1' })
+          : answer(403, 'Login refused')
+
+      await expect(service.getEntityByNationalId('1234567890')).rejects.toThrow(
+        'National registry authentication failed with status 403: Login refused',
+      )
+
+      expect(logins).toBe(2)
+      expect(lookups).toHaveLength(1)
     })
   })
   describe('parseJsonSafely', () => {
