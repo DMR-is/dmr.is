@@ -128,7 +128,7 @@ export const detectContentType = async (body: Buffer): Promise<string> => {
   return 'application/octet-stream'
 }
 
-/** The largest file that is stored, uploaded or copied. */
+/** The largest file that is uploaded here or copied from another host. */
 export const MAX_FILE_SIZE = 50 * 1024 * 1024
 
 /** `@fastify/multipart` otherwise defaults `fileSize` to Fastify's 1MB

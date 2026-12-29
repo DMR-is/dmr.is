@@ -9,7 +9,13 @@ import {
   moveUrlsToFileServer,
 } from './file-upload-urls'
 
-import { S3Client } from '@aws-sdk/client-s3'
+import {
+  AbortMultipartUploadCommand,
+  CompleteMultipartUploadCommand,
+  CreateMultipartUploadCommand,
+  S3Client,
+  UploadPartCommand,
+} from '@aws-sdk/client-s3'
 
 /**
  * Copies files between local servers and a stand-in for S3. The servers are on
@@ -51,9 +57,52 @@ const SVG = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"></svg>')
 type StoredFile = { Key: string; ContentType?: string; Body: Buffer }
 
 let stored: Array<StoredFile> = []
+/** Resolves when an upload in parts is given up. */
+let partsDiscarded: Promise<void>
 /** Resolves when a file is reported as copied. */
 let copied: Promise<void>
 let servers: Array<Server> = []
+
+/** Stands in for S3. A file that is sent in parts is stored when they have all
+ * been sent. */
+const mockS3 = () => {
+  let discard: () => void
+  partsDiscarded = new Promise((resolve) => (discard = resolve))
+  const uploads: Array<{ file: Partial<StoredFile>; parts: Array<Buffer> }> = []
+  const findUpload = (id?: string) => {
+    const upload = uploads[Number(id)]
+    if (!upload) {
+      throw new Error('No such upload')
+    }
+    return upload
+  }
+
+  jest
+    .spyOn(S3Client.prototype, 'send')
+    .mockImplementation(async (command: { input: unknown }) => {
+      if (command instanceof CreateMultipartUploadCommand) {
+        const { Key, ContentType } = command.input
+        uploads.push({ file: { Key, ContentType }, parts: [] })
+        return { UploadId: String(uploads.length - 1) }
+      }
+      if (command instanceof UploadPartCommand) {
+        const { UploadId, PartNumber, Body } = command.input
+        findUpload(UploadId).parts[Number(PartNumber) - 1] = Body as Buffer
+        return { ETag: String(PartNumber) }
+      }
+      if (command instanceof CompleteMultipartUploadCommand) {
+        const { file, parts } = findUpload(command.input.UploadId)
+        stored.push({ ...file, Body: Buffer.concat(parts) } as StoredFile)
+        return {}
+      }
+      if (command instanceof AbortMultipartUploadCommand) {
+        discard()
+        return {}
+      }
+      stored.push(command.input as StoredFile)
+      return {}
+    })
+}
 
 const serve = async (listener: RequestListener) => {
   const server = createServer(listener)
@@ -86,12 +135,7 @@ beforeEach(async () => {
     jest.spyOn(console, 'info').mockImplementation(() => resolve())
   })
   jest.spyOn(console, 'error').mockImplementation()
-  jest
-    .spyOn(S3Client.prototype, 'send')
-    .mockImplementation(async (command: { input: unknown }) => {
-      stored.push(command.input as StoredFile)
-      return {}
-    })
+  mockS3()
 })
 
 afterEach(() => {
@@ -249,6 +293,48 @@ describe('copying a file from our own hosts', () => {
     await copy(['/media/a.pdf'])
 
     expect(stored.map((file) => file.ContentType)).toEqual(['application/pdf'])
+  })
+
+  it('copies a file that is larger than 50 MB', async () => {
+    const body = Buffer.alloc(50 * MB + 1, 'regulation')
+    mockHosts.fileServer = await serveFile(body, 'application/pdf')
+
+    await copy([mockHosts.fileServer + '/admin-drafts/some-draft/files/a.pdf'])
+
+    expect(stored).toHaveLength(1)
+    expect(stored[0]?.Key).toBe(`files/${regName}/files/a.pdf`)
+    expect(stored[0]?.ContentType).toBe('application/pdf')
+    expect(stored[0]?.Body.equals(body)).toBe(true)
+  })
+
+  it('does not store a large file that is cut short', async () => {
+    mockHosts.fileServer = await serve((_, res) => {
+      res.setHeader('content-type', 'application/pdf')
+      res.setHeader('content-length', 20 * MB)
+      res.write(Buffer.alloc(12 * MB), () => res.destroy())
+    })
+
+    await copy(
+      [mockHosts.fileServer + '/admin-drafts/some-draft/files/a.pdf'],
+      1_000,
+    )
+    await partsDiscarded
+
+    expect(stored).toEqual([])
+  })
+
+  it('has the limit of other hosts for a redirect to one', async () => {
+    const other = await serveFile(
+      Buffer.concat([PNG], 50 * MB + 1),
+      'image/png',
+    )
+    mockHosts.oldServer = await serve((_, res) => {
+      res.writeHead(302, { location: other + '/a.png' }).end()
+    })
+
+    await copy(['/media/a.png'])
+
+    expect(stored).toEqual([])
   })
 
   it('takes the type from the bytes when the server names none', async () => {

@@ -225,9 +225,12 @@ download a PDF version.
   - From other hosts than `files.reglugerd.is` and `www.reglugerd.is`, only PNG,
     JPEG, GIF and WebP images are copied, and their type is read from the file.
 
-  - The response does not wait for the files. Each one can be up to 50 MB and
-    has 60 seconds. If the copy fails, its `newUrl` has no file, and the host
-    and the reason are logged.
+  - Files from other hosts can be up to 50 MB. Files on `files.reglugerd.is` and
+    `www.reglugerd.is` can have any size.
+
+  - The response does not wait for the files. Each one has 60 seconds. If the
+    copy fails, its `newUrl` has no file, and the host and the reason are
+    logged.
 
 - `POST /api/v1/file-presigned`  
   Generates and a returns a PresignedPost, i.e an object containing an url and

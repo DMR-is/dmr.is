@@ -20,6 +20,7 @@ import {
 } from './public-address'
 
 import { PutObjectCommand } from '@aws-sdk/client-s3'
+import { Upload } from '@aws-sdk/lib-storage'
 
 const QUERY_REPLACEMENT = '__q__'
 
@@ -31,8 +32,8 @@ const MAX_REDIRECTS = 5
  * stored. The wait for its turn is not counted. */
 const COPY_TIMEOUT_MS = 60_000
 
-/** For our own hosts, and as many for all other hosts together. Each file is
- * held in memory while it is copied. */
+/** For our own hosts, and as many for all other hosts together. Files from other
+ * hosts are held in memory while they are copied. */
 const MAX_COPIES_AT_ONCE = 3
 
 /** The file types that are copied from other hosts than our own. */
@@ -187,12 +188,12 @@ export const _fileUrlsMapper = (
 const isOnOwnHost = (url: string) =>
   [FILE_SERVER, OLD_SERVER].some((server) => hostOf(server) === hostOf(url))
 
-/** Files on our own hosts keep the type they are served with. Files from other
- * hosts have to be images, and get the type that their bytes have. */
+/** For files that are not served by our own hosts with a type. Those from other
+ * hosts have to be images. */
 const getContentType = async (res: Response, body: Buffer) => {
   // `res.url` is where the file was found, after any redirects.
   if (isOnOwnHost(res.url)) {
-    return res.headers.get('content-type') || detectContentType(body)
+    return detectContentType(body)
   }
   const type = await detectContentType(body.subarray(0, TYPE_DETECTION_BYTES))
   if (!IMAGE_TYPES.includes(type)) {
@@ -211,7 +212,10 @@ const getReason = (error: unknown) => {
 }
 
 /** Follows redirects here and not in `node-fetch`, so that an address which it
- * can not read is an error that the copy handles. */
+ * can not read is an error that the copy handles.
+ *
+ * Files on our own hosts can have any size. For other hosts, `size` is checked
+ * when the file is read with `buffer()`. */
 const fetchFile = async (
   url: string,
   { isAllowedAddress }: CopyOptions,
@@ -224,7 +228,7 @@ const fetchFile = async (
     const res = await fetch(nextUrl, {
       agent,
       redirect: 'manual',
-      size: MAX_FILE_SIZE,
+      size: isOnOwnHost(nextUrl) ? 0 : MAX_FILE_SIZE,
       signal,
     })
     // `node-fetch` stops the request, but not the decompression of what has
@@ -243,12 +247,31 @@ const fetchFile = async (
 const fetchAndStore = async (
   { fileKey, oldUrlFull }: FileUrlMapping,
   options: CopyOptions,
-  signal: AbortSignal,
+  controller: AbortController,
 ) => {
+  const { signal } = controller
   const res = await fetchFile(oldUrlFull, options, signal)
   if (!res.ok) {
     throw new Error(`HTTP_${res.status}`)
   }
+
+  const servedType = res.headers.get('content-type')
+  if (servedType && isOnOwnHost(res.url)) {
+    // Sent on in parts as it arrives. S3 puts the parts together at the end, so
+    // a file that stops halfway is never stored in part.
+    await new Upload({
+      client: getS3Client(),
+      abortController: controller,
+      params: {
+        Bucket: AWS_BUCKET_NAME,
+        Key: fileKey,
+        ContentType: servedType,
+        Body: res.body as Readable,
+      },
+    }).done()
+    return
+  }
+
   // The whole file is read before anything is sent, so that a file which is
   // too large or stops halfway is never stored in part.
   const Body = await res.buffer()
@@ -279,7 +302,7 @@ const copyFile = async (fileInfo: FileUrlMapping, options: CopyOptions) => {
   })
 
   try {
-    await Promise.race([timeout, fetchAndStore(fileInfo, options, signal)])
+    await Promise.race([timeout, fetchAndStore(fileInfo, options, controller)])
     doLog && console.info('🆗 Uploaded', { oldUrl: oldUrlFull, key: fileKey })
   } catch (error) {
     logNotCopied(oldUrlFull, getReason(error))
