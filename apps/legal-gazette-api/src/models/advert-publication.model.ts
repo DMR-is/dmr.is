@@ -51,7 +51,10 @@ export type AdvertPublicationsCreateAttributes = {
   order: [['scheduledAt', 'ASC']],
 }))
 @Scopes(() => ({
-  published: (query?: GetPublicationsQueryDto) => {
+  published: (
+    query?: GetPublicationsQueryDto,
+    advertScope: 'detailed' | 'html' = 'detailed',
+  ) => {
     const publicationWhereOptions: WhereOptions = {
       publishedAt: {
         [Op.ne]: null,
@@ -151,7 +154,7 @@ export type AdvertPublicationsCreateAttributes = {
       where: publicationWhereOptions,
       include: [
         {
-          model: AdvertModel.scope('detailed'),
+          model: AdvertModel.scope(advertScope),
           required: true,
           where: advertWhereOptions,
         },

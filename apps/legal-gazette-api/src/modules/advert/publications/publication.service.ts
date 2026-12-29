@@ -189,7 +189,7 @@ export class PublicationService implements IPublicationService {
     })
 
     const publications = await this.publicationModel
-      .scope({ method: ['published', query] })
+      .scope({ method: ['published', query, 'html'] })
       .findAll({
         limit,
         offset,

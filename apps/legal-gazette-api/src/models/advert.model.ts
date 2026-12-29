@@ -174,6 +174,26 @@ export type AdvertCreateAttributes = {
       { model: AdvertPublicationModel, as: 'publications' },
     ],
   },
+  // What `htmlMarkup` reads
+  html: {
+    include: [
+      {
+        model: AdvertPublicationModel,
+        as: 'publications',
+        attributes: [
+          'id',
+          'advertId',
+          'versionNumber',
+          'publishedAt',
+          'scheduledAt',
+        ],
+      },
+      { model: CourtDistrictModel },
+      { model: SettlementModel },
+      { model: SignatureModel },
+      { model: ForeclosureModel, include: [ForeclosurePropertyModel] },
+    ],
+  },
   detailed: {
     include: [
       { model: StatusModel },

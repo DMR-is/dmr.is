@@ -692,7 +692,13 @@
             "name": "pageSize",
             "required": false,
             "in": "query",
-            "schema": { "default": 10, "example": 10, "type": "number" }
+            "schema": {
+              "default": 10,
+              "example": 10,
+              "maximum": 100,
+              "minimum": 1,
+              "type": "number"
+            }
           }
         ],
         "responses": {
@@ -1686,7 +1692,13 @@
             "name": "pageSize",
             "required": false,
             "in": "query",
-            "schema": { "default": 10, "example": 10, "type": "number" }
+            "schema": {
+              "default": 10,
+              "example": 10,
+              "maximum": 100,
+              "minimum": 1,
+              "type": "number"
+            }
           },
           {
             "name": "sortBy",
@@ -2210,7 +2222,13 @@
             "name": "pageSize",
             "required": false,
             "in": "query",
-            "schema": { "default": 10, "example": 10, "type": "number" }
+            "schema": {
+              "default": 10,
+              "example": 10,
+              "maximum": 100,
+              "minimum": 1,
+              "type": "number"
+            }
           },
           {
             "name": "advertId",
@@ -2338,7 +2356,13 @@
             "name": "pageSize",
             "required": false,
             "in": "query",
-            "schema": { "default": 10, "example": 10, "type": "number" }
+            "schema": {
+              "default": 10,
+              "example": 10,
+              "maximum": 100,
+              "minimum": 1,
+              "type": "number"
+            }
           },
           {
             "name": "advertId",

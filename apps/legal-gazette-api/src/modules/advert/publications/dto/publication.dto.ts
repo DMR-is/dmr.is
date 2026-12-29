@@ -12,13 +12,14 @@ import {
   ApiString,
   ApiUUId,
 } from '@dmr.is/decorators'
-import { Paging, PagingQuery } from '@dmr.is/shared-dto'
+import { Paging } from '@dmr.is/shared-dto'
 
 import { AdvertVersionEnum } from '#src/core/enums/advert-version.enum'
 import {
   AdvertPublicationDto,
   PublishedPublicationDto,
 } from '#src/models/advert-publication.model'
+import { LimitedPagingQuery } from '#src/modules/shared/dto/limited-paging.query'
 
 export class PublicationPageVersionDto extends PickType(AdvertPublicationDto, [
   'id',
@@ -85,7 +86,7 @@ export class GetRelatedPublicationsDto extends PickType(GetPublicationsDto, [
   'publications',
 ] as const) {}
 
-export class GetPublicationsQueryDto extends PagingQuery {
+export class GetPublicationsQueryDto extends LimitedPagingQuery {
   @ApiOptionalUuid()
   advertId?: string
 
