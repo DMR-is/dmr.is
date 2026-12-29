@@ -26,6 +26,13 @@ export const MAX_EQUALITY_PDF_BYTES = 4 * 1024 * 1024
  */
 const MAX_EQUALITY_PDF_BASE64_LENGTH = Math.ceil(MAX_EQUALITY_PDF_BYTES / 3) * 4
 
+/**
+ * Largest plan a company may submit as HTML, in bytes: the same as for a PDF.
+ * Keep it above `MAX_CONVERTED_HTML_BYTES` in the partner API, which submits
+ * converted Word documents through here.
+ */
+export const MAX_EQUALITY_HTML_BYTES = MAX_EQUALITY_PDF_BYTES
+
 /** The PDF file signature. */
 const PDF_MAGIC = Buffer.from('%PDF-', 'ascii')
 
@@ -146,9 +153,10 @@ const assertValidPdf = (base64: string): void => {
  * PATCH), and "exactly one of these, that size, with those magic bytes" is a
  * rule that has to mean the same thing in all four.
  *
- * Throws `BadRequestException` when neither or both are supplied, when the PDF
- * fails validation, or when a PDF arrives without a filename — the filename is
- * a PDF's only human-readable handle and the database CHECK requires it.
+ * Throws `BadRequestException` when neither or both are supplied, when the HTML
+ * is over `MAX_EQUALITY_HTML_BYTES`, when the PDF fails validation, or when a
+ * PDF arrives without a filename — the filename is a PDF's only human-readable
+ * handle and the database CHECK requires it.
  */
 export function resolveEqualityContent(
   input: EqualityContentInput,
@@ -169,8 +177,16 @@ export function resolveEqualityContent(
   }
 
   if (hasHtml) {
+    const html = input.equalityReportContent as string
+
+    if (Buffer.byteLength(html, 'utf-8') > MAX_EQUALITY_HTML_BYTES) {
+      throw new BadRequestException(
+        `The equality report content exceeds the ${MEGABYTES(MAX_EQUALITY_HTML_BYTES)}MB limit`,
+      )
+    }
+
     return {
-      equalityReportContent: input.equalityReportContent as string,
+      equalityReportContent: html,
       equalityReportContentType: EqualityContentTypeEnum.HTML,
       equalityReportContentFilename: null,
       equalityReportPdfKey: null,

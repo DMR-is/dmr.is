@@ -81,7 +81,7 @@ export class SubmitEqualityReportDto {
    */
   @ApiOptionalHTML({
     description:
-      'Narrative gender-equality plan as plain HTML. Persisted as `report.equality_report_content` and rendered into the approved PDF, so send the markup itself — not a base64 blob, not a document. Mutually exclusive with `equalityReportPdf`.',
+      'Narrative gender-equality plan as plain HTML. Persisted as `report.equality_report_content` and rendered into the approved PDF, so send the markup itself — not a base64 blob, not a document. Mutually exclusive with `equalityReportPdf`. Max 4MB.',
   })
   @Transform(({ value }) => {
     // Base64 is no longer part of the contract, but the island.is client still

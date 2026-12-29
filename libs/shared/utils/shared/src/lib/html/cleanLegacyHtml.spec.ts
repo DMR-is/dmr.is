@@ -80,6 +80,24 @@ describe('simpleSanitize', () => {
     ).toBe('<table><tbody><tr><td>a</td></tr></tbody></table>')
   })
 
+  it('reads a quoted style with empty declarations', () => {
+    expect(
+      simpleSanitize(`<p style="&quot; ; text-align : center ;; &quot;">a</p>`),
+    ).toBe('<p style="text-align:center">a</p>')
+  })
+
+  it('centres a sub serial row whose style has empty declarations', () => {
+    expect(
+      simpleSanitize(
+        '<table><tbody><tr><td>a</td></tr></tbody></table>' +
+          `<p class="advertSubSerial" style=";'border:1px solid #000';">b</p>`,
+      ),
+    ).toBe(
+      '<table><tbody><tr><td>a</td></tr></tbody></table>' +
+        '<p style="text-align:center">b</p>',
+    )
+  })
+
   it('preserves authored link attributes for ingestion', () => {
     const html =
       '<a href="https://example.com" name="section" target="namedWindow" rel="opener">a</a>'

@@ -22,7 +22,7 @@ import {
 export class EditEqualityContentDto {
   @ApiOptionalHTML({
     description:
-      'New narrative content for the equality report as base64-encoded HTML. Decoded server-side and replaces the prior `equality_report_content` in place. Mutually exclusive with `equalityReportPdf`.',
+      'New narrative content for the equality report as base64-encoded HTML. Decoded server-side and replaces the prior `equality_report_content` in place. Mutually exclusive with `equalityReportPdf`. Max 4MB decoded.',
   })
   equalityReportContent?: string
 

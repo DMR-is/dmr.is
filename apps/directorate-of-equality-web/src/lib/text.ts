@@ -169,6 +169,7 @@ export const overviewText = {
     choosePdf: 'Velja skrá',
     switchPdf: 'Skipta um skrá',
     pdfTooLarge: 'Skráin er of stór. Hámarksstærð er 4 MB.',
+    textTooLarge: 'Textinn er of stór. Hámarksstærð er 4 MB.',
     pdfNotAPdf: 'Skráin er ekki PDF. Veldu skrá sem endar á .pdf.',
     pdfReadError: 'Ekki tókst að lesa skrána. Prófaðu aftur.',
   },

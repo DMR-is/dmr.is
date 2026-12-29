@@ -51,14 +51,14 @@ const EMPTY_FORM = {
 }
 
 /**
- * Mirrors the API's 4MB cap on a decoded PDF.
+ * Mirrors the API's 4MB cap on a plan, for a decoded PDF and for text alike.
  *
  * Checked here as well as server-side because the failure is much cheaper to
  * explain before the upload than after: base64 inflates by 4/3, so an oversized
  * file would otherwise be encoded, sent, and rejected — for a limit the admin
  * could have been told about on selection.
  */
-const MAX_PDF_BYTES = 4 * 1024 * 1024
+const MAX_PLAN_BYTES = 4 * 1024 * 1024
 
 /** Which representation the admin is entering the content as. */
 type ContentMode = 'TEXT' | 'PDF'
@@ -118,7 +118,7 @@ export const CreateEqualityReportDrawer = () => {
       return
     }
 
-    if (file.size > MAX_PDF_BYTES) {
+    if (file.size > MAX_PLAN_BYTES) {
       setPdf(null)
       setPdfError(t.pdfTooLarge)
       return
@@ -172,6 +172,15 @@ export const CreateEqualityReportDrawer = () => {
 
   const handleSubmit = () => {
     if (!companyId) return
+
+    if (
+      !isPdfMode &&
+      new Blob([form.equalityReportContent]).size > MAX_PLAN_BYTES
+    ) {
+      toast.error(t.textTooLarge)
+      return
+    }
+
     submitMutation.mutate({
       path: { companyId },
       body: {
