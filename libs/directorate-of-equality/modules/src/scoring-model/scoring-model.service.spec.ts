@@ -367,6 +367,56 @@ describe('ScoringModelService', () => {
       expect(updateRole).toHaveBeenCalledWith({ externalId: null })
     })
 
+    it('leaves it alone when only something else is changed', async () => {
+      const update = jest.fn()
+      modelFindOne.mockResolvedValue(
+        loadedModel({
+          roles: [{ id: 'role-1', externalId: 'my-role', title: 'Starf' }],
+        }),
+      )
+      roleFindOne.mockResolvedValue({ id: 'role-1', update })
+
+      await service.updateRole(COMPANY, MODEL_ID, 'my-role', { title: 'Nýtt' })
+
+      expect(update).toHaveBeenCalledWith({ title: 'Nýtt' })
+    })
+
+    it('returns it on every part of the model', async () => {
+      const [criterion] = defaultCriteria()
+      modelFindOne.mockResolvedValue({
+        ...loadedModel({
+          criteria: [
+            {
+              ...criterion,
+              subCriteria: [
+                {
+                  ...criterion.subCriteria[0],
+                  steps: [
+                    {
+                      id: 's',
+                      externalId: '1',
+                      stepOrder: 1,
+                      description: 'a',
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+          roles: [{ id: 'role-1', externalId: 'my-role', title: 'Starf' }],
+        }),
+        externalId: 'my-model',
+      })
+
+      const model = await service.getModel(COMPANY, MODEL_ID)
+
+      expect(model.externalId).toBe('my-model')
+      expect(model.criteria[0].externalId).toBe('my-criterion')
+      expect(model.criteria[0].subCriteria[0].externalId).toBe('my-sub')
+      expect(model.criteria[0].subCriteria[0].steps[0].externalId).toBe('1')
+      expect(model.roles[0].externalId).toBe('my-role')
+    })
+
     it('stores the externalId sent with each step', async () => {
       criterionFindOne.mockResolvedValue({ id: CRITERION_ID })
       subFindOne.mockResolvedValue({ id: SUB_ID })

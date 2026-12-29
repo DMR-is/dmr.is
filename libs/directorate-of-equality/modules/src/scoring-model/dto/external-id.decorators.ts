@@ -15,9 +15,8 @@ import { MAX_PROVIDER_ID_LENGTH, normaliseProviderId } from '@dmr.is/decorators'
 export const MAX_EXTERNAL_ID_LENGTH = MAX_PROVIDER_ID_LENGTH
 
 /**
- * The same rule as `providerId`, for the same reason: the value is also a path
- * segment, and a URL rewrites `/`, `\`, `.` and `..` before routing. Control
- * characters are refused as well, since Postgres cannot store all of them.
+ * One path segment of printable text. The value is part of a URL, which rewrites
+ * `/`, `\`, `.` and `..` before routing.
  *
  * Written without regex flags, because the published schema carries only the
  * source.
@@ -46,7 +45,7 @@ export function ApiOptionalExternalId(
       minLength: 1,
       maxLength: MAX_EXTERNAL_ID_LENGTH,
       pattern: EXTERNAL_ID_PATTERN.source,
-      description: `Your own id for this, if you want to use it instead of ours. Any text up to ${MAX_EXTERNAL_ID_LENGTH} characters, without \`/\`, \`\\\` or control characters, and not \`.\` or \`..\`. Surrounding whitespace is trimmed. Unique within ${scope}: ${onDuplicate}. Once set, it is accepted wherever our \`id\` is.`,
+      description: `Your own id for this, if you want to use it instead of ours. Any text up to ${MAX_EXTERNAL_ID_LENGTH} characters, without \`/\`, \`\\\` or control characters, and not \`.\` or \`..\`. Surrounding whitespace is trimmed. Unique within ${scope}: ${onDuplicate}. Once set, it is accepted wherever our \`id\` is. Our \`id\` is matched first, so do not use one of our ids as your own. Never a kennitala or a name: it becomes part of the URL.`,
     }),
     Transform(({ value }) => normaliseProviderId(value)),
     IsOptional(),
@@ -73,6 +72,7 @@ export function ApiScoringHandle(description: string) {
       type: String,
       minLength: 1,
       maxLength: MAX_EXTERNAL_ID_LENGTH,
+      pattern: EXTERNAL_ID_PATTERN.source,
       description: `${description} Our \`id\`, or your own \`externalId\`.`,
     }),
     Transform(({ value }) => normaliseProviderId(value)),

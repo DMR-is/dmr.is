@@ -136,8 +136,10 @@ Jafnréttisstofa and have its registration reinstated. So it is not a condition
 to retry around, and it is worth surfacing to the employer verbatim rather than
 swallowing as a failed sync.
 
-A `409` on the very first call is the signal to look for: the key is valid (an
-invalid one answers `401`), the company simply cannot file.
+A `409` on a read is the signal to look for, so make your first call
+`GET /partner/company`: the key is valid (an invalid one answers `401`), the
+company simply cannot file. On a write, a `409` can have other causes, and the
+message says which.
 
 ### Rate limits
 
@@ -922,14 +924,19 @@ PATCH /partner/scoring-models/starfsmat/roles/job-42
 
 - **It is optional.** Our `id` always works, and you can mix the two.
 - **Any text up to 256 characters**, without `/`, `\` or control characters, and
-  not `.` or `..`. The same limits as `providerId`, because it is part of a URL.
-  Encode other special characters as usual. Surrounding whitespace is trimmed.
+  not `.` or `..`. It becomes part of a URL, so encode other special characters
+  as usual. Surrounding whitespace is trimmed.
+- **Never a kennitala, a name or anything else that identifies a person.** URLs
+  end up in logs.
 - **Unique per kind.** A model's is unique within the company; a criterion's,
   sub-criterion's or job's within the model; a þrep's within its scale. A job and
   a criterion can share one, and every scale can number its þrep `1`, `2`, `3`.
 - **A value already in use is a `409`** and nothing is created, so repeating a
   create call cannot leave you with two. The same value twice in one scale is a
   `400`.
+- **It is shared by everyone who files for the company.** A `409` can therefore
+  also mean that the employer or another vendor chose the same value. Read the
+  model to see what it names.
 - **`PATCH` can add, change or remove it** (`null` removes it) on a criterion,
   sub-criterion or job. A model takes one only when it is created.
 - **Replacing a scale still drops the job assignments on it**, also when the new
@@ -937,7 +944,11 @@ PATCH /partner/scoring-models/starfsmat/roles/job-42
 - Every response carries `externalId` next to `id`, `null` when there is none. A
   job's `stepAssignments` name our ids.
 
-If a value could mean two things, our `id` is matched first.
+Our `id` is matched first, so do not use one of our ids as an `externalId`: the
+value would keep naming the row that has it as its `id`.
+
+An id that matches nothing is a `404` in a URL and as `scoringModelId`, and a
+`400` as `roleId`, `subCriterionId` or `stepId` in a body.
 
 ### The rules a model must satisfy
 
@@ -1130,7 +1141,7 @@ Scoring model (section C):
 | `400` | validation — unknown/misspelled field, bad outlier partition, bad `remedyDate`, empty or over-long `providerId`; or an equality document that is not a usable `.docx`; `X-Company-National-Id` missing or malformed with a vendor client key, sent with a company key, or sent on `GET /partner/delegations` |
 | `401` | missing or invalid key                                                                                                                                                                                                                                                                                       |
 | `403` | key lacks the scope the route declares (for a vendor client key: your organisation's scopes intersected with the company's, and the message says which of the two lacks it); no live delegation from the company named in `X-Company-National-Id`; a company key on `GET /partner/delegations`               |
-| `404` | no equality coverage (except an exempt sveitarfélag); unknown `providerId`; report filed on another channel                                                                                                                                                                                                  |
+| `404` | no equality coverage (except an exempt sveitarfélag); unknown `providerId`; report filed on another channel; a scoring model, or a part of one named in the URL, that does not exist                                                                                                                         |
 | `409` | the company is not active in the register (any route); a sibling report is `IN_REVIEW`, or `POSTPONED` from island.is (one filed through this API is withdrawn and replaced); the `providerId` is already used for a report of the other type; an `externalId` is already in use                             |
 | `413` | the equality document is past the 10MB limit                                                                                                                                                                                                                                                                 |
 | `429` | rate limit — per key (headers) or per IP                                                                                                                                                                                                                                                                     |

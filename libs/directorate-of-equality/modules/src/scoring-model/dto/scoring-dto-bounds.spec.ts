@@ -120,13 +120,21 @@ describe('role DTOs', () => {
 
   // Either id form, so any text is accepted here. Whether it names something in
   // the model is the service's question.
-  it('takes an assignment by externalId, but not an empty or missing one', () => {
+  it('takes an assignment by externalId', () => {
     ok(SetScoringRoleStepAssignmentsDto, {
       assignments: [{ subCriterionId: 'my-sub', stepId: '1' }],
     })
+  })
+
+  it.each([
+    ['an empty subCriterionId', { subCriterionId: '', stepId: '1' }],
+    ['a missing subCriterionId', { stepId: '1' }],
+    ['an empty stepId', { subCriterionId: 'my-sub', stepId: '' }],
+    ['a missing stepId', { subCriterionId: 'my-sub' }],
+  ])('refuses %s', (_case, assignment) => {
     expect(
       errorsFor(SetScoringRoleStepAssignmentsDto, {
-        assignments: [{ subCriterionId: '' }],
+        assignments: [assignment],
       }),
     ).not.toEqual([])
   })
