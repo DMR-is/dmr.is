@@ -96,7 +96,7 @@ export class ScoringModelController {
     status: HttpStatus.CREATED,
     type: ScoringModelSummaryDto,
     description:
-      'Creates an empty scoring model for the company this request acts for. It starts invalid — no criteria, no weights — and becomes fit to file as criteria and sub-criteria are added. Read it back, or make any write, to see what is still missing.',
+      'Creates an empty scoring model for the company this request acts for. It starts invalid — no criteria, no weights — and becomes fit to file as criteria and sub-criteria are added. Keep the returned `id`: the salary submission names it as `scoringModelId`. Read the model back with `GET /scoring-models/{modelId}`, or make any write, to see what is still missing.',
   })
   createModel(
     @CurrentCompany() company: CompanyDto,
@@ -111,7 +111,7 @@ export class ScoringModelController {
     operationId: 'getScoringModels',
     type: GetScoringModelsResponseDto,
     description:
-      'Every scoring model belonging to the company this request acts for. Summaries only — fetch one by id for its tree and validity.',
+      'Every scoring model belonging to the company this request acts for. Summaries only (`id` and `name`) — fetch one with `GET /scoring-models/{modelId}` for its criteria, sub-criteria, steps and jobs.',
   })
   listModels(
     @CurrentCompany() company: CompanyDto,
@@ -127,7 +127,7 @@ export class ScoringModelController {
     operationId: 'getScoringModel',
     type: ScoringModelDto,
     description:
-      'The whole model: every criterion with its sub-criteria and their steps, every role with its step assignments, and the model’s current validity. A criterion’s `weight` is derived — the sum of its own sub-criteria — and is not stored or accepted on write.',
+      '**This is how to read back everything you have created**, with its ids: there is no separate GET for a single criterion, sub-criterion, step or job, because this one returns them all. It returns the whole model: every criterion with its sub-criteria and their steps, every role with its step assignments, and the model’s current validity. A criterion’s `weight` is derived — the sum of its own sub-criteria — and is not stored or accepted on write.',
   })
   getModel(
     @CurrentCompany() company: CompanyDto,
@@ -379,7 +379,7 @@ export class ScoringModelController {
     operationId: 'deleteScoringRole',
     type: ScoringModelDto,
     description:
-      'Deletes a job and its step assignments. A filing that names this job in an employee’s `roleTitle` will no longer resolve, so delete it only once no employee is mapped to it.',
+      'Deletes a job and its step assignments. A filing that names this job in an employee’s `roleId` will be refused, so delete it only once no employee is mapped to it.',
   })
   deleteRole(
     @CurrentCompany() company: CompanyDto,

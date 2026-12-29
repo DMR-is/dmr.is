@@ -1,3 +1,5 @@
+import { Max } from 'class-validator'
+
 import {
   ApiDtoArray,
   ApiEnum,
@@ -9,6 +11,13 @@ import {
 } from '@dmr.is/decorators'
 
 import { GenderEnum } from '../../report/models/report.model'
+
+/**
+ * Eight digits. Room for any payroll system's own employee numbers, inside the
+ * `INTEGER` column, and too short to hold a kennitala, which must never be used
+ * as an employee's number.
+ */
+export const MAX_EMPLOYEE_ORDINAL = 99_999_999
 
 export class PartnerPersonalStepDto {
   @ApiUUId({
@@ -27,7 +36,7 @@ export class PartnerPersonalStepDto {
 /**
  * One employee, as a payroll system holds them.
  *
- * Everything here except `personalSteps` is payroll data — fourteen fields of it. That one field is the
+ * Everything here except `personalSteps` is payroll data. That one field is the
  * employer's assessment — around a tenth of the total weight — and no system
  * derives it; it is the reason a vendor still needs somewhere to collect input.
  *
@@ -38,16 +47,23 @@ export class PartnerPersonalStepDto {
  */
 export class PartnerEmployeeDto {
   @ApiNumber({
-    description:
-      'This employee’s identity for the whole submission: the analysis returns ordinals and the outlier groups reference them. Assign once and keep stable.',
+    description: [
+      'Your own number for this employee. It stands in for the person: no name or kennitala is sent, so only you and the employer can tell who it is.',
+      '',
+      '**Keep a record of which employee each number belongs to.** It is the only way to match our answers back to a person:',
+      '',
+      '- `outliers[].employeeOrdinal` from the dry run and from `GET /reports/{providerId}/outliers`, and `unexplainedOutlierOrdinals` from the submission, name the employees whose pay needs explaining.',
+      '- `employeeOrdinals` in the outlier groups says which employees an explanation covers.',
+      '- Reviewers see the number too, so a question about a report will refer to it.',
+      '',
+      'Any whole number from 1 to 99999999, unique within the filing. It does not have to start at 1 or be consecutive, so an internal employee number works, though a number made for this purpose is better because colleagues may recognise a real one. Never a kennitala. Use the same number for the same employee in the dry run, the submission and the explanations.',
+    ].join('\n'),
+    minimum: 1,
+    maximum: MAX_EMPLOYEE_ORDINAL,
+    example: 1042,
   })
+  @Max(MAX_EMPLOYEE_ORDINAL)
   ordinal!: number
-
-  @ApiString({
-    description:
-      'Pseudonymous handle — the employer’s own, never a kennitala. Shown to reviewers so a flagged row can be traced back internally.',
-  })
-  identifier!: string
 
   @ApiUUId({
     description: 'The job this employee holds, from the scoring model.',

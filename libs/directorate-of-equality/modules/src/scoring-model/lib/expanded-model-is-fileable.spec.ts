@@ -73,7 +73,6 @@ const fileableModel = () => {
 const employees = (count: number): PartnerEmployeeDto[] =>
   Array.from({ length: count }, (_, i) => ({
     ordinal: i + 1,
-    identifier: `EMP-${i + 1}`,
     roleId: 'role-1',
     gender: i % 2 ? GenderEnum.MALE : GenderEnum.FEMALE,
     field: null,
