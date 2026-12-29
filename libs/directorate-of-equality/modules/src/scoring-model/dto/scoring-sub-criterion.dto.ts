@@ -18,15 +18,8 @@ import { ApiExternalId, ApiOptionalExternalId } from './external-id.decorators'
 /**
  * Why `weight` carries `@Min(0) @Max(100)` in both DTOs below.
  *
- * `@ApiNumber` is `IsNumber()` and nothing else, and every weight rule — here
- * and in the filing gate — compares only the **sum** against 100. So `60, 60,
- * -20` totals 100, reports VALID, and emits negative step scores:
- * `computeStepScore` is an unguarded `(order / numSteps) * weight *
- * SCORE_FACTOR`, so a negative weight inverts its sub-criterion's scale and a
- * higher þrep scores lower. That reaches `computeEmployeeScores`, which is an
- * employee's x-coordinate in the wage-gap regression, with nothing raised
- * anywhere. A per-value bound is the only thing that can catch it; a sum check
- * never will.
+ * The weight rules on a whole model compare sums. These are the bounds on one
+ * weight, the same ones the filing gate applies (`MIN_WEIGHT`, `MAX_WEIGHT`).
  *
  * The upper bound also turns `weight: 100` — legal, when a model has one
  * sub-criterion — from a `NUMERIC` overflow 500 into a 400, alongside the

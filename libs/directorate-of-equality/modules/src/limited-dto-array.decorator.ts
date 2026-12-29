@@ -1,7 +1,7 @@
-import { Type, TypeHelpOptions } from 'class-transformer'
+import { Type, type TypeHelpOptions } from 'class-transformer'
 
 import { applyDecorators, BadRequestException } from '@nestjs/common'
-import { ApiPropertyOptions } from '@nestjs/swagger'
+import type { ApiPropertyOptions } from '@nestjs/swagger'
 
 import { ApiDtoArray, ApiOptionalDtoArray } from '@dmr.is/decorators'
 

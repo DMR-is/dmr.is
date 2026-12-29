@@ -518,8 +518,8 @@ employee:
 - `personalSteps[]` — `{ subCriterionId, stepId }` per personal sub-criterion in
   the model, each named once.
 
-One extract holds at most 10 000 employees, and `identifier`, `field` and
-`department` at most 256 characters each.
+One extract holds at most 10 000 employees, and `field` and `department`
+at most 256 characters each.
 
 ⚠️ **`personalSteps` is the one part no system can derive.** It is the
 employer's assessment, carries roughly a tenth of the total weight, and has to
@@ -975,6 +975,7 @@ An id that matches nothing is a `404` in a URL and as `scoringModelId`, and a
 - Every job carries exactly one þrep per **job-based** sub-criterion. Personal
   sub-criteria are scored per employee (B3), never per job.
 - Two sub-criteria may not share both their title and their parent's.
+- Titles are at most 256 characters and descriptions at most 5 000.
 
 ### Writes always succeed; the filing is what refuses
 
