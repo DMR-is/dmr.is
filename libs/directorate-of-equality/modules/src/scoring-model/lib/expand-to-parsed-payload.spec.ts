@@ -261,6 +261,20 @@ describe('expandToParsedPayload', () => {
       ).toThrow('metið oftar en einu sinni')
     })
 
+    it('assesses each employee on the same sub-criterion', () => {
+      const { employees } = expandToParsedPayload(named(), [
+        employee(),
+        employee({
+          ordinal: 2,
+          personalSteps: [{ subCriterionId: 'my-sub-personal', stepId: '1' }],
+        }),
+      ])
+
+      expect(
+        employees.map((e) => e.personalStepAssignments.map((s) => s.stepOrder)),
+      ).toEqual([[2], [1]])
+    })
+
     it('refuses a þrep that is not on the named scale', () => {
       expect(() =>
         expandToParsedPayload(named(), [

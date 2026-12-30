@@ -1,4 +1,4 @@
-import { ApiOptionalString, ApiString, ApiUUId } from '@dmr.is/decorators'
+import { ApiOptionalString, ApiString } from '@dmr.is/decorators'
 
 import { ApiLimitedDtoArray } from '../../limited-dto-array.decorator'
 import {

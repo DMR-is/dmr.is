@@ -1,5 +1,5 @@
 import { ReportCriterionTypeEnum } from '../../report-criterion/models/report-criterion.model'
-import {
+import type {
   ParsedCriterionDto,
   ParsedReportDto,
   ParsedSubCriterionStepDto,

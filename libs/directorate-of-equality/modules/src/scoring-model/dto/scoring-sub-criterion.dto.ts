@@ -12,18 +12,17 @@ import {
 import {
   MAX_DESCRIPTION_LENGTH,
   MAX_TITLE_LENGTH,
+  MAX_WEIGHT,
+  MIN_WEIGHT,
 } from '../../report-excel/workbook.schema'
 import { ApiExternalId, ApiOptionalExternalId } from './external-id.decorators'
 
 /**
- * Why `weight` carries `@Min(0) @Max(100)` in both DTOs below.
+ * Why `weight` carries `@Min` and `@Max` in both DTOs below.
  *
  * The weight rules on a whole model compare sums. These are the bounds on one
- * weight, the same ones the filing gate applies (`MIN_WEIGHT`, `MAX_WEIGHT`).
- *
- * The upper bound also turns `weight: 100` — legal, when a model has one
- * sub-criterion — from a `NUMERIC` overflow 500 into a 400, alongside the
- * column widening in `m-20260915-scoring-weight-precision`.
+ * weight, the same ones the filing gate applies. `100` is legal, when a model has
+ * one sub-criterion.
  */
 
 export class ScoringSubCriterionStepDto {
@@ -73,9 +72,9 @@ export class CreateScoringSubCriterionDto {
   @ApiString({ minLength: 1, maxLength: MAX_DESCRIPTION_LENGTH })
   description!: string
 
-  @ApiNumber({ minimum: 0, maximum: 100 })
-  @Min(0)
-  @Max(100)
+  @ApiNumber({ minimum: MIN_WEIGHT, maximum: MAX_WEIGHT })
+  @Min(MIN_WEIGHT)
+  @Max(MAX_WEIGHT)
   weight!: number
 
   @ApiOptionalExternalId('the scoring model’s sub-criteria')
@@ -94,9 +93,9 @@ export class UpdateScoringSubCriterionDto {
   @ApiOptionalString({ minLength: 1, maxLength: MAX_DESCRIPTION_LENGTH })
   description?: string
 
-  @ApiOptionalNumber({ minimum: 0, maximum: 100 })
-  @Min(0)
-  @Max(100)
+  @ApiOptionalNumber({ minimum: MIN_WEIGHT, maximum: MAX_WEIGHT })
+  @Min(MIN_WEIGHT)
+  @Max(MAX_WEIGHT)
   weight?: number
 
   @ApiOptionalExternalId('the scoring model’s sub-criteria')
