@@ -94,6 +94,7 @@ nx lint regulations-api
 - `GET /api/v1/regulations/newest`  
   `GET /api/v1/regulations/newest?page=2`  
   Returns all regulations ordered by publisheddate, 30 items per page
+  - `data` is empty for a page after the last one
 - `GET /api/v1/regulations/all/current/minimal`  
   Returns all current base regulations ordered by publisheddate
 - `GET /api/v1/regulations/all/current/full`  
@@ -104,6 +105,7 @@ nx lint regulations-api
   - including text, law chapters and ministry for advanced search
 - `GET /api/v1/regulations/optionsList?names=1719/2021,0100/2021`  
   Returns regulations optionsList filtered by RegNames
+  - takes at most 500 different names, and answers `400` above that
 
 ## Regulation
 
