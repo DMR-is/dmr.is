@@ -98,10 +98,12 @@ export class ReportFinalizeService implements IReportFinalizeService {
     const basis = await this.reportService.resolveSalaryFilingBasis(companyId)
 
     if (!basis) {
-      // The same sentence `GET .../reports/equality/active` answers with, so a
-      // caller that skipped the eligibility pre-check reads one message from
-      // either route.
-      throw new NotFoundException('No approved equality report is in force')
+      // Starts with the sentence `GET .../reports/equality/active` answers with,
+      // then says what to do about it. Every channel reads this, so it names no
+      // route.
+      throw new NotFoundException(
+        'No approved equality report is in force. A salary report needs one: file an equality report and wait until it is approved.',
+      )
     }
 
     return basis

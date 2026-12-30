@@ -23,6 +23,45 @@ authoring it is the employer's work, not yours.
 
 ---
 
+## Quick start: from a key to a filed salary report
+
+For a company with its own key (`doe_…`). A vendor also names the company in
+`X-Company-National-Id` on every call, see section D.
+
+1. **Check the key.** `GET /partner/company` returns your company.
+2. **Check that you can file.** `GET /partner/reports/salary/eligibility` must say
+   `"eligible": true`. If it says `MISSING_EQUALITY_REPORT`, file an equality
+   report (section A) and wait until it is approved.
+3. **Build the scoring model** (section C). You do this once and reuse it. Skip
+   it if `GET /partner/scoring-models` already lists one. Below, `…` stands for
+   `/partner/scoring-models/{modelId}`.
+
+   1. `GET /partner/sub-criteria/catalog`: examples you can copy from.
+   2. `POST /partner/scoring-models`: create the model.
+   3. `POST …/criteria`: add the criteria.
+   4. `POST …/criteria/{criterionId}/sub-criteria`: add sub-criteria with weights.
+   5. `PUT …/criteria/{criterionId}/sub-criteria/{subCriterionId}/steps`: add the
+      þrep of each one.
+   6. `POST …/roles`: add the jobs.
+   7. `PUT …/roles/{roleId}/step-assignments`: choose a þrep for each job in every
+      sub-criterion that is not personal.
+
+   From step 3.3 on, every response has `validation`, which lists what is still
+   missing. The model is ready when `validation.status` is `VALID`.
+
+4. **Try it without filing** _(optional)_. `POST /partner/reports/salary-analysis`
+   shows the result and stores nothing.
+5. **File the report.** `POST /partner/reports/salary` with a new `providerId`.
+   - `SUBMITTED`: received, nothing to explain.
+   - `POSTPONED`: received, but there are pay differences to explain. Send the
+     explanations with `PUT /partner/reports/{providerId}/outliers` (B9).
+6. **Follow the review.** `GET /partner/reports/{providerId}`.
+
+Use a new `providerId` for every new or corrected report. The same one again
+returns the first report and ignores the new data.
+
+---
+
 ## 0. Before the first call
 
 ### Where the key comes from
@@ -407,6 +446,11 @@ Watch for `APPROVED`, then move to section B.
 The order matters: several of these calls exist so you learn about a rejection
 before you have built a large payload.
 
+**Start with B2.** A salary report needs an approved equality report in force, or
+an unexpired legacy certificate, and `GET /partner/reports/salary/eligibility`
+tells you whether the company has one.
+The dry run (B4) does not check it.
+
 **There is no spreadsheet anywhere in this flow, by design.** Replacing the
 workbook is the reason this API exists: you build the payload from payroll data
 and the submission tells you whether it is accepted. Nothing here reads,
@@ -473,7 +517,18 @@ whose sector the Directorate has not classified yet is still gated until it is
 — ask the Directorate if one is refused.
 
 Cheaper than discovering it from a rejected submission after building the
-payload.
+payload. The submission answers `404`, and the reason is in `details`; `message`
+is the same for every `404`:
+
+```json
+{
+  "statusCode": 404,
+  "name": "NotFound",
+  "message": "Resource not found.",
+  "timestamp": "2026-12-30T12:00:00.000Z",
+  "details": ["No approved equality report is in force. A salary report needs one: file an equality report and wait until it is approved."]
+}
+```
 
 **There is no timing restriction.** A company may file whenever it likes; the
 six-month renewal window this route used to report was removed, and
@@ -983,7 +1038,7 @@ An id that matches nothing is a `404` in a URL and as `scoringModelId`, and a
 A model is built over many calls and cannot total 100 until the last
 sub-criterion lands, so **every write succeeds even when it leaves the model
 incomplete** — refusing them would make a model impossible to author. Every
-response, reads included, carries:
+response with the full model, reads included, carries:
 
 ```json
 {

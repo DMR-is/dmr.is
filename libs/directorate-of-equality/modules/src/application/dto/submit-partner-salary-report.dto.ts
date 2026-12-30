@@ -1,7 +1,9 @@
 import { IntersectionType, OmitType } from '@nestjs/swagger'
 
-import { ApiOptionalDtoArray, ApiProviderId } from '@dmr.is/decorators'
+import { ApiProviderId } from '@dmr.is/decorators'
 
+import { MAX_OUTLIER_GROUPS } from '../../constants'
+import { ApiOptionalLimitedDtoArray } from '../../limited-dto-array.decorator'
 import { CreateReportOutlierGroupDto } from '../../report-create/dto/create-report.dto'
 import { ParsedReportDto } from '../../report-excel/dto/parsed-report.dto'
 import { PartnerSalaryPayloadFields } from '../../scoring-model/dto/submit-partner-salary.dto'
@@ -74,7 +76,7 @@ export class SubmitPartnerSalaryReportDto extends IntersectionType(
    * Same field as island.is submits, redeclared only for its description: what
    * leaving it out means is specific to this channel.
    */
-  @ApiOptionalDtoArray(CreateReportOutlierGroupDto, {
+  @ApiOptionalLimitedDtoArray(CreateReportOutlierGroupDto, MAX_OUTLIER_GROUPS, {
     description:
       'The explanations (úrbótaáætlun) for the detected outliers, one group per shared explanation. Leave it out, or send an empty array, on a first submission unless the outliers are already known from `POST /reports/salary-analysis`: if any are detected the report is filed as `POSTPONED`, and the response lists the ordinals to explain. When it contains groups, they must cover the detected outliers exactly — none missing, no extras, none in two groups — or the submission is refused with a 400.',
   })

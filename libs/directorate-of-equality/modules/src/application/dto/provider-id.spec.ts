@@ -16,8 +16,8 @@ import { SubmitSalaryReportDto } from './submit-salary-report.dto'
  * that the value exists, is bounded because it reaches a unique index, and is
  * trimmed because it is also an idempotency key.
  */
-const providerIdConstraints = <T extends object>(
-  cls: new () => T,
+const providerIdConstraints = (
+  cls: new () => object,
   value: unknown,
 ): string[] => {
   const errors = validateSync(plainToInstance(cls, { providerId: value }))
@@ -26,8 +26,8 @@ const providerIdConstraints = <T extends object>(
 }
 
 /** What the value becomes after `@ApiProviderId`'s transform. */
-const providerIdAfterTransform = <T extends object>(
-  cls: new () => T,
+const providerIdAfterTransform = (
+  cls: new () => object,
   value: unknown,
 ): unknown =>
   (plainToInstance(cls, { providerId: value }) as { providerId?: unknown })

@@ -1,4 +1,5 @@
 import { Type, type TypeHelpOptions } from 'class-transformer'
+import { IsObject } from 'class-validator'
 
 import { applyDecorators, BadRequestException } from '@nestjs/common'
 import type { ApiPropertyOptions } from '@nestjs/swagger'
@@ -22,7 +23,7 @@ const limitedType = <T>(classRef: ClassConstructor<T>, maxItems: number) =>
     return classRef
   })
 
-/** `ApiDtoArray` with a maximum length. */
+/** `ApiDtoArray` with a maximum length, where each item is an object. */
 export const ApiLimitedDtoArray = <T>(
   classRef: ClassConstructor<T>,
   maxItems: number,
@@ -32,6 +33,7 @@ export const ApiLimitedDtoArray = <T>(
     ApiDtoArray(classRef, { ...options, maxItems } as ApiPropertyOptions),
     // After `ApiDtoArray`: the last `@Type` on a property is the one that counts.
     limitedType(classRef, maxItems),
+    IsObject({ each: true }),
   )
 
 /** The optional form of {@link ApiLimitedDtoArray}. */
@@ -46,4 +48,5 @@ export const ApiOptionalLimitedDtoArray = <T>(
       maxItems,
     } as ApiPropertyOptions),
     limitedType(classRef, maxItems),
+    IsObject({ each: true }),
   )
