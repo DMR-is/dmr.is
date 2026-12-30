@@ -15,10 +15,9 @@ export const stripKennitalaDash = (value: unknown): unknown =>
 
 /**
  * Whether a value is a checksum-valid kennitala, dashed or not. The payload
- * rules refuse an employee `identifier` that passes it: the identifier is shown
- * to reviewers and is the employer's own handle, never a national id. A plain
- * 10-digit handle that happens to pass the checksum is refused too; that rare
- * false match is the price of not publishing a real one.
+ * rules refuse an employee `identifier` that passes it: the identifier is the
+ * employer's own handle, never a national id. A plain 10-digit handle that
+ * happens to pass the checksum is refused too.
  */
 export const isKennitalaLike = (value: unknown): boolean => {
   const digits = stripKennitalaDash(value)

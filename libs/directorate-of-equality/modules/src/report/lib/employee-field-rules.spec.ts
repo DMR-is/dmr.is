@@ -2,7 +2,10 @@ import { isValid } from 'kennitala'
 
 import { ParsedEmployeeDto } from '../../report-excel/dto/parsed-report.dto'
 import { GenderEnum } from '../models/report.enums'
-import { collectEmployeeFieldIssues } from './employee-field-rules'
+import {
+  collectEmployeeFieldIssues,
+  MAX_EMPLOYEE_ORDINAL,
+} from './employee-field-rules'
 import { PayloadIssueBag } from './parsed-payload-issues'
 
 const TODAY = '2026-09-25'
@@ -49,11 +52,18 @@ describe('collectEmployeeFieldIssues', () => {
     expect(issuesFor(employee())).toEqual([])
   })
 
-  it.each([0, -3, 1.5])('refuses ordinal %p', (ordinal) => {
-    expect(issuesFor(employee({ ordinal }))).toEqual([
-      expect.stringContaining('raðnúmer verður að vera heil tala'),
-    ])
+  it('accepts the highest ordinal', () => {
+    expect(issuesFor(employee({ ordinal: MAX_EMPLOYEE_ORDINAL }))).toEqual([])
   })
+
+  it.each([0, -3, 1.5, MAX_EMPLOYEE_ORDINAL + 1])(
+    'refuses ordinal %p',
+    (ordinal) => {
+      expect(issuesFor(employee({ ordinal }))).toEqual([
+        expect.stringContaining('raðnúmer verður að vera heil tala'),
+      ])
+    },
+  )
 
   it.each([PERSON_KT, `${PERSON_KT.slice(0, 6)}-${PERSON_KT.slice(6)}`])(
     'refuses the kennitala %p as identifier',
