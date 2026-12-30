@@ -1,4 +1,4 @@
-import { ArrayMinSize, IsInt } from 'class-validator'
+import { ArrayMaxSize, ArrayMinSize, IsInt } from 'class-validator'
 
 import {
   ApiArray,
@@ -7,7 +7,9 @@ import {
   ApiString,
 } from '@dmr.is/decorators'
 
+import { MAX_OUTLIER_GROUPS, MAX_OUTLIER_TEXT_LENGTH } from '../../constants'
 import { TrimString } from '../../report/lib/trim-string'
+import { MAX_TITLE_LENGTH } from '../../report-excel/workbook.schema'
 
 /**
  * One outlier group in the edit payload. The applicant supplies the shared
@@ -18,24 +20,25 @@ import { TrimString } from '../../report/lib/trim-string'
  */
 export class EditOutlierGroupDto {
   @ApiOptionalString({
+    maxLength: MAX_TITLE_LENGTH,
     description:
       'Applicant-supplied label for the group. Not required to be unique. When omitted (the implicit single-group case) the server assigns a default name.',
   })
   name?: string
 
-  @ApiString({ minLength: 1 })
+  @ApiString({ minLength: 1, maxLength: MAX_OUTLIER_TEXT_LENGTH })
   @TrimString()
   reason!: string
 
-  @ApiString({ minLength: 1 })
+  @ApiString({ minLength: 1, maxLength: MAX_OUTLIER_TEXT_LENGTH })
   @TrimString()
   action!: string
 
-  @ApiString({ minLength: 1 })
+  @ApiString({ minLength: 1, maxLength: MAX_TITLE_LENGTH })
   @TrimString()
   signatureName!: string
 
-  @ApiString({ minLength: 1 })
+  @ApiString({ minLength: 1, maxLength: MAX_TITLE_LENGTH })
   @TrimString()
   signatureRole!: string
 
@@ -71,9 +74,11 @@ export class EditOutlierGroupDto {
  */
 export class EditOutliersDto {
   @ApiDtoArray(EditOutlierGroupDto, {
+    maxItems: MAX_OUTLIER_GROUPS,
     description:
       'Outlier groups for the report. The union of their employee ordinals must cover every detected outlier exactly once.',
   })
   @ArrayMinSize(1)
+  @ArrayMaxSize(MAX_OUTLIER_GROUPS)
   groups!: EditOutlierGroupDto[]
 }

@@ -13,6 +13,7 @@ import {
   ApiString,
 } from '@dmr.is/decorators'
 
+import { MAX_OUTLIER_GROUPS } from '../../constants'
 import { TrimString } from '../../report/lib/trim-string'
 import {
   GenderEnum,
@@ -149,6 +150,9 @@ export class SubmitSalaryReportDto {
   })
   outliersPostponed?: boolean
 
-  @ApiOptionalDtoArray(CreateReportOutlierGroupDto)
+  @ApiOptionalDtoArray(CreateReportOutlierGroupDto, {
+    maxItems: MAX_OUTLIER_GROUPS,
+  })
+  @ArrayMaxSize(MAX_OUTLIER_GROUPS)
   outlierGroups?: CreateReportOutlierGroupDto[]
 }

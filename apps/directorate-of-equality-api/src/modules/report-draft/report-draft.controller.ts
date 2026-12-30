@@ -180,8 +180,9 @@ export class ReportDraftController {
     operationId: 'deleteApplicationReportDraft',
     status: HttpStatus.NO_CONTENT,
     include404: true,
+    include409: true,
     description:
-      'Permanently deletes a DRAFT report and all data under it (employees, criteria tree, assignments, outlier groups). Hard delete — nothing is retained. 404 if the draft is not owned by the company or has already been submitted (submitted reports are withdrawn via DELETE /application/reports/:providerId instead).',
+      'Permanently deletes a DRAFT report and all data under it (employees, criteria tree, assignments, outlier groups). Hard delete — nothing is retained. 404 if the draft is not owned by the company or has already been submitted (submitted reports are withdrawn via DELETE /application/reports/:providerId instead). 409 if the draft was submitted while the request waited for another write to it.',
   })
   async deleteDraft(
     @Param('providerId') providerId: string,
@@ -202,9 +203,10 @@ export class ReportDraftController {
     operationId: 'submitApplicationReportDraft',
     status: 201,
     include404: true,
+    include409: true,
     type: CreateReportResponseDto,
     description:
-      "Finalises a DRAFT (DRAFT → SUBMITTED, or POSTPONED when a salary report's outliers are acknowledged but not yet explained). Freezes derived scores + the result snapshot, creates the company_report snapshot from the payload (parent + subsidiaries), and makes the report visible to reviewers. For salary reports, `equalityReportId` must reference an APPROVED equality report if it is sent at all; omit it and the server resolves the company's current coverage — which is the only option when that coverage is a legacy certificate, since it has no report row to name. A 404 means nothing covers the company and it is not a municipality — municipalities may file without coverage.",
+      "Finalises a DRAFT (DRAFT → SUBMITTED, or POSTPONED when a salary report's outliers are acknowledged but not yet explained). Freezes derived scores + the result snapshot, creates the company_report snapshot from the payload (parent + subsidiaries), and makes the report visible to reviewers. For salary reports, `equalityReportId` must reference an APPROVED equality report if it is sent at all; omit it and the server resolves the company's current coverage — which is the only option when that coverage is a legacy certificate, since it has no report row to name. A 404 means nothing covers the company and it is not a municipality — municipalities may file without coverage. 409 if the draft was submitted while the request waited for another write to it.",
   })
   async submitDraft(
     @Param('providerId') providerId: string,
@@ -225,9 +227,10 @@ export class ReportDraftController {
   @DoeResponse({
     operationId: 'importApplicationReportDraftWorkbook',
     include404: true,
+    include409: true,
     type: DraftDetailDto,
     description:
-      "Bulk-populates a SALARY draft from an uploaded workbook. Presign + upload via POST /application/reports/excel/presign, then pass the object { key } here. REPLACE semantics — the draft's existing scoring content is cleared and replaced by the workbook (scores stay NULL until submit). Returns the refreshed draft detail. 400 on an equality draft or a malformed workbook.",
+      "Bulk-populates a SALARY draft from an uploaded workbook. Presign + upload via POST /application/reports/excel/presign, then pass the object { key } here. REPLACE semantics — the draft's existing scoring content is cleared and replaced by the workbook (scores stay NULL until submit). Returns the refreshed draft detail. 400 on an equality draft or a malformed workbook. 409 if the draft was submitted while the request waited for another write to it.",
   })
   async importDraftWorkbook(
     @Param('providerId') providerId: string,
@@ -255,8 +258,9 @@ export class ReportDraftController {
     operationId: 'syncApplicationReportDraft',
     status: HttpStatus.NO_CONTENT,
     include404: true,
+    include409: true,
     description:
-      "Applies a batch of create/update/remove commands to the draft's content (criteria tree, roles, employees, outlier groups) in one atomic transaction — the single write path for the portal, flushed once per screen navigate. Ids are client-minted UUIDs, so a command may reference a sibling created in the same batch; a repeated CREATE is an idempotent upsert. Omitted collections are untouched; an empty array is a no-op. At most 1000 employee commands per call. 204 on success (the portal refetches the affected reads); 404 if the draft is not owned or already submitted (also if a REMOVE names a step that is already gone, so a batch is not safe to re-send blindly); 400/409 on a malformed or referentially-inconsistent batch (the whole batch rolls back).\n\nREMOVING A STEP DOES NOT DISCARD THE CLASSIFICATIONS STANDING ON IT. Once every command in the batch has been applied, each role/employee assignment whose step no longer exists is moved to the nearest surviving step of the SAME sub-criterion: taking `o` as the order that step held before the batch, the surviving step with the greatest order ≤ `o`, else the smallest order > `o`. Prefer-lower is deliberate — shrinking a scale removes from the top, so a role on the old top step lands on the new top step at full marks rather than dropping to the first step and its minimum score. The surviving step is identified by id, not by order, so a batch that also renumbers a survivor resolves on one scale rather than two; when the batch replaced a sub-criterion's steps wholesale (all removed, a fresh set created) there is no pre-batch step left to name and the orders of the new set decide, under the same prefer-lower rule. Three exceptions: if the sub-criterion is left with no steps at all the assignment is simply dropped, without error; if the SUB-CRITERION ITSELF is REMOVEd its assignments are dropped outright, with no move; and if the same batch also sends `stepIds` for that role or employee, the explicit value wins and nothing is moved for it. The rule is deterministic and idempotent — an assignment already resolved for a sub-criterion is never moved again.",
+      "Applies a batch of create/update/remove commands to the draft's content (criteria tree, roles, employees, outlier groups) in one atomic transaction — the single write path for the portal, flushed once per screen navigate. Ids are client-minted UUIDs, so a command may reference a sibling created in the same batch; a repeated CREATE is an idempotent upsert. Omitted collections are untouched; an empty array is a no-op. At most 1000 employee commands per call; the other lists have their own maximum. A batch that takes the draft over the workbook's limits (sub-criteria, steps, roles, employees), 20 criteria or 1000 outlier groups is a 400. 204 on success (the portal refetches the affected reads); 404 if the draft is not owned or already submitted (also if a REMOVE names a step that is already gone, so a batch is not safe to re-send blindly); 400/409 on a malformed or referentially-inconsistent batch (the whole batch rolls back); 409 also if the draft was submitted while the batch waited for another write to it.\n\nREMOVING A STEP DOES NOT DISCARD THE CLASSIFICATIONS STANDING ON IT. Once every command in the batch has been applied, each role/employee assignment whose step no longer exists is moved to the nearest surviving step of the SAME sub-criterion: taking `o` as the order that step held before the batch, the surviving step with the greatest order ≤ `o`, else the smallest order > `o`. Prefer-lower is deliberate — shrinking a scale removes from the top, so a role on the old top step lands on the new top step at full marks rather than dropping to the first step and its minimum score. The surviving step is identified by id, not by order, so a batch that also renumbers a survivor resolves on one scale rather than two; when the batch replaced a sub-criterion's steps wholesale (all removed, a fresh set created) there is no pre-batch step left to name and the orders of the new set decide, under the same prefer-lower rule. Three exceptions: if the sub-criterion is left with no steps at all the assignment is simply dropped, without error; if the SUB-CRITERION ITSELF is REMOVEd its assignments are dropped outright, with no move; and if the same batch also sends `stepIds` for that role or employee, the explicit value wins and nothing is moved for it. The rule is deterministic and idempotent — an assignment already resolved for a sub-criterion is never moved again.",
   })
   async syncDraft(
     @Param('providerId') providerId: string,
@@ -396,7 +400,7 @@ export class ReportDraftController {
     include404: true,
     type: GetDraftCriteriaTreeResponseDto,
     description:
-      "The draft's complete criteria tree in one payload: every criterion, its sub-criteria, and each sub-criterion's scoring steps. Collapses the 1 + N + M fan-out over GET …/draft/criteria, …/criteria/:criterionId/sub-criteria and …/sub-criteria/:subCriterionId/steps. Unpaginated — the tree is capped by the workbook limits (5 criteria, 200 sub-criteria, 8 steps each). Criteria and sub-criteria come back in creation order, steps by `order` ascending; `subCriteria` and `steps` are empty arrays when nothing is defined yet.",
+      "The draft's complete criteria tree in one payload: every criterion, its sub-criteria, and each sub-criterion's scoring steps. Collapses the 1 + N + M fan-out over GET …/draft/criteria, …/criteria/:criterionId/sub-criteria and …/sub-criteria/:subCriterionId/steps. Unpaginated — the tree is capped (20 criteria, 200 sub-criteria, 8 steps each). Criteria and sub-criteria come back in creation order, steps by `order` ascending; `subCriteria` and `steps` are empty arrays when nothing is defined yet.",
   })
   async getCriteriaTree(
     @Param('providerId') providerId: string,

@@ -16,7 +16,6 @@ import {
 } from '@dmr.is/utils-server/serverUtils'
 
 import { CompanyDto } from '../../company/dto/company.dto'
-import { GenderEnum } from '../../report/models/report.enums'
 import { ReportModel } from '../../report/models/report.model'
 import { ReportEmployeeModel } from '../../report-employee/models/report-employee.model'
 import { ReportEmployeeOutlierModel } from '../../report-employee/models/report-employee-outlier.model'
@@ -225,66 +224,68 @@ export class ReportDraftEmployeeService implements IReportDraftEmployeeService {
   }
 
   /**
-   * Upserts an employee from a sync CREATE command. `id` is the client-minted
-   * PK (a repeated CREATE updates in place rather than duplicating) and
-   * `ordinal` is assigned by the caller. `score` stays NULL — derived at submit.
+   * Upserts employees from sync CREATE commands. Each `id` is the client-minted
+   * PK: a repeated CREATE updates the row in place, keeping its ordinal, rather
+   * than duplicating it. `score` stays NULL — derived at submit.
    */
-  async createEmployee(
+  async createEmployees(
     report: ReportModel,
-    id: string,
-    data: EmployeeChangeDataDto,
-    ordinal: number,
+    commands: { id: string; data: EmployeeChangeDataDto }[],
+    lastOrdinal: number,
   ): Promise<void> {
-    for (const key of EMPLOYEE_REQUIRED_KEYS) {
-      if (data[key] === undefined || data[key] === null) {
-        throw new BadRequestException(`Employee CREATE requires "${key}"`)
+    for (const { data } of commands) {
+      for (const key of EMPLOYEE_REQUIRED_KEYS) {
+        if (data[key] === undefined || data[key] === null) {
+          throw new BadRequestException(`Employee CREATE requires "${key}"`)
+        }
       }
     }
-    await this.assertRoleInReport(
+    await this.assertRolesInReport(
       report.id,
-      data.reportEmployeeRoleId as string,
+      commands.map(({ data }) => data.reportEmployeeRoleId as string),
     )
 
-    const existing = await this.employeeModel.findByPk(id)
-    if (existing) {
-      if (existing.reportId !== report.id) {
-        throw new BadRequestException(
-          `Employee "${id}" belongs to a different report`,
-        )
-      }
-      // Idempotent retry: update the row's columns in place (keep its ordinal).
-      await existing.update(this.buildColumnPatch(data))
-      return
+    const existingRows = await this.employeeModel.findAll({
+      where: { id: commands.map(({ id }) => id) },
+    })
+    const existingById = new Map(existingRows.map((row) => [row.id, row]))
+    const foreign = existingRows.find((row) => row.reportId !== report.id)
+    if (foreign) {
+      throw new BadRequestException(
+        `Employee "${foreign.id}" belongs to a different report`,
+      )
     }
 
-    // The required columns are guaranteed present by the guard above; the casts
-    // narrow away the `undefined` the optional change-data DTO carries.
-    const row = this.employeeModel.build({
-      id,
-      reportId: report.id,
-      ordinal,
-      score: null,
-      reportEmployeeRoleId: data.reportEmployeeRoleId as string,
-      gender: data.gender as GenderEnum,
-      field: data.field ?? null,
-      department: data.department ?? null,
-      startDate: data.startDate as string,
-      paidHours: data.paidHours as number,
-      baseSalary: data.baseSalary as number,
-      additionalFixedOvertime: data.additionalFixedOvertime ?? null,
-      additionalFixedCarAllowance: data.additionalFixedCarAllowance ?? null,
-      additionalFixedOther: data.additionalFixedOther ?? null,
-      bonusOccasionalOvertime: data.bonusOccasionalOvertime ?? null,
-      bonusOccasionalCarAllowance: data.bonusOccasionalCarAllowance ?? null,
-      bonusOther: data.bonusOther ?? null,
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    } as any)
-    await row.save()
+    const newRows = new Map<string, Record<string, unknown>>()
+    for (const [index, { id, data }] of commands.entries()) {
+      const patch = this.buildColumnPatch(data)
+      const existing = existingById.get(id)
+      const pending = newRows.get(id)
+      if (existing) {
+        await existing.update(patch)
+      } else if (pending) {
+        Object.assign(pending, patch)
+      } else {
+        newRows.set(id, {
+          id,
+          reportId: report.id,
+          ordinal: lastOrdinal + index + 1,
+          score: null,
+          ...patch,
+        })
+      }
+    }
+    if (newRows.size > 0) {
+      await this.employeeModel.bulkCreate(
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        [...newRows.values()] as any,
+      )
+    }
 
-    this.logger.info(`Synced draft employee "${id}" (create)`, {
-      context: LOGGING_CONTEXT,
-      reportId: report.id,
-    })
+    this.logger.info(
+      `Synced ${commands.length} draft employee(s) (create, ${newRows.size} new)`,
+      { context: LOGGING_CONTEXT, reportId: report.id },
+    )
   }
 
   /** Patches an employee from a sync UPDATE command (PATCH semantics). */
@@ -296,7 +297,7 @@ export class ReportDraftEmployeeService implements IReportDraftEmployeeService {
     const row = await this.findOwnedEmployee(report.id, id)
 
     if (data.reportEmployeeRoleId !== undefined) {
-      await this.assertRoleInReport(report.id, data.reportEmployeeRoleId)
+      await this.assertRolesInReport(report.id, [data.reportEmployeeRoleId])
     }
 
     const patch = this.buildColumnPatch(data)
@@ -345,18 +346,21 @@ export class ReportDraftEmployeeService implements IReportDraftEmployeeService {
     return row
   }
 
-  /** Rejects a role id that does not belong to the report (400). */
-  private async assertRoleInReport(
+  /** Rejects role ids that do not belong to the report (400). */
+  private async assertRolesInReport(
     reportId: string,
-    roleId: string,
+    roleIds: string[],
   ): Promise<void> {
-    const role = await this.roleModel.findOne({
-      where: { id: roleId, reportId },
+    const unique = [...new Set(roleIds)]
+    const roles = await this.roleModel.findAll({
+      where: { id: unique, reportId },
       attributes: ['id'],
     })
-    if (!role) {
+    const found = new Set(roles.map((role) => role.id))
+    const missing = unique.find((id) => !found.has(id?.toLowerCase()))
+    if (missing !== undefined) {
       throw new BadRequestException(
-        `Role "${roleId}" does not belong to this report`,
+        `Role "${missing}" does not belong to this report`,
       )
     }
   }

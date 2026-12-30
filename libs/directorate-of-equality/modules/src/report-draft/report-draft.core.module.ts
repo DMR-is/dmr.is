@@ -30,6 +30,8 @@ import { ReportDraftService } from './draft/report-draft.service'
 import { IReportDraftService } from './draft/report-draft.service.interface'
 import { ReportDraftEmployeeService } from './employee/report-draft-employee.service'
 import { IReportDraftEmployeeService } from './employee/report-draft-employee.service.interface'
+import { ReportDraftLimitsService } from './limits/report-draft-limits.service'
+import { IReportDraftLimitsService } from './limits/report-draft-limits.service.interface'
 import { ReportDraftOutlierGroupService } from './outlier-group/report-draft-outlier-group.service'
 import { IReportDraftOutlierGroupService } from './outlier-group/report-draft-outlier-group.service.interface'
 import { ReportDraftRoleService } from './role/report-draft-role.service'
@@ -113,6 +115,10 @@ import { IReportDraftSyncService } from './sync/report-draft-sync.service.interf
     {
       provide: IReportDraftSeedService,
       useClass: ReportDraftSeedService,
+    },
+    {
+      provide: IReportDraftLimitsService,
+      useClass: ReportDraftLimitsService,
     },
     {
       provide: IReportDraftSyncService,

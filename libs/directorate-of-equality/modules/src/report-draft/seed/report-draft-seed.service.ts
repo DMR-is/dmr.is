@@ -95,7 +95,9 @@ export class ReportDraftSeedService implements IReportDraftSeedService {
 
     // Replace: clear the draft's current scoring content, then persist the
     // workbook. Scores stay NULL — derived on read, frozen at submit. Atomic
-    // under the CLS request transaction.
+    // under the CLS request transaction, and locked so that no sync writes to
+    // the draft in the meantime.
+    await this.reportDraftService.lockOwnedDraft(providerId, company)
     await this.reportDraftService.clearDraftChildren(report.id)
     const nullScores = parsed.employees.map(() => null)
     await this.contentService.persistParsedChildren(

@@ -1,5 +1,8 @@
+import { ArrayMaxSize } from 'class-validator'
+
 import { ApiOptionalDtoArray } from '@dmr.is/decorators'
 
+import { MAX_STEP_COMMANDS, MAX_SYNC_COMMANDS } from '../../limits/draft-limits'
 import { ChangeCriterionDto } from './change-criterion.dto'
 import { ChangeEmployeeDto } from './change-employee.dto'
 import { ChangeOutlierGroupDto } from './change-outlier-group.dto'
@@ -19,21 +22,27 @@ import { ChangeSubCriterionDto } from './change-sub-criterion.dto'
  * membership and group removals. Any failure rolls the whole batch back.
  */
 export class SyncDraftDto {
-  @ApiOptionalDtoArray(ChangeCriterionDto)
+  @ApiOptionalDtoArray(ChangeCriterionDto, { maxItems: MAX_SYNC_COMMANDS })
+  @ArrayMaxSize(MAX_SYNC_COMMANDS)
   criteria?: ChangeCriterionDto[]
 
-  @ApiOptionalDtoArray(ChangeSubCriterionDto)
+  @ApiOptionalDtoArray(ChangeSubCriterionDto, { maxItems: MAX_SYNC_COMMANDS })
+  @ArrayMaxSize(MAX_SYNC_COMMANDS)
   subCriteria?: ChangeSubCriterionDto[]
 
-  @ApiOptionalDtoArray(ChangeStepDto)
+  @ApiOptionalDtoArray(ChangeStepDto, { maxItems: MAX_STEP_COMMANDS })
+  @ArrayMaxSize(MAX_STEP_COMMANDS)
   steps?: ChangeStepDto[]
 
-  @ApiOptionalDtoArray(ChangeRoleDto)
+  @ApiOptionalDtoArray(ChangeRoleDto, { maxItems: MAX_SYNC_COMMANDS })
+  @ArrayMaxSize(MAX_SYNC_COMMANDS)
   roles?: ChangeRoleDto[]
 
-  @ApiOptionalDtoArray(ChangeEmployeeDto)
+  @ApiOptionalDtoArray(ChangeEmployeeDto, { maxItems: MAX_SYNC_COMMANDS })
+  @ArrayMaxSize(MAX_SYNC_COMMANDS)
   employees?: ChangeEmployeeDto[]
 
-  @ApiOptionalDtoArray(ChangeOutlierGroupDto)
+  @ApiOptionalDtoArray(ChangeOutlierGroupDto, { maxItems: MAX_SYNC_COMMANDS })
+  @ArrayMaxSize(MAX_SYNC_COMMANDS)
   outlierGroups?: ChangeOutlierGroupDto[]
 }

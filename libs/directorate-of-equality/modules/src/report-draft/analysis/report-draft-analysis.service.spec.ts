@@ -18,6 +18,7 @@ import { ReportSubCriterionModel } from '../../report-criterion/models/report-su
 import { ReportSubCriterionStepModel } from '../../report-criterion/models/report-sub-criterion-step.model'
 import { ReportEmployeeModel } from '../../report-employee/models/report-employee.model'
 import { ReportEmployeePersonalCriterionStepModel } from '../../report-employee/models/report-employee-personal-criterion-step.model'
+import { ReportEmployeeRoleModel } from '../../report-employee/models/report-employee-role.model'
 import { ReportEmployeeRoleCriterionStepModel } from '../../report-employee/models/report-employee-role-criterion-step.model'
 import { IReportDraftService } from '../draft/report-draft.service.interface'
 import {
@@ -62,30 +63,23 @@ describe('deriveEmployeeScores', () => {
       new Map([['role-1', ['step-1', 'step-2']]]),
       // step-2 is shared (role + personal) → counted once; step-3 personal only.
       new Map([['emp-1', ['step-2', 'step-3']]]),
+      new Map(),
     )
 
     // 2 + 3 + 5 = 10 (step-2 not double-counted).
     expect(scored.score).toBe(10)
   })
 
-  // Starf rides along with the score so `analyzeDraft` can denormalise it onto
-  // each outlier row. Reading it off the eager-loaded `role` association is the
-  // whole mechanism, so it is asserted rather than assumed.
-  it('carries the loaded role title through, and nulls it when absent', async () => {
-    const [withRole] = deriveEmployeeScores(
-      [{ ...employee, role: { title: 'Sérfræðingur' } }],
+  it('names the role of each employee, and nulls it when the role is missing', () => {
+    const [withRole, withoutRole] = deriveEmployeeScores(
+      [employee, { ...employee, reportEmployeeRoleId: 'ghost' }],
       stepScoreById,
       new Map(),
       new Map(),
+      new Map([['role-1', 'Sérfræðingur']]),
     )
-    expect(withRole.roleTitle).toBe('Sérfræðingur')
 
-    const [withoutRole] = deriveEmployeeScores(
-      [employee],
-      stepScoreById,
-      new Map(),
-      new Map(),
-    )
+    expect(withRole.roleTitle).toBe('Sérfræðingur')
     expect(withoutRole.roleTitle).toBeNull()
   })
 
@@ -95,12 +89,14 @@ describe('deriveEmployeeScores', () => {
       stepScoreById,
       new Map([['role-1', ['step-1', 'ghost']]]),
       new Map(),
+      new Map(),
     )
     expect(roleOnly.score).toBe(2)
 
     const [none] = deriveEmployeeScores(
       [employee],
       stepScoreById,
+      new Map(),
       new Map(),
       new Map(),
     )
@@ -111,11 +107,12 @@ describe('deriveEmployeeScores', () => {
 describe('ReportDraftAnalysisService', () => {
   let service: ReportDraftAnalysisService
   let findOwnedDraft: jest.Mock
-  let employeeModel: { findAll: jest.Mock }
+  let employeeModel: { findAll: jest.Mock; update: jest.Mock }
   let criterionModel: { findAll: jest.Mock }
   let subCriterionModel: { findAll: jest.Mock }
   let stepModel: { findAll: jest.Mock }
   let roleStepModel: { findAll: jest.Mock }
+  let roleModel: { findAll: jest.Mock }
 
   beforeEach(async () => {
     findOwnedDraft = jest.fn()
@@ -126,11 +123,15 @@ describe('ReportDraftAnalysisService', () => {
 
     // Addressable per-model mocks, so a test can populate the draft's scoring
     // graph. `noopModel` is shared by every model that stays empty.
-    employeeModel = { findAll: jest.fn().mockResolvedValue([]) }
+    employeeModel = {
+      findAll: jest.fn().mockResolvedValue([]),
+      update: jest.fn(),
+    }
     criterionModel = { findAll: jest.fn().mockResolvedValue([]) }
     subCriterionModel = { findAll: jest.fn().mockResolvedValue([]) }
     stepModel = { findAll: jest.fn().mockResolvedValue([]) }
     roleStepModel = { findAll: jest.fn().mockResolvedValue([]) }
+    roleModel = { findAll: jest.fn().mockResolvedValue([]) }
 
     const module = await Test.createTestingModule({
       providers: [
@@ -172,6 +173,10 @@ describe('ReportDraftAnalysisService', () => {
           provide: getModelToken(ReportEmployeePersonalCriterionStepModel),
           useValue: noopModel,
         },
+        {
+          provide: getModelToken(ReportEmployeeRoleModel),
+          useValue: roleModel,
+        },
       ],
     }).compile()
 
@@ -181,8 +186,7 @@ describe('ReportDraftAnalysisService', () => {
   /**
    * Populates the draft's scoring graph: two roles carrying different steps
    * (Manager 20 stig, Clerk 10 stig, matching `salary-analysis.spec.ts`) and the
-   * eight employees scored against them, each with its `role` association
-   * loaded the way the service's `include` loads it.
+   * eight employees scored against them.
    */
   function givenScoringGraph(): void {
     employeeModel.findAll.mockResolvedValue(
@@ -191,13 +195,16 @@ describe('ReportDraftAnalysisService', () => {
         ordinal: e.ordinal,
         gender: e.gender,
         reportEmployeeRoleId: `role-${e.role}`,
-        role: { id: `role-${e.role}`, title: e.role },
         paidHours: PAID_HOURS,
         baseSalary: e.baseSalary,
         additionalSalary: 0,
         bonusSalary: null,
       })),
     )
+    roleModel.findAll.mockResolvedValue([
+      { id: 'role-Manager', title: 'Manager' },
+      { id: 'role-Clerk', title: 'Clerk' },
+    ])
     criterionModel.findAll.mockResolvedValue([{ id: 'crit-1' }])
     subCriterionModel.findAll.mockResolvedValue([{ id: 'sub-1' }])
     stepModel.findAll.mockResolvedValue([
@@ -266,25 +273,15 @@ describe('ReportDraftAnalysisService', () => {
     }
   })
 
-  // The mechanism behind the test above: without the eager-loaded association
-  // every `roleTitle` silently degrades to null, and no numeric assertion
-  // anywhere would notice.
-  it('eager-loads the role association when reading the draft employees', async () => {
-    findOwnedDraft.mockResolvedValueOnce({
-      id: 'report-1',
-      type: ReportTypeEnum.SALARY,
-    })
+  it('saves each score once for all the employees that share it', async () => {
     givenScoringGraph()
 
-    await service.analyzeDraft(PROVIDER_ID, COMPANY)
+    await service.persistScores('report-1')
 
-    expect(employeeModel.findAll).toHaveBeenCalledWith(
-      expect.objectContaining({
-        include: expect.arrayContaining([
-          expect.objectContaining({ as: 'role' }),
-        ]),
-      }),
-    )
+    expect(employeeModel.update.mock.calls).toEqual([
+      [{ score: 20 }, { where: { id: ['emp-1', 'emp-2', 'emp-5', 'emp-6'] } }],
+      [{ score: 10 }, { where: { id: ['emp-3', 'emp-4', 'emp-7', 'emp-8'] } }],
+    ])
   })
 
   // The "always return the shape" contract, on the emptiest possible draft.

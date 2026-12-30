@@ -62,6 +62,14 @@ export interface IReportDraftService {
    * services (roles, employees, …) share.
    */
   findOwnedDraft(providerId: string, company: CompanyDto): Promise<ReportModel>
+
+  /**
+   * `findOwnedDraft`, holding a row lock until the request's transaction ends.
+   * For writes that must not overlap: sync, workbook import, submit and
+   * delete. Throws
+   * Conflict when the draft was submitted while this waited for the lock.
+   */
+  lockOwnedDraft(providerId: string, company: CompanyDto): Promise<ReportModel>
 }
 
 export const IReportDraftService = Symbol('IReportDraftService')

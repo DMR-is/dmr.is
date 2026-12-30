@@ -1,4 +1,4 @@
-import { IsEmail, Min } from 'class-validator'
+import { ArrayMaxSize, IsEmail, Min } from 'class-validator'
 
 import {
   ApiBoolean,
@@ -11,6 +11,7 @@ import {
   ApiString,
 } from '@dmr.is/decorators'
 
+import { MAX_OUTLIER_GROUPS } from '../../constants'
 import { TrimString } from '../../report/lib/trim-string'
 import {
   GenderEnum,
@@ -100,6 +101,9 @@ export class AdminSalaryReportDto {
   @ApiOptionalBoolean()
   postponed?: boolean
 
-  @ApiOptionalDtoArray(CreateReportOutlierGroupDto)
+  @ApiOptionalDtoArray(CreateReportOutlierGroupDto, {
+    maxItems: MAX_OUTLIER_GROUPS,
+  })
+  @ArrayMaxSize(MAX_OUTLIER_GROUPS)
   outlierGroups?: CreateReportOutlierGroupDto[]
 }

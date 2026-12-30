@@ -39,7 +39,8 @@ const MAX_MERGED_CELLS = 200_000
 const MAX_NAMED_CELLS = 1_000_000
 
 /**
- * Longest text an importer accepts from one cell. The longest text in the salary
+ * Longest text an importer accepts from one cell, and draft sync in one
+ * description. The longest text in the salary
  * report template is 733 characters.
  *
  * Longer text is cut to this length and {@link CUT_TEXT_MARKER} is added, so an

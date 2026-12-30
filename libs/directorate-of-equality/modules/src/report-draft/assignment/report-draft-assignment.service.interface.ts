@@ -58,10 +58,10 @@ export interface IReportDraftAssignmentService {
     employeeId: string,
   ): Promise<DraftAssignmentDto>
 
+  /** Replaces the personal steps of each employee in the map (id → step ids). */
   setEmployeeSteps(
     report: ReportModel,
-    employeeId: string,
-    stepIds: string[],
+    stepIdsByEmployee: Map<string, string[]>,
   ): Promise<void>
 
   /**

@@ -1,4 +1,4 @@
-import { IsUUID } from 'class-validator'
+import { ArrayMaxSize, IsUUID } from 'class-validator'
 
 import {
   ApiEnum,
@@ -8,6 +8,10 @@ import {
   ApiOptionalUUID,
 } from '@dmr.is/decorators'
 
+import {
+  MAX_TITLE_LENGTH,
+  MAX_TOTAL_SUB_CRITERIA,
+} from '../../../report-excel/workbook.schema'
 import { SyncMethodEnum } from '../sync-method.enum'
 
 /**
@@ -16,14 +20,20 @@ import { SyncMethodEnum } from '../sync-method.enum'
  * present, REPLACES the role's full step-assignment set (empty array clears).
  */
 export class RoleChangeDataDto {
-  @ApiOptionalString({ minLength: 1, description: 'Role/job title.' })
+  @ApiOptionalString({
+    minLength: 1,
+    maxLength: MAX_TITLE_LENGTH,
+    description: 'Role/job title.',
+  })
   title?: string
 
   @ApiOptionalArray({
     type: [String],
+    maxItems: MAX_TOTAL_SUB_CRITERIA,
     description:
       'Full set of step ids assigned to this role (replace-all). Every id must be a step on the same draft.',
   })
+  @ArrayMaxSize(MAX_TOTAL_SUB_CRITERIA)
   @IsUUID(undefined, { each: true })
   stepIds?: string[]
 }

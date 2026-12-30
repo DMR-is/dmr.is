@@ -155,3 +155,11 @@ export const DEFAULT_OUTLIER_GROUP_NAME = 'Sjálfgefinn hópur'
  * remedy cap and the validity term cannot drift apart.
  */
 export const REPORT_VALIDITY_YEARS = 3
+
+/**
+ * Outlier groups on one report, and the length of a group's reason and planned
+ * action. Every route that takes groups applies these. The workbook has no
+ * groups, so there is no counterpart in `workbook.schema.ts`.
+ */
+export const MAX_OUTLIER_GROUPS = 1000
+export const MAX_OUTLIER_TEXT_LENGTH = 10_000

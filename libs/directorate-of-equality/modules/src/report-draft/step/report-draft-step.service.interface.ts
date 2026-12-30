@@ -17,11 +17,10 @@ export interface IReportDraftStepService {
     subCriterionId: string,
   ): Promise<ReportSubCriterionStepDto[]>
 
-  /** Upsert a scoring step from a sync CREATE command (client-minted id). */
-  createStep(
+  /** Upsert scoring steps from a batch's sync CREATE commands (client-minted ids). */
+  createSteps(
     report: ReportModel,
-    id: string,
-    data: StepChangeDataDto,
+    commands: { id: string; data: StepChangeDataDto }[],
   ): Promise<void>
 
   /** Patch a scoring step from a sync UPDATE command. */

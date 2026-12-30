@@ -122,26 +122,41 @@ export class ReportDraftAssignmentService
 
   async setEmployeeSteps(
     report: ReportModel,
-    employeeId: string,
-    stepIds: string[],
+    stepIdsByEmployee: Map<string, string[]>,
   ): Promise<void> {
-    await this.assertEmployeeInReport(report.id, employeeId)
-    const resolvedStepIds = await this.assertStepsInReport(report.id, stepIds)
+    const employeeIds = [...stepIdsByEmployee.keys()]
+    const found = new Set(
+      (
+        await this.employeeModel.findAll({
+          where: { id: employeeIds, reportId: report.id },
+          attributes: ['id'],
+        })
+      ).map((employee) => employee.id),
+    )
+    const missing = employeeIds.find((id) => !found.has(id))
+    if (missing) {
+      throw new NotFoundException(`Employee "${missing}" not found`)
+    }
+    await this.assertStepsInReport(
+      report.id,
+      [...stepIdsByEmployee.values()].flat(),
+    )
 
     await this.personalStepModel.destroy({
-      where: { reportEmployeeId: employeeId },
+      where: { reportEmployeeId: employeeIds },
     })
-    if (resolvedStepIds.length > 0) {
-      await this.personalStepModel.bulkCreate(
-        resolvedStepIds.map((stepId) => ({
-          reportEmployeeId: employeeId,
-          reportSubCriterionStepId: stepId,
-        })),
-      )
+    const rows = [...stepIdsByEmployee].flatMap(([employeeId, stepIds]) =>
+      [...new Set(stepIds)].map((stepId) => ({
+        reportEmployeeId: employeeId,
+        reportSubCriterionStepId: stepId,
+      })),
+    )
+    if (rows.length > 0) {
+      await this.personalStepModel.bulkCreate(rows)
     }
 
     this.logger.info(
-      `Set ${resolvedStepIds.length} personal step(s) on employee "${employeeId}"`,
+      `Set ${rows.length} personal step(s) on ${employeeIds.length} employee(s)`,
       { context: LOGGING_CONTEXT, reportId: report.id },
     )
   }

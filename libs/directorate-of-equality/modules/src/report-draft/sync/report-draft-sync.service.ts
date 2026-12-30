@@ -6,11 +6,11 @@ import { CompanyDto } from '../../company/dto/company.dto'
 import {
   AssignmentOwnerEnum,
   IReportDraftAssignmentService,
-  PreBatchAssignment,
 } from '../assignment/report-draft-assignment.service.interface'
 import { IReportDraftCriterionService } from '../criterion/report-draft-criterion.service.interface'
 import { IReportDraftService } from '../draft/report-draft.service.interface'
 import { IReportDraftEmployeeService } from '../employee/report-draft-employee.service.interface'
+import { IReportDraftLimitsService } from '../limits/report-draft-limits.service.interface'
 import { IReportDraftOutlierGroupService } from '../outlier-group/report-draft-outlier-group.service.interface'
 import { IReportDraftRoleService } from '../role/report-draft-role.service.interface'
 import { IReportDraftStepService } from '../step/report-draft-step.service.interface'
@@ -22,9 +22,6 @@ import { IReportDraftSyncService } from './report-draft-sync.service.interface'
 import { SyncMethodEnum } from './sync-method.enum'
 
 const LOGGING_CONTEXT = 'ReportDraftSyncService'
-
-/** Hard cap on employee commands per sync — the client chunks larger sets. */
-const MAX_EMPLOYEE_COMMANDS = 1000
 
 /** A single tagged command, structurally shared by every collection's DTO. */
 interface Command<D> {
@@ -59,6 +56,8 @@ export class ReportDraftSyncService implements IReportDraftSyncService {
     private readonly assignmentService: IReportDraftAssignmentService,
     @Inject(IReportDraftOutlierGroupService)
     private readonly outlierGroupService: IReportDraftOutlierGroupService,
+    @Inject(IReportDraftLimitsService)
+    private readonly limitsService: IReportDraftLimitsService,
   ) {}
 
   /**
@@ -72,7 +71,8 @@ export class ReportDraftSyncService implements IReportDraftSyncService {
    *   6. removals, dependents first (employees → steps → sub → criteria → roles)
    *   7. apply outlier-group membership, then remove groups
    *   8. re-home the assignments orphaned by step removals (step 0's snapshot)
-   *   9. touch the report row so the prune cron sees child-only edits
+   *   9. check that the batch has not taken the draft over its limits
+   *  10. touch the report row so the prune cron sees child-only edits
    * Any failure throws and the CLS transaction rolls the whole batch back.
    * Referential integrity is enforced inline by the appliers (role/group remove
    * refuse to orphan; membership must name an employee and a group of this
@@ -88,7 +88,7 @@ export class ReportDraftSyncService implements IReportDraftSyncService {
    *
    * Sync deliberately does NOT judge membership against the detected-outlier
    * set. Detection is derived from the whole draft and this endpoint is chunked
-   * (`MAX_EMPLOYEE_COMMANDS`), so mid-batch any answer it gave would be about a
+   * (`MAX_SYNC_COMMANDS`), so mid-batch any answer it gave would be about a
    * half-applied population — see `ReportDraftSubmitService.pruneStaleMemberships`,
    * which reconciles at submit, the one point where the draft is complete.
    */
@@ -97,7 +97,9 @@ export class ReportDraftSyncService implements IReportDraftSyncService {
     company: CompanyDto,
     input: SyncDraftDto,
   ): Promise<void> {
-    const report = await this.reportDraftService.findOwnedDraft(
+    // One batch at a time per draft, so the limits and the ordinals count rows
+    // that no other batch is changing.
+    const report = await this.reportDraftService.lockOwnedDraft(
       providerId,
       company,
     )
@@ -109,15 +111,7 @@ export class ReportDraftSyncService implements IReportDraftSyncService {
     const employees = this.partition(input.employees ?? [], 'Employee')
     const groups = this.partition(input.outlierGroups ?? [], 'Outlier group')
 
-    const employeeCommandCount =
-      employees.creates.length +
-      employees.updates.length +
-      employees.removes.length
-    if (employeeCommandCount > MAX_EMPLOYEE_COMMANDS) {
-      throw new BadRequestException(
-        `A sync batch carries at most ${MAX_EMPLOYEE_COMMANDS} employee commands (got ${employeeCommandCount}); chunk the employees`,
-      )
-    }
+    const sizeBefore = await this.limitsService.measure(report)
 
     // 0. Snapshot what the step removals are about to destroy. This has to run
     //    before any write: `removeStep` destroys the join rows outright, and a
@@ -126,6 +120,7 @@ export class ReportDraftSyncService implements IReportDraftSyncService {
     //    An owner whose `stepIds` this same batch sets explicitly is left out —
     //    that value is the applicant's own answer (it is how the Flokkun starfa
     //    screen saves) and must not be second-guessed by a clamp.
+    const explicitOwnerIds = this.ownersWithExplicitSteps(roles, employees)
     const orphaned =
       steps.removes.length === 0
         ? []
@@ -135,7 +130,8 @@ export class ReportDraftSyncService implements IReportDraftSyncService {
               steps.removes,
             )
           ).filter(
-            (snapshot) => !this.setsStepsExplicitly(snapshot, roles, employees),
+            (snapshot) =>
+              !explicitOwnerIds[snapshot.owner].has(snapshot.ownerId),
           )
 
     // 1. Criteria tree — parents before children.
@@ -151,8 +147,8 @@ export class ReportDraftSyncService implements IReportDraftSyncService {
     for (const c of subCriteria.updates) {
       await this.subCriterionService.updateSubCriterion(report, c.id, c.data)
     }
-    for (const c of steps.creates) {
-      await this.stepService.createStep(report, c.id, c.data)
+    if (steps.creates.length > 0) {
+      await this.stepService.createSteps(report, steps.creates)
     }
     for (const c of steps.updates) {
       await this.stepService.updateStep(report, c.id, c.data)
@@ -166,10 +162,12 @@ export class ReportDraftSyncService implements IReportDraftSyncService {
     for (const c of roles.updates) {
       await this.roleService.updateRole(report, c.id, c.data)
     }
-    let ordinal = await this.employeeService.getMaxOrdinal(report)
-    for (const c of employees.creates) {
-      ordinal += 1
-      await this.employeeService.createEmployee(report, c.id, c.data, ordinal)
+    if (employees.creates.length > 0) {
+      await this.employeeService.createEmployees(
+        report,
+        employees.creates,
+        await this.employeeService.getMaxOrdinal(report),
+      )
     }
     for (const c of employees.updates) {
       await this.employeeService.updateEmployee(report, c.id, c.data)
@@ -181,14 +179,14 @@ export class ReportDraftSyncService implements IReportDraftSyncService {
         await this.assignmentService.setRoleSteps(report, c.id, c.data.stepIds)
       }
     }
+    const employeeSteps = new Map<string, string[]>()
     for (const c of [...employees.creates, ...employees.updates]) {
       if (c.data.stepIds !== undefined) {
-        await this.assignmentService.setEmployeeSteps(
-          report,
-          c.id,
-          c.data.stepIds,
-        )
+        employeeSteps.set(c.id, c.data.stepIds ?? [])
       }
+    }
+    if (employeeSteps.size > 0) {
+      await this.assignmentService.setEmployeeSteps(report, employeeSteps)
     }
 
     // 4. Outlier groups.
@@ -253,7 +251,10 @@ export class ReportDraftSyncService implements IReportDraftSyncService {
     //    sibling to name, and falls back to the POST-batch orders.
     await this.assignmentService.clampOrphanedAssignments(report, orphaned)
 
-    // Everything above writes children only. Touch the report row so the
+    // 9. Counted last, so a batch that replaces rows is judged by its result.
+    await this.limitsService.assertWithinLimits(report, sizeBefore)
+
+    // 10. Everything above writes children only. Touch the report row so the
     // abandoned-draft reaper sees an actively-edited draft as active.
     await this.reportDraftService.touchDraft(report.id)
 
@@ -264,25 +265,28 @@ export class ReportDraftSyncService implements IReportDraftSyncService {
   }
 
   /**
-   * Whether this batch also states the owner's assignments outright, in which
-   * case the explicit value wins and the snapshot is discarded. Only a `stepIds`
-   * key counts — a command that merely renames a role says nothing about its
+   * The owners whose assignments this batch states outright, in which case the
+   * explicit value wins and the snapshot is discarded. Only a `stepIds` key
+   * counts — a command that merely renames a role says nothing about its
    * classifications.
    */
-  private setsStepsExplicitly(
-    snapshot: PreBatchAssignment,
+  private ownersWithExplicitSteps(
     roles: Partitioned<RoleChangeDataDto>,
     employees: Partitioned<EmployeeChangeDataDto>,
-  ): boolean {
-    const commands =
-      snapshot.owner === AssignmentOwnerEnum.ROLE
-        ? [...roles.creates, ...roles.updates]
-        : [...employees.creates, ...employees.updates]
+  ): Record<AssignmentOwnerEnum, Set<string>> {
+    const idsWithSteps = (
+      commands: Partitioned<{ stepIds?: string[] }>,
+    ): Set<string> =>
+      new Set(
+        [...commands.creates, ...commands.updates]
+          .filter((c) => c.data.stepIds !== undefined)
+          .map((c) => c.id),
+      )
 
-    return commands.some(
-      (command) =>
-        command.id === snapshot.ownerId && command.data.stepIds !== undefined,
-    )
+    return {
+      [AssignmentOwnerEnum.ROLE]: idsWithSteps(roles),
+      [AssignmentOwnerEnum.EMPLOYEE]: idsWithSteps(employees),
+    }
   }
 
   /**
@@ -293,28 +297,30 @@ export class ReportDraftSyncService implements IReportDraftSyncService {
   private partition<D>(commands: Command<D>[], label: string): Partitioned<D> {
     const result: Partitioned<D> = { creates: [], updates: [], removes: [] }
     for (const command of commands) {
+      // As Postgres returns it, so ids can be compared in memory.
+      const id = command.id?.toLowerCase()
       switch (command.method) {
         case SyncMethodEnum.CREATE:
-          if (!command.id || command.data === undefined) {
+          if (!id || command.data === undefined) {
             throw new BadRequestException(
               `${label} CREATE requires "id" and "data"`,
             )
           }
-          result.creates.push({ id: command.id, data: command.data })
+          result.creates.push({ id, data: command.data })
           break
         case SyncMethodEnum.UPDATE:
-          if (!command.id || command.data === undefined) {
+          if (!id || command.data === undefined) {
             throw new BadRequestException(
               `${label} UPDATE requires "id" and "data"`,
             )
           }
-          result.updates.push({ id: command.id, data: command.data })
+          result.updates.push({ id, data: command.data })
           break
         case SyncMethodEnum.REMOVE:
-          if (!command.id) {
+          if (!id) {
             throw new BadRequestException(`${label} REMOVE requires "id"`)
           }
-          result.removes.push(command.id)
+          result.removes.push(id)
           break
         default:
           throw new BadRequestException(

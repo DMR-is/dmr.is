@@ -96,6 +96,7 @@ const validParsed = () =>
 describe('ReportDraftSeedService', () => {
   let service: ReportDraftSeedService
   let findOwnedDraft: jest.Mock
+  let lockOwnedDraft: jest.Mock
   let clearDraftChildren: jest.Mock
   let markImportedFromExcel: jest.Mock
   let getDraftDetail: jest.Mock
@@ -109,6 +110,7 @@ describe('ReportDraftSeedService', () => {
     findOwnedDraft = jest
       .fn()
       .mockResolvedValue({ id: REPORT_ID, type: ReportTypeEnum.SALARY })
+    lockOwnedDraft = jest.fn().mockResolvedValue({ id: REPORT_ID })
     clearDraftChildren = jest.fn().mockResolvedValue(undefined)
     markImportedFromExcel = jest.fn().mockResolvedValue(undefined)
     getDraftDetail = jest.fn().mockResolvedValue({ id: REPORT_ID })
@@ -131,6 +133,7 @@ describe('ReportDraftSeedService', () => {
           provide: IReportDraftService,
           useValue: {
             findOwnedDraft,
+            lockOwnedDraft,
             clearDraftChildren,
             markImportedFromExcel,
             getDraftDetail,
@@ -167,6 +170,9 @@ describe('ReportDraftSeedService', () => {
     )
     // clear must happen before persist (replace semantics).
     expect(clearDraftChildren).toHaveBeenCalledWith(REPORT_ID)
+    expect(lockOwnedDraft.mock.invocationCallOrder[0]).toBeLessThan(
+      clearDraftChildren.mock.invocationCallOrder[0],
+    )
     expect(persistParsedChildren).toHaveBeenCalledWith(
       REPORT_ID,
       expect.anything(),

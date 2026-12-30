@@ -59,6 +59,7 @@ describe('ReportDraftAssignmentService', () => {
   let roleStepDestroy: jest.Mock
   let roleStepBulkCreate: jest.Mock
   let personalStepFindAll: jest.Mock
+  let personalStepDestroy: jest.Mock
   let personalStepBulkCreate: jest.Mock
   let roleModelFindAll: jest.Mock
   let employeeFindAll: jest.Mock
@@ -74,6 +75,7 @@ describe('ReportDraftAssignmentService', () => {
     roleStepDestroy = jest.fn()
     roleStepBulkCreate = jest.fn()
     personalStepFindAll = jest.fn().mockResolvedValue([])
+    personalStepDestroy = jest.fn()
     personalStepBulkCreate = jest.fn()
     roleModelFindAll = jest.fn().mockResolvedValue([{ id: ROLE_ID }])
     employeeFindAll = jest.fn().mockResolvedValue([{ id: 'emp-1' }])
@@ -115,7 +117,7 @@ describe('ReportDraftAssignmentService', () => {
           provide: getModelToken(ReportEmployeePersonalCriterionStepModel),
           useValue: {
             findAll: personalStepFindAll,
-            destroy: jest.fn(),
+            destroy: personalStepDestroy,
             bulkCreate: personalStepBulkCreate,
           },
         },
@@ -187,6 +189,53 @@ describe('ReportDraftAssignmentService', () => {
     await expect(
       service.getRoleSteps(PROVIDER_ID, COMPANY, ROLE_ID),
     ).rejects.toThrow(NotFoundException)
+  })
+
+  describe('setEmployeeSteps', () => {
+    it('replaces the personal steps of every employee in one insert', async () => {
+      employeeFindAll.mockResolvedValueOnce([{ id: 'emp-1' }, { id: 'emp-2' }])
+      stepFindAll.mockResolvedValueOnce([
+        { id: 'step-1', reportSubCriterionId: 'sub-1' },
+        { id: 'step-2', reportSubCriterionId: 'sub-1' },
+      ])
+      subFindAll.mockResolvedValueOnce([
+        { id: 'sub-1', reportCriterionId: 'crit-1' },
+      ])
+      criterionCount.mockResolvedValueOnce(1)
+
+      await service.setEmployeeSteps(
+        report,
+        new Map([
+          ['emp-1', ['step-1', 'step-1', 'step-2']],
+          ['emp-2', ['step-2']],
+        ]),
+      )
+
+      expect(personalStepDestroy).toHaveBeenCalledWith({
+        where: { reportEmployeeId: ['emp-1', 'emp-2'] },
+      })
+      expect(personalStepBulkCreate).toHaveBeenCalledTimes(1)
+      expect(personalStepBulkCreate).toHaveBeenCalledWith([
+        { reportEmployeeId: 'emp-1', reportSubCriterionStepId: 'step-1' },
+        { reportEmployeeId: 'emp-1', reportSubCriterionStepId: 'step-2' },
+        { reportEmployeeId: 'emp-2', reportSubCriterionStepId: 'step-2' },
+      ])
+    })
+
+    it('404s when an employee is not in the draft, before changing anything', async () => {
+      employeeFindAll.mockResolvedValueOnce([{ id: 'emp-1' }])
+
+      await expect(
+        service.setEmployeeSteps(
+          report,
+          new Map([
+            ['emp-1', []],
+            ['emp-2', []],
+          ]),
+        ),
+      ).rejects.toThrow(NotFoundException)
+      expect(personalStepDestroy).not.toHaveBeenCalled()
+    })
   })
 
   describe('snapshotAssignmentsForSteps', () => {

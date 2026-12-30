@@ -17,6 +17,7 @@ import { ReportSubCriterionStepModel } from '../../report-criterion/models/repor
 import { ReportEmployeePersonalCriterionStepModel } from '../../report-employee/models/report-employee-personal-criterion-step.model'
 import { ReportEmployeeRoleCriterionStepModel } from '../../report-employee/models/report-employee-role-criterion-step.model'
 import { IReportDraftService } from '../draft/report-draft.service.interface'
+import { StepChangeDataDto } from '../sync/dto/change-step.dto'
 import { ReportDraftStepService } from './report-draft-step.service'
 
 const REPORT_ID = 'report-id-1'
@@ -45,23 +46,23 @@ const mockLogger = {
 describe('ReportDraftStepService', () => {
   let service: ReportDraftStepService
   let findOwnedDraft: jest.Mock
-  let criterionFindOne: jest.Mock
-  let subFindByPk: jest.Mock
+  let criterionFindAll: jest.Mock
+  let subFindAll: jest.Mock
   let stepFindAll: jest.Mock
   let stepFindByPk: jest.Mock
-  let stepBuild: jest.Mock
+  let stepBulkCreate: jest.Mock
   let roleStepDestroy: jest.Mock
   let personalStepDestroy: jest.Mock
 
   beforeEach(async () => {
     findOwnedDraft = jest.fn().mockResolvedValue({ id: REPORT_ID })
-    criterionFindOne = jest.fn().mockResolvedValue({ id: CRITERION_ID })
-    subFindByPk = jest
+    criterionFindAll = jest.fn().mockResolvedValue([{ id: CRITERION_ID }])
+    subFindAll = jest
       .fn()
-      .mockResolvedValue({ id: SUB_ID, reportCriterionId: CRITERION_ID })
+      .mockResolvedValue([{ id: SUB_ID, reportCriterionId: CRITERION_ID }])
     stepFindAll = jest.fn().mockResolvedValue([])
     stepFindByPk = jest.fn().mockResolvedValue(null)
-    stepBuild = jest.fn()
+    stepBulkCreate = jest.fn()
     roleStepDestroy = jest.fn()
     personalStepDestroy = jest.fn()
 
@@ -72,18 +73,18 @@ describe('ReportDraftStepService', () => {
         { provide: IReportDraftService, useValue: { findOwnedDraft } },
         {
           provide: getModelToken(ReportCriterionModel),
-          useValue: { findOne: criterionFindOne },
+          useValue: { findAll: criterionFindAll },
         },
         {
           provide: getModelToken(ReportSubCriterionModel),
-          useValue: { findByPk: subFindByPk },
+          useValue: { findAll: subFindAll },
         },
         {
           provide: getModelToken(ReportSubCriterionStepModel),
           useValue: {
             findAll: stepFindAll,
             findByPk: stepFindByPk,
-            build: stepBuild,
+            bulkCreate: stepBulkCreate,
           },
         },
         {
@@ -102,7 +103,7 @@ describe('ReportDraftStepService', () => {
 
   describe('listSteps', () => {
     it('400s when the sub-criterion does not exist', async () => {
-      subFindByPk.mockResolvedValueOnce(null)
+      subFindAll.mockResolvedValueOnce([])
 
       await expect(
         service.listSteps(PROVIDER_ID, COMPANY, SUB_ID),
@@ -110,11 +111,7 @@ describe('ReportDraftStepService', () => {
     })
 
     it('400s when the sub-criterion belongs to another draft', async () => {
-      subFindByPk.mockResolvedValueOnce({
-        id: SUB_ID,
-        reportCriterionId: CRITERION_ID,
-      })
-      criterionFindOne.mockResolvedValueOnce(null)
+      criterionFindAll.mockResolvedValueOnce([])
 
       await expect(
         service.listSteps(PROVIDER_ID, COMPANY, SUB_ID),
@@ -122,65 +119,81 @@ describe('ReportDraftStepService', () => {
     })
   })
 
-  describe('createStep', () => {
-    it('builds and saves a step with the client-minted id under its parent', async () => {
-      const save = jest.fn()
-      const built: Record<string, unknown> = { save }
-      stepBuild.mockReturnValueOnce(built)
-
-      await service.createStep(report, STEP_ID, {
+  describe('createSteps', () => {
+    const create = (id: string, data: Partial<StepChangeDataDto> = {}) => ({
+      id,
+      data: {
         subCriterionId: SUB_ID,
         order: 1,
         description: 'd',
         score: 3,
-      })
+        ...data,
+      },
+    })
 
-      expect(stepBuild).toHaveBeenCalledWith(
-        expect.objectContaining({
+    it('inserts the new steps together, with the client-minted ids', async () => {
+      await service.createSteps(report, [
+        create(STEP_ID),
+        create('step-2', { order: 2 }),
+      ])
+
+      expect(stepBulkCreate).toHaveBeenCalledTimes(1)
+      expect(stepBulkCreate).toHaveBeenCalledWith([
+        {
           id: STEP_ID,
           reportSubCriterionId: SUB_ID,
           order: 1,
           description: 'd',
           score: 3,
-        }),
-      )
-      expect(save).toHaveBeenCalled()
+        },
+        expect.objectContaining({ id: 'step-2', order: 2 }),
+      ])
     })
 
-    it('updates in place when the id already exists (upsert)', async () => {
+    it('updates in place when the id already exists', async () => {
       const update = jest.fn()
-      stepFindByPk.mockResolvedValueOnce({
-        id: STEP_ID,
-        reportSubCriterionId: SUB_ID,
-        update,
-      })
+      stepFindAll.mockResolvedValueOnce([
+        { id: STEP_ID, reportSubCriterionId: SUB_ID, update },
+      ])
 
-      await service.createStep(report, STEP_ID, {
-        subCriterionId: SUB_ID,
-        order: 2,
-        description: 'd2',
-        score: 4,
-      })
+      await service.createSteps(report, [
+        create(STEP_ID, { order: 2, description: 'd2', score: 4 }),
+      ])
 
       expect(update).toHaveBeenCalledWith({
         order: 2,
         description: 'd2',
         score: 4,
       })
-      expect(stepBuild).not.toHaveBeenCalled()
+      expect(stepBulkCreate).not.toHaveBeenCalled()
+    })
+
+    it('400s when the id belongs to a different sub-criterion', async () => {
+      stepFindAll.mockResolvedValueOnce([
+        { id: STEP_ID, reportSubCriterionId: 'other-sub', update: jest.fn() },
+      ])
+
+      await expect(
+        service.createSteps(report, [create(STEP_ID)]),
+      ).rejects.toThrow(BadRequestException)
+    })
+
+    it.each([undefined, null])('400s when a field is %s', async (score) => {
+      await expect(
+        service.createSteps(report, [
+          create(STEP_ID, { score: score as undefined }),
+        ]),
+      ).rejects.toThrow(BadRequestException)
+      expect(stepBulkCreate).not.toHaveBeenCalled()
     })
 
     it('400s when the parent sub-criterion is not in the draft', async () => {
-      subFindByPk.mockResolvedValueOnce(null)
+      subFindAll.mockResolvedValueOnce([])
 
       await expect(
-        service.createStep(report, STEP_ID, {
-          subCriterionId: SUB_ID,
-          order: 1,
-          description: 'd',
-          score: 3,
-        }),
+        service.createSteps(report, [create(STEP_ID)]),
       ).rejects.toThrow(BadRequestException)
+      expect(stepBulkCreate).not.toHaveBeenCalled()
     })
   })
 
