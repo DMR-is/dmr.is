@@ -32,18 +32,22 @@ For a company with its own key (`doe_…`). A vendor also names the company in
 2. **Check that you can file.** `GET /partner/reports/salary/eligibility` must say
    `"eligible": true`. If it says `MISSING_EQUALITY_REPORT`, file an equality
    report (section A) and wait until it is approved.
-3. **Build the scoring model** (section C). You do this once and reuse it.
+3. **Build the scoring model** (section C). You do this once and reuse it. Skip
+   it if `GET /partner/scoring-models` already lists one. Below, `…` stands for
+   `/partner/scoring-models/{modelId}`.
 
    1. `GET /partner/sub-criteria/catalog`: examples you can copy from.
    2. `POST /partner/scoring-models`: create the model.
    3. `POST …/criteria`: add the criteria.
    4. `POST …/criteria/{criterionId}/sub-criteria`: add sub-criteria with weights.
-   5. `PUT …/sub-criteria/{subCriterionId}/steps`: add the þrep of each one.
+   5. `PUT …/criteria/{criterionId}/sub-criteria/{subCriterionId}/steps`: add the
+      þrep of each one.
    6. `POST …/roles`: add the jobs.
-   7. `PUT …/roles/{roleId}/step-assignments`: choose a þrep for each job.
+   7. `PUT …/roles/{roleId}/step-assignments`: choose a þrep for each job in every
+      sub-criterion that is not personal.
 
-   Every response has `validation`, which lists what is still missing. The model
-   is ready when its `status` is `VALID`.
+   From step 3.3 on, every response has `validation`, which lists what is still
+   missing. The model is ready when `validation.status` is `VALID`.
 
 4. **Try it without filing** _(optional)_. `POST /partner/reports/salary-analysis`
    shows the result and stores nothing.
@@ -442,8 +446,9 @@ Watch for `APPROVED`, then move to section B.
 The order matters: several of these calls exist so you learn about a rejection
 before you have built a large payload.
 
-**Start with B2.** A salary report needs an approved equality report in force, and
-`GET /partner/reports/salary/eligibility` tells you whether the company has one.
+**Start with B2.** A salary report needs an approved equality report in force, or
+an unexpired legacy certificate, and `GET /partner/reports/salary/eligibility`
+tells you whether the company has one.
 The dry run (B4) does not check it.
 
 **There is no spreadsheet anywhere in this flow, by design.** Replacing the
@@ -520,6 +525,7 @@ is the same for every `404`:
   "statusCode": 404,
   "name": "NotFound",
   "message": "Resource not found.",
+  "timestamp": "2026-12-30T12:00:00.000Z",
   "details": ["No approved equality report is in force. A salary report needs one: file an equality report and wait until it is approved."]
 }
 ```
@@ -1032,7 +1038,7 @@ An id that matches nothing is a `404` in a URL and as `scoringModelId`, and a
 A model is built over many calls and cannot total 100 until the last
 sub-criterion lands, so **every write succeeds even when it leaves the model
 incomplete** — refusing them would make a model impossible to author. Every
-response, reads included, carries:
+response with the full model, reads included, carries:
 
 ```json
 {

@@ -13,7 +13,7 @@ export const SWAGGER_CONFIG: SetupSwaggerOptions[] = [
       'delegated to the vendor — see section D of the integration guide.\n\n' +
       'New here? The [integration guide](https://github.com/DMR-is/dmr.is/blob/main/apps/directorate-of-equality-partner-api/docs/partner-api-guide.md) starts with a quick start, from a key to a filed salary report.\n\n' +
       '## Before the first salary report\n\n' +
-      'A company needs an equality report that Jafnréttisstofa has approved and that is still in force. To check, call `GET /partner/reports/salary/eligibility`:\n\n' +
+      'A company needs an equality report that Jafnréttisstofa has approved and that is still in force, or an unexpired legacy certificate. To check, call `GET /partner/reports/salary/eligibility`:\n\n' +
       '| Answer | Meaning |\n' +
       '| --- | --- |\n' +
       '| `"eligible": true` | The company can file a salary report |\n' +
