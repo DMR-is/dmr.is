@@ -233,6 +233,14 @@ describe('GET /regulations/newest', () => {
       })
     })
 
+    it('reads no page above 2000', async () => {
+      expect((await getPage(2000)).statusCode).toBe(200)
+      expect(findAll).toHaveBeenCalledTimes(1)
+
+      expect((await getPage(2001)).json().data).toEqual([])
+      expect(findAll).toHaveBeenCalledTimes(1)
+    })
+
     it('does not store an empty page', async () => {
       expect((await getPage(100)).json().data).toEqual([])
       expect(redis.entries()).toEqual([])

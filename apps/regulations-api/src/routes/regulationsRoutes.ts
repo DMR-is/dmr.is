@@ -22,9 +22,12 @@ import { sendStoredList } from '../utils/storedList'
 
 const NEWEST_TTL = 0.5
 const NEWEST_REDIS_TTL = NEWEST_TTL * 60 * 60
+/** The last page that is read while the total is not known. Well above the real
+ * number of pages. */
+const NEWEST_MAX_PAGE = 2000
 
 const OPTIONSLIST_TTL = 24
-/** Known users ask for about 170 names at a time. */
+/** Well above the longest list in use. */
 const OPTIONSLIST_MAX_NAMES = 500
 
 export const regulationsRoutes: FastifyPluginCallback = (
@@ -41,38 +44,34 @@ export const regulationsRoutes: FastifyPluginCallback = (
 
     const page = ensurePosInt(req.query.page || '') || (1 as IntPositive)
 
-    const skip = (page - 1) * PER_PAGE
-
     let totalItems: number
-    let totalIsKnown = true
+    let lastPage: number
 
     const cacheKeyTotalItems = `regulations-total-items`
     const cachedTotalItems = await get<number | null>(redis, cacheKeyTotalItems)
 
     if (cachedTotalItems) {
       totalItems = cachedTotalItems
+      lastPage = Math.ceil(totalItems / PER_PAGE)
     } else {
       try {
         totalItems = await getRegulationsCount()
+        lastPage = Math.ceil(totalItems / PER_PAGE)
         set(redis, cacheKeyTotalItems, totalItems, NEWEST_REDIS_TTL)
       } catch (e) {
         console.error('unable to get regulationsCount', e)
-        // recoverable, set the totalItems to something large...
+        // recoverable, answer with a guess. There are more regulations than
+        // this, so it can't decide which pages exist.
         totalItems = 1000
-        totalIsKnown = false
+        lastPage = NEWEST_MAX_PAGE
       }
     }
 
     const totalPages = Math.ceil(totalItems / PER_PAGE)
 
-    // The guessed total is lower than the real one, so it can't rule out a page.
-    const pageCanExist = totalIsKnown
-      ? page <= totalPages
-      : Number.isSafeInteger(skip)
-
     let data: Array<RegulationListItemFull> = []
 
-    if (pageCanExist) {
+    if (page <= lastPage) {
       const cacheKey = `regulations-newest-page-${page}`
       const cached = await get<Array<RegulationListItemFull> | null>(
         redis,
@@ -83,7 +82,10 @@ export const regulationsRoutes: FastifyPluginCallback = (
         data = cached
       } else {
         try {
-          data = await getNewestRegulations({ skip, take: PER_PAGE })
+          data = await getNewestRegulations({
+            skip: (page - 1) * PER_PAGE,
+            take: PER_PAGE,
+          })
         } catch (e) {
           console.error('unable to get newest regulations', e)
           return res.status(500).send()
