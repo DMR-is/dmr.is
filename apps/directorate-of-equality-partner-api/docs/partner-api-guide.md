@@ -23,6 +23,41 @@ authoring it is the employer's work, not yours.
 
 ---
 
+## Quick start: from a key to a filed salary report
+
+For a company with its own key (`doe_…`). A vendor also names the company in
+`X-Company-National-Id` on every call, see section D.
+
+1. **Check the key.** `GET /partner/company` returns your company.
+2. **Check that you can file.** `GET /partner/reports/salary/eligibility` must say
+   `"eligible": true`. If it says `MISSING_EQUALITY_REPORT`, file an equality
+   report (section A) and wait until it is approved.
+3. **Build the scoring model** (section C). You do this once and reuse it.
+
+   1. `GET /partner/sub-criteria/catalog`: examples you can copy from.
+   2. `POST /partner/scoring-models`: create the model.
+   3. `POST …/criteria`: add the criteria.
+   4. `POST …/criteria/{criterionId}/sub-criteria`: add sub-criteria with weights.
+   5. `PUT …/sub-criteria/{subCriterionId}/steps`: add the þrep of each one.
+   6. `POST …/roles`: add the jobs.
+   7. `PUT …/roles/{roleId}/step-assignments`: choose a þrep for each job.
+
+   Every response has `validation`, which lists what is still missing. The model
+   is ready when its `status` is `VALID`.
+
+4. **Try it without filing** _(optional)_. `POST /partner/reports/salary-analysis`
+   shows the result and stores nothing.
+5. **File the report.** `POST /partner/reports/salary` with a new `providerId`.
+   - `SUBMITTED`: received, nothing to explain.
+   - `POSTPONED`: received, but there are pay differences to explain. Send the
+     explanations with `PUT /partner/reports/{providerId}/outliers` (B9).
+6. **Follow the review.** `GET /partner/reports/{providerId}`.
+
+Use a new `providerId` for every new or corrected report. The same one again
+returns the first report and ignores the new data.
+
+---
+
 ## 0. Before the first call
 
 ### Where the key comes from
