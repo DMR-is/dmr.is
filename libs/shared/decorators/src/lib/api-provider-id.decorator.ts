@@ -36,12 +36,19 @@ export const MAX_PROVIDER_ID_LENGTH = 256
  * the whole segment being `.` or `..` is the problem, which is why the rule is
  * anchored rather than a ban on the character.
  *
+ * Control characters are refused too, so an id is always printable text.
+ *
  * Nothing else is bounded. Every other awkward character round-trips once
  * encoded, so refusing more would re-impose a format for taste — the thing
  * loosening this field set out to undo. The specs pin the acceptances for that
  * reason, not only the rejections.
+ *
+ * Written without regex flags, because the published schema carries only the
+ * source.
  */
-export const PROVIDER_ID_PATTERN = /^(?!\.{1,2}$)[^/\\]+$/
+export const PROVIDER_ID_PATTERN =
+  // eslint-disable-next-line no-control-regex
+  /^(?!\.{1,2}$)[^/\\\u0000-\u001f\u007f-\u009f]+$/
 
 /**
  * The one normalisation this value gets, exported so the read path applies the
@@ -97,7 +104,7 @@ export function ApiProviderId(options: ApiPropertyOptions = {}) {
       pattern: PROVIDER_ID_PATTERN.source,
       example: '2026-Q1-042',
       description:
-        'The caller’s own identifier for this submission, stored as the report provider_id. Any non-empty string up to 256 characters — a UUID, `2026-Q1-042`, whatever the calling system mints; the format carries no meaning here. Surrounding whitespace is trimmed, because this value is also the idempotency key and two ids differing only by spacing would file two reports. Uniqueness is enforced on `(provider_type, provider_id)`. It may not contain `/` or `\\`, and may not be `.` or `..`, since this id is also the path segment that reads the report back and a URL rewrites those before routing.',
+        'The caller’s own identifier for this submission, stored as the report provider_id. Any non-empty string up to 256 characters — a UUID, `2026-Q1-042`, whatever the calling system mints; the format carries no meaning here. Surrounding whitespace is trimmed, because this value is also the idempotency key and two ids differing only by spacing would file two reports. Uniqueness is enforced on `(provider_type, provider_id)`. It may not contain `/`, `\\` or control characters, and may not be `.` or `..`, since this id is also the path segment that reads the report back.',
       ...options,
     }),
     Transform(({ value }) => normaliseProviderId(value)),
@@ -106,7 +113,7 @@ export function ApiProviderId(options: ApiPropertyOptions = {}) {
     MaxLength(MAX_PROVIDER_ID_LENGTH),
     Matches(PROVIDER_ID_PATTERN, {
       message:
-        'providerId must not contain “/” or “\\”, and must not be “.” or “..” — it is the path segment that reads the report back, and a URL rewrites those before routing, so the report could never be read',
+        'providerId must not contain “/”, “\\” or control characters, and must not be “.” or “..” — it is the path segment that reads the report back',
     }),
   )
 }
