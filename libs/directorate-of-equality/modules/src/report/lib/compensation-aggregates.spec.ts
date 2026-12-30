@@ -233,6 +233,27 @@ describe('compensation-aggregates', () => {
   // There is deliberately no base-pay-only counterpart either: `baseSalary /
   // paidHours` would divide base pay alone by a denominator that still includes
   // the FIXED overtime hours which earned the additional pay.
+  it('emits one bucket per group of samples, in score order', () => {
+    const buckets = computeSalaryScoreBucketSnapshots([
+      { gender: GenderEnum.MALE, score: 2040, salary: 4000 },
+      { gender: GenderEnum.FEMALE, score: 100, salary: 3000 },
+      { gender: GenderEnum.FEMALE, score: 50, salary: 2000 },
+      { gender: GenderEnum.MALE, score: 199.99, salary: 3500 },
+    ])
+
+    expect(
+      buckets.map(({ rangeFrom, rangeTo, counts }) => [
+        rangeFrom,
+        rangeTo,
+        counts.overall,
+      ]),
+    ).toEqual([
+      [0, 100, 1],
+      [100, 200, 2],
+      [2000, 2100, 1],
+    ])
+  })
+
   it('computes one report-level hourly-wage snapshot with score buckets', () => {
     const aggregates = computeCompensationAggregates({
       employees: [

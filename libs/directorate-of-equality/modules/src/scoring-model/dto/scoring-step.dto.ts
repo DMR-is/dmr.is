@@ -1,13 +1,19 @@
-import { ArrayMaxSize, ArrayMinSize } from 'class-validator'
+import { ArrayMinSize } from 'class-validator'
 
-import { ApiDtoArray, ApiString } from '@dmr.is/decorators'
+import { ApiString } from '@dmr.is/decorators'
 
-import { MAX_STEPS, MIN_STEPS } from '../../report-excel/workbook.schema'
+import { ApiLimitedDtoArray } from '../../limited-dto-array.decorator'
+import {
+  MAX_DESCRIPTION_LENGTH,
+  MAX_STEPS,
+  MIN_STEPS,
+} from '../../report-excel/workbook.schema'
 import { ApiOptionalExternalId } from './external-id.decorators'
 
 export class SetScoringStepDto {
   @ApiString({
     minLength: 1,
+    maxLength: MAX_DESCRIPTION_LENGTH,
     description:
       'What this step means, in the employer’s words — the text a reviewer reads beside the score. Its position in the array is its þrep number; there is no order field to set.',
     example: '1–5 undirmenn',
@@ -44,8 +50,7 @@ export class SetScoringStepsDto {
   // before destroying it, so the only cleanup path had to read what it could
   // not read.
   @ArrayMinSize(MIN_STEPS)
-  @ArrayMaxSize(MAX_STEPS)
-  @ApiDtoArray(SetScoringStepDto, {
+  @ApiLimitedDtoArray(SetScoringStepDto, MAX_STEPS, {
     description: [
       `The complete scale, in order, from step 1. Between ${MIN_STEPS} and ${MAX_STEPS} entries — the same bounds a filing enforces, so a scale that is accepted here cannot be refused there for its length.`,
       '',

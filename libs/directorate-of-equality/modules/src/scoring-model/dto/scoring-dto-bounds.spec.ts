@@ -103,9 +103,13 @@ describe('scale length', () => {
   })
 
   it('refuses a scale longer than the filing allows', () => {
-    expect(
-      errorsFor(SetScoringStepsDto, { steps: steps(9) }).join(' '),
-    ).toMatch(/no more than 8 elements/)
+    expect(() => errorsFor(SetScoringStepsDto, { steps: steps(9) })).toThrow(
+      expect.objectContaining({
+        response: expect.objectContaining({
+          message: ['steps must contain no more than 8 elements'],
+        }),
+      }),
+    )
   })
 })
 

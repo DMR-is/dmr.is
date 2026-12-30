@@ -12,14 +12,18 @@ import {
   ParsedRoleDto,
 } from '../../report-excel/dto/parsed-report.dto'
 import {
+  computeStepScore,
   MAX_CRITERIA,
   MAX_EMPLOYEES,
   MAX_PERSONAL_SUB_CRITERIA,
   MAX_ROLES,
   MAX_STEPS,
   MAX_SUB_CRITERIA_PER_CRITERION,
+  MAX_TITLE_LENGTH,
   MAX_TOTAL_SUB_CRITERIA,
+  MAX_WEIGHT,
   MIN_STEPS,
+  MIN_WEIGHT,
 } from '../../report-excel/workbook.schema'
 import { collectEmployeeFieldIssues } from './employee-field-rules'
 import {
@@ -42,8 +46,7 @@ import {
  * cannot occur in a title. They used to join with `|`, which was sound while
  * these rules only ever ran on a workbook. They now run on a `ParsedReportDto`
  * arriving as JSON, where `criterionTitle` and `subTitle` are bare
- * `@ApiString()` with no pattern and no length bound, so `|` is a legal
- * character in either.
+ * `@ApiString()` with no pattern, so `|` is a legal character in either.
  *
  * The collision is trivially reachable and silent: `('A|B', 'C', 1)` and
  * `('A', 'B|C', 1)` produced the same key. The semantics gate, keyed on NUL,
@@ -119,13 +122,9 @@ const subPairKey = (criterionTitle: string, subTitle: string) =>
  * Deliberately not accumulated with everything else. These are generous sanity
  * limits rather than domain rules, so a payload that breaches one will never be
  * accepted whatever else is true of it — and walking it anyway is the whole
- * exposure. The completeness rules are O(employees × sub-criteria), so
- * enumerating the faults of an oversized payload is unbounded work on
- * unbounded input: nothing upstream caps array length (`ApiDtoArray` applies
- * no `ArrayMaxSize`) and the body limit is 8 MB.
+ * exposure. The completeness rules are O(employees × sub-criteria).
  *
- * Runs before anything is walked, so an over-large payload costs three length
- * comparisons.
+ * `ParsedReportDto` states the same limits.
  *
  * **Exported** so the scoring model's validator runs these rules rather than
  * restating them. It restated them once and drifted: `MAX_CRITERIA` is 5, four
@@ -136,6 +135,7 @@ const subPairKey = (criterionTitle: string, subTitle: string) =>
 export function assertWithinCapacity(parsed: ParsedReportDto): void {
   const issues = new PayloadIssueBag()
   collectCapacityIssues(parsed, issues)
+  collectTitleLengthIssues(parsed, issues)
   if (issues.hasIssues) {
     throw new BadRequestException(issues.messages.slice(0, 1))
   }
@@ -174,6 +174,37 @@ export function collectCapacityIssues(
 type CriterionSize = Pick<ParsedCriterionDto, 'title' | 'type'> & {
   subCriteria: Sized
 }
+
+/** The title limit, for criteria, sub-criteria and jobs. */
+export function collectTitleLengthIssues(
+  { criteria, roles }: ParsedReportDto,
+  issues: PayloadIssueBag,
+): void {
+  const isTooLong = ({ title }: { title: string }) =>
+    title.length > MAX_TITLE_LENGTH
+
+  if (criteria.some(isTooLong)) {
+    issues.add(
+      PayloadIssueScope.CRITERIA,
+      `Heiti viðmiðs má að hámarki vera ${MAX_TITLE_LENGTH} stafir`,
+    )
+  }
+  if (criteria.some(({ subCriteria }) => subCriteria.some(isTooLong))) {
+    issues.add(
+      PayloadIssueScope.SUB_CRITERIA,
+      `Heiti undirviðmiðs má að hámarki vera ${MAX_TITLE_LENGTH} stafir`,
+    )
+  }
+  if (roles.some(isTooLong)) {
+    issues.add(
+      PayloadIssueScope.ROLES,
+      `Heiti starfs má að hámarki vera ${MAX_TITLE_LENGTH} stafir`,
+    )
+  }
+}
+
+const isWeight = (weight: number): boolean =>
+  weight >= MIN_WEIGHT && weight <= MAX_WEIGHT
 
 /** The limits on sub-criteria: per criterion, in total, and personal ones. */
 export function collectSubCriteriaCapacityIssues(
@@ -281,6 +312,13 @@ export function collectParsedPayloadIntegrity(
     }
     criterionTitles.add(criterion.title)
 
+    if (!isWeight(criterion.weight)) {
+      issues.add(
+        PayloadIssueScope.CRITERIA,
+        `Vægi viðmiðsins „${criterion.title}“ er ${criterion.weight}%; leyfilegt bil er ${MIN_WEIGHT}–${MAX_WEIGHT}%`,
+      )
+    }
+
     const subTitlesInCriterion = new Set<string>()
     for (const sub of criterion.subCriteria) {
       if (subTitlesInCriterion.has(sub.title)) {
@@ -303,6 +341,31 @@ export function collectParsedPayloadIntegrity(
         )
       }
 
+      if (!isWeight(sub.weight)) {
+        issues.add(
+          PayloadIssueScope.SUB_CRITERIA,
+          `Vægi undirviðmiðsins „${subCriterionLabel(
+            criterion.title,
+            sub.title,
+          )}“ er ${sub.weight}%; leyfilegt bil er ${MIN_WEIGHT}–${MAX_WEIGHT}%`,
+        )
+      }
+
+      // The score is the step's share of the scale, so orders run from 1 to its length.
+      const badOrder = sub.steps.find(
+        ({ order }) =>
+          !Number.isInteger(order) || order < 1 || order > sub.steps.length,
+      )
+      if (badOrder) {
+        issues.add(
+          PayloadIssueScope.SUB_CRITERIA,
+          `Þrepanúmer undir „${subCriterionLabel(
+            criterion.title,
+            sub.title,
+          )}“ verða að vera samfelld frá 1 til ${sub.steps.length}; fann ${badOrder.order}`,
+        )
+      }
+
       knownSubKeys.add(subPairKey(criterion.title, sub.title))
 
       const stepOrders = new Set<number>()
@@ -319,7 +382,8 @@ export function collectParsedPayloadIntegrity(
         stepOrders.add(step.order)
         stepScoreByKey.set(
           stepKey(criterion.title, sub.title, step.order),
-          step.score,
+          // Derived here for every channel; `step.score` is output only.
+          computeStepScore(step.order, sub.steps.length, sub.weight),
         )
       }
     }
@@ -331,6 +395,10 @@ export function collectParsedPayloadIntegrity(
   // completeness question — every required assignment PRESENT — is the
   // semantic collection below; this is the other direction.
   for (const role of parsed.roles) {
+    if (issues.isFull) {
+      break
+    }
+
     for (const assignment of role.stepAssignments) {
       if (
         !knownSubKeys.has(
@@ -371,6 +439,11 @@ export function collectParsedPayloadIntegrity(
 
   const employeeOrdinals = new Set<number>()
   for (const employee of parsed.employees) {
+    // The list of issues is complete.
+    if (issues.isFull) {
+      break
+    }
+
     if (employeeOrdinals.has(employee.ordinal)) {
       issues.add(
         PayloadIssueScope.EMPLOYEES,

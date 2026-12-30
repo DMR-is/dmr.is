@@ -1,7 +1,6 @@
 import { Max, Min } from 'class-validator'
 
 import {
-  ApiDtoArray,
   ApiEnum,
   ApiNumber,
   ApiOptionalNumber,
@@ -13,31 +12,50 @@ import {
   MAX_PAID_HOURS_PER_MONTH,
   MIN_PAID_HOURS_PER_MONTH,
 } from '../../constants'
+import { ApiLimitedDtoArray } from '../../limited-dto-array.decorator'
 import { GenderEnum } from '../../report/models/report.model'
 import { ReportCriterionTypeEnum } from '../../report-criterion/models/report-criterion.model'
+import {
+  MAX_CRITERIA,
+  MAX_DESCRIPTION_LENGTH,
+  MAX_EMPLOYEES,
+  MAX_PERSONAL_SUB_CRITERIA,
+  MAX_ROLES,
+  MAX_STEPS,
+  MAX_SUB_CRITERIA_PER_CRITERION,
+  MAX_TITLE_LENGTH,
+  MAX_TOTAL_SUB_CRITERIA,
+  MAX_WEIGHT,
+  MIN_WEIGHT,
+} from '../workbook.schema'
 
 export class ParsedSubCriterionStepDto {
   @ApiNumber()
   order!: number
 
-  @ApiString()
+  @ApiString({ maxLength: MAX_DESCRIPTION_LENGTH })
   description!: string
 
-  @ApiNumber()
+  @ApiNumber({
+    description:
+      'Derived by the server from the step order, the number of steps and the sub-criterion weight. A value sent in is ignored.',
+  })
   score!: number
 }
 
 export class ParsedSubCriterionDto {
-  @ApiString()
+  @ApiString({ maxLength: MAX_TITLE_LENGTH })
   title!: string
 
-  @ApiString()
+  @ApiString({ maxLength: MAX_DESCRIPTION_LENGTH })
   description!: string
 
-  @ApiNumber()
+  @ApiNumber({ minimum: MIN_WEIGHT, maximum: MAX_WEIGHT })
+  @Min(MIN_WEIGHT)
+  @Max(MAX_WEIGHT)
   weight!: number
 
-  @ApiDtoArray(ParsedSubCriterionStepDto)
+  @ApiLimitedDtoArray(ParsedSubCriterionStepDto, MAX_STEPS)
   steps!: ParsedSubCriterionStepDto[]
 }
 
@@ -45,24 +63,26 @@ export class ParsedCriterionDto {
   @ApiEnum(ReportCriterionTypeEnum)
   type!: ReportCriterionTypeEnum
 
-  @ApiString()
+  @ApiString({ maxLength: MAX_TITLE_LENGTH })
   title!: string
 
-  @ApiString()
+  @ApiString({ maxLength: MAX_DESCRIPTION_LENGTH })
   description!: string
 
-  @ApiNumber()
+  @ApiNumber({ minimum: MIN_WEIGHT, maximum: MAX_WEIGHT })
+  @Min(MIN_WEIGHT)
+  @Max(MAX_WEIGHT)
   weight!: number
 
-  @ApiDtoArray(ParsedSubCriterionDto)
+  @ApiLimitedDtoArray(ParsedSubCriterionDto, MAX_SUB_CRITERIA_PER_CRITERION)
   subCriteria!: ParsedSubCriterionDto[]
 }
 
 export class ParsedStepAssignmentDto {
-  @ApiString()
+  @ApiString({ maxLength: MAX_TITLE_LENGTH })
   criterionTitle!: string
 
-  @ApiString()
+  @ApiString({ maxLength: MAX_TITLE_LENGTH })
   subTitle!: string
 
   @ApiNumber()
@@ -70,10 +90,10 @@ export class ParsedStepAssignmentDto {
 }
 
 export class ParsedRoleDto {
-  @ApiString()
+  @ApiString({ maxLength: MAX_TITLE_LENGTH })
   title!: string
 
-  @ApiDtoArray(ParsedStepAssignmentDto)
+  @ApiLimitedDtoArray(ParsedStepAssignmentDto, MAX_TOTAL_SUB_CRITERIA)
   stepAssignments!: ParsedStepAssignmentDto[]
 }
 
@@ -89,22 +109,22 @@ export class ParsedEmployeeDto {
    * stable key across imports — the app-system attaches its own stable
    * identity when it persists the report.
    */
-  @ApiString()
+  @ApiString({ maxLength: MAX_TITLE_LENGTH })
   identifier!: string
 
-  @ApiString()
+  @ApiString({ maxLength: MAX_TITLE_LENGTH })
   roleTitle!: string
 
   @ApiEnum(GenderEnum)
   gender!: GenderEnum
 
-  @ApiOptionalString({ nullable: true })
+  @ApiOptionalString({ nullable: true, maxLength: MAX_TITLE_LENGTH })
   field!: string | null
 
-  @ApiOptionalString({ nullable: true })
+  @ApiOptionalString({ nullable: true, maxLength: MAX_TITLE_LENGTH })
   department!: string | null
 
-  @ApiString()
+  @ApiString({ maxLength: MAX_TITLE_LENGTH })
   startDate!: string
 
   @ApiNumber({
@@ -141,7 +161,7 @@ export class ParsedEmployeeDto {
   @ApiOptionalNumber({ nullable: true })
   bonusOther?: number | null
 
-  @ApiDtoArray(ParsedStepAssignmentDto)
+  @ApiLimitedDtoArray(ParsedStepAssignmentDto, MAX_PERSONAL_SUB_CRITERIA)
   personalStepAssignments!: ParsedStepAssignmentDto[]
 }
 
@@ -153,12 +173,12 @@ export class ParsedEmployeeDto {
  * caller's own input.
  */
 export class ParsedReportDto {
-  @ApiDtoArray(ParsedCriterionDto)
+  @ApiLimitedDtoArray(ParsedCriterionDto, MAX_CRITERIA)
   criteria!: ParsedCriterionDto[]
 
-  @ApiDtoArray(ParsedRoleDto)
+  @ApiLimitedDtoArray(ParsedRoleDto, MAX_ROLES)
   roles!: ParsedRoleDto[]
 
-  @ApiDtoArray(ParsedEmployeeDto)
+  @ApiLimitedDtoArray(ParsedEmployeeDto, MAX_EMPLOYEES)
   employees!: ParsedEmployeeDto[]
 }

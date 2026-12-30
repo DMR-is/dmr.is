@@ -16,6 +16,7 @@ import { ReportSubCriterionModel } from '../../report-criterion/models/report-su
 import { ReportSubCriterionStepModel } from '../../report-criterion/models/report-sub-criterion-step.model'
 import { ReportEmployeePersonalCriterionStepModel } from '../../report-employee/models/report-employee-personal-criterion-step.model'
 import { ReportEmployeeRoleCriterionStepModel } from '../../report-employee/models/report-employee-role-criterion-step.model'
+import { deriveStepScores } from '../../report-excel/workbook.schema'
 import { IReportDraftService } from '../draft/report-draft.service.interface'
 import { StepChangeDataDto } from '../sync/dto/change-step.dto'
 import { IReportDraftStepService } from './report-draft-step.service.interface'
@@ -68,19 +69,19 @@ export class ReportDraftStepService implements IReportDraftStepService {
     commands: { id: string; data: StepChangeDataDto }[],
   ): Promise<void> {
     const steps = commands.map(({ id, data }) => {
-      const { subCriterionId, order, description, score } = data
+      const { subCriterionId, order, description } = data
       if (
         !subCriterionId ||
-        [order, description, score].some((v) => v === undefined || v === null)
+        [order, description].some((v) => v === undefined || v === null)
       ) {
         throw new BadRequestException(
-          'Step CREATE requires subCriterionId, order, description and score',
+          'Step CREATE requires subCriterionId, order and description',
         )
       }
       return {
         id,
         reportSubCriterionId: subCriterionId.toLowerCase(),
-        values: { order, description, score },
+        values: { order, description },
       }
     })
     await this.assertSubCriteriaInReport(
@@ -106,7 +107,9 @@ export class ReportDraftStepService implements IReportDraftStepService {
       if (existing) {
         await existing.update(values)
       } else {
-        newRows.set(id, { id, reportSubCriterionId, ...values })
+        // The score is a placeholder: `recomputeScores` runs before the batch
+        // commits.
+        newRows.set(id, { id, reportSubCriterionId, ...values, score: 0 })
       }
     }
     if (newRows.size > 0) {
@@ -137,9 +140,6 @@ export class ReportDraftStepService implements IReportDraftStepService {
     if (data.description !== undefined) {
       patch.description = data.description
     }
-    if (data.score !== undefined) {
-      patch.score = data.score
-    }
 
     if (Object.keys(patch).length > 0) {
       await row.update(patch)
@@ -161,6 +161,46 @@ export class ReportDraftStepService implements IReportDraftStepService {
     })
 
     await row.destroy()
+  }
+
+  async recomputeScores(
+    report: ReportModel,
+    submittedWeights: ReadonlyMap<string, number>,
+  ): Promise<void> {
+    const criteria = await this.criterionModel.findAll({
+      where: { reportId: report.id },
+      attributes: ['id'],
+    })
+    const subCriteria = await this.subCriterionModel.findAll({
+      where: { reportCriterionId: criteria.map((criterion) => criterion.id) },
+      attributes: ['id', 'weight'],
+    })
+    const steps = await this.stepModel.findAll({
+      where: { reportSubCriterionId: subCriteria.map((sub) => sub.id) },
+      attributes: ['id', 'reportSubCriterionId', 'order'],
+    })
+
+    const scores = deriveStepScores(
+      subCriteria.map((sub) => ({
+        id: sub.id,
+        weight: submittedWeights.get(sub.id) ?? sub.weight,
+      })),
+      steps,
+    )
+    // One update per distinct score: scales of the same length and weight share
+    // theirs, so a full draft needs far fewer statements than it has steps.
+    const idsByScore = new Map<number, string[]>()
+    for (const [id, score] of scores) {
+      const ids = idsByScore.get(score)
+      if (ids) {
+        ids.push(id)
+      } else {
+        idsByScore.set(score, [id])
+      }
+    }
+    for (const [score, ids] of idsByScore) {
+      await this.stepModel.update({ score }, { where: { id: ids } })
+    }
   }
 
   /** Asserts the sub-criteria resolve, via their criteria, to the draft. */

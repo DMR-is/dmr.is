@@ -1006,7 +1006,7 @@ Each report is evaluated against a set of weighted criteria:
 
 - `report_criterion` — top-level buckets (e.g. "equal pay for equal work"). Each has a `weight` and a `type` (`STATIC`, `CONDITION`, `CONTINUOUS`, `PERSONAL`).
 - `report_sub_criterion` — sub-buckets within a criterion, also weighted.
-- `report_sub_criterion_step` — ordered scoring steps within a sub-criterion. Each step has a `score`.
+- `report_sub_criterion_step` — ordered scoring steps within a sub-criterion. Each step has a `score`, which the server derives from the step's place on its scale and the sub-criterion's weight, on every channel. A draft sync re-derives it whenever sub-criteria or steps change.
 - Which steps apply to which role is captured in `report_employee_role_criterion_step`.
 - Which steps apply to a specific employee personally is captured in `report_employee_personal_criterion_step`.
 - Salary outlier justifications (special circumstances) are grouped in `report_outlier_group` — each group owns the shared `reason`, `action`, and signature fields — with `report_employee_outlier` joining each detected outlier employee to its group.

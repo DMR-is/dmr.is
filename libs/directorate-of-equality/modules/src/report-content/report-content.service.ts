@@ -15,6 +15,7 @@ import {
   ParsedReportDto,
   ParsedStepAssignmentDto,
 } from '../report-excel/dto/parsed-report.dto'
+import { computeStepScore } from '../report-excel/workbook.schema'
 import { IReportContentService } from './report-content.service.interface'
 
 const LOGGING_CONTEXT = 'ReportContentService'
@@ -79,7 +80,11 @@ export class ReportContentService implements IReportContentService {
           subCriterion.steps.map((step) => ({
             order: step.order,
             description: step.description,
-            score: step.score,
+            score: computeStepScore(
+              step.order,
+              subCriterion.steps.length,
+              subCriterion.weight,
+            ),
             reportSubCriterionId: subCriterionRow.id,
           })),
         )

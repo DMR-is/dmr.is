@@ -76,7 +76,8 @@ export class ReportDraftAssignmentService
     stepIds: string[],
   ): Promise<void> {
     await this.assertRoleInReport(report.id, roleId)
-    const resolvedStepIds = await this.assertStepsInReport(report.id, stepIds)
+    const resolvedStepIds = [...new Set(stepIds)]
+    await this.assertStepsInReport(report.id, [resolvedStepIds])
 
     // Replace-all: the join rows are immutable, so clear then recreate. Atomic
     // under the CLS request transaction.
@@ -137,10 +138,7 @@ export class ReportDraftAssignmentService
     if (missing) {
       throw new NotFoundException(`Employee "${missing}" not found`)
     }
-    await this.assertStepsInReport(
-      report.id,
-      [...stepIdsByEmployee.values()].flat(),
-    )
+    await this.assertStepsInReport(report.id, [...stepIdsByEmployee.values()])
 
     await this.personalStepModel.destroy({
       where: { reportEmployeeId: employeeIds },
@@ -571,17 +569,17 @@ export class ReportDraftAssignmentService
   }
 
   /**
-   * Validates that every (deduped) step id resolves, through its sub-criterion
-   * and criterion, to the given report. Returns the deduped id list. Throws 400
-   * on any unknown or foreign step.
+   * Validates that every step id resolves, through its sub-criterion and
+   * criterion, to the given report, and that no owner has two steps on one
+   * sub-criterion. Takes one list of step ids per owner. Throws 400 otherwise.
    */
   private async assertStepsInReport(
     reportId: string,
-    stepIds: string[],
-  ): Promise<string[]> {
-    const unique = [...new Set(stepIds)]
+    stepIdsByOwner: string[][],
+  ): Promise<void> {
+    const unique = [...new Set(stepIdsByOwner.flat())]
     if (unique.length === 0) {
-      return []
+      return
     }
 
     const steps = await this.stepModel.findAll({
@@ -590,6 +588,19 @@ export class ReportDraftAssignmentService
     })
     if (steps.length !== unique.length) {
       throw new BadRequestException('One or more steps do not exist')
+    }
+
+    const subIdByStep = new Map(
+      steps.map((s) => [s.id, s.reportSubCriterionId]),
+    )
+    for (const stepIds of stepIdsByOwner) {
+      const owned = new Set(stepIds.map((id) => id.toLowerCase()))
+      const scales = new Set([...owned].map((id) => subIdByStep.get(id)))
+      if (scales.size !== owned.size) {
+        throw new BadRequestException(
+          'Only one step per sub-criterion can be assigned',
+        )
+      }
     }
 
     const subIds = [...new Set(steps.map((s) => s.reportSubCriterionId))]
@@ -607,7 +618,5 @@ export class ReportDraftAssignmentService
         'One or more steps do not belong to this report',
       )
     }
-
-    return unique
   }
 }

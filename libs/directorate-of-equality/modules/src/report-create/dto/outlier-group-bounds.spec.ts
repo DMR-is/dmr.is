@@ -1,6 +1,8 @@
 import { plainToInstance } from 'class-transformer'
 import { validateSync } from 'class-validator'
 
+import { BadRequestException } from '@nestjs/common'
+
 import { AdminSalaryReportDto } from '../../admin-report/dto/admin-salary-report.dto'
 import {
   EditOutlierGroupDto,
@@ -50,16 +52,20 @@ describe.each([
   ['AdminSalaryReportDto', AdminSalaryReportDto, 'outlierGroups'],
   ['EditOutliersDto', EditOutliersDto, 'groups'],
 ])('number of groups on %s', (_name, dto, field) => {
-  // The rest of the payload is left out: only the errors on the list matter.
-  const tooMany = (length: number) =>
-    validateSync(
-      plainToInstance<object, object>(dto, {
-        [field]: Array.from({ length }, () => group),
-      }),
-    ).some((e) => e.property === field && e.constraints?.arrayMaxSize)
+  const withGroups = (length: number) =>
+    plainToInstance<object, object>(dto, {
+      [field]: Array.from({ length }, () => group),
+    })
 
   it('allows a full list and no more', () => {
-    expect(tooMany(MAX_OUTLIER_GROUPS)).toBe(false)
-    expect(tooMany(MAX_OUTLIER_GROUPS + 1)).toBe(true)
+    // The rest of the payload is left out: only the errors on the list matter.
+    expect(
+      validateSync(withGroups(MAX_OUTLIER_GROUPS)).some(
+        (e) => e.property === field,
+      ),
+    ).toBe(false)
+    expect(() => withGroups(MAX_OUTLIER_GROUPS + 1)).toThrow(
+      BadRequestException,
+    )
   })
 })

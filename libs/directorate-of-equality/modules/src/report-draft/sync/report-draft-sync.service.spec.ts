@@ -56,6 +56,7 @@ describe('ReportDraftSyncService', () => {
       createSteps: jest.fn(),
       updateStep: jest.fn(),
       removeStep: jest.fn(),
+      recomputeScores: jest.fn(),
     }
     role = {
       createRole: jest.fn(),
@@ -377,6 +378,44 @@ describe('ReportDraftSyncService', () => {
     ).rejects.toBeInstanceOf(BadRequestException)
   })
 
+  describe('step scores', () => {
+    it('re-derives them once the tree changes are applied', async () => {
+      const order: string[] = []
+      subCriterion.updateSubCriterion.mockImplementation(async () =>
+        order.push('updateSubCriterion'),
+      )
+      step.removeStep.mockImplementation(async () => order.push('removeStep'))
+      step.recomputeScores.mockImplementation(async () =>
+        order.push('recomputeScores'),
+      )
+
+      await service.syncDraft('prov-1', COMPANY, {
+        subCriteria: [
+          { method: SyncMethodEnum.UPDATE, id: 's1', data: { weight: 10 } },
+        ],
+        steps: [{ method: SyncMethodEnum.REMOVE, id: 'step-5' }],
+      })
+
+      expect(order).toEqual([
+        'updateSubCriterion',
+        'removeStep',
+        'recomputeScores',
+      ])
+      expect(step.recomputeScores).toHaveBeenCalledWith(
+        REPORT,
+        new Map([['s1', 10]]),
+      )
+    })
+
+    it('leaves them alone when the batch does not touch the tree', async () => {
+      await service.syncDraft('prov-1', COMPANY, {
+        employees: [{ method: SyncMethodEnum.CREATE, id: 'e1', data: {} }],
+      })
+
+      expect(step.recomputeScores).not.toHaveBeenCalled()
+    })
+  })
+
   describe('step-removal clamping', () => {
     const roleSnapshot = {
       owner: AssignmentOwnerEnum.ROLE,
@@ -402,7 +441,7 @@ describe('ReportDraftSyncService', () => {
           {
             method: SyncMethodEnum.UPDATE,
             id: 'step-4',
-            data: { order: 4, score: 40 },
+            data: { order: 4 },
           },
           { method: SyncMethodEnum.REMOVE, id: 'step-5' },
         ],

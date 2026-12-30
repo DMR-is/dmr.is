@@ -6,13 +6,13 @@ import {
   ApiOptionalUUID,
 } from '@dmr.is/decorators'
 
-import { MAX_CELL_TEXT_LENGTH } from '../../../import-upload/load-workbook'
+import { MAX_DESCRIPTION_LENGTH } from '../../../report-excel/workbook.schema'
 import { SyncMethodEnum } from '../sync-method.enum'
 
 /**
  * Editable fields of a scoring step in a sync batch. `subCriterionId` (the
- * parent) is required for CREATE; order/description/score are required for
- * CREATE (validated server-side).
+ * parent) is required for CREATE, and so are order and description (validated
+ * server-side). There is no score: the server derives it, see `recomputeScores`.
  */
 export class StepChangeDataDto {
   @ApiOptionalUUID({
@@ -25,11 +25,8 @@ export class StepChangeDataDto {
   })
   order?: number
 
-  @ApiOptionalString({ maxLength: MAX_CELL_TEXT_LENGTH })
+  @ApiOptionalString({ maxLength: MAX_DESCRIPTION_LENGTH })
   description?: string
-
-  @ApiOptionalNumber({ description: 'Score awarded when this step applies.' })
-  score?: number
 }
 
 /**

@@ -1,15 +1,14 @@
 import { ArrayMaxSize, ArrayMinSize, IsInt } from 'class-validator'
 
-import {
-  ApiArray,
-  ApiDtoArray,
-  ApiOptionalString,
-  ApiString,
-} from '@dmr.is/decorators'
+import { ApiArray, ApiOptionalString, ApiString } from '@dmr.is/decorators'
 
 import { MAX_OUTLIER_GROUPS, MAX_OUTLIER_TEXT_LENGTH } from '../../constants'
+import { ApiLimitedDtoArray } from '../../limited-dto-array.decorator'
 import { TrimString } from '../../report/lib/trim-string'
-import { MAX_TITLE_LENGTH } from '../../report-excel/workbook.schema'
+import {
+  MAX_EMPLOYEES,
+  MAX_TITLE_LENGTH,
+} from '../../report-excel/workbook.schema'
 
 /**
  * One outlier group in the edit payload. The applicant supplies the shared
@@ -52,10 +51,12 @@ export class EditOutlierGroupDto {
 
   @ApiArray({
     type: [Number],
+    maxItems: MAX_EMPLOYEES,
     description:
       'The `ordinal` of each outlier employee in this group, as sent in the filing. Resolved against the canonical detected set from `report_result.outlier_analysis_snapshot`.',
   })
   @ArrayMinSize(1)
+  @ArrayMaxSize(MAX_EMPLOYEES)
   @IsInt({ each: true })
   employeeOrdinals!: number[]
 }
@@ -73,12 +74,10 @@ export class EditOutlierGroupDto {
  * preserved and only an `EDITED` event is emitted.
  */
 export class EditOutliersDto {
-  @ApiDtoArray(EditOutlierGroupDto, {
-    maxItems: MAX_OUTLIER_GROUPS,
+  @ApiLimitedDtoArray(EditOutlierGroupDto, MAX_OUTLIER_GROUPS, {
     description:
       'Outlier groups for the report. The union of their employee ordinals must cover every detected outlier exactly once.',
   })
   @ArrayMinSize(1)
-  @ArrayMaxSize(MAX_OUTLIER_GROUPS)
   groups!: EditOutlierGroupDto[]
 }

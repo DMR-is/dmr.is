@@ -128,13 +128,14 @@ describe('ReportDraftAssignmentService', () => {
   })
 
   it('replaces a role’s step assignments after validating ownership', async () => {
-    // Two requested steps → one sub-criterion → one criterion in the report.
+    // Two requested steps → two sub-criteria → one criterion in the report.
     stepFindAll.mockResolvedValueOnce([
       { id: 'step-1', reportSubCriterionId: 'sub-1' },
-      { id: 'step-2', reportSubCriterionId: 'sub-1' },
+      { id: 'step-2', reportSubCriterionId: 'sub-2' },
     ])
     subFindAll.mockResolvedValueOnce([
       { id: 'sub-1', reportCriterionId: 'crit-1' },
+      { id: 'sub-2', reportCriterionId: 'crit-1' },
     ])
     criterionCount.mockResolvedValueOnce(1)
 
@@ -197,16 +198,19 @@ describe('ReportDraftAssignmentService', () => {
       stepFindAll.mockResolvedValueOnce([
         { id: 'step-1', reportSubCriterionId: 'sub-1' },
         { id: 'step-2', reportSubCriterionId: 'sub-1' },
+        { id: 'step-3', reportSubCriterionId: 'sub-2' },
       ])
       subFindAll.mockResolvedValueOnce([
         { id: 'sub-1', reportCriterionId: 'crit-1' },
+        { id: 'sub-2', reportCriterionId: 'crit-1' },
       ])
       criterionCount.mockResolvedValueOnce(1)
 
+      // The two employees are on different steps of `sub-1`.
       await service.setEmployeeSteps(
         report,
         new Map([
-          ['emp-1', ['step-1', 'step-1', 'step-2']],
+          ['emp-1', ['step-1', 'step-1', 'step-3']],
           ['emp-2', ['step-2']],
         ]),
       )
@@ -217,9 +221,28 @@ describe('ReportDraftAssignmentService', () => {
       expect(personalStepBulkCreate).toHaveBeenCalledTimes(1)
       expect(personalStepBulkCreate).toHaveBeenCalledWith([
         { reportEmployeeId: 'emp-1', reportSubCriterionStepId: 'step-1' },
-        { reportEmployeeId: 'emp-1', reportSubCriterionStepId: 'step-2' },
+        { reportEmployeeId: 'emp-1', reportSubCriterionStepId: 'step-3' },
         { reportEmployeeId: 'emp-2', reportSubCriterionStepId: 'step-2' },
       ])
+    })
+
+    it('takes one step per sub-criterion for each employee', async () => {
+      employeeFindAll.mockResolvedValueOnce([{ id: 'emp-1' }, { id: 'emp-2' }])
+      stepFindAll.mockResolvedValueOnce([
+        { id: 'step-1', reportSubCriterionId: 'sub-1' },
+        { id: 'step-2', reportSubCriterionId: 'sub-1' },
+      ])
+
+      await expect(
+        service.setEmployeeSteps(
+          report,
+          new Map([
+            ['emp-1', ['step-1']],
+            ['emp-2', ['step-1', 'step-2']],
+          ]),
+        ),
+      ).rejects.toThrow('Only one step per sub-criterion can be assigned')
+      expect(personalStepDestroy).not.toHaveBeenCalled()
     })
 
     it('404s when an employee is not in the draft, before changing anything', async () => {

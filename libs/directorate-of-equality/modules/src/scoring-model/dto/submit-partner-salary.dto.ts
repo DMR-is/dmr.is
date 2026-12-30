@@ -1,7 +1,4 @@
-import { ArrayMaxSize } from 'class-validator'
-
-import { ApiDtoArray } from '@dmr.is/decorators'
-
+import { ApiLimitedDtoArray } from '../../limited-dto-array.decorator'
 import { MAX_EMPLOYEES } from '../../report-excel/workbook.schema'
 import { ApiScoringHandle } from './external-id.decorators'
 import { PartnerEmployeeDto } from './partner-salary-payload.dto'
@@ -25,8 +22,7 @@ export class PartnerSalaryPayloadFields {
   // has been loaded and the whole payload expanded — so a deliberately O(1)
   // guard was running last. Declaring it here refuses an oversized extract
   // before any of that work happens.
-  @ArrayMaxSize(MAX_EMPLOYEES)
-  @ApiDtoArray(PartnerEmployeeDto, {
+  @ApiLimitedDtoArray(PartnerEmployeeDto, MAX_EMPLOYEES, {
     description:
       'One row per employee. Payroll data, plus the job they hold and the employer’s personal-criterion assessment.',
   })

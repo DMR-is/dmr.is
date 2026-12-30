@@ -6800,18 +6800,22 @@
         "type": "object",
         "properties": {
           "order": { "type": "number" },
-          "description": { "type": "string" },
-          "score": { "type": "number" }
+          "description": { "type": "string", "maxLength": 5000 },
+          "score": {
+            "type": "number",
+            "description": "Derived by the server from the step order, the number of steps and the sub-criterion weight. A value sent in is ignored."
+          }
         },
         "required": ["order", "description", "score"]
       },
       "ParsedSubCriterionDto": {
         "type": "object",
         "properties": {
-          "title": { "type": "string" },
-          "description": { "type": "string" },
-          "weight": { "type": "number" },
+          "title": { "type": "string", "maxLength": 256 },
+          "description": { "type": "string", "maxLength": 5000 },
+          "weight": { "type": "number", "minimum": 0, "maximum": 100 },
           "steps": {
+            "maxItems": 8,
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ParsedSubCriterionStepDto"
@@ -6833,10 +6837,11 @@
               "PERSONAL"
             ]
           },
-          "title": { "type": "string" },
-          "description": { "type": "string" },
-          "weight": { "type": "number" },
+          "title": { "type": "string", "maxLength": 256 },
+          "description": { "type": "string", "maxLength": 5000 },
+          "weight": { "type": "number", "minimum": 0, "maximum": 100 },
           "subCriteria": {
+            "maxItems": 25,
             "type": "array",
             "items": { "$ref": "#/components/schemas/ParsedSubCriterionDto" }
           }
@@ -6846,8 +6851,8 @@
       "ParsedStepAssignmentDto": {
         "type": "object",
         "properties": {
-          "criterionTitle": { "type": "string" },
-          "subTitle": { "type": "string" },
+          "criterionTitle": { "type": "string", "maxLength": 256 },
+          "subTitle": { "type": "string", "maxLength": 256 },
           "stepOrder": { "type": "number" }
         },
         "required": ["criterionTitle", "subTitle", "stepOrder"]
@@ -6855,8 +6860,9 @@
       "ParsedRoleDto": {
         "type": "object",
         "properties": {
-          "title": { "type": "string" },
+          "title": { "type": "string", "maxLength": 256 },
           "stepAssignments": {
+            "maxItems": 200,
             "type": "array",
             "items": { "$ref": "#/components/schemas/ParsedStepAssignmentDto" }
           }
@@ -6867,12 +6873,16 @@
         "type": "object",
         "properties": {
           "ordinal": { "type": "number" },
-          "identifier": { "type": "string" },
-          "roleTitle": { "type": "string" },
+          "identifier": { "type": "string", "maxLength": 256 },
+          "roleTitle": { "type": "string", "maxLength": 256 },
           "gender": { "type": "string", "enum": ["MALE", "FEMALE", "NEUTRAL"] },
-          "field": { "type": "string", "nullable": true },
-          "department": { "type": "string", "nullable": true },
-          "startDate": { "type": "string" },
+          "field": { "type": "string", "nullable": true, "maxLength": 256 },
+          "department": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 256
+          },
+          "startDate": { "type": "string", "maxLength": 256 },
           "paidHours": {
             "type": "number",
             "description": "Greiddar stundir í mánuðinum, fastar yfirvinnustundir meðtaldar en ekki tilfallandi greiddar stundir. Nefnari reglulegs tímakaups.",
@@ -6887,6 +6897,7 @@
           "bonusOccasionalCarAllowance": { "type": "number", "nullable": true },
           "bonusOther": { "type": "number", "nullable": true },
           "personalStepAssignments": {
+            "maxItems": 100,
             "type": "array",
             "items": { "$ref": "#/components/schemas/ParsedStepAssignmentDto" }
           }
@@ -6906,14 +6917,17 @@
         "type": "object",
         "properties": {
           "criteria": {
+            "maxItems": 5,
             "type": "array",
             "items": { "$ref": "#/components/schemas/ParsedCriterionDto" }
           },
           "roles": {
+            "maxItems": 100,
             "type": "array",
             "items": { "$ref": "#/components/schemas/ParsedRoleDto" }
           },
           "employees": {
+            "maxItems": 10000,
             "type": "array",
             "items": { "$ref": "#/components/schemas/ParsedEmployeeDto" }
           }
@@ -7727,6 +7741,7 @@
             "description": "Date the company commits to having this group’s improvements completed by (\"Dagsetning úrbóta\"), as `YYYY-MM-DD`. Required alongside the rest of the explanation. Must be in the future and no more than three years out — the next reporting cycle, beyond which the date belongs to a period this report cannot speak for."
           },
           "employeeOrdinals": {
+            "maxItems": 10000,
             "description": "The `ordinal` of each employee this group covers, as sent in the filing.",
             "type": "array",
             "items": { "type": "number" }

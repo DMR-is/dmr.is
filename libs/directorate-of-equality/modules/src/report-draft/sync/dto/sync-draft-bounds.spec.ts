@@ -39,7 +39,13 @@ describe('SyncDraftDto bounds', () => {
     })
 
     expect(errorsFor(commands(max))).toEqual([])
-    expect(errorsFor(commands(max + 1))).toEqual(['arrayMaxSize'])
+    expect(() => errorsFor(commands(max + 1))).toThrow(
+      expect.objectContaining({
+        response: expect.objectContaining({
+          message: [`${list} must contain no more than ${max} elements`],
+        }),
+      }),
+    )
   })
 
   it.each([

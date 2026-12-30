@@ -177,28 +177,4 @@ describe('a VALID scoring model expands into a payload the filing gate accepts',
       ).toThrow()
     })
   })
-
-  // Named for what it actually asserts. It used to be called "cannot express a
-  // negative weight, because the DTO refuses it", which is the opposite of what
-  // it does — it proves nothing downstream rejects a negative weight, which is
-  // *why* the bound has to sit on the DTO. The bound itself is pinned in
-  // `scoring-dto-bounds.spec.ts`; a reader auditing this file would otherwise
-  // have believed it was pinned here.
-  it('nothing downstream rejects a negative weight — which is why the DTO must', () => {
-    const model = fileableModel()
-    model.criteria[0].subCriteria[0].weight = 60
-    model.criteria[1].subCriteria[0].weight = 60
-    model.criteria[2].subCriteria[0].weight = -20
-    model.criteria[3].subCriteria[0].weight = 0
-
-    const parsed = expandToParsedPayload(model, employees(8))
-    const negative = parsed.criteria
-      .flatMap((c) => c.subCriteria)
-      .flatMap((s) => s.steps)
-      .filter((st) => st.score < 0)
-
-    // Nothing downstream rejects these — which is exactly why the guard has to
-    // sit on the DTO, where `@Min(0)` now refuses the value on the way in.
-    expect(negative.length).toBeGreaterThan(0)
-  })
 })

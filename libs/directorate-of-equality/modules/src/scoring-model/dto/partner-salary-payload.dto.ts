@@ -1,7 +1,6 @@
 import { Max } from 'class-validator'
 
 import {
-  ApiDtoArray,
   ApiEnum,
   ApiNumber,
   ApiOptionalNumber,
@@ -9,8 +8,13 @@ import {
   ApiString,
 } from '@dmr.is/decorators'
 
+import { ApiLimitedDtoArray } from '../../limited-dto-array.decorator'
 import { MAX_EMPLOYEE_ORDINAL } from '../../report/lib/employee-field-rules'
 import { GenderEnum } from '../../report/models/report.model'
+import {
+  MAX_PERSONAL_SUB_CRITERIA,
+  MAX_TITLE_LENGTH,
+} from '../../report-excel/workbook.schema'
 import { ApiScoringHandle } from './external-id.decorators'
 
 export class PartnerPersonalStepDto {
@@ -63,13 +67,16 @@ export class PartnerEmployeeDto {
   @ApiEnum(GenderEnum, { enumName: 'GenderEnum' })
   gender!: GenderEnum
 
-  @ApiOptionalString({ nullable: true })
+  @ApiOptionalString({ nullable: true, maxLength: MAX_TITLE_LENGTH })
   field?: string | null
 
-  @ApiOptionalString({ nullable: true })
+  @ApiOptionalString({ nullable: true, maxLength: MAX_TITLE_LENGTH })
   department?: string | null
 
-  @ApiString({ description: 'ISO date the employee started, `YYYY-MM-DD`.' })
+  @ApiString({
+    maxLength: MAX_TITLE_LENGTH,
+    description: 'ISO date the employee started, `YYYY-MM-DD`.',
+  })
   startDate!: string
 
   @ApiNumber({
@@ -99,7 +106,7 @@ export class PartnerEmployeeDto {
   @ApiOptionalNumber({ nullable: true })
   bonusOther?: number | null
 
-  @ApiDtoArray(PartnerPersonalStepDto, {
+  @ApiLimitedDtoArray(PartnerPersonalStepDto, MAX_PERSONAL_SUB_CRITERIA, {
     description:
       'Where this employee sits on each **personal** sub-criterion — the employer’s judgement, not payroll data. One entry per personal sub-criterion in the model; a model with none takes an empty array.',
   })

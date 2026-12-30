@@ -1,8 +1,10 @@
-import { ArrayMaxSize } from 'class-validator'
+import { ApiOptionalString, ApiString } from '@dmr.is/decorators'
 
-import { ApiDtoArray, ApiOptionalString, ApiString } from '@dmr.is/decorators'
-
-import { MAX_TOTAL_SUB_CRITERIA } from '../../report-excel/workbook.schema'
+import { ApiLimitedDtoArray } from '../../limited-dto-array.decorator'
+import {
+  MAX_TITLE_LENGTH,
+  MAX_TOTAL_SUB_CRITERIA,
+} from '../../report-excel/workbook.schema'
 import {
   ApiOptionalExternalId,
   ApiScoringHandle,
@@ -11,6 +13,7 @@ import {
 export class CreateScoringRoleDto {
   @ApiString({
     minLength: 1,
+    maxLength: MAX_TITLE_LENGTH,
     description:
       'The job title (starfsheiti) as the employer knows it. An employee is matched to the job by its `id` or `externalId` when a report is filed, not by this title.',
     example: 'Sérfræðingur',
@@ -29,7 +32,7 @@ export class CreateScoringRoleDto {
  * mistake; this one made it anyway.
  */
 export class UpdateScoringRoleDto {
-  @ApiOptionalString({ minLength: 1 })
+  @ApiOptionalString({ minLength: 1, maxLength: MAX_TITLE_LENGTH })
   title?: string
 
   @ApiOptionalExternalId('the scoring model’s jobs')
@@ -62,8 +65,7 @@ export class SetScoringRoleStepAssignmentsDto {
   // One assignment per job-based sub-criterion, so the model-wide sub-criterion
   // ceiling is the natural bound. Without it this array was unbounded in the
   // same way the þrep array was.
-  @ArrayMaxSize(MAX_TOTAL_SUB_CRITERIA)
-  @ApiDtoArray(SetScoringRoleStepAssignmentDto, {
+  @ApiLimitedDtoArray(SetScoringRoleStepAssignmentDto, MAX_TOTAL_SUB_CRITERIA, {
     description: [
       'This job’s complete set of step assignments. Replaces whatever it had.',
       '',

@@ -248,6 +248,33 @@ describe('expandToParsedPayload', () => {
       expect(byTheirs).toEqual(byOurIds)
     })
 
+    it('takes one þrep per sub-criterion, whichever id names it', () => {
+      expect(() =>
+        expandToParsedPayload(named(), [
+          employee({
+            personalSteps: [
+              { subCriterionId: 'sub-personal', stepId: 'per-1' },
+              { subCriterionId: 'my-sub-personal', stepId: '2' },
+            ],
+          }),
+        ]),
+      ).toThrow('metið oftar en einu sinni')
+    })
+
+    it('assesses each employee on the same sub-criterion', () => {
+      const { employees } = expandToParsedPayload(named(), [
+        employee(),
+        employee({
+          ordinal: 2,
+          personalSteps: [{ subCriterionId: 'my-sub-personal', stepId: '1' }],
+        }),
+      ])
+
+      expect(
+        employees.map((e) => e.personalStepAssignments.map((s) => s.stepOrder)),
+      ).toEqual([[2], [1]])
+    })
+
     it('refuses a þrep that is not on the named scale', () => {
       expect(() =>
         expandToParsedPayload(named(), [

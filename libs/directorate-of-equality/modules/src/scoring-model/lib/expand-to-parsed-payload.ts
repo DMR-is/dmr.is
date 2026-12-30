@@ -142,6 +142,7 @@ export const expandToParsedPayload = (
       )
     }
 
+    const assessed = new Set<object>()
     const personalStepAssignments = employee.personalSteps.map((assignment) => {
       const subId = findSub(assignment.subCriterionId)?.id
       const sub = subId ? subById.get(subId) : undefined
@@ -162,6 +163,14 @@ export const expandToParsedPayload = (
           `Starfsmaður #${employee.ordinal}: „${sub.criterionTitle} / ${sub.subTitle}“ er starfsbundið viðmið og er metið á starf, ekki starfsmann`,
         )
       }
+
+      // One step per sub-criterion, whichever of its ids names it.
+      if (assessed.has(sub)) {
+        throw new BadRequestException(
+          `Starfsmaður #${employee.ordinal}: „${sub.criterionTitle} / ${sub.subTitle}“ er metið oftar en einu sinni`,
+        )
+      }
+      assessed.add(sub)
 
       if (!step) {
         throw new BadRequestException(

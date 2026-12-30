@@ -51,6 +51,7 @@ describe('ReportDraftStepService', () => {
   let stepFindAll: jest.Mock
   let stepFindByPk: jest.Mock
   let stepBulkCreate: jest.Mock
+  let stepUpdate: jest.Mock
   let roleStepDestroy: jest.Mock
   let personalStepDestroy: jest.Mock
 
@@ -63,6 +64,7 @@ describe('ReportDraftStepService', () => {
     stepFindAll = jest.fn().mockResolvedValue([])
     stepFindByPk = jest.fn().mockResolvedValue(null)
     stepBulkCreate = jest.fn()
+    stepUpdate = jest.fn()
     roleStepDestroy = jest.fn()
     personalStepDestroy = jest.fn()
 
@@ -85,6 +87,7 @@ describe('ReportDraftStepService', () => {
             findAll: stepFindAll,
             findByPk: stepFindByPk,
             bulkCreate: stepBulkCreate,
+            update: stepUpdate,
           },
         },
         {
@@ -126,7 +129,6 @@ describe('ReportDraftStepService', () => {
         subCriterionId: SUB_ID,
         order: 1,
         description: 'd',
-        score: 3,
         ...data,
       },
     })
@@ -144,7 +146,7 @@ describe('ReportDraftStepService', () => {
           reportSubCriterionId: SUB_ID,
           order: 1,
           description: 'd',
-          score: 3,
+          score: 0,
         },
         expect.objectContaining({ id: 'step-2', order: 2 }),
       ])
@@ -157,13 +159,12 @@ describe('ReportDraftStepService', () => {
       ])
 
       await service.createSteps(report, [
-        create(STEP_ID, { order: 2, description: 'd2', score: 4 }),
+        create(STEP_ID, { order: 2, description: 'd2' }),
       ])
 
       expect(update).toHaveBeenCalledWith({
         order: 2,
         description: 'd2',
-        score: 4,
       })
       expect(stepBulkCreate).not.toHaveBeenCalled()
     })
@@ -178,10 +179,10 @@ describe('ReportDraftStepService', () => {
       ).rejects.toThrow(BadRequestException)
     })
 
-    it.each([undefined, null])('400s when a field is %s', async (score) => {
+    it.each([undefined, null])('400s when a field is %s', async (order) => {
       await expect(
         service.createSteps(report, [
-          create(STEP_ID, { score: score as undefined }),
+          create(STEP_ID, { order: order as undefined }),
         ]),
       ).rejects.toThrow(BadRequestException)
       expect(stepBulkCreate).not.toHaveBeenCalled()
@@ -206,17 +207,96 @@ describe('ReportDraftStepService', () => {
         update,
       })
 
-      await service.updateStep(report, STEP_ID, { score: 5 })
+      await service.updateStep(report, STEP_ID, { description: 'new' })
 
-      expect(update).toHaveBeenCalledWith({ score: 5 })
+      expect(update).toHaveBeenCalledWith({ description: 'new' })
     })
 
     it('404s updating a step not in the draft', async () => {
       stepFindByPk.mockResolvedValueOnce(null)
 
       await expect(
-        service.updateStep(report, STEP_ID, { score: 5 }),
+        service.updateStep(report, STEP_ID, { description: 'new' }),
       ).rejects.toThrow(NotFoundException)
+    })
+  })
+
+  describe('recomputeScores', () => {
+    const stepRow = (id: string, order: number, subId = SUB_ID) => ({
+      id,
+      reportSubCriterionId: subId,
+      order,
+    })
+
+    it('scores each step from its place on the scale and the weight', async () => {
+      subFindAll.mockResolvedValueOnce([{ id: SUB_ID, weight: 20 }])
+      const rows = [stepRow('b', 2), stepRow('a', 1)]
+      stepFindAll.mockResolvedValueOnce(rows)
+
+      await service.recomputeScores(report, new Map())
+
+      expect(stepUpdate).toHaveBeenCalledWith(
+        { score: 200 },
+        { where: { id: ['b'] } },
+      )
+      expect(stepUpdate).toHaveBeenCalledWith(
+        { score: 100 },
+        { where: { id: ['a'] } },
+      )
+    })
+
+    it('writes the steps that share a score together', async () => {
+      subFindAll.mockResolvedValueOnce([
+        { id: SUB_ID, weight: 20 },
+        { id: 'sub-2', weight: 20 },
+      ])
+      stepFindAll.mockResolvedValueOnce([
+        stepRow('a1', 1),
+        stepRow('a2', 2),
+        stepRow('b1', 1, 'sub-2'),
+        stepRow('b2', 2, 'sub-2'),
+      ])
+
+      await service.recomputeScores(report, new Map())
+
+      expect(stepUpdate.mock.calls).toEqual([
+        [{ score: 100 }, { where: { id: ['a1', 'b1'] } }],
+        [{ score: 200 }, { where: { id: ['a2', 'b2'] } }],
+      ])
+    })
+
+    // 4,02% over 8 steps puts step 1 on 5.025, a tie at two decimals. The column
+    // rounds it, so it has to arrive as it was computed.
+    it('passes the score on unrounded', async () => {
+      subFindAll.mockResolvedValueOnce([{ id: SUB_ID, weight: 4.02 }])
+      const rows = Array.from({ length: 8 }, (_, i) =>
+        stepRow(`s${i + 1}`, i + 1),
+      )
+      stepFindAll.mockResolvedValueOnce(rows)
+
+      await service.recomputeScores(report, new Map())
+
+      const perStep = (4.02 * 10) / 8
+      rows.forEach((row, i) =>
+        expect(stepUpdate).toHaveBeenCalledWith(
+          { score: (i + 1) * perStep },
+          { where: { id: [row.id] } },
+        ),
+      )
+    })
+
+    it('uses the weight as it was entered, not as it is stored', async () => {
+      const entered = 100 / 12
+      subFindAll.mockResolvedValueOnce([{ id: SUB_ID, weight: 8.3333 }])
+      const rows = [stepRow('s1', 1), stepRow('s2', 2)]
+      stepFindAll.mockResolvedValueOnce(rows)
+
+      await service.recomputeScores(report, new Map([[SUB_ID, entered]]))
+
+      expect(stepUpdate).toHaveBeenCalledWith(
+        { score: 2 * ((entered * 10) / 2) },
+        { where: { id: ['s2'] } },
+      )
     })
   })
 

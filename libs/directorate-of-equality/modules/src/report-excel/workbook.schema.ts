@@ -21,6 +21,7 @@
  * header text) lives in the xlsx, not here.
  */
 
+import { MAX_CELL_TEXT_LENGTH } from '../import-upload/load-workbook'
 import { GenderEnum } from '../report/models/report.model'
 import { ReportCriterionTypeEnum } from '../report-criterion/models/report-criterion.model'
 
@@ -41,6 +42,40 @@ export const computeStepScore = (
   numSteps: number,
   subWeightPct: number,
 ): number => (stepOrder / numSteps) * subWeightPct * SCORE_FACTOR
+
+/**
+ * The score of every stored step, by step id. For drafts, which are edited a row
+ * at a time and so may hold gaps in `order`: the step's place on its scale counts,
+ * not the number itself.
+ *
+ * ⚠️ Not {@link computeStepScore}, and not rounded, on purpose. This is the
+ * arithmetic the portal uses, in the same order, and the column does the rounding.
+ * Another order of operations, or rounding here, can move a stored score by 0.01.
+ */
+export const deriveStepScores = (
+  subCriteria: readonly { id: string; weight: number }[],
+  steps: readonly { id: string; reportSubCriterionId: string; order: number }[],
+): Map<string, number> => {
+  const stepsBySub = new Map<string, { id: string; order: number }[]>()
+  for (const step of steps) {
+    const scale = stepsBySub.get(step.reportSubCriterionId)
+    if (scale) {
+      scale.push(step)
+    } else {
+      stepsBySub.set(step.reportSubCriterionId, [step])
+    }
+  }
+
+  const scores = new Map<string, number>()
+  for (const { id, weight } of subCriteria) {
+    const scale = stepsBySub.get(id) ?? []
+    // `order` is not unique in the database, so ties break on id.
+    scale.sort((a, b) => a.order - b.order || (a.id < b.id ? -1 : 1))
+    const perStep = (weight * SCORE_FACTOR) / scale.length
+    scale.forEach((step, index) => scores.set(step.id, (index + 1) * perStep))
+  }
+  return scores
+}
 
 /**
  * Inclusive bounds on the number of steps (þrep) a sub-criterion may define.
@@ -97,10 +132,17 @@ export const MAX_PERSONAL_SUB_CRITERIA = 100
 export const MAX_EMPLOYEES = 10000
 
 /**
- * Longest title an import or a draft sync accepts: criteria, sub-criteria,
- * jobs, fields and departments, and in a draft outlier groups and signatures. Descriptions may be `MAX_CELL_TEXT_LENGTH` long.
+ * Longest title accepted, on every channel: criteria, sub-criteria, jobs, fields
+ * and departments, and in a draft outlier groups and signatures.
  */
 export const MAX_TITLE_LENGTH = 256
+
+/** Longest description accepted, on every channel. */
+export const MAX_DESCRIPTION_LENGTH = MAX_CELL_TEXT_LENGTH
+
+/** Inclusive bounds on one weight, in percent. */
+export const MIN_WEIGHT = 0
+export const MAX_WEIGHT = 100
 
 /**
  * Sheet names the template ships with. Keyed in English for code, valued in
