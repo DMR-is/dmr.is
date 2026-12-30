@@ -3,8 +3,10 @@ import { validate } from 'class-validator'
 
 import { BadRequestException, ValidationPipe } from '@nestjs/common'
 
+import { SubmitPartnerSalaryReportDto } from './application/dto/submit-partner-salary-report.dto'
 import { ParsedReportDto } from './report-excel/dto/parsed-report.dto'
 import { MAX_ROLES } from './report-excel/workbook.schema'
+import { MAX_OUTLIER_GROUPS } from './constants'
 
 const responseOf = (error: unknown): string[] =>
   ((error as BadRequestException).getResponse() as { message: string[] })
@@ -53,6 +55,23 @@ describe('array limits', () => {
     expect(
       await messagesFor(ParsedReportDto, { ...empty, roles: 'x' }),
     ).toContain('roles must be an array')
+  })
+
+  it('takes only objects as items', async () => {
+    expect(
+      await messagesFor(ParsedReportDto, { ...empty, roles: [[]] }),
+    ).toEqual(['each value in roles must be an object'])
+  })
+
+  it('has the same outlier group limit in the partner submission', async () => {
+    const messagesWith = (length: number) =>
+      messagesFor(SubmitPartnerSalaryReportDto, {
+        outlierGroups: Array.from({ length }, () => ({})),
+      })
+    const limitMessage = `outlierGroups must contain no more than ${MAX_OUTLIER_GROUPS} elements`
+
+    expect(await messagesWith(MAX_OUTLIER_GROUPS + 1)).toEqual([limitMessage])
+    expect(await messagesWith(MAX_OUTLIER_GROUPS)).not.toContain(limitMessage)
   })
 })
 
