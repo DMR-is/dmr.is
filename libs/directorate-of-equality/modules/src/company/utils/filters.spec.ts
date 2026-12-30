@@ -55,6 +55,11 @@ describe('buildCompanyExpiryWhere', () => {
     expect(sql).toContain("r.valid_until <= NOW() + INTERVAL '30 days'")
   })
 
+  it('leaves out a report when a later one of the same type outlasts it', () => {
+    expect(sql).toContain('later_r.type = r.type')
+    expect(sql).toContain('later_r.valid_until > r.valid_until')
+  })
+
   it('also reads legacy certifications, which most companies have instead', () => {
     // 1 507 of 1 753 companies at 25+ hold no report row at all, so a
     // report-only filter would hide them until the day their certificate lapsed.
