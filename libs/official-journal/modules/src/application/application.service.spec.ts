@@ -87,9 +87,11 @@ const setup = async () => {
 
   const advertModel = { findAndCountAll: jest.fn() }
   const attachmentService = {
-    getApplicationAttachment: jest.fn().mockResolvedValue(
-      ResultWrapper.ok({ attachment: { fileName: 'meginmal.docx' } }),
-    ),
+    getApplicationAttachment: jest
+      .fn()
+      .mockResolvedValue(
+        ResultWrapper.ok({ attachment: { fileName: 'meginmal.docx' } }),
+      ),
   }
   const s3Service = { getObjectBuffer: jest.fn() }
 

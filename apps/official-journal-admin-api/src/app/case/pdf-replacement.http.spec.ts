@@ -19,8 +19,7 @@ import { CaseController } from './case.controller'
 
 import { Client } from '@opensearch-project/opensearch'
 
-const ADVERT_URL =
-  '/api/v1/cases/advert/6f1c1a3e-2b4d-4c5e-9f60-7a8b9c0d1e2f'
+const ADVERT_URL = '/api/v1/cases/advert/6f1c1a3e-2b4d-4c5e-9f60-7a8b9c0d1e2f'
 const LIMIT = 20_000_000
 
 describe('PDF replacement', () => {
