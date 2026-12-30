@@ -223,6 +223,19 @@ without a render.
   - Other oncoming URLs starting with `https://files.reglugerd.is/` are left
     unchanged
 
+  - Files are copied over `http(s)` from public addresses. A URL that shows
+    that it can not be copied is left out of the response.
+
+  - From other hosts than `files.reglugerd.is` and `www.reglugerd.is`, only PNG,
+    JPEG, GIF and WebP images are copied, and their type is read from the file.
+
+  - Files from other hosts can be up to 50 MB. Files on `files.reglugerd.is` and
+    `www.reglugerd.is` can have any size.
+
+  - The response does not wait for the files. Each one has 60 seconds. If the
+    copy fails, its `newUrl` has no file, and the host and the reason are
+    logged.
+
 - `POST /api/v1/file-presigned`  
   Generates and a returns a PresignedPost, i.e an object containing an url and
   all nececcessary headers to enable uploading of files straight to the relevant

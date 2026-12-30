@@ -95,7 +95,7 @@ export const toTransformedKey = (key: string) => key.replace(/\.png$/, '.jpg')
 
 let s3Client: S3Client | undefined
 
-const getS3Client = () => {
+export const getS3Client = () => {
   if (!s3Client) {
     s3Client = new S3Client({ region: AWS_REGION_NAME })
   }
@@ -117,7 +117,7 @@ const getS3Client = () => {
  * keeps non-SVG XML on the old stack's answer too. Verified against
  * `file-type@3.9.0` + `is-svg@2.1.0` from the Yarn cache: identical output on
  * every case tried. */
-const detectContentType = async (body: Buffer): Promise<string> => {
+export const detectContentType = async (body: Buffer): Promise<string> => {
   const type = await fileTypeFromBuffer(body)
   if (type && type.mime !== 'application/xml') {
     return type.mime
@@ -128,12 +128,15 @@ const detectContentType = async (body: Buffer): Promise<string> => {
   return 'application/octet-stream'
 }
 
+/** The largest file that is uploaded here or copied from another host. */
+export const MAX_FILE_SIZE = 50 * 1024 * 1024
+
 /** `@fastify/multipart` otherwise defaults `fileSize` to Fastify's 1MB
  * `bodyLimit`, which rejects perfectly ordinary regulation images and scans.
  * A file over the limit is answered with 413. Form fields other than the file
  * are not used, so they only need a small `fieldSize`. */
 const MULTIPART_OPTIONS = {
-  limits: { fileSize: 50 * 1024 * 1024, fieldSize: 1024 },
+  limits: { fileSize: MAX_FILE_SIZE, fieldSize: 1024 },
 }
 
 /** The multipart field the upload must arrive under. */
