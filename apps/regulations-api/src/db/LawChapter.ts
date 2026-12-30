@@ -51,14 +51,23 @@ export async function getLawChapterList(): Promise<Array<LawChapter>> {
   })
 }
 
+type RegulationLawChapterRow = Pick<DB_LawChapter, 'title' | 'slug'> & {
+  parentTitle: DB_LawChapter['title']
+}
+
+const toLawChapter = ({
+  title,
+  slug,
+  parentTitle,
+}: RegulationLawChapterRow): LawChapter => ({
+  name: parentTitle ? parentTitle + ' — ' + title : title,
+  slug,
+})
+
 export async function getRegulationLawChapters(
   regulationId: number,
 ): Promise<Array<LawChapter>> {
-  const rawLawChapters = await db.query<
-    Pick<DB_LawChapter, 'title' | 'slug'> & {
-      parentTitle: DB_LawChapter['title']
-    }
-  >(
+  const rawLawChapters = await db.query<RegulationLawChapterRow>(
     `
         SELECT l.title, l.slug, pl.title AS parentTitle FROM LawChapter AS l
         RIGHT JOIN Regulation_LawChapter AS rl ON l.id = rl.chapterId
@@ -72,10 +81,44 @@ export async function getRegulationLawChapters(
     },
   )
 
-  return rawLawChapters.map(
-    ({ title, slug, parentTitle }): LawChapter => ({
-      name: parentTitle ? parentTitle + ' — ' + title : title,
-      slug,
-    }),
+  return rawLawChapters.map(toLawChapter)
+}
+
+/**
+ * Gets the law chapters of many regulations with one query.
+ * Each list is the same as `getRegulationLawChapters` gives for that id.
+ */
+export async function getLawChaptersByRegulationId(
+  regulationIds: ReadonlyArray<number>,
+): Promise<Map<number, Array<LawChapter>>> {
+  const chaptersById = new Map<number, Array<LawChapter>>(
+    regulationIds.map((id) => [Number(id), []]),
   )
+  if (!chaptersById.size) {
+    return chaptersById
+  }
+
+  const rows = await db.query<
+    RegulationLawChapterRow & { regulationid: number }
+  >(
+    `
+        SELECT rl.regulationId, l.title, l.slug, pl.title AS parentTitle FROM LawChapter AS l
+        RIGHT JOIN Regulation_LawChapter AS rl ON l.id = rl.chapterId
+        LEFT JOIN LawChapter AS pl ON l.parentId = pl.id
+        WHERE rl.regulationId IN (:regulationIds)
+        ORDER BY l.slug, l.id
+      `,
+    {
+      replacements: { regulationIds: [...chaptersById.keys()] },
+      type: QueryTypes.SELECT,
+    },
+  )
+
+  // The driver gives bigint columns as strings, and the two id columns need not
+  // have the same type.
+  rows.forEach((row) => {
+    chaptersById.get(Number(row.regulationid))?.push(toLawChapter(row))
+  })
+
+  return chaptersById
 }
