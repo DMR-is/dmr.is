@@ -27,7 +27,7 @@ import {
 import {
   ALLOWED_MIME_TYPES,
   AttachmentTypeParam,
-  ONE_MEGA_BYTE,
+  MAX_ATTACHMENT_SIZE,
   UserRoleEnum,
 } from '@dmr.is/constants'
 import { CurrentUser, Roles } from '@dmr.is/decorators'
@@ -77,6 +77,8 @@ import { ResultWrapper } from '@dmr.is/types'
 import { ApplicationGuard } from '../guards/application.guard'
 
 import 'multer'
+
+const MAX_FILES_PER_UPLOAD = 10
 
 const callerOf = (user: UserDto): ApplicationCaller => ({
   nationalId: user.nationalId,
@@ -214,19 +216,28 @@ export class ApplicationController {
     },
   })
   @ApiResponse({ status: 200, type: S3UploadFilesResponse })
-  @UseInterceptors(FilesInterceptor('files'))
+  @UseInterceptors(
+    FilesInterceptor('files', MAX_FILES_PER_UPLOAD, {
+      // Applied while the request is read; the pipe below runs after that.
+      limits: {
+        fileSize: MAX_ATTACHMENT_SIZE,
+        files: MAX_FILES_PER_UPLOAD,
+        fields: 0,
+      },
+    }),
+  )
   async uploadApplicationAttachment(
     @Param('id', new UUIDValidationPipe()) applicationId: string,
     @UploadedFiles(
       new ParseFilePipe({
         validators: [
           new MaxFileSizeValidator({
-            maxSize: ONE_MEGA_BYTE * 20,
+            maxSize: MAX_ATTACHMENT_SIZE,
             message: `File size exceeds the limit of 20MB.`,
           }),
           new FileTypeValidationPipe({
             mimetype: ALLOWED_MIME_TYPES,
-            maxNumberOfFiles: 10,
+            maxNumberOfFiles: MAX_FILES_PER_UPLOAD,
           }),
         ],
       }),
