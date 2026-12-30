@@ -1,18 +1,53 @@
+# syntax=docker/dockerfile:1
 # Install dependencies only when needed
 FROM docker.io/node:24.19.0-alpine as deps
 # Check https://github.com/nodejs/docker-node/tree/b4117f9333da4138b03a546ec926ef50a31506c3#nodealpine to understand why libc6-compat might be needed.
 RUN apk add --no-cache libc6-compat
+# Production dependencies come from the root yarn.lock, the same lockfile CI
+# installs and Dependabot scans, so the image runs the tested tree, resolutions
+# included. Yarn needs the root manifest and every workspace manifest to match
+# the lockfile; nothing else of the source is copied.
+#
+# `workspaces focus` prunes and re-resolves, so it does not refuse a manifest
+# that has drifted from yarn.lock even in immutable mode. The lockfile-only
+# install before it does the check instead: it links nothing, and the build
+# fails if it changed yarn.lock. (Yarn will not combine --immutable with
+# --mode=update-lockfile, hence the comparison.)
+#
+# The pruned yarn.lock Nx writes into dist/ cannot be used: Yarn rejects it,
+# and it drops the packages behind resolution-pinned edges.
+WORKDIR /repo
+COPY --parents ./package.json ./yarn.lock ./.yarnrc.yml ./apps/*/package.json ./libs/**/package.json ./
+# The runner uses the system Chromium (PUPPETEER_EXECUTABLE_PATH).
+ENV PUPPETEER_SKIP_DOWNLOAD=true \
+  YARN_ENABLE_IMMUTABLE_INSTALLS=true
+RUN corepack enable && \
+  cp yarn.lock /tmp/yarn.lock.committed && \
+  YARN_ENABLE_IMMUTABLE_INSTALLS=false yarn install --mode=update-lockfile && \
+  if ! cmp -s yarn.lock /tmp/yarn.lock.committed; then \
+    echo "yarn.lock does not match the workspace manifests: run yarn install and commit yarn.lock" >&2; exit 1; \
+  fi && \
+  yarn workspaces focus --production @dmr.is/legal-gazette-api
+# The runner gets only the root node_modules, so a dependency Yarn could not
+# hoist there would be silently missing from the image: fail instead. (A nested
+# node_modules in the build context, picked up by the libs/** glob, also trips
+# this.)
+RUN nested="$(find apps libs -name node_modules -prune)" && \
+  if [ -n "$nested" ]; then echo "Nested node_modules in: $nested" >&2; exit 1; fi
 WORKDIR /usr/src/app
+# The @dmr.is/* workspace libs are already bundled into main.js; their links
+# would point at /repo, which the runner does not have.
+RUN mv /repo/node_modules ./node_modules && \
+  find node_modules/@dmr.is -maxdepth 1 -type l -delete
 COPY ./apps/legal-gazette-api/dist/package.json ./
-# Strips @dmr.is/* and turns the resolutions Nx copied into package.json into
-# npm overrides, since npm ignores them (scripts/docker/prepare-package-json.js).
-COPY ./scripts/docker/prepare-package-json.js ./
-RUN node prepare-package-json.js package.json && rm prepare-package-json.js
+# Nx lists what the bundle imports in dist/package.json; fail the build if the
+# install lacks any of it. sequelize-cli is installed globally in the runner.
+COPY ./scripts/docker/check-installed-dependencies.js /tmp/
+RUN node /tmp/check-installed-dependencies.js package.json node_modules sequelize-cli && \
+  rm /tmp/check-installed-dependencies.js
 COPY ./apps/legal-gazette-api/db/migrations ./db/migrations
 COPY ./apps/legal-gazette-api/.sequelizerc ./
 COPY ./libs/shared/sequelize/src/lib/sequelize.config.js ./
-RUN npm install pg --legacy-peer-deps
-RUN npm install --omit=dev --legacy-peer-deps
 # Production image, copy all the files and run nest
 FROM docker.io/node:24.19.0-alpine as runner
 RUN apk add --no-cache \

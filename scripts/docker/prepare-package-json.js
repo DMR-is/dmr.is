@@ -1,5 +1,6 @@
 // Prepares an app's generated `dist/package.json` for the `npm install` in its
-// Docker image. Every app Dockerfile runs it before installing:
+// Docker image. Every app Dockerfile that installs with npm runs it first
+// (legal-gazette-api installs from the root yarn.lock instead):
 //
 //   node prepare-package-json.js package.json
 //
