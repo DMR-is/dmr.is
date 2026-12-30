@@ -33,7 +33,7 @@ import {
 import {
   ALLOWED_PDF_MIME_TYPES,
   AttachmentTypeParam,
-  ONE_MEGA_BYTE,
+  MAX_ATTACHMENT_SIZE,
   UserRoleEnum,
 } from '@dmr.is/constants'
 import { CurrentUser, Roles } from '@dmr.is/decorators'
@@ -125,6 +125,11 @@ import { ResultWrapper } from '@dmr.is/types'
 import { Client } from '@opensearch-project/opensearch'
 
 const LOG_CATEGORY = 'case-controller'
+
+// Applied while the request is read; the pipes on the routes run after that.
+const PDF_UPLOAD_OPTIONS = {
+  limits: { fileSize: MAX_ATTACHMENT_SIZE, files: 1, fields: 0 },
+}
 
 @ApiBearerAuth()
 @UseGuards(TokenJwtAuthGuard, StaffTokenGuard, RoleGuard)
@@ -670,14 +675,14 @@ export class CaseController {
     },
   })
   @ApiNoContentResponse()
-  @UseInterceptors(FileInterceptor('file'))
+  @UseInterceptors(FileInterceptor('file', PDF_UPLOAD_OPTIONS))
   async uploadAdvertPdfReplacement(
     @Param('id', new UUIDValidationPipe()) advertId: string,
     @UploadedFile(
       new ParseFilePipe({
         validators: [
           new MaxFileSizeValidator({
-            maxSize: ONE_MEGA_BYTE * 20,
+            maxSize: MAX_ATTACHMENT_SIZE,
             message: `File size exceeds the limit of 20MB.`,
           }),
           new FileTypeValidationPipe({
@@ -714,7 +719,7 @@ export class CaseController {
     },
   })
   @ApiNoContentResponse()
-  @UseInterceptors(FileInterceptor('file'))
+  @UseInterceptors(FileInterceptor('file', PDF_UPLOAD_OPTIONS))
   async uploadCorrectionPdfReplacement(
     @Param('id', new UUIDValidationPipe()) advertId: string,
     @Param('correctionId', new UUIDValidationPipe()) correctionId: string,
@@ -722,7 +727,7 @@ export class CaseController {
       new ParseFilePipe({
         validators: [
           new MaxFileSizeValidator({
-            maxSize: ONE_MEGA_BYTE * 20,
+            maxSize: MAX_ATTACHMENT_SIZE,
             message: `File size exceeds the limit of 20MB.`,
           }),
           new FileTypeValidationPipe({

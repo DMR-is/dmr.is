@@ -12,6 +12,9 @@ export const ONE_HOUR = ONE_MINUTE * 60
 
 export const ONE_MEGA_BYTE = 1000 * 1000
 
+/** Largest file the Official Journal APIs accept or read, in bytes. */
+export const MAX_ATTACHMENT_SIZE = 20 * ONE_MEGA_BYTE
+
 export const PDF_RETRY_ATTEMPTS = 3
 export const PDF_RETRY_DELAY = 5000
 

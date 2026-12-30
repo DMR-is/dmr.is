@@ -17,6 +17,9 @@ import { IPriceService } from '../price/price.service.interface'
 import { ISignatureService } from '../signature/signature.service.interface'
 import { IUtilityService } from '../utility/utility.service.interface'
 import { ApplicationService } from './application.service'
+import { wordBufferToHtml } from './utils'
+
+jest.mock('./utils', () => ({ wordBufferToHtml: jest.fn() }))
 
 const APPLICATION_ID = '6f1c1a3e-2b4d-4c5e-9f60-7a8b9c0d1e2f'
 const CASE_ID = 'case-1'
@@ -83,6 +86,14 @@ const setup = async () => {
   }
 
   const advertModel = { findAndCountAll: jest.fn() }
+  const attachmentService = {
+    getApplicationAttachment: jest
+      .fn()
+      .mockResolvedValue(
+        ResultWrapper.ok({ attachment: { fileName: 'meginmal.docx' } }),
+      ),
+  }
+  const s3Service = { getObjectBuffer: jest.fn() }
 
   const app = await Test.createTestingModule({
     providers: [
@@ -96,14 +107,14 @@ const setup = async () => {
           error: jest.fn(),
         },
       },
-      { provide: IAttachmentService, useValue: {} },
+      { provide: IAttachmentService, useValue: attachmentService },
       { provide: IUtilityService, useValue: utilityService },
       { provide: ICommentServiceV2, useValue: commentService },
       { provide: ICaseService, useValue: caseService },
       { provide: IAuthService, useValue: authService },
       { provide: ISignatureService, useValue: {} },
       { provide: IPriceService, useValue: priceService },
-      { provide: IAWSService, useValue: {} },
+      { provide: IAWSService, useValue: s3Service },
       { provide: AdditionalPartiesService, useValue: additionalPartiesService },
       { provide: getModelToken(AdvertModel), useValue: advertModel },
       {
@@ -123,6 +134,7 @@ const setup = async () => {
     additionalPartiesService,
     authService,
     priceService,
+    s3Service,
   }
 }
 
@@ -249,6 +261,95 @@ describe('ApplicationService.postApplication', () => {
 
     const [, body] = caseService.updateCase.mock.calls[0]
     expect(body.advertHtml).toBeUndefined()
+  })
+
+  describe('a re-post with its main text in a Word file', () => {
+    const wordApplication = () =>
+      ({
+        id: APPLICATION_ID,
+        answers: {
+          advert: { title: 'Titill', html: '<p>Eldri texti</p>' },
+          misc: { mainTextAsFile: true },
+        },
+      }) as never
+
+    it('stores the text of the file in the case', async () => {
+      const { service, caseService, s3Service } = await setup()
+      s3Service.getObjectBuffer.mockResolvedValue(
+        ResultWrapper.ok(Buffer.from('docx')),
+      )
+      jest.mocked(wordBufferToHtml).mockResolvedValue('<p>Úr skjali</p>')
+
+      const result = await service.postApplication(wordApplication(), CALLER)
+
+      expect(result.result.ok).toBe(true)
+      expect(s3Service.getObjectBuffer).toHaveBeenCalledWith(
+        `applications/${APPLICATION_ID}/meginmal/meginmal.docx`,
+        undefined,
+        { maxBytes: 20_000_000 },
+      )
+      const [, body] = caseService.updateCase.mock.calls[0]
+      expect(body.advertHtml).toBe('<p>Úr skjali</p>')
+    })
+
+    it('answers 413 to a file over the limit and leaves the case as it is', async () => {
+      const {
+        service,
+        ownTransaction,
+        caseService,
+        commentService,
+        s3Service,
+        additionalPartiesService,
+      } = await setup()
+      s3Service.getObjectBuffer.mockResolvedValue(
+        ResultWrapper.err({ code: 413, message: 'Object exceeds the maximum' }),
+      )
+
+      const result = await service.postApplication(wordApplication(), CALLER)
+
+      expect(result.result).toEqual({
+        ok: false,
+        error: {
+          code: 413,
+          message: 'Main text file size exceeds the limit of 20MB.',
+        },
+      })
+      expect(caseService.updateCase).not.toHaveBeenCalled()
+      expect(
+        additionalPartiesService.syncCaseAdditionalParties,
+      ).not.toHaveBeenCalled()
+      expect(caseService.updateCaseCommunicationStatus).not.toHaveBeenCalled()
+      expect(commentService.createSubmitComment).not.toHaveBeenCalled()
+      expect(ownTransaction.rollback).toHaveBeenCalled()
+      expect(ownTransaction.commit).not.toHaveBeenCalled()
+    })
+
+    it('goes ahead with the text in the answers when the file is not found', async () => {
+      const { service, caseService, s3Service } = await setup()
+      s3Service.getObjectBuffer.mockResolvedValue(
+        ResultWrapper.err({ code: 500, message: 'Internal server error' }),
+      )
+
+      const result = await service.postApplication(wordApplication(), CALLER)
+
+      expect(result.result.ok).toBe(true)
+      const [, body] = caseService.updateCase.mock.calls[0]
+      expect(body.advertHtml).toBe('<p>Eldri texti</p>')
+    })
+
+    it('goes ahead with the text in the answers when the file cannot be converted', async () => {
+      const { service, caseService, s3Service } = await setup()
+      s3Service.getObjectBuffer.mockResolvedValue(
+        ResultWrapper.ok(Buffer.from('docx')),
+      )
+      jest.mocked(wordBufferToHtml).mockRejectedValue(new Error('not a zip'))
+
+      const result = await service.postApplication(wordApplication(), CALLER)
+
+      expect(result.result.ok).toBe(true)
+      const [, body] = caseService.updateCase.mock.calls[0]
+      expect(body.advertHtml).toBe('<p>Eldri texti</p>')
+    })
   })
 
   it('uses the application it was given instead of reading it again', async () => {

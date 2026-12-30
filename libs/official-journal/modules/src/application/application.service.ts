@@ -5,10 +5,12 @@ import { Sequelize } from 'sequelize-typescript'
 import {
   BadRequestException,
   forwardRef,
+  HttpStatus,
   Inject,
   Injectable,
   InternalServerErrorException,
   NotFoundException,
+  PayloadTooLargeException,
 } from '@nestjs/common'
 import { InjectModel } from '@nestjs/sequelize'
 
@@ -17,6 +19,7 @@ import {
   ApplicationStates,
   AttachmentTypeParam,
   DEFAULT_PAGE_SIZE,
+  MAX_ATTACHMENT_SIZE,
 } from '@dmr.is/constants'
 import { LogAndHandle, Transactional } from '@dmr.is/decorators'
 import { type Logger, LOGGER_PROVIDER } from '@dmr.is/logging'
@@ -452,26 +455,29 @@ export class ApplicationService implements IApplicationService {
       applicationAttachment.result.value.attachment.fileName ??
       applicationAttachment.result.value.attachment.originalFileName
 
-    let mainTextAttachment: Buffer | null = null
-    let mainTextAsHtml: string | null = null
-    try {
-      mainTextAttachment = (
-        await this.s3Service.getObjectBuffer(`${mainTextBasePath}${filename}`)
-      ).unwrap()
-    } catch (e) {
-      // noop
+    const file = (
+      await this.s3Service.getObjectBuffer(
+        `${mainTextBasePath}${filename}`,
+        undefined,
+        { maxBytes: MAX_ATTACHMENT_SIZE },
+      )
+    ).result
+
+    if (file.ok) {
+      return await wordBufferToHtml(file.value)
     }
 
-    if (mainTextAttachment) {
-      mainTextAsHtml = await wordBufferToHtml(mainTextAttachment)
-    } else {
-      this.logger.info('No main text attachment found for application', {
-        category: LOGGING_CATEGORY,
-        applicationId,
-      })
+    if (file.error.code === HttpStatus.PAYLOAD_TOO_LARGE) {
+      throw new PayloadTooLargeException(
+        'Main text file size exceeds the limit of 20MB.',
+      )
     }
 
-    return mainTextAsHtml
+    this.logger.info('No main text attachment found for application', {
+      category: LOGGING_CATEGORY,
+      applicationId,
+    })
+    return null
   }
 
   /**
@@ -494,7 +500,11 @@ export class ApplicationService implements IApplicationService {
           }
         }
       } catch (e) {
-        // noop
+        // A file over the limit refuses the post. After any other failure the
+        // post goes ahead with the text in the answers.
+        if (e instanceof PayloadTooLargeException) {
+          throw e
+        }
       }
     }
 
