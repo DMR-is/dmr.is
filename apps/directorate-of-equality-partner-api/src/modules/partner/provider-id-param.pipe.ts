@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, PipeTransform } from '@nestjs/common'
 
-import { normaliseProviderId } from '@dmr.is/decorators'
+import { normaliseProviderId, PROVIDER_ID_PATTERN } from '@dmr.is/decorators'
 
 /**
  * Normalises `:providerId` on the way in, the same way the submission does.
@@ -15,10 +15,8 @@ import { normaliseProviderId } from '@dmr.is/decorators'
  * itself, so the two sides cannot drift into two normalisations that merely
  * agree today.
  *
- * It deliberately does **not** apply `PROVIDER_ID_PATTERN`. The values that rule
- * refuses are the ones a URL rewrites before routing, so they cannot arrive here
- * as a path segment in the first place — checking for them would be dead code
- * that reads like a safeguard.
+ * It applies `PROVIDER_ID_PATTERN` as the submission does, so both sides accept
+ * the same ids.
  */
 @Injectable()
 export class ProviderIdParamPipe implements PipeTransform<unknown, string> {
@@ -27,6 +25,10 @@ export class ProviderIdParamPipe implements PipeTransform<unknown, string> {
 
     if (typeof normalised !== 'string' || normalised.length === 0) {
       throw new BadRequestException('providerId is required')
+    }
+
+    if (!PROVIDER_ID_PATTERN.test(normalised)) {
+      throw new BadRequestException('providerId is not a valid id')
     }
 
     return normalised
