@@ -7,6 +7,7 @@ const mockNamespace = {
   run: jest.fn((fn: () => void) => {
     fn()
   }),
+  runAndReturn: jest.fn((fn: () => unknown) => fn()),
   set: jest.fn(),
 }
 jest.mock('cls-hooked', () => ({ getNamespace: () => mockNamespace }))
@@ -21,18 +22,23 @@ type FakeResponse = EventEmitter & {
 const flush = () => new Promise((resolve) => setImmediate(resolve))
 
 describe('CLSMiddleware', () => {
-  let transaction: { commit: jest.Mock; rollback: jest.Mock }
+  let transaction: {
+    commit: jest.Mock
+    rollback: jest.Mock
+    savepoints: Array<never>
+  }
   let logger: Record<'debug' | 'info' | 'warn' | 'error', jest.Mock>
   let res: FakeResponse
   let next: jest.Mock
   let middleware: CLSMiddleware
-  let sequelize: { transaction: jest.Mock }
+  let sequelize: { transaction: jest.Mock; addHook: jest.Mock }
 
   beforeEach(async () => {
     mockNamespace.set.mockClear()
     transaction = {
       commit: jest.fn().mockResolvedValue(undefined),
       rollback: jest.fn().mockResolvedValue(undefined),
+      savepoints: [],
     }
     logger = {
       debug: jest.fn(),
@@ -47,7 +53,10 @@ describe('CLSMiddleware', () => {
       destroyed: false,
     })
     next = jest.fn()
-    sequelize = { transaction: jest.fn().mockResolvedValue(transaction) }
+    sequelize = {
+      transaction: jest.fn().mockResolvedValue(transaction),
+      addHook: jest.fn(),
+    }
 
     middleware = new CLSMiddleware(sequelize as never, logger as never)
     await middleware.use({} as never, res as never, next)
@@ -166,7 +175,10 @@ describe('CLSMiddleware', () => {
       expect(transaction.rollback).toHaveBeenCalledTimes(1)
       expect(transaction.commit).not.toHaveBeenCalled()
       expect(pendingNext).not.toHaveBeenCalled()
-      expect(mockNamespace.set).not.toHaveBeenCalled()
+      expect(mockNamespace.set).not.toHaveBeenCalledWith(
+        'transaction',
+        transaction,
+      )
       expect(logger.warn).toHaveBeenCalledTimes(1)
     },
   )

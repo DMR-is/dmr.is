@@ -136,6 +136,11 @@ jobs:
 
       - name: Run tests
         run: yarn run nx affected -t test
+
+      # Each suite starts its own PostgreSQL 16 container.
+      - name: Run integration tests
+        run: yarn run nx affected -t test-integration
+
   tsc:
     runs-on: ubuntu-latest
     timeout-minutes: 15

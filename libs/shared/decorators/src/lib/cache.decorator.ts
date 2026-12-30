@@ -2,6 +2,7 @@ import { Cache } from 'cache-manager'
 import { createHash } from 'node:crypto'
 
 import { getLogger } from '@dmr.is/logging'
+import { outsideRequestTransaction } from '@dmr.is/shared-middleware'
 import { ResultWrapper } from '@dmr.is/types'
 
 const logger = getLogger('cache.decorator')
@@ -187,7 +188,10 @@ export const Cacheable = (opts: CacheableOptions = {}) => {
         if (remaining < REFRESH_THRESHOLD) {
           setTimeout(async () => {
             try {
-              const fresh = await originalMethod.apply(this, args)
+              // The request that hit the cache may end before this does.
+              const fresh = await outsideRequestTransaction(() =>
+                originalMethod.apply(this, args),
+              )
               let dataForCache: unknown | undefined
               try {
                 dataForCache = isLegalGazette

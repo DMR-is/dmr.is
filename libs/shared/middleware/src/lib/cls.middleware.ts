@@ -8,6 +8,11 @@ import { Inject, Injectable, NestMiddleware } from '@nestjs/common'
 import { CLS_NAMESPACE } from '@dmr.is/constants'
 import { type Logger, LOGGER_PROVIDER } from '@dmr.is/logging'
 
+import {
+  beginRequestTransaction,
+  endRequestTransaction,
+} from './request-transaction'
+
 @Injectable()
 export class CLSMiddleware implements NestMiddleware {
   constructor(
@@ -47,14 +52,16 @@ export class CLSMiddleware implements NestMiddleware {
       traceId,
     })
 
-    const transaction = await this.sequelize.transaction().catch((error) => {
-      this.logger.error('Failed to start transaction', {
-        context: 'CLSMiddleware',
-        traceId,
-        error,
-      })
-      throw error
-    })
+    const transaction = await beginRequestTransaction(this.sequelize).catch(
+      (error) => {
+        this.logger.error('Failed to start transaction', {
+          context: 'CLSMiddleware',
+          traceId,
+          error,
+        })
+        throw error
+      },
+    )
 
     // One flag so the transaction ends exactly once: `close` also fires
     // after a normal `finish`, and an abort must never roll back a
@@ -75,7 +82,7 @@ export class CLSMiddleware implements NestMiddleware {
       )
 
       try {
-        await transaction[action]()
+        await endRequestTransaction(this.sequelize, transaction, action)
       } catch (error) {
         this.logger.error(`Failed to ${action} transaction`, {
           context: 'CLSMiddleware',
