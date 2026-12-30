@@ -1567,7 +1567,7 @@ Submission-time snapshot of a company participating in a report. `company_id` po
 | ------------- | ------------------------- |
 | `id`          | `uuid` PK                 |
 | `title`       | `text`                    |
-| `weight`      | `decimal(6, 4)`           |
+| `weight`      | `decimal(7, 4)`           |
 | `description` | `text`                    |
 | `type`        | `ReportCriterionTypeEnum` |
 | `report_id`   | `fk → report`             |
@@ -1579,7 +1579,7 @@ Submission-time snapshot of a company participating in a report. `company_id` po
 | `id`                  | `uuid` PK               |
 | `title`               | `text`                  |
 | `description`         | `text`                  |
-| `weight`              | `decimal(6, 4)`         |
+| `weight`              | `decimal(7, 4)`         |
 | `report_criterion_id` | `fk → report_criterion` |
 
 ### `report_sub_criterion_step`

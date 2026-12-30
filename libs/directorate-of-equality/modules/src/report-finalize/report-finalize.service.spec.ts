@@ -434,7 +434,7 @@ describe('ReportFinalizeService', () => {
       ).resolves.toEqual(exempt)
     })
 
-    it('404s with the sentence the active-report route answers with', async () => {
+    it('404s, saying what is missing and what to do', async () => {
       resolveSalaryFilingBasis.mockResolvedValue(null)
 
       await expect(
@@ -442,7 +442,9 @@ describe('ReportFinalizeService', () => {
       ).rejects.toThrow(NotFoundException)
       await expect(
         service.resolveSalaryFilingBasis('company-1'),
-      ).rejects.toThrow('No approved equality report is in force')
+      ).rejects.toThrow(
+        'No approved equality report is in force. A salary report needs one: file an equality report and wait until it is approved.',
+      )
     })
   })
 })

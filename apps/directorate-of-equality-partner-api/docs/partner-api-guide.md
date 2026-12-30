@@ -407,6 +407,10 @@ Watch for `APPROVED`, then move to section B.
 The order matters: several of these calls exist so you learn about a rejection
 before you have built a large payload.
 
+**Start with B2.** A salary report needs an approved equality report in force, and
+`GET /partner/reports/salary/eligibility` tells you whether the company has one.
+The dry run (B4) does not check it.
+
 **There is no spreadsheet anywhere in this flow, by design.** Replacing the
 workbook is the reason this API exists: you build the payload from payroll data
 and the submission tells you whether it is accepted. Nothing here reads,
@@ -473,7 +477,17 @@ whose sector the Directorate has not classified yet is still gated until it is
 — ask the Directorate if one is refused.
 
 Cheaper than discovering it from a rejected submission after building the
-payload.
+payload. The submission answers `404`, and the reason is in `details`; `message`
+is the same for every `404`:
+
+```json
+{
+  "statusCode": 404,
+  "name": "NotFound",
+  "message": "Resource not found.",
+  "details": ["No approved equality report is in force. A salary report needs one: file an equality report and wait until it is approved."]
+}
+```
 
 **There is no timing restriction.** A company may file whenever it likes; the
 six-month renewal window this route used to report was removed, and
