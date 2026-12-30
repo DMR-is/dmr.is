@@ -16,9 +16,11 @@ import { ScoringRoleStepModel } from './scoring-role-step.model'
 type ScoringRoleAttributes = {
   scoringModelId: string
   title: string
+  externalId: string | null
 }
 
-type ScoringRoleCreateAttributes = ScoringRoleAttributes
+type ScoringRoleCreateAttributes = Omit<ScoringRoleAttributes, 'externalId'> &
+  Partial<Pick<ScoringRoleAttributes, 'externalId'>>
 
 /**
  * A job (starf) in the company's scoring model.
@@ -38,6 +40,10 @@ export class ScoringRoleModel extends MutableModel<
 
   @Column({ type: DataType.TEXT, allowNull: false })
   title!: string
+
+  /** The caller's own id for this row. Unique within the model. */
+  @Column({ type: DataType.TEXT, allowNull: true, field: 'external_id' })
+  externalId!: string | null
 
   @BelongsTo(() => ScoringModelModel, {
     foreignKey: 'scoringModelId',

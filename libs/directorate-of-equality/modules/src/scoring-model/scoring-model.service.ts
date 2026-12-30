@@ -1,3 +1,4 @@
+import { isUUID } from 'class-validator'
 import { Transaction } from 'sequelize'
 
 import {
@@ -35,6 +36,7 @@ import {
   UpdateScoringSubCriterionDto,
 } from './dto/scoring-sub-criterion.dto'
 import { expandToParsedPayload } from './lib/expand-to-parsed-payload'
+import { indexByHandle, withExternalIdConflict } from './lib/scoring-handle'
 import { validateScoringModel } from './lib/validate-scoring-model'
 import { ScoringCriterionModel } from './models/scoring-criterion.model'
 import { ScoringModelModel } from './models/scoring-model.model'
@@ -70,10 +72,28 @@ export class ScoringModelService implements IScoringModelService {
    */
   private async findOwnedModel(
     company: CompanyDto,
-    modelId: string,
+    handle: string,
   ): Promise<ScoringModelModel> {
-    const model = await this.scoringModelModel.findOne({
-      where: { id: modelId, companyId: company.id },
+    // Our id first, then the caller's own: the order `indexByHandle` uses. Only
+    // a UUID is compared with `id`, since Postgres refuses anything else there.
+    const model =
+      (isUUID(handle)
+        ? await this.loadModel({ id: handle, companyId: company.id })
+        : null) ??
+      (await this.loadModel({ externalId: handle, companyId: company.id }))
+
+    if (!model) {
+      throw new NotFoundException('Starfsmat fannst ekki')
+    }
+
+    return model
+  }
+
+  private loadModel(
+    where: { companyId: string } & ({ id: string } | { externalId: string }),
+  ): Promise<ScoringModelModel | null> {
+    return this.scoringModelModel.findOne({
+      where,
       include: [
         {
           model: ScoringCriterionModel,
@@ -152,22 +172,19 @@ export class ScoringModelService implements IScoringModelService {
       // `toDto` by `stepOrder`, which is their own meaning rather than a
       // tie-break.
     })
-
-    if (!model) {
-      throw new NotFoundException('Starfsmat fannst ekki')
-    }
-
-    return model
   }
 
   /** Asserts the criterion belongs to this model, not merely that it exists. */
   private async findOwnedCriterion(
-    modelId: string,
-    criterionId: string,
+    model: ScoringModelModel,
+    handle: string,
   ): Promise<ScoringCriterionModel> {
-    const criterion = await this.criterionModel.findOne({
-      where: { id: criterionId, scoringModelId: modelId },
-    })
+    const known = indexByHandle(model.criteria ?? [])(handle)
+    const criterion =
+      known &&
+      (await this.criterionModel.findOne({
+        where: { id: known.id, scoringModelId: model.id },
+      }))
 
     if (!criterion) {
       throw new NotFoundException('Viðmið fannst ekki í þessu starfsmati')
@@ -177,19 +194,24 @@ export class ScoringModelService implements IScoringModelService {
   }
 
   private async findOwnedSubCriterion(
+    model: ScoringModelModel,
     criterionId: string,
-    subCriterionId: string,
+    handle: string,
   ): Promise<ScoringSubCriterionModel> {
-    const sub = await this.subCriterionModel.findOne({
-      where: { id: subCriterionId, scoringCriterionId: criterionId },
-      // `FOR UPDATE`, unconditionally. `Sequelize.useCLS` is on and
-      // `CLSMiddleware` opens one transaction per request, so this query
-      // auto-enlists in it and the lock is held until the request commits or
-      // rolls back — without naming a transaction here and without taking a
-      // second connection. Making it opt-in would leave the guarantee
-      // depending on which caller remembered to ask.
-      lock: Transaction.LOCK.UPDATE,
-    })
+    const parent = model.criteria?.find((c) => c.id === criterionId)
+    const known = indexByHandle(parent?.subCriteria ?? [])(handle)
+    const sub =
+      known &&
+      (await this.subCriterionModel.findOne({
+        where: { id: known.id, scoringCriterionId: criterionId },
+        // `FOR UPDATE`, unconditionally. `Sequelize.useCLS` is on and
+        // `CLSMiddleware` opens one transaction per request, so this query
+        // auto-enlists in it and the lock is held until the request commits or
+        // rolls back — without naming a transaction here and without taking a
+        // second connection. Making it opt-in would leave the guarantee
+        // depending on which caller remembered to ask.
+        lock: Transaction.LOCK.UPDATE,
+      }))
 
     if (!sub) {
       throw new NotFoundException('Undirviðmið fannst ekki undir þessu viðmiði')
@@ -205,6 +227,7 @@ export class ScoringModelService implements IScoringModelService {
           criterion.subCriteria ?? []
         ).map((sub) => ({
           id: sub.id,
+          externalId: sub.externalId ?? null,
           title: sub.title,
           description: sub.description,
           weight: sub.weight,
@@ -213,6 +236,7 @@ export class ScoringModelService implements IScoringModelService {
             .sort((a, b) => a.stepOrder - b.stepOrder)
             .map((step) => ({
               id: step.id,
+              externalId: step.externalId ?? null,
               stepOrder: step.stepOrder,
               description: step.description,
             })),
@@ -220,6 +244,7 @@ export class ScoringModelService implements IScoringModelService {
 
         return {
           id: criterion.id,
+          externalId: criterion.externalId ?? null,
           type: criterion.type,
           title: criterion.title,
           description: criterion.description,
@@ -232,6 +257,7 @@ export class ScoringModelService implements IScoringModelService {
 
     const roles: ScoringRoleDto[] = (model.roles ?? []).map((role) => ({
       id: role.id,
+      externalId: role.externalId ?? null,
       title: role.title,
       stepAssignments: (role.stepAssignments ?? []).map((a) => ({
         subCriterionId: a.scoringSubCriterionId,
@@ -241,6 +267,7 @@ export class ScoringModelService implements IScoringModelService {
 
     return {
       id: model.id,
+      externalId: model.externalId ?? null,
       name: model.name,
       criteria,
       roles,
@@ -260,12 +287,19 @@ export class ScoringModelService implements IScoringModelService {
     company: CompanyDto,
     input: CreateScoringModelDto,
   ): Promise<ScoringModelSummaryDto> {
-    const created = await this.scoringModelModel.create({
-      companyId: company.id,
-      name: input.name,
-    })
+    const created = await withExternalIdConflict(() =>
+      this.scoringModelModel.create({
+        companyId: company.id,
+        name: input.name,
+        externalId: input.externalId ?? null,
+      }),
+    )
 
-    return { id: created.id, name: created.name }
+    return {
+      id: created.id,
+      externalId: created.externalId ?? null,
+      name: created.name,
+    }
   }
 
   async listModels(company: CompanyDto): Promise<GetScoringModelsResponseDto> {
@@ -275,7 +309,11 @@ export class ScoringModelService implements IScoringModelService {
     })
 
     return {
-      models: models.map((m) => ({ id: m.id, name: m.name })),
+      models: models.map((m) => ({
+        id: m.id,
+        externalId: m.externalId ?? null,
+        name: m.name,
+      })),
     }
   }
 
@@ -297,16 +335,19 @@ export class ScoringModelService implements IScoringModelService {
     modelId: string,
     input: CreateScoringCriterionDto,
   ): Promise<ScoringModelDto> {
-    await this.findOwnedModel(company, modelId)
+    const model = await this.findOwnedModel(company, modelId)
 
-    await this.criterionModel.create({
-      scoringModelId: modelId,
-      type: input.type,
-      title: input.title,
-      description: input.description,
-    })
+    await withExternalIdConflict(() =>
+      this.criterionModel.create({
+        scoringModelId: model.id,
+        type: input.type,
+        title: input.title,
+        description: input.description,
+        externalId: input.externalId ?? null,
+      }),
+    )
 
-    return this.reload(company, modelId)
+    return this.reload(company, model.id)
   }
 
   async updateCriterion(
@@ -315,19 +356,24 @@ export class ScoringModelService implements IScoringModelService {
     criterionId: string,
     input: UpdateScoringCriterionDto,
   ): Promise<ScoringModelDto> {
-    await this.findOwnedModel(company, modelId)
-    const criterion = await this.findOwnedCriterion(modelId, criterionId)
+    const model = await this.findOwnedModel(company, modelId)
+    const criterion = await this.findOwnedCriterion(model, criterionId)
 
     // PATCH semantics: an omitted key is left alone, never cleared.
-    await criterion.update({
-      ...(input.type !== undefined ? { type: input.type } : {}),
-      ...(input.title !== undefined ? { title: input.title } : {}),
-      ...(input.description !== undefined
-        ? { description: input.description }
-        : {}),
-    })
+    await withExternalIdConflict(() =>
+      criterion.update({
+        ...(input.type !== undefined ? { type: input.type } : {}),
+        ...(input.title !== undefined ? { title: input.title } : {}),
+        ...(input.description !== undefined
+          ? { description: input.description }
+          : {}),
+        ...(input.externalId !== undefined
+          ? { externalId: input.externalId }
+          : {}),
+      }),
+    )
 
-    return this.reload(company, modelId)
+    return this.reload(company, model.id)
   }
 
   async deleteCriterion(
@@ -335,14 +381,14 @@ export class ScoringModelService implements IScoringModelService {
     modelId: string,
     criterionId: string,
   ): Promise<ScoringModelDto> {
-    await this.findOwnedModel(company, modelId)
-    const criterion = await this.findOwnedCriterion(modelId, criterionId)
+    const model = await this.findOwnedModel(company, modelId)
+    const criterion = await this.findOwnedCriterion(model, criterionId)
 
     // Deleting a mandatory type leaves the model invalid rather than refusing
     // the call — the response says so, and the filing is what enforces it.
     await criterion.destroy()
 
-    return this.reload(company, modelId)
+    return this.reload(company, model.id)
   }
 
   async createSubCriterion(
@@ -351,17 +397,21 @@ export class ScoringModelService implements IScoringModelService {
     criterionId: string,
     input: CreateScoringSubCriterionDto,
   ): Promise<ScoringModelDto> {
-    await this.findOwnedModel(company, modelId)
-    await this.findOwnedCriterion(modelId, criterionId)
+    const model = await this.findOwnedModel(company, modelId)
+    const criterion = await this.findOwnedCriterion(model, criterionId)
 
-    await this.subCriterionModel.create({
-      scoringCriterionId: criterionId,
-      title: input.title,
-      description: input.description,
-      weight: input.weight,
-    })
+    await withExternalIdConflict(() =>
+      this.subCriterionModel.create({
+        scoringCriterionId: criterion.id,
+        scoringModelId: model.id,
+        title: input.title,
+        description: input.description,
+        weight: input.weight,
+        externalId: input.externalId ?? null,
+      }),
+    )
 
-    return this.reload(company, modelId)
+    return this.reload(company, model.id)
   }
 
   async updateSubCriterion(
@@ -371,19 +421,28 @@ export class ScoringModelService implements IScoringModelService {
     subCriterionId: string,
     input: UpdateScoringSubCriterionDto,
   ): Promise<ScoringModelDto> {
-    await this.findOwnedModel(company, modelId)
-    await this.findOwnedCriterion(modelId, criterionId)
-    const sub = await this.findOwnedSubCriterion(criterionId, subCriterionId)
+    const model = await this.findOwnedModel(company, modelId)
+    const criterion = await this.findOwnedCriterion(model, criterionId)
+    const sub = await this.findOwnedSubCriterion(
+      model,
+      criterion.id,
+      subCriterionId,
+    )
 
-    await sub.update({
-      ...(input.title !== undefined ? { title: input.title } : {}),
-      ...(input.description !== undefined
-        ? { description: input.description }
-        : {}),
-      ...(input.weight !== undefined ? { weight: input.weight } : {}),
-    })
+    await withExternalIdConflict(() =>
+      sub.update({
+        ...(input.title !== undefined ? { title: input.title } : {}),
+        ...(input.description !== undefined
+          ? { description: input.description }
+          : {}),
+        ...(input.weight !== undefined ? { weight: input.weight } : {}),
+        ...(input.externalId !== undefined
+          ? { externalId: input.externalId }
+          : {}),
+      }),
+    )
 
-    return this.reload(company, modelId)
+    return this.reload(company, model.id)
   }
 
   async deleteSubCriterion(
@@ -392,13 +451,17 @@ export class ScoringModelService implements IScoringModelService {
     criterionId: string,
     subCriterionId: string,
   ): Promise<ScoringModelDto> {
-    await this.findOwnedModel(company, modelId)
-    await this.findOwnedCriterion(modelId, criterionId)
-    const sub = await this.findOwnedSubCriterion(criterionId, subCriterionId)
+    const model = await this.findOwnedModel(company, modelId)
+    const criterion = await this.findOwnedCriterion(model, criterionId)
+    const sub = await this.findOwnedSubCriterion(
+      model,
+      criterion.id,
+      subCriterionId,
+    )
 
     await sub.destroy()
 
-    return this.reload(company, modelId)
+    return this.reload(company, model.id)
   }
 
   async setSteps(
@@ -408,8 +471,8 @@ export class ScoringModelService implements IScoringModelService {
     subCriterionId: string,
     input: SetScoringStepsDto,
   ): Promise<ScoringModelDto> {
-    await this.findOwnedModel(company, modelId)
-    await this.findOwnedCriterion(modelId, criterionId)
+    const model = await this.findOwnedModel(company, modelId)
+    const criterion = await this.findOwnedCriterion(model, criterionId)
 
     // No `sequelize.transaction()` wrapper here, deliberately. It reads like it
     // would add atomicity and it removes it: with no parent in its options it
@@ -427,14 +490,26 @@ export class ScoringModelService implements IScoringModelService {
     // genuinely missing, and it holds for the rest of the request — so two
     // callers replacing the same scale serialise rather than colliding on
     // UNIQUE (scoring_sub_criterion_id, step_order).
-    await this.findOwnedSubCriterion(criterionId, subCriterionId)
+    const sub = await this.findOwnedSubCriterion(
+      model,
+      criterion.id,
+      subCriterionId,
+    )
+
+    const externalIds = input.steps.flatMap((step) => step.externalId ?? [])
+
+    if (new Set(externalIds).size !== externalIds.length) {
+      throw new BadRequestException(
+        'Sama externalId kemur oftar en einu sinni fyrir í þrepunum',
+      )
+    }
 
     // Replace rather than reconcile. Any role assignment onto the old þrep goes
     // with them through the FK cascade, and the model then reports that job as
     // missing an assignment — dropped where the caller can see it, rather than
     // re-homed onto a þrep they did not choose.
     await this.stepModel.destroy({
-      where: { scoringSubCriterionId: subCriterionId },
+      where: { scoringSubCriterionId: sub.id },
     })
 
     // No empty-array branch: `SetScoringStepsDto` carries
@@ -443,27 +518,31 @@ export class ScoringModelService implements IScoringModelService {
     // nothing keeps honest.
     await this.stepModel.bulkCreate(
       input.steps.map((step, index) => ({
-        scoringSubCriterionId: subCriterionId,
+        scoringSubCriterionId: sub.id,
         // Position is the þrep number. Deriving it here is what makes a gap
         // impossible rather than something the validator has to catch.
         stepOrder: index + 1,
         description: step.description,
+        externalId: step.externalId ?? null,
       })),
     )
 
-    return this.reload(company, modelId)
+    return this.reload(company, model.id)
   }
 
   /** Asserts the role belongs to this model, not merely that it exists. */
   private async findOwnedRole(
-    modelId: string,
-    roleId: string,
+    model: ScoringModelModel,
+    handle: string,
   ): Promise<ScoringRoleModel> {
-    const role = await this.roleModel.findOne({
-      where: { id: roleId, scoringModelId: modelId },
-      // See `findOwnedSubCriterion` — same reasoning, same unconditional lock.
-      lock: Transaction.LOCK.UPDATE,
-    })
+    const known = indexByHandle(model.roles ?? [])(handle)
+    const role =
+      known &&
+      (await this.roleModel.findOne({
+        where: { id: known.id, scoringModelId: model.id },
+        // See `findOwnedSubCriterion` — same reasoning, same unconditional lock.
+        lock: Transaction.LOCK.UPDATE,
+      }))
 
     if (!role) {
       throw new NotFoundException('Starf fannst ekki í þessu starfsmati')
@@ -477,14 +556,17 @@ export class ScoringModelService implements IScoringModelService {
     modelId: string,
     input: CreateScoringRoleDto,
   ): Promise<ScoringModelDto> {
-    await this.findOwnedModel(company, modelId)
+    const model = await this.findOwnedModel(company, modelId)
 
-    await this.roleModel.create({
-      scoringModelId: modelId,
-      title: input.title,
-    })
+    await withExternalIdConflict(() =>
+      this.roleModel.create({
+        scoringModelId: model.id,
+        title: input.title,
+        externalId: input.externalId ?? null,
+      }),
+    )
 
-    return this.reload(company, modelId)
+    return this.reload(company, model.id)
   }
 
   async updateRole(
@@ -493,14 +575,19 @@ export class ScoringModelService implements IScoringModelService {
     roleId: string,
     input: UpdateScoringRoleDto,
   ): Promise<ScoringModelDto> {
-    await this.findOwnedModel(company, modelId)
-    const role = await this.findOwnedRole(modelId, roleId)
+    const model = await this.findOwnedModel(company, modelId)
+    const role = await this.findOwnedRole(model, roleId)
 
-    await role.update({
-      ...(input.title !== undefined ? { title: input.title } : {}),
-    })
+    await withExternalIdConflict(() =>
+      role.update({
+        ...(input.title !== undefined ? { title: input.title } : {}),
+        ...(input.externalId !== undefined
+          ? { externalId: input.externalId }
+          : {}),
+      }),
+    )
 
-    return this.reload(company, modelId)
+    return this.reload(company, model.id)
   }
 
   async deleteRole(
@@ -508,13 +595,13 @@ export class ScoringModelService implements IScoringModelService {
     modelId: string,
     roleId: string,
   ): Promise<ScoringModelDto> {
-    await this.findOwnedModel(company, modelId)
-    const role = await this.findOwnedRole(modelId, roleId)
+    const model = await this.findOwnedModel(company, modelId)
+    const role = await this.findOwnedRole(model, roleId)
 
     // The assignments go with it through the FK cascade.
     await role.destroy()
 
-    return this.reload(company, modelId)
+    return this.reload(company, model.id)
   }
 
   async expandToParsedPayload(
@@ -546,12 +633,16 @@ export class ScoringModelService implements IScoringModelService {
     //
     // It also takes the `FOR UPDATE` before the work rather than after it, which
     // is the order a lock is useful in.
-    await this.findOwnedRole(modelId, roleId)
+    const role = await this.findOwnedRole(model, roleId)
 
     // An incomplete set is reported by the validator, not refused here. An
     // incoherent one is refused: it does not describe a model that could exist,
     // so accepting it would store a row nothing could ever score.
-    const stepsBySubCriterion = new Map<string, Set<string>>()
+    const findSub = indexByHandle(
+      (model.criteria ?? []).flatMap(
+        (criterion) => criterion.subCriteria ?? [],
+      ),
+    )
     const personalSubIds = new Set<string>()
     // Messages name a sub-criterion by its titles, never its id: the employer
     // reading one knows the model by what they called things. Titles repeat
@@ -562,50 +653,51 @@ export class ScoringModelService implements IScoringModelService {
     for (const criterion of model.criteria ?? []) {
       for (const sub of criterion.subCriteria ?? []) {
         labels.set(sub.id, `${criterion.title} / ${sub.title}`)
-        stepsBySubCriterion.set(
-          sub.id,
-          new Set((sub.steps ?? []).map((step) => step.id)),
-        )
         if (criterion.type === ReportCriterionTypeEnum.PERSONAL) {
           personalSubIds.add(sub.id)
         }
       }
     }
 
+    // Keyed by our id, so naming one sub-criterion by both ids still counts twice.
     const seen = new Set<string>()
+    const resolved: { subCriterionId: string; stepId: string }[] = []
 
     for (const [index, assignment] of input.assignments.entries()) {
-      const steps = stepsBySubCriterion.get(assignment.subCriterionId)
+      const sub = findSub(assignment.subCriterionId)
 
       // An id that is not in the model has no title to show, so the assignment
       // is named by its place in the array instead.
-      if (!steps) {
+      if (!sub) {
         throw new BadRequestException(
           `Úthlutun #${index + 1} vísar í undirviðmið sem er ekki í þessu starfsmati`,
         )
       }
 
-      const label = labels.get(assignment.subCriterionId)
+      const label = labels.get(sub.id)
 
-      if (personalSubIds.has(assignment.subCriterionId)) {
+      if (personalSubIds.has(sub.id)) {
         throw new BadRequestException(
           `Undirviðmiðið „${label}“ er einstaklingsbundið og er metið á starfsmann, ekki starf`,
         )
       }
 
-      if (!steps.has(assignment.stepId)) {
+      const step = indexByHandle(sub.steps ?? [])(assignment.stepId)
+
+      if (!step) {
         throw new BadRequestException(
           `Úthlutun #${index + 1}: þrepið tilheyrir ekki undirviðmiðinu „${label}“`,
         )
       }
 
-      if (seen.has(assignment.subCriterionId)) {
+      if (seen.has(sub.id)) {
         throw new BadRequestException(
           `Undirviðmiðið „${label}“ kemur oftar en einu sinni fyrir; starf fær nákvæmlega eina úthlutun á hvert undirviðmið`,
         )
       }
 
-      seen.add(assignment.subCriterionId)
+      seen.add(sub.id)
+      resolved.push({ subCriterionId: sub.id, stepId: step.id })
     }
 
     // Same reasoning as `setSteps`: no `sequelize.transaction()` wrapper, because
@@ -630,18 +722,18 @@ export class ScoringModelService implements IScoringModelService {
     // commit. Closing it means ordering the two locks, which is a larger change
     // than the race deserves; recorded here rather than implied by a comment
     // that claims more than the lock delivers.
-    await this.roleStepModel.destroy({ where: { scoringRoleId: roleId } })
+    await this.roleStepModel.destroy({ where: { scoringRoleId: role.id } })
 
-    if (input.assignments.length > 0) {
+    if (resolved.length > 0) {
       await this.roleStepModel.bulkCreate(
-        input.assignments.map((assignment) => ({
-          scoringRoleId: roleId,
+        resolved.map((assignment) => ({
+          scoringRoleId: role.id,
           scoringSubCriterionId: assignment.subCriterionId,
           scoringSubCriterionStepId: assignment.stepId,
         })),
       )
     }
 
-    return this.reload(company, modelId)
+    return this.reload(company, model.id)
   }
 }

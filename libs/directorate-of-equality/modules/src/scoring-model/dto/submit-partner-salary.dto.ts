@@ -1,8 +1,9 @@
 import { ArrayMaxSize } from 'class-validator'
 
-import { ApiDtoArray, ApiUUId } from '@dmr.is/decorators'
+import { ApiDtoArray } from '@dmr.is/decorators'
 
 import { MAX_EMPLOYEES } from '../../report-excel/workbook.schema'
+import { ApiScoringHandle } from './external-id.decorators'
 import { PartnerEmployeeDto } from './partner-salary-payload.dto'
 
 /**
@@ -15,10 +16,9 @@ import { PartnerEmployeeDto } from './partner-salary-payload.dto'
  * `ParsedReportDto` the pipeline takes.
  */
 export class PartnerSalaryPayloadFields {
-  @ApiUUId({
-    description:
-      'The scoring model (starfsmat) to score this filing against. Check it reads `validation.status: VALID` on `GET /partner/scoring-models/{modelId}` first: an incomplete model is refused here too, though the submission reports it through the payload gate’s own vocabulary rather than the model’s `reasons` list. A model this key’s company does not own is a 404.',
-  })
+  @ApiScoringHandle(
+    'The scoring model (starfsmat) to score this filing against. Check it reads `validation.status: VALID` on `GET /partner/scoring-models/{modelId}` first: an incomplete model is refused here too, though the submission reports it through the payload gate’s own vocabulary rather than the model’s `reasons` list. A model this key’s company does not own is a 404.',
+  )
   scoringModelId!: string
 
   // `assertWithinCapacity` enforces the same ceiling, but only after the model

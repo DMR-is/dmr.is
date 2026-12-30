@@ -6,6 +6,7 @@ import { computeStepScore } from '../../report-excel/workbook.schema'
 import { PartnerEmployeeDto } from '../dto/partner-salary-payload.dto'
 import { ScoringCriterionDto } from '../dto/scoring-criterion.dto'
 import { ScoringRoleDto } from '../dto/scoring-model.dto'
+import { indexByHandle } from './scoring-handle'
 
 type ScoringModelShape = {
   criteria: ScoringCriterionDto[]
@@ -47,6 +48,14 @@ export const expandToParsedPayload = (
   const stepById = new Map<string, { subCriterionId: string; order: number }>()
   const seenPairs = new Set<string>()
 
+  const findSub = indexByHandle(model.criteria.flatMap((c) => c.subCriteria))
+  const findStepBySubId = new Map(
+    model.criteria.flatMap((c) =>
+      c.subCriteria.map((sub) => [sub.id, indexByHandle(sub.steps)] as const),
+    ),
+  )
+  const findRole = indexByHandle(model.roles)
+
   for (const criterion of model.criteria) {
     for (const sub of criterion.subCriteria) {
       const pair = `${criterion.title}\0${sub.title}`
@@ -71,8 +80,6 @@ export const expandToParsedPayload = (
       }
     }
   }
-
-  const rolesById = new Map(model.roles.map((role) => [role.id, role]))
 
   const criteria = model.criteria.map((criterion) => ({
     type: criterion.type,
@@ -127,7 +134,7 @@ export const expandToParsedPayload = (
   }))
 
   const expandedEmployees = employees.map((employee) => {
-    const role = rolesById.get(employee.roleId)
+    const role = findRole(employee.roleId)
 
     if (!role) {
       throw new BadRequestException(
@@ -136,8 +143,13 @@ export const expandToParsedPayload = (
     }
 
     const personalStepAssignments = employee.personalSteps.map((assignment) => {
-      const sub = subById.get(assignment.subCriterionId)
-      const step = stepById.get(assignment.stepId)
+      const subId = findSub(assignment.subCriterionId)?.id
+      const sub = subId ? subById.get(subId) : undefined
+      // Looked up on this sub-criterion's own scale, so a þrep from another one
+      // is not found.
+      const step = subId
+        ? findStepBySubId.get(subId)?.(assignment.stepId)
+        : undefined
 
       if (!sub) {
         throw new BadRequestException(
@@ -151,7 +163,7 @@ export const expandToParsedPayload = (
         )
       }
 
-      if (!step || step.subCriterionId !== assignment.subCriterionId) {
+      if (!step) {
         throw new BadRequestException(
           `Starfsmaður #${employee.ordinal}: þrepið tilheyrir ekki undirviðmiðinu „${sub.criterionTitle} / ${sub.subTitle}“`,
         )
@@ -160,7 +172,7 @@ export const expandToParsedPayload = (
       return {
         criterionTitle: sub.criterionTitle,
         subTitle: sub.subTitle,
-        stepOrder: step.order,
+        stepOrder: step.stepOrder,
       }
     })
 

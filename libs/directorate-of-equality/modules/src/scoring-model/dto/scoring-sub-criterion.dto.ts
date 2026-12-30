@@ -9,6 +9,8 @@ import {
   ApiUUId,
 } from '@dmr.is/decorators'
 
+import { ApiExternalId, ApiOptionalExternalId } from './external-id.decorators'
+
 /**
  * Why `weight` carries `@Min(0) @Max(100)` in both DTOs below.
  *
@@ -31,6 +33,9 @@ export class ScoringSubCriterionStepDto {
   @ApiUUId()
   id!: string
 
+  @ApiExternalId()
+  externalId!: string | null
+
   @ApiNumber({
     description:
       'Position on this sub-criterion’s scale, from 1. Contiguous: the step score is derived from (stepOrder / number of steps), so a gap would put a step above the scale’s own maximum.',
@@ -44,6 +49,9 @@ export class ScoringSubCriterionStepDto {
 export class ScoringSubCriterionDto {
   @ApiUUId()
   id!: string
+
+  @ApiExternalId()
+  externalId!: string | null
 
   @ApiString()
   title!: string
@@ -72,6 +80,9 @@ export class CreateScoringSubCriterionDto {
   @Min(0)
   @Max(100)
   weight!: number
+
+  @ApiOptionalExternalId('the scoring model’s sub-criteria')
+  externalId?: string | null
 }
 
 /**
@@ -90,4 +101,7 @@ export class UpdateScoringSubCriterionDto {
   @Min(0)
   @Max(100)
   weight?: number
+
+  @ApiOptionalExternalId('the scoring model’s sub-criteria')
+  externalId?: string | null
 }

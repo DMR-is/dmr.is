@@ -136,8 +136,10 @@ Jafnréttisstofa and have its registration reinstated. So it is not a condition
 to retry around, and it is worth surfacing to the employer verbatim rather than
 swallowing as a failed sync.
 
-A `409` on the very first call is the signal to look for: the key is valid (an
-invalid one answers `401`), the company simply cannot file.
+A `409` on a read is the signal to look for, so make your first call
+`GET /partner/company`: the key is valid (an invalid one answers `401`), the
+company simply cannot file. On a write, a `409` can have other causes, and the
+message says which.
 
 ### Rate limits
 
@@ -180,7 +182,8 @@ All three return `429` when exceeded.
 ### `providerId` — read this before you build anything
 
 Both submissions require a `providerId`: **your own** identifier for the
-submission. Rules that matter:
+submission. You choose it; we do not issue it. Despite the name, it does not
+identify you as a provider. Rules that matter:
 
 - **It is yours to shape.** Any non-empty string up to 256 characters — a
   UUID, `2026-Q1-042`, whatever your system already mints. The format carries
@@ -208,6 +211,12 @@ submission. Rules that matter:
 - It is namespaced server-side as `<companyNationalId>:<yourProviderId>` from
   the authenticated key, so you cannot collide with another employer, and you
   always quote your own bare id — never the stored form.
+- It is **shared by everyone filing for one company**. If the employer files with
+  its own key and you file with yours, the two must not use the same ids.
+
+It is not the same as `externalId`, which is your own id for a scoring model or a
+part of one (section C). `externalId` is optional, and creating something with one
+already in use is a `409` rather than a replay.
 
 #### ⚠️ Re-filing a corrected report needs a NEW `providerId`
 
@@ -429,7 +438,7 @@ A filing names a **scoring model** and sends a **payroll extract**. That is all.
 The scoring model (_starfsmat_) is the employer's: the criteria, the
 sub-criteria, the þrep on each, the weights, and which þrep every job sits at.
 It is authored once and reused, so it is **not part of a filing** — you send its
-id. A company's model rarely changes between filings, and re-transmitting a
+id, or your own `externalId` for it. A company's model rarely changes between filings, and re-transmitting a
 hundred step descriptions and a job-assignment matrix every year served nobody.
 
 What you send per filing is one row per employee: thirteen payroll fields, the id
@@ -500,7 +509,8 @@ employee:
 
 - `ordinal` — your own number for the employee, standing in for the person. See
   "Matching an `ordinal` back to a person" below.
-- `roleId` — the job they hold, from the scoring model. Not a title: a job that
+- `roleId` — the job they hold, from the scoring model: our id or your
+  `externalId`. Not a title: a job that
   is not in the model is a `400`, where a mismatched title used to be a silently
   unmatched row.
 - `gender`, `field`, `department`, `startDate`, `paidHours`, `baseSalary`, and
@@ -891,14 +901,56 @@ edit whatever you copy.
 
 Everything you create can be fetched again, by the same company:
 
-- `GET /partner/scoring-models` lists the company's models, with `id` and `name`.
+- `GET /partner/scoring-models` lists the company's models, with `id`,
+  `externalId` and `name`.
 - `GET /partner/scoring-models/{modelId}` returns one model in full: every
   criterion, sub-criterion, þrep and job with its `id`, each job's step
   assignments, and the model's `validation`.
 
 There is no separate `GET` for a single criterion, sub-criterion, þrep or job.
-Read the model and pick it out by `id`. Every write under `{modelId}` also
+Read the model and pick it out by `id` or `externalId`. Every write under `{modelId}` also
 returns the full model, so you rarely need an extra read after a change.
+
+### Using your own ids (`externalId`)
+
+You do not have to store our ids. Send an `externalId` when you create a model,
+criterion, sub-criterion, þrep or job, and use it wherever our `id` is accepted:
+in a URL, and as `scoringModelId`, `roleId`, `subCriterionId` or `stepId` in a
+body.
+
+```
+POST /partner/scoring-models                    { "name": "Starfsmat", "externalId": "starfsmat" }
+POST /partner/scoring-models/starfsmat/roles    { "title": "Sérfræðingur", "externalId": "job-42" }
+PATCH /partner/scoring-models/starfsmat/roles/job-42
+```
+
+- **It is optional.** Our `id` always works, and you can mix the two.
+- **Any text up to 256 characters**, without `/`, `\` or control characters, and
+  not `.` or `..`. It becomes part of a URL, so encode other special characters
+  as usual. Surrounding whitespace is trimmed.
+- **Never a kennitala, a name or anything else that identifies a person.** URLs
+  end up in logs.
+- **Unique per kind.** A model's is unique within the company; a criterion's,
+  sub-criterion's or job's within the model; a þrep's within its scale. A job and
+  a criterion can share one, and every scale can number its þrep `1`, `2`, `3`.
+- **A value already in use is a `409`** and nothing is created, so repeating a
+  create call cannot leave you with two. The same value twice in one scale is a
+  `400`.
+- **It is shared by everyone who files for the company.** A `409` can therefore
+  also mean that the employer or another vendor chose the same value. Read the
+  model to see what it names.
+- **`PATCH` can add, change or remove it** (`null` removes it) on a criterion,
+  sub-criterion or job. A model takes one only when it is created.
+- **Replacing a scale still drops the job assignments on it**, also when the new
+  þrep carry the same `externalId`. Send the assignments again afterwards.
+- Every response carries `externalId` next to `id`, `null` when there is none. A
+  job's `stepAssignments` name our ids.
+
+Our `id` is matched first, so do not use one of our ids as an `externalId`: the
+value would keep naming the row that has it as its `id`.
+
+An id that matches nothing is a `404` in a URL and as `scoringModelId`, and a
+`400` as `roleId`, `subCriterionId` or `stepId` in a body.
 
 ### The rules a model must satisfy
 
@@ -909,7 +961,8 @@ returns the full model, so you rarely need an extra read after a change.
   total — four mandatory types plus one `PERSONAL` is already the ceiling, so
   splitting one in two means dropping another.
 - Criterion titles are unique within a model, and so are job titles. You refer to
-  a job by its id, but the filed report tells both apart by title.
+  a job by its `id` or `externalId`, but the filed report tells both apart by
+  title.
 - At most one `PERSONAL` criterion.
 - **Every sub-criterion weight in the model sums to 100.** Not per criterion —
   across the whole model. A criterion's own weight is the sum of its
@@ -1090,8 +1143,8 @@ Scoring model (section C):
 | `400` | validation — unknown/misspelled field, bad outlier partition, bad `remedyDate`, empty or over-long `providerId`; or an equality document that is not a usable `.docx`; `X-Company-National-Id` missing or malformed with a vendor client key, sent with a company key, or sent on `GET /partner/delegations` |
 | `401` | missing or invalid key                                                                                                                                                                                                                                                                                       |
 | `403` | key lacks the scope the route declares (for a vendor client key: your organisation's scopes intersected with the company's, and the message says which of the two lacks it); no live delegation from the company named in `X-Company-National-Id`; a company key on `GET /partner/delegations`               |
-| `404` | no equality coverage (except an exempt sveitarfélag); unknown `providerId`; report filed on another channel                                                                                                                                                                                                  |
-| `409` | the company is not active in the register (any route); a sibling report is `IN_REVIEW`, or `POSTPONED` from island.is (one filed through this API is withdrawn and replaced); the `providerId` is already used for a report of the other type                                                                |
+| `404` | no equality coverage (except an exempt sveitarfélag); unknown `providerId`; report filed on another channel; a scoring model, or a part of one named in the URL, that does not exist                                                                                                                         |
+| `409` | the company is not active in the register (any route); a sibling report is `IN_REVIEW`, or `POSTPONED` from island.is (one filed through this API is withdrawn and replaced); the `providerId` is already used for a report of the other type; an `externalId` is already in use                             |
 | `413` | the equality document is past the 10MB limit                                                                                                                                                                                                                                                                 |
 | `429` | rate limit — per key (headers) or per IP                                                                                                                                                                                                                                                                     |
 | `503` | write collision. Retry with the same `providerId`                                                                                                                                                                                                                                                            |

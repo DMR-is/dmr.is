@@ -8,12 +8,14 @@ import { expandToParsedPayload } from './expand-to-parsed-payload'
 
 const step = (id: string, order: number) => ({
   id,
+  externalId: null,
   stepOrder: order,
   description: `þrep ${order}`,
 })
 
 const jobCriterion = () => ({
   id: 'c-job',
+  externalId: null,
   type: ReportCriterionTypeEnum.RESPONSIBILITY,
   title: 'Ábyrgð',
   description: 'd',
@@ -21,6 +23,7 @@ const jobCriterion = () => ({
   subCriteria: [
     {
       id: 'sub-job',
+      externalId: null,
       title: 'Mannaforráð',
       description: 'd',
       weight: 60,
@@ -31,6 +34,7 @@ const jobCriterion = () => ({
 
 const personalCriterion = () => ({
   id: 'c-personal',
+  externalId: null,
   type: ReportCriterionTypeEnum.PERSONAL,
   title: 'Frammistaða',
   description: 'd',
@@ -38,6 +42,7 @@ const personalCriterion = () => ({
   subCriteria: [
     {
       id: 'sub-personal',
+      externalId: null,
       title: 'Menntun',
       description: 'd',
       weight: 40,
@@ -51,6 +56,7 @@ const model = () => ({
   roles: [
     {
       id: 'role-1',
+      externalId: null,
       title: 'Sérfræðingur',
       stepAssignments: [{ subCriterionId: 'sub-job', stepId: 'job-2' }],
     },
@@ -207,5 +213,50 @@ describe('expandToParsedPayload', () => {
 
     expect(parsed.employees).toEqual([])
     expect(parsed.criteria).toHaveLength(2)
+  })
+
+  describe('external ids', () => {
+    // The same scale values on both sub-criteria: a þrep is looked up on the
+    // sub-criterion named beside it.
+    const named = () => {
+      const m = model()
+      return {
+        criteria: m.criteria.map((c) => ({
+          ...c,
+          subCriteria: c.subCriteria.map((sub) => ({
+            ...sub,
+            externalId: `my-${sub.id}`,
+            steps: sub.steps.map((s) => ({
+              ...s,
+              externalId: String(s.stepOrder),
+            })),
+          })),
+        })),
+        roles: m.roles.map((r) => ({ ...r, externalId: 'my-role' })),
+      }
+    }
+
+    it('expands to the same payload as our own ids', () => {
+      const byOurIds = expandToParsedPayload(named(), [employee()])
+      const byTheirs = expandToParsedPayload(named(), [
+        employee({
+          roleId: 'my-role',
+          personalSteps: [{ subCriterionId: 'my-sub-personal', stepId: '2' }],
+        }),
+      ])
+
+      expect(byTheirs).toEqual(byOurIds)
+    })
+
+    it('refuses a þrep that is not on the named scale', () => {
+      expect(() =>
+        expandToParsedPayload(named(), [
+          employee({
+            // The personal scale has two þrep; the job-based one has a third.
+            personalSteps: [{ subCriterionId: 'my-sub-personal', stepId: '3' }],
+          }),
+        ]),
+      ).toThrow(BadRequestException)
+    })
   })
 })

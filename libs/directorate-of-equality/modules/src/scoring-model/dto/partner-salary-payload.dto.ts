@@ -7,10 +7,10 @@ import {
   ApiOptionalNumber,
   ApiOptionalString,
   ApiString,
-  ApiUUId,
 } from '@dmr.is/decorators'
 
 import { GenderEnum } from '../../report/models/report.model'
+import { ApiScoringHandle } from './external-id.decorators'
 
 /**
  * Eight digits. Room for any payroll system's own employee numbers, inside the
@@ -20,16 +20,14 @@ import { GenderEnum } from '../../report/models/report.model'
 export const MAX_EMPLOYEE_ORDINAL = 99_999_999
 
 export class PartnerPersonalStepDto {
-  @ApiUUId({
-    description:
-      'A personal sub-criterion in the scoring model this filing names. Job-based ones belong to the employee’s job and are refused here.',
-  })
+  @ApiScoringHandle(
+    'A personal sub-criterion in the scoring model this filing names. Job-based ones belong to the employee’s job and are refused here.',
+  )
   subCriterionId!: string
 
-  @ApiUUId({
-    description:
-      'Which þrep on that sub-criterion’s scale this employee sits at. Must belong to the sub-criterion named beside it.',
-  })
+  @ApiScoringHandle(
+    'Which þrep on that sub-criterion’s scale this employee sits at. Must belong to the sub-criterion named beside it.',
+  )
   stepId!: string
 }
 
@@ -65,9 +63,7 @@ export class PartnerEmployeeDto {
   @Max(MAX_EMPLOYEE_ORDINAL)
   ordinal!: number
 
-  @ApiUUId({
-    description: 'The job this employee holds, from the scoring model.',
-  })
+  @ApiScoringHandle('The job this employee holds, from the scoring model.')
   roleId!: string
 
   @ApiEnum(GenderEnum, { enumName: 'GenderEnum' })
