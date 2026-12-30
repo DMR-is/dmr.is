@@ -9,19 +9,13 @@ import {
 } from '@dmr.is/decorators'
 
 import { ApiLimitedDtoArray } from '../../limited-dto-array.decorator'
+import { MAX_EMPLOYEE_ORDINAL } from '../../report/lib/employee-field-rules'
 import { GenderEnum } from '../../report/models/report.model'
 import {
   MAX_PERSONAL_SUB_CRITERIA,
   MAX_TITLE_LENGTH,
 } from '../../report-excel/workbook.schema'
 import { ApiScoringHandle } from './external-id.decorators'
-
-/**
- * Eight digits. Room for any payroll system's own employee numbers, inside the
- * `INTEGER` column, and too short to hold a kennitala, which must never be used
- * as an employee's number.
- */
-export const MAX_EMPLOYEE_ORDINAL = 99_999_999
 
 export class PartnerPersonalStepDto {
   @ApiScoringHandle(

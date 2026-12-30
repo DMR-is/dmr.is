@@ -18,6 +18,13 @@ import {
  * and never passes through here.
  */
 
+/**
+ * Eight digits. Room for any payroll system's own employee numbers, inside the
+ * `INTEGER` column, and too short to hold a kennitala, which must never be used
+ * as an employee's number.
+ */
+export const MAX_EMPLOYEE_ORDINAL = 99_999_999
+
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/
 
 /** The pay components summed into reglulegt tímakaup and aukagreiðslur. */
@@ -62,19 +69,22 @@ export function collectEmployeeFieldIssues(
   const at = { ordinal: employee.ordinal }
 
   // The ordinal is the employee's identity for the whole submission — outlier
-  // groups and the analysis reference it — so it has to be a count, not a
-  // measurement.
-  if (!Number.isInteger(employee.ordinal) || employee.ordinal < 1) {
+  // groups and the analysis reference it, and reviewers see it beside every
+  // flagged row — so it has to be a count, not a measurement.
+  if (
+    !Number.isInteger(employee.ordinal) ||
+    employee.ordinal < 1 ||
+    employee.ordinal > MAX_EMPLOYEE_ORDINAL
+  ) {
     issues.add(
       PayloadIssueScope.EMPLOYEES,
-      `${label}: raðnúmer verður að vera heil tala, 1 eða hærri`,
+      `${label}: raðnúmer verður að vera heil tala á bilinu 1 til ${MAX_EMPLOYEE_ORDINAL}`,
       at,
     )
   }
 
-  // Shown to reviewers beside every flagged row. It is the employer's own
-  // handle for tracing a row back internally, and a kennitala there publishes
-  // a national id to everyone who reads the report.
+  // The employer's own handle for a row. It is not stored, and is never a
+  // national id.
   if (isKennitalaLike(employee.identifier)) {
     issues.add(
       PayloadIssueScope.EMPLOYEES,

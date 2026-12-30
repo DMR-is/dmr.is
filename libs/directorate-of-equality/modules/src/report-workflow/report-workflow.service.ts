@@ -672,8 +672,11 @@ export class ReportWorkflowService implements IReportWorkflowService {
 
     const newReportType: ReportTypeEnum = newReport.type
 
+    // Pinned to `parentCompanyId: null` in both lookups: an approval replaces
+    // the filing company's own earlier report. A group report also has a row
+    // for each subsidiary, and those companies' reports are left as they are.
     const companyReport = await this.companyReportModel.findOne({
-      where: { reportId },
+      where: { reportId, parentCompanyId: null },
       attributes: ['companyId'],
     })
 
@@ -683,7 +686,7 @@ export class ReportWorkflowService implements IReportWorkflowService {
 
     const siblingReportIds = (
       await this.companyReportModel.findAll({
-        where: { companyId: companyReport.companyId },
+        where: { companyId: companyReport.companyId, parentCompanyId: null },
         attributes: ['reportId'],
       })
     )

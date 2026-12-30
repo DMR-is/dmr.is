@@ -14,7 +14,10 @@ import {
   Year,
 } from '../routes/types'
 import { db } from '../utils/sequelize'
-import { getRegulationLawChapters } from './LawChapter'
+import {
+  getLawChaptersByRegulationId,
+  getRegulationLawChapters,
+} from './LawChapter'
 import { getMinistry } from './Ministry'
 
 import promiseAll from '@hugsmidjan/qj/promiseAllObject'
@@ -308,23 +311,21 @@ export async function getRegulationsOptionsList(
     type: QueryTypes.SELECT,
   })
 
-  const opts = regulationsOptions.map(async (opt) => {
-    return {
-      title: opt.title,
-      name: opt.name,
-      type: opt.type,
-      migrated: !!opt.migrated,
-      repealed:
-        (opt.repealeddate && new Date(opt.repealeddate) <= today) ||
-        !!opt.repealedbeacusereasons
-          ? true
-          : undefined,
-      // LawChapters used for suggesting chapters in admin
-      lawChapters: await getRegulationLawChapters(opt.id),
-    }
-  })
+  const lawChapters = await getLawChaptersByRegulationId(
+    regulationsOptions.map(({ id }) => id),
+  )
 
-  const augmentedOpts: RegulationOptionList = await Promise.all(opts)
-
-  return augmentedOpts
+  return regulationsOptions.map((opt) => ({
+    title: opt.title,
+    name: opt.name,
+    type: opt.type,
+    migrated: !!opt.migrated,
+    repealed:
+      (opt.repealeddate && new Date(opt.repealeddate) <= today) ||
+      !!opt.repealedbeacusereasons
+        ? true
+        : undefined,
+    // LawChapters used for suggesting chapters in admin
+    lawChapters: lawChapters.get(Number(opt.id)) ?? [],
+  }))
 }

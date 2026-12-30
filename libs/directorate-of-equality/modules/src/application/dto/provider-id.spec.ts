@@ -98,12 +98,15 @@ describe.each([
       ['a lone dot, which resolves to the collection', '.'],
       ['a double dot, which resolves to the parent', '..'],
       ['a dot segment left behind after trimming', '  ..  '],
+      ['a tab inside an id', '2026\tQ1'],
+      ['a line break inside an id', '2026\nQ1'],
     ])('rejects %s', (_case, value) => {
       expect(providerIdConstraints(cls, value)).not.toEqual([])
     })
 
     /**
-     * The bound is on values a URL *rewrites*, not on punctuation. Pinning the
+     * The bound is on values a URL *rewrites* and on control characters, not on
+     * punctuation. Pinning the
      * acceptances is what stops the next reader turning this into a charset
      * allowlist and re-imposing the format rule the loosening removed.
      */
@@ -115,6 +118,7 @@ describe.each([
       ['dots inside an id, which are one ordinary segment', '2026.Q1.042'],
       ['a leading dot', '.042'],
       ['three dots, which is not a dot segment', '...'],
+      ['Icelandic letters', 'Skýrsla-þæö-042'],
     ])('still accepts %s', (_case, value) => {
       expect(providerIdConstraints(cls, value)).toEqual([])
     })

@@ -35,12 +35,8 @@ describe('ProviderIdParamPipe', () => {
     expect(() => pipe.transform(value)).toThrow(BadRequestException)
   })
 
-  /**
-   * It deliberately does not re-check `PROVIDER_ID_PATTERN`: those values are
-   * rewritten by a URL before routing, so they cannot arrive here as a path
-   * segment at all. A check for them would read like a safeguard and be dead.
-   */
-  it('does not re-litigate the write-side charset rule', () => {
+  it('accepts the ids a submission accepts', () => {
     expect(pipe.transform('2026.Q1.042')).toBe('2026.Q1.042')
+    expect(() => pipe.transform('2026\tQ1')).toThrow(BadRequestException)
   })
 })

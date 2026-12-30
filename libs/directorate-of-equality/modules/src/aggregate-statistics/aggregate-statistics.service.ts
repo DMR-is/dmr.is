@@ -87,7 +87,7 @@ const REPORT_HEADCOUNT_SQL = `(
 )`
 
 // Each approved skýrslugjöf is one validity round. SUPERSEDED counts too: only
-// a later approval supersedes a report, so APPROVED alone is never more than 1.
+// a later approval supersedes a report, so APPROVED alone misses earlier rounds.
 // A re-filing within a period also adds a round until Jafnréttisstofa defines one.
 const APPROVED_SALARY_REPORTS_SQL = `(
   SELECT COUNT(DISTINCT r.id)

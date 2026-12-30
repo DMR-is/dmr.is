@@ -12,7 +12,7 @@
  * by other modules. This service never mutates report data.
  */
 
-import { col, fn, Op, Order, WhereOptions } from 'sequelize'
+import { col, fn, literal, Op, Order, WhereOptions } from 'sequelize'
 
 import {
   Inject,
@@ -756,7 +756,11 @@ export class ReportService implements IReportService {
           attributes: [],
         },
       ],
-      order: [['approvedAt', 'DESC']],
+      // The company's own plan before a group plan that covers it.
+      order: [
+        [literal('"companyReport"."parent_company_id" IS NULL'), 'DESC'],
+        ['approvedAt', 'DESC'],
+      ],
     })
 
     return report
