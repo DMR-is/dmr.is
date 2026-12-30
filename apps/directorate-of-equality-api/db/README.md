@@ -1286,11 +1286,23 @@ It has **no FK from `report`**, deliberately. Submitting materialises the report
 so a company can rework its starfsmat without moving the figures on a report already filed.
 That frozen copy is also why this table carries no version column.
 
-| Column       | Type           |
-| ------------ | -------------- |
-| `id`         | `uuid` PK      |
-| `company_id` | `fk → company` |
-| `name`       | `text`         |
+| Column        | Type              |
+| ------------- | ----------------- |
+| `id`          | `uuid` PK         |
+| `company_id`  | `fk → company`    |
+| `name`        | `text`            |
+| `external_id` | `text` (nullable) |
+
+`external_id` is the caller's own id, accepted wherever the partner API takes ours. The other
+scoring tables carry one too, each with a partial unique index (`WHERE external_id IS NOT NULL`):
+
+| Table                        | Unique on                                 |
+| ---------------------------- | ----------------------------------------- |
+| `scoring_model`              | `(company_id, external_id)`               |
+| `scoring_criterion`          | `(scoring_model_id, external_id)`         |
+| `scoring_sub_criterion`      | `(scoring_model_id, external_id)`         |
+| `scoring_sub_criterion_step` | `(scoring_sub_criterion_id, external_id)` |
+| `scoring_role`               | `(scoring_model_id, external_id)`         |
 
 ### `scoring_criterion`
 
@@ -1309,6 +1321,7 @@ on a filed report.
 | `type`             | `report_criterion_type_enum`   |
 | `title`            | `text`                         |
 | `description`      | `text`                         |
+| `external_id`      | `text` (nullable)              |
 
 A valid model holds at least one criterion of each of the four job-based **types** and at
 most one `PERSONAL`. Two criteria of the same type are allowed.
@@ -1322,10 +1335,17 @@ the one weight that reaches a score.
 | Column                 | Type                                       |
 | ---------------------- | ------------------------------------------ |
 | `id`                   | `uuid` PK                                  |
-| `scoring_criterion_id` | `fk → scoring_criterion` (cascade)         |
+| `scoring_criterion_id` | part of the composite fk below             |
+| `scoring_model_id`     | part of the composite fk below             |
 | `title`                | `text`                                     |
 | `description`          | `text`                                     |
 | `weight`               | `numeric(7,4)` (0–100, bounded on the DTO) |
+| `external_id`          | `text` (nullable)                          |
+
+`scoring_model_id` is copied from the criterion so that `external_id` can be unique across the
+model. `(scoring_criterion_id, scoring_model_id)` references `scoring_criterion (id,
+scoring_model_id)` (cascade), which keeps the copy in agreement and is why `scoring_criterion` has
+`UNIQUE (id, scoring_model_id)`.
 
 No two sub-criteria may share both their own title and their parent's: the submission
 pipeline keys on `(criterionTitle, subTitle)` and would collapse them onto one row.
@@ -1342,6 +1362,7 @@ through the partner API sits on the same stig scale as one filed through any oth
 | `scoring_sub_criterion_id` | `fk → scoring_sub_criterion` (cascade) |
 | `step_order`               | `integer`                              |
 | `description`              | `text`                                 |
+| `external_id`              | `text` (nullable)                      |
 
 `UNIQUE (scoring_sub_criterion_id, step_order)`. Orders run 1..n with no gaps — a gap would
 put the top step above the scale's own maximum — and a scale holds between `MIN_STEPS` (2)
@@ -1363,6 +1384,7 @@ criterion.
 | `id`               | `uuid` PK                      |
 | `scoring_model_id` | `fk → scoring_model` (cascade) |
 | `title`            | `text`                         |
+| `external_id`      | `text` (nullable)              |
 
 ### `scoring_role_step`
 

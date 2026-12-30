@@ -1,22 +1,24 @@
 import { ArrayMaxSize } from 'class-validator'
 
-import {
-  ApiDtoArray,
-  ApiOptionalString,
-  ApiString,
-  ApiUUId,
-} from '@dmr.is/decorators'
+import { ApiDtoArray, ApiOptionalString, ApiString } from '@dmr.is/decorators'
 
 import { MAX_TOTAL_SUB_CRITERIA } from '../../report-excel/workbook.schema'
+import {
+  ApiOptionalExternalId,
+  ApiScoringHandle,
+} from './external-id.decorators'
 
 export class CreateScoringRoleDto {
   @ApiString({
     minLength: 1,
     description:
-      'The job title (starfsheiti) as the employer knows it. An employee is matched to the job by its `id` when a report is filed, not by this title.',
+      'The job title (starfsheiti) as the employer knows it. An employee is matched to the job by its `id` or `externalId` when a report is filed, not by this title.',
     example: 'Sérfræðingur',
   })
   title!: string
+
+  @ApiOptionalExternalId('the scoring model’s jobs')
+  externalId?: string | null
 }
 
 /**
@@ -29,19 +31,20 @@ export class CreateScoringRoleDto {
 export class UpdateScoringRoleDto {
   @ApiOptionalString({ minLength: 1 })
   title?: string
+
+  @ApiOptionalExternalId('the scoring model’s jobs')
+  externalId?: string | null
 }
 
 export class SetScoringRoleStepAssignmentDto {
-  @ApiUUId({
-    description:
-      'A job-based sub-criterion in this model. Personal sub-criteria are scored per employee and are refused here.',
-  })
+  @ApiScoringHandle(
+    'A job-based sub-criterion in this model. Personal sub-criteria are scored per employee and are refused here.',
+  )
   subCriterionId!: string
 
-  @ApiUUId({
-    description:
-      'Which þrep on that sub-criterion’s own scale this job sits at. Must belong to the sub-criterion named beside it.',
-  })
+  @ApiScoringHandle(
+    'Which þrep on that sub-criterion’s own scale this job sits at. Must belong to the sub-criterion named beside it.',
+  )
   stepId!: string
 }
 

@@ -1,10 +1,11 @@
 import { IntersectionType, OmitType } from '@nestjs/swagger'
 
-import { ApiOptionalDtoArray } from '@dmr.is/decorators'
+import { ApiOptionalDtoArray, ApiProviderId } from '@dmr.is/decorators'
 
 import { CreateReportOutlierGroupDto } from '../../report-create/dto/create-report.dto'
 import { ParsedReportDto } from '../../report-excel/dto/parsed-report.dto'
 import { PartnerSalaryPayloadFields } from '../../scoring-model/dto/submit-partner-salary.dto'
+import { PARTNER_PROVIDER_ID_DESCRIPTION } from './partner-provider-id'
 import { SubmitSalaryReportDto } from './submit-salary-report.dto'
 
 /**
@@ -65,6 +66,10 @@ export class SubmitPartnerSalaryReportDto extends IntersectionType(
   ] as const),
   PartnerSalaryPayloadFields,
 ) {
+  /** Same field as island.is submits, redeclared only for its description. */
+  @ApiProviderId({ description: PARTNER_PROVIDER_ID_DESCRIPTION })
+  providerId!: string
+
   /**
    * Same field as island.is submits, redeclared only for its description: what
    * leaving it out means is specific to this channel.

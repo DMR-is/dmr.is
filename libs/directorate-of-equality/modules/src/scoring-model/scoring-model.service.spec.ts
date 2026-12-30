@@ -1,6 +1,10 @@
-import { Transaction } from 'sequelize'
+import { Transaction, UniqueConstraintError } from 'sequelize'
 
-import { BadRequestException, NotFoundException } from '@nestjs/common'
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common'
 import { getModelToken } from '@nestjs/sequelize'
 import { Test } from '@nestjs/testing'
 
@@ -20,7 +24,7 @@ import { ScoringSubCriterionModel } from './models/scoring-sub-criterion.model'
 import { ScoringSubCriterionStepModel } from './models/scoring-sub-criterion-step.model'
 import { ScoringModelService } from './scoring-model.service'
 
-const MODEL_ID = 'model-1'
+const MODEL_ID = '6ad46057-912c-471d-b66a-bc70da17080d'
 const CRITERION_ID = 'criterion-1'
 const SUB_ID = 'sub-1'
 
@@ -32,6 +36,26 @@ const COMPANY = {
   reportStatus: CompanyReportStatusEnum.SATISFACTORY,
 } as unknown as CompanyDto
 
+const defaultCriteria = () => [
+  {
+    id: CRITERION_ID,
+    externalId: 'my-criterion',
+    type: ReportCriterionTypeEnum.RESPONSIBILITY,
+    title: 'Ábyrgð',
+    description: 'd',
+    subCriteria: [
+      {
+        id: SUB_ID,
+        externalId: 'my-sub',
+        title: 's',
+        description: 'd',
+        weight: 10,
+        steps: [],
+      },
+    ],
+  },
+]
+
 /** A loaded tree, shaped the way the includes hydrate it. */
 const loadedModel = (
   overrides: Partial<{
@@ -42,7 +66,7 @@ const loadedModel = (
   ({
     id: MODEL_ID,
     name: 'Starfsmat',
-    criteria: overrides.criteria ?? [],
+    criteria: overrides.criteria ?? defaultCriteria(),
     roles: overrides.roles ?? [],
     destroy: jest.fn(),
   }) as unknown as ScoringModelModel
@@ -169,6 +193,264 @@ describe('ScoringModelService', () => {
     })
   })
 
+  describe('external ids', () => {
+    it('finds a model by externalId, within the company', async () => {
+      await service.getModel(COMPANY, 'my-model')
+
+      // Never compared with the uuid column, which would refuse the value.
+      expect(modelFindOne).toHaveBeenCalledTimes(1)
+      expect(modelFindOne).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { externalId: 'my-model', companyId: COMPANY.id },
+        }),
+      )
+    })
+
+    it('falls back to externalId for a UUID that is not one of ours', async () => {
+      modelFindOne.mockResolvedValueOnce(null)
+
+      await service.getModel(COMPANY, MODEL_ID)
+
+      expect(modelFindOne.mock.calls.map(([args]) => args.where)).toEqual([
+        { id: MODEL_ID, companyId: COMPANY.id },
+        { externalId: MODEL_ID, companyId: COMPANY.id },
+      ])
+    })
+
+    it('writes under our ids when the path uses external ones', async () => {
+      criterionFindOne.mockResolvedValue({ id: CRITERION_ID })
+
+      await service.createSubCriterion(COMPANY, 'my-model', 'my-criterion', {
+        title: 't',
+        description: 'd',
+        weight: 5,
+        externalId: 'new-sub',
+      })
+
+      expect(subCreate).toHaveBeenCalledWith({
+        scoringCriterionId: CRITERION_ID,
+        scoringModelId: MODEL_ID,
+        title: 't',
+        description: 'd',
+        weight: 5,
+        externalId: 'new-sub',
+      })
+    })
+
+    it('clears an externalId when null is sent', async () => {
+      const update = jest.fn()
+      criterionFindOne.mockResolvedValue({ id: CRITERION_ID, update })
+
+      await service.updateCriterion(COMPANY, MODEL_ID, 'my-criterion', {
+        externalId: null,
+      })
+
+      expect(update).toHaveBeenCalledWith({ externalId: null })
+    })
+
+    describe('answers 409 when the externalId is already in use', () => {
+      const taken = (table: string) =>
+        jest.fn().mockRejectedValue(
+          new UniqueConstraintError({
+            parent: Object.assign(new Error(), {
+              constraint: `${table}_external_id_idx`,
+              sql: '',
+            }),
+          }),
+        )
+      const sub = { title: 't', description: 'd', weight: 5 }
+      const criterion = {
+        type: ReportCriterionTypeEnum.STRAIN,
+        title: 't',
+        description: 'd',
+      }
+
+      beforeEach(() => {
+        modelCreate.mockImplementation(taken('scoring_model'))
+        criterionCreate.mockImplementation(taken('scoring_criterion'))
+        subCreate.mockImplementation(taken('scoring_sub_criterion'))
+        roleCreate.mockImplementation(taken('scoring_role'))
+        modelFindOne.mockResolvedValue(
+          loadedModel({ roles: [{ id: 'role-1', title: 'Starf' }] }),
+        )
+        criterionFindOne.mockResolvedValue({
+          id: CRITERION_ID,
+          update: taken('scoring_criterion'),
+        })
+        subFindOne.mockResolvedValue({
+          id: SUB_ID,
+          update: taken('scoring_sub_criterion'),
+        })
+        roleFindOne.mockResolvedValue({
+          id: 'role-1',
+          update: taken('scoring_role'),
+        })
+      })
+
+      const externalId = 'x'
+
+      it.each<[string, () => Promise<unknown>]>([
+        [
+          'createModel',
+          () => service.createModel(COMPANY, { name: 'n', externalId }),
+        ],
+        [
+          'createCriterion',
+          () =>
+            service.createCriterion(COMPANY, MODEL_ID, {
+              ...criterion,
+              externalId,
+            }),
+        ],
+        [
+          'updateCriterion',
+          () =>
+            service.updateCriterion(COMPANY, MODEL_ID, CRITERION_ID, {
+              externalId,
+            }),
+        ],
+        [
+          'createSubCriterion',
+          () =>
+            service.createSubCriterion(COMPANY, MODEL_ID, CRITERION_ID, {
+              ...sub,
+              externalId,
+            }),
+        ],
+        [
+          'updateSubCriterion',
+          () =>
+            service.updateSubCriterion(
+              COMPANY,
+              MODEL_ID,
+              CRITERION_ID,
+              SUB_ID,
+              { externalId },
+            ),
+        ],
+        [
+          'createRole',
+          () =>
+            service.createRole(COMPANY, MODEL_ID, { title: 't', externalId }),
+        ],
+        [
+          'updateRole',
+          () => service.updateRole(COMPANY, MODEL_ID, 'role-1', { externalId }),
+        ],
+      ])('%s', async (_name, call) => {
+        await expect(call()).rejects.toThrow(ConflictException)
+      })
+    })
+
+    it('clears it on a sub-criterion and a job as well', async () => {
+      const updateSub = jest.fn()
+      const updateRole = jest.fn()
+      modelFindOne.mockResolvedValue(
+        loadedModel({ roles: [{ id: 'role-1', title: 'Starf' }] }),
+      )
+      criterionFindOne.mockResolvedValue({ id: CRITERION_ID })
+      subFindOne.mockResolvedValue({ id: SUB_ID, update: updateSub })
+      roleFindOne.mockResolvedValue({ id: 'role-1', update: updateRole })
+
+      await service.updateSubCriterion(
+        COMPANY,
+        MODEL_ID,
+        CRITERION_ID,
+        SUB_ID,
+        { externalId: null },
+      )
+      await service.updateRole(COMPANY, MODEL_ID, 'role-1', {
+        externalId: null,
+      })
+
+      expect(updateSub).toHaveBeenCalledWith({ externalId: null })
+      expect(updateRole).toHaveBeenCalledWith({ externalId: null })
+    })
+
+    it('leaves it alone when only something else is changed', async () => {
+      const update = jest.fn()
+      modelFindOne.mockResolvedValue(
+        loadedModel({
+          roles: [{ id: 'role-1', externalId: 'my-role', title: 'Starf' }],
+        }),
+      )
+      roleFindOne.mockResolvedValue({ id: 'role-1', update })
+
+      await service.updateRole(COMPANY, MODEL_ID, 'my-role', { title: 'Nýtt' })
+
+      expect(update).toHaveBeenCalledWith({ title: 'Nýtt' })
+    })
+
+    it('returns it on every part of the model', async () => {
+      const [criterion] = defaultCriteria()
+      modelFindOne.mockResolvedValue({
+        ...loadedModel({
+          criteria: [
+            {
+              ...criterion,
+              subCriteria: [
+                {
+                  ...criterion.subCriteria[0],
+                  steps: [
+                    {
+                      id: 's',
+                      externalId: '1',
+                      stepOrder: 1,
+                      description: 'a',
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+          roles: [{ id: 'role-1', externalId: 'my-role', title: 'Starf' }],
+        }),
+        externalId: 'my-model',
+      })
+
+      const model = await service.getModel(COMPANY, MODEL_ID)
+
+      expect(model.externalId).toBe('my-model')
+      expect(model.criteria[0].externalId).toBe('my-criterion')
+      expect(model.criteria[0].subCriteria[0].externalId).toBe('my-sub')
+      expect(model.criteria[0].subCriteria[0].steps[0].externalId).toBe('1')
+      expect(model.roles[0].externalId).toBe('my-role')
+    })
+
+    it('stores the externalId sent with each step', async () => {
+      criterionFindOne.mockResolvedValue({ id: CRITERION_ID })
+      subFindOne.mockResolvedValue({ id: SUB_ID })
+
+      await service.setSteps(COMPANY, MODEL_ID, CRITERION_ID, SUB_ID, {
+        steps: [
+          { description: 'a', externalId: '1' },
+          { description: 'b', externalId: '2' },
+        ],
+      })
+
+      expect(stepBulkCreate).toHaveBeenCalledWith([
+        expect.objectContaining({ stepOrder: 1, externalId: '1' }),
+        expect.objectContaining({ stepOrder: 2, externalId: '2' }),
+      ])
+    })
+
+    it('refuses the same externalId twice in one scale', async () => {
+      criterionFindOne.mockResolvedValue({ id: CRITERION_ID })
+      subFindOne.mockResolvedValue({ id: SUB_ID })
+
+      await expect(
+        service.setSteps(COMPANY, MODEL_ID, CRITERION_ID, SUB_ID, {
+          steps: [
+            { description: 'a', externalId: '1' },
+            { description: 'b', externalId: '1' },
+          ],
+        }),
+      ).rejects.toThrow(BadRequestException)
+
+      expect(stepDestroy).not.toHaveBeenCalled()
+    })
+  })
+
   describe('derived criterion weight', () => {
     it('is the sum of its own sub-criteria, never a stored column', async () => {
       modelFindOne.mockResolvedValue(
@@ -275,6 +557,7 @@ describe('ScoringModelService', () => {
         type: ReportCriterionTypeEnum.RESPONSIBILITY,
         title: 'Ábyrgð',
         description: 'd',
+        externalId: null,
       })
       expect(result.validation.status).toBe(ScoringModelStatusEnum.INVALID)
       expect(result.validation.reasons.length).toBeGreaterThan(0)
@@ -362,9 +645,24 @@ describe('ScoringModelService', () => {
       })
 
       expect(stepBulkCreate).toHaveBeenCalledWith([
-        { scoringSubCriterionId: SUB_ID, stepOrder: 1, description: 'lægst' },
-        { scoringSubCriterionId: SUB_ID, stepOrder: 2, description: 'mið' },
-        { scoringSubCriterionId: SUB_ID, stepOrder: 3, description: 'hæst' },
+        {
+          scoringSubCriterionId: SUB_ID,
+          stepOrder: 1,
+          description: 'lægst',
+          externalId: null,
+        },
+        {
+          scoringSubCriterionId: SUB_ID,
+          stepOrder: 2,
+          description: 'mið',
+          externalId: null,
+        },
+        {
+          scoringSubCriterionId: SUB_ID,
+          stepOrder: 3,
+          description: 'hæst',
+          externalId: null,
+        },
       ])
     })
 
@@ -430,10 +728,18 @@ describe('ScoringModelService', () => {
             subCriteria: [
               {
                 id: JOB_SUB,
+                externalId: 'my-job-sub',
                 title: 'Mannaforráð',
                 description: 'd',
                 weight: 100,
-                steps: [{ id: JOB_STEP, stepOrder: 1, description: 'a' }],
+                steps: [
+                  {
+                    id: JOB_STEP,
+                    externalId: '1',
+                    stepOrder: 1,
+                    description: 'a',
+                  },
+                ],
               },
             ],
           },
@@ -448,9 +754,24 @@ describe('ScoringModelService', () => {
                 title: 'Menntun',
                 description: 'd',
                 weight: 0,
-                steps: [{ id: PERSONAL_STEP, stepOrder: 1, description: 'a' }],
+                steps: [
+                  {
+                    id: PERSONAL_STEP,
+                    externalId: '1',
+                    stepOrder: 1,
+                    description: 'a',
+                  },
+                ],
               },
             ],
+          },
+        ],
+        roles: [
+          {
+            id: ROLE_ID,
+            externalId: 'my-role',
+            title: 'Sérfræðingur',
+            stepAssignments: [],
           },
         ],
       })
@@ -557,6 +878,33 @@ describe('ScoringModelService', () => {
           'Undirviðmiðið „Ábyrgð / Mannaforráð“ kemur oftar en einu sinni fyrir; starf fær nákvæmlega eina úthlutun á hvert undirviðmið',
         ),
       )
+
+      expect(roleStepDestroy).not.toHaveBeenCalled()
+    })
+
+    it('stores our ids when the caller names everything by its own', async () => {
+      await service.setRoleStepAssignments(COMPANY, MODEL_ID, 'my-role', {
+        assignments: [{ subCriterionId: 'my-job-sub', stepId: '1' }],
+      })
+
+      expect(roleStepBulkCreate).toHaveBeenCalledWith([
+        {
+          scoringRoleId: ROLE_ID,
+          scoringSubCriterionId: JOB_SUB,
+          scoringSubCriterionStepId: JOB_STEP,
+        },
+      ])
+    })
+
+    it('counts one sub-criterion named by both ids as named twice', async () => {
+      await expect(
+        service.setRoleStepAssignments(COMPANY, MODEL_ID, ROLE_ID, {
+          assignments: [
+            { subCriterionId: JOB_SUB, stepId: JOB_STEP },
+            { subCriterionId: 'my-job-sub', stepId: '1' },
+          ],
+        }),
+      ).rejects.toThrow(BadRequestException)
 
       expect(roleStepDestroy).not.toHaveBeenCalled()
     })
@@ -704,7 +1052,9 @@ describe('ScoringModelService', () => {
     expect(modelFindAll).toHaveBeenCalledWith(
       expect.objectContaining({ where: { companyId: COMPANY.id } }),
     )
-    expect(result.models).toEqual([{ id: MODEL_ID, name: 'Starfsmat' }])
+    expect(result.models).toEqual([
+      { id: MODEL_ID, externalId: null, name: 'Starfsmat' },
+    ])
   })
 
   it('stamps the authenticated company onto a created model', async () => {
@@ -715,6 +1065,7 @@ describe('ScoringModelService', () => {
     expect(modelCreate).toHaveBeenCalledWith({
       companyId: COMPANY.id,
       name: 'Starfsmat',
+      externalId: null,
     })
   })
 })

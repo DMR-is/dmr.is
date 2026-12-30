@@ -10,9 +10,11 @@ import { ScoringRoleModel } from './scoring-role.model'
 type ScoringModelAttributes = {
   companyId: string
   name: string
+  externalId: string | null
 }
 
-type ScoringModelCreateAttributes = ScoringModelAttributes
+type ScoringModelCreateAttributes = Omit<ScoringModelAttributes, 'externalId'> &
+  Partial<Pick<ScoringModelAttributes, 'externalId'>>
 
 /**
  * A company's starfsmat — the criteria tree and role step assignments a salary
@@ -35,6 +37,10 @@ export class ScoringModelModel extends MutableModel<
 
   @Column({ type: DataType.TEXT, allowNull: false })
   name!: string
+
+  /** The caller's own id for this row. Unique within the company. */
+  @Column({ type: DataType.TEXT, allowNull: true, field: 'external_id' })
+  externalId!: string | null
 
   @HasMany(() => ScoringCriterionModel, {
     foreignKey: 'scoringModelId',

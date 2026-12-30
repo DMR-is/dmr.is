@@ -26,12 +26,14 @@ import { validateScoringModel } from './validate-scoring-model'
 
 const step = (id: string, order: number) => ({
   id,
+  externalId: null,
   stepOrder: order,
   description: `þrep ${order}`,
 })
 
 const sub = (id: string, title: string, weight: number) => ({
   id,
+  externalId: null,
   title,
   description: 'd',
   weight,
@@ -49,6 +51,7 @@ const JOB_TYPES = [
 const fileableModel = () => {
   const criteria = JOB_TYPES.map((type, i) => ({
     id: `c-${i}`,
+    externalId: null,
     type,
     title: `Viðmið ${i}`,
     description: 'd',
@@ -59,6 +62,7 @@ const fileableModel = () => {
   const roles = [
     {
       id: 'role-1',
+      externalId: null,
       title: 'Sérfræðingur',
       stepAssignments: criteria.map((c) => ({
         subCriterionId: c.subCriteria[0].id,
@@ -120,6 +124,7 @@ describe('a VALID scoring model expands into a payload the filing gate accepts',
       const model = fileableModel()
       model.criteria.push({
         id: 'c-extra-1',
+        externalId: null,
         type: ReportCriterionTypeEnum.PERSONAL,
         title: 'Frammistaða',
         description: 'd',
@@ -128,6 +133,7 @@ describe('a VALID scoring model expands into a payload the filing gate accepts',
       })
       model.criteria.push({
         id: 'c-extra-2',
+        externalId: null,
         type: ReportCriterionTypeEnum.STRAIN,
         title: 'Aukaálag',
         description: 'd',

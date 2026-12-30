@@ -9,11 +9,15 @@ import {
 } from '@dmr.is/decorators'
 
 import { ReportCriterionTypeEnum } from '../../report-criterion/models/report-criterion.model'
+import { ApiExternalId, ApiOptionalExternalId } from './external-id.decorators'
 import { ScoringSubCriterionDto } from './scoring-sub-criterion.dto'
 
 export class ScoringCriterionDto {
   @ApiUUId()
   id!: string
+
+  @ApiExternalId()
+  externalId!: string | null
 
   @ApiEnum(ReportCriterionTypeEnum, { enumName: 'ReportCriterionTypeEnum' })
   type!: ReportCriterionTypeEnum
@@ -43,6 +47,9 @@ export class CreateScoringCriterionDto {
 
   @ApiString({ minLength: 1 })
   description!: string
+
+  @ApiOptionalExternalId('the scoring model’s criteria')
+  externalId?: string | null
 }
 
 /**
@@ -61,4 +68,7 @@ export class UpdateScoringCriterionDto {
 
   @ApiOptionalString({ minLength: 1 })
   description?: string
+
+  @ApiOptionalExternalId('the scoring model’s criteria')
+  externalId?: string | null
 }
